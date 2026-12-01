@@ -890,47 +890,88 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
     const isExternalRec = existingRec?.inboundType === "external";
     const isPartiallyIssued = Boolean(existingRec?.issuedAt);
-    const scannedResolvedWeight =
-      isPartiallyIssued && existingRec
-        ? Number((Number(existingRec.weightKg) || 0).toFixed(3))
-        : existingRec && existingRec.weightKg > 0
-        ? isExternalRec
-          ? Number(existingRec.weightKg.toFixed(3))
-          : resolveRmRowWeightKg(existingRec.weightKg, certThickness, width, length)
-        : existingRec && existingRec.inboundQty > 0
-        ? calculateRmFormulaWeightKg(
-            existingRec.inboundQty,
-            certThickness,
-            width,
-            length
-          )
-        : 0;
-
-    const existingWeightKg =
-      isPartiallyIssued && existingRec
-        ? scannedResolvedWeight
-        : existingRec && (scannedResolvedWeight > 0 || (isExternalRec && existingRec.inboundQty > 0))
-        ? scannedResolvedWeight
-        : sapResolvedWeight > 0
-        ? sapResolvedWeight
-        : scannedResolvedWeight;
-
-    const formulaExistingQty = calculateRmQtyFromWeightKg(
-      existingWeightKg,
+    const needsLivePreSapMerge = Boolean(
+      existingRec &&
+        sapMatch &&
+        (!existingRec.hasSapData ||
+          (Number(existingRec.pendingPreSapQty) || 0) > 0 ||
+          (Number(existingRec.pendingPreSapWeightKg) || 0) > 0)
+    );
+    const sapFormulaQty = calculateRmQtyFromWeightKg(
+      sapResolvedWeight,
       certThickness,
       width,
       length
     );
-    const existingQty =
-      isPartiallyIssued && existingRec
-        ? Number(existingRec.inboundQty) || 0
-        : isExternalRec && existingRec && existingRec.inboundQty > 0
-        ? existingRec.inboundQty
-        : formulaExistingQty > 0
-        ? formulaExistingQty
-        : existingRec && existingRec.inboundQty > 0
-        ? existingRec.inboundQty
-        : sapMatch?.inboundQty || existingRec?.inboundQty || sapUnrestrNum || 0;
+    const sapBaseQty =
+      sapFormulaQty > 0 ? sapFormulaQty : sapMatch?.inboundQty || sapUnrestrNum || 0;
+
+    let existingWeightKg = 0;
+    let existingQty = 0;
+
+    if (needsLivePreSapMerge && existingRec) {
+      const preSapQty =
+        Number(existingRec.pendingPreSapQty) > 0
+          ? Number(existingRec.pendingPreSapQty)
+          : Number(existingRec.inboundQty) || 0;
+      let preSapWeight =
+        Number(existingRec.pendingPreSapWeightKg) > 0
+          ? Number(existingRec.pendingPreSapWeightKg)
+          : Number(existingRec.weightKg) || 0;
+      if (preSapWeight <= 0 && preSapQty > 0) {
+        const fw = calculateRmFormulaWeightKg(preSapQty, certThickness, width, length);
+        preSapWeight =
+          fw > 0
+            ? fw
+            : sapBaseQty > 0 && sapResolvedWeight > 0
+            ? Number(((sapResolvedWeight / sapBaseQty) * preSapQty).toFixed(3))
+            : 0;
+      }
+      existingWeightKg = Number((sapResolvedWeight + preSapWeight).toFixed(3));
+      existingQty = Number((sapBaseQty + preSapQty).toFixed(2));
+    } else {
+      const scannedResolvedWeight =
+        isPartiallyIssued && existingRec
+          ? Number((Number(existingRec.weightKg) || 0).toFixed(3))
+          : existingRec && existingRec.weightKg > 0
+          ? isExternalRec
+            ? Number(existingRec.weightKg.toFixed(3))
+            : resolveRmRowWeightKg(existingRec.weightKg, certThickness, width, length)
+          : existingRec && existingRec.inboundQty > 0
+          ? calculateRmFormulaWeightKg(
+              existingRec.inboundQty,
+              certThickness,
+              width,
+              length
+            )
+          : 0;
+
+      existingWeightKg =
+        isPartiallyIssued && existingRec
+          ? scannedResolvedWeight
+          : existingRec && (scannedResolvedWeight > 0 || (isExternalRec && existingRec.inboundQty > 0))
+          ? scannedResolvedWeight
+          : sapResolvedWeight > 0
+          ? sapResolvedWeight
+          : scannedResolvedWeight;
+
+      const formulaExistingQty = calculateRmQtyFromWeightKg(
+        existingWeightKg,
+        certThickness,
+        width,
+        length
+      );
+      existingQty =
+        isPartiallyIssued && existingRec
+          ? Number(existingRec.inboundQty) || 0
+          : isExternalRec && existingRec && existingRec.inboundQty > 0
+          ? existingRec.inboundQty
+          : formulaExistingQty > 0
+          ? formulaExistingQty
+          : existingRec && existingRec.inboundQty > 0
+          ? existingRec.inboundQty
+          : sapMatch?.inboundQty || existingRec?.inboundQty || sapUnrestrNum || 0;
+    }
 
     const existsInStock = Boolean(
       (existingRec && (existingWeightKg > 0 || existingQty > 0)) ||
@@ -1042,16 +1083,48 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       };
     }
 
-    const existingQty = existingRec
+    const needsBundlePreSapMerge = Boolean(
+      existingRec &&
+        sapMatch &&
+        (!existingRec.hasSapData ||
+          (Number(existingRec.pendingPreSapQty) || 0) > 0 ||
+          (Number(existingRec.pendingPreSapWeightKg) || 0) > 0)
+    );
+
+    let existingQty = existingRec
       ? Number(existingRec.inboundQty) || 0
       : sapMatch
       ? Number(sapMatch.inboundQty) || 0
       : 0;
-    const existingWeightKg = existingRec
+    let existingWeightKg = existingRec
       ? Number(existingRec.weightKg) || 0
       : sapMatch
       ? Number(sapMatch.weightKg) || 0
       : 0;
+
+    if (needsBundlePreSapMerge && existingRec && sapMatch) {
+      const sapQty = Number(sapMatch.inboundQty) || 0;
+      const sapWeight = Number(sapMatch.weightKg) || 0;
+      const preSapQty =
+        Number(existingRec.pendingPreSapQty) > 0
+          ? Number(existingRec.pendingPreSapQty)
+          : Number(existingRec.inboundQty) || 0;
+      let preSapWeight =
+        Number(existingRec.pendingPreSapWeightKg) > 0
+          ? Number(existingRec.pendingPreSapWeightKg)
+          : Number(existingRec.weightKg) || 0;
+      if (preSapWeight <= 0 && preSapQty > 0) {
+        const fw = calculateRmFormulaWeightKg(preSapQty, certThickness, width, length);
+        preSapWeight =
+          fw > 0
+            ? fw
+            : sapQty > 0 && sapWeight > 0
+            ? Number(((sapWeight / sapQty) * preSapQty).toFixed(3))
+            : 0;
+      }
+      existingQty = Number((sapQty + preSapQty).toFixed(2));
+      existingWeightKg = Number((sapWeight + preSapWeight).toFixed(3));
+    }
 
     const existsInStock = Boolean(
       (existingRec && (existingQty > 0 || existingWeightKg > 0)) ||
@@ -1361,6 +1434,27 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
       const accumulatedQty = Number((existingQty + addedQty).toFixed(2));
       const accumulatedWeightKg = Number((existingWeightKg + addedWeightKg).toFixed(3));
+      const hasSapNow = Boolean(sapMatch || existingRec?.hasSapData);
+      const prevPendingPreSapQty = existingRec
+        ? Number(existingRec.pendingPreSapQty) > 0
+          ? Number(existingRec.pendingPreSapQty)
+          : !existingRec.hasSapData
+          ? Number(existingRec.inboundQty) || 0
+          : 0
+        : 0;
+      const prevPendingPreSapWeight = existingRec
+        ? Number(existingRec.pendingPreSapWeightKg) > 0
+          ? Number(existingRec.pendingPreSapWeightKg)
+          : !existingRec.hasSapData
+          ? Number(existingRec.weightKg) || 0
+          : 0
+        : 0;
+      const nextPendingPreSapQty = hasSapNow
+        ? 0
+        : Number((prevPendingPreSapQty + addedQty).toFixed(2));
+      const nextPendingPreSapWeightKg = hasSapNow
+        ? 0
+        : Number((prevPendingPreSapWeight + addedWeightKg).toFixed(3));
 
       const saved = await saveRmInboundToCloud({
         id: `RM-HU-${scannedHu}`,
@@ -1378,10 +1472,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         width: width || "-",
         length: length || "-",
         grade: sapMatch?.grade || existingRec?.grade || "-",
-        unrestricted:
-          accumulatedWeightKg > 0
-            ? accumulatedWeightKg.toFixed(3)
-            : accumulatedQty.toFixed(3),
+        unrestricted: accumulatedWeightKg > 0 ? accumulatedWeightKg.toFixed(3) : "0",
         weightKg: accumulatedWeightKg,
         initialWeightKg:
           existingRec && existingRec.initialWeightKg > 0
@@ -1395,10 +1486,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         salesItem: sapMatch?.salesItem ?? existingRec?.salesItem ?? "0",
         conditionText: sapMatch?.conditionText ?? existingRec?.conditionText ?? "",
         status: "available",
-        hasSapData: Boolean(sapMatch || existingRec?.hasSapData),
+        hasSapData: hasSapNow,
+        pendingPreSapQty: nextPendingPreSapQty,
+        pendingPreSapWeightKg: nextPendingPreSapWeightKg,
         scanTimestamp: timestamp,
         updatedAt: new Date().toISOString(),
       });
+      setStockTableType("bundle");
 
       setInboundLocation("");
       if (typeof window !== "undefined") {
@@ -1470,6 +1564,28 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             ? formulaTotalQty
             : Number((existingQty + addedQty).toFixed(2));
 
+        const hasSapNow = Boolean(sapMatch || existingRec?.hasSapData);
+        const prevPendingPreSapQty = existingRec
+          ? Number(existingRec.pendingPreSapQty) > 0
+            ? Number(existingRec.pendingPreSapQty)
+            : !existingRec.hasSapData
+            ? Number(existingRec.inboundQty) || 0
+            : 0
+          : 0;
+        const prevPendingPreSapWeight = existingRec
+          ? Number(existingRec.pendingPreSapWeightKg) > 0
+            ? Number(existingRec.pendingPreSapWeightKg)
+            : !existingRec.hasSapData
+            ? Number(existingRec.weightKg) || 0
+            : 0
+          : 0;
+        const nextPendingPreSapQty = hasSapNow
+          ? 0
+          : Number((prevPendingPreSapQty + addedQty).toFixed(2));
+        const nextPendingPreSapWeightKg = hasSapNow
+          ? 0
+          : Number((prevPendingPreSapWeight + addedWeightKg).toFixed(3));
+
         const saved = await saveRmInboundToCloud({
           id: `RM-BATCH-${scannedBatch}`,
           inboundType: "internal",
@@ -1487,10 +1603,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           width,
           length,
           grade: sapMatch?.grade || existingRec?.grade || "-",
-          unrestricted:
-            accumulatedWeightKg > 0
-              ? accumulatedWeightKg.toFixed(3)
-              : accumulatedQty.toFixed(3),
+          unrestricted: accumulatedWeightKg > 0 ? accumulatedWeightKg.toFixed(3) : "0",
           weightKg: accumulatedWeightKg,
           initialWeightKg:
             existingRec && existingRec.initialWeightKg > 0
@@ -1504,10 +1617,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           salesItem: sapMatch?.salesItem ?? existingRec?.salesItem ?? "0",
           conditionText: sapMatch?.conditionText ?? existingRec?.conditionText ?? "",
           status: "available",
-          hasSapData: Boolean(sapMatch || existingRec?.hasSapData),
+          hasSapData: hasSapNow,
+          pendingPreSapQty: nextPendingPreSapQty,
+          pendingPreSapWeightKg: nextPendingPreSapWeightKg,
           scanTimestamp: timestamp,
           updatedAt: new Date().toISOString(),
         });
+        setStockTableType("batch");
 
         playBeep("success");
         setLastScannedBanner({
@@ -1547,6 +1663,28 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         const resolvedVendor =
           cleanVendor || sapMatch?.manufacturer || existingRec?.manufacturer || "";
 
+        const hasSapNow = Boolean(sapMatch || existingRec?.hasSapData);
+        const prevPendingPreSapQty = existingRec
+          ? Number(existingRec.pendingPreSapQty) > 0
+            ? Number(existingRec.pendingPreSapQty)
+            : !existingRec.hasSapData
+            ? Number(existingRec.inboundQty) || 0
+            : 0
+          : 0;
+        const prevPendingPreSapWeight = existingRec
+          ? Number(existingRec.pendingPreSapWeightKg) > 0
+            ? Number(existingRec.pendingPreSapWeightKg)
+            : !existingRec.hasSapData
+            ? Number(existingRec.weightKg) || 0
+            : 0
+          : 0;
+        const nextPendingPreSapQty = hasSapNow
+          ? 0
+          : Number((prevPendingPreSapQty + addedQty).toFixed(2));
+        const nextPendingPreSapWeightKg = hasSapNow
+          ? 0
+          : Number((prevPendingPreSapWeight + addedWeightKg).toFixed(3));
+
         const saved = await saveRmInboundToCloud({
           id: `RM-BATCH-${scannedBatch}`,
           inboundType: "external",
@@ -1564,10 +1702,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           width,
           length,
           grade: sapMatch?.grade || existingRec?.grade || "-",
-          unrestricted:
-            accumulatedWeightKg > 0
-              ? accumulatedWeightKg.toFixed(3)
-              : accumulatedQty.toFixed(3),
+          unrestricted: accumulatedWeightKg > 0 ? accumulatedWeightKg.toFixed(3) : "0",
           weightKg: accumulatedWeightKg,
           initialWeightKg:
             existingRec && existingRec.initialWeightKg > 0
@@ -1581,10 +1716,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           salesItem: sapMatch?.salesItem ?? existingRec?.salesItem ?? "0",
           conditionText: sapMatch?.conditionText ?? existingRec?.conditionText ?? "",
           status: "available",
-          hasSapData: Boolean(sapMatch || existingRec?.hasSapData),
+          hasSapData: hasSapNow,
+          pendingPreSapQty: nextPendingPreSapQty,
+          pendingPreSapWeightKg: nextPendingPreSapWeightKg,
           scanTimestamp: timestamp,
           updatedAt: new Date().toISOString(),
         });
+        setStockTableType("batch");
 
         setExternalQtyInput("");
         setExternalWeightInput("");
@@ -1694,7 +1832,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         (item) => resolveSapItemCategory(item) !== sapUploadCategory
       );
       const combinedSapItems = [...preservedOtherItems, ...parsedSapPreview];
-      await saveRmSapChunksToCloud(combinedSapItems);
+      await saveRmSapChunksToCloud(combinedSapItems, undefined, rmStock);
       playBeep("success");
       showToast(
         isThai
@@ -1832,41 +1970,81 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           : 0;
       const isScannedExternal = scanned?.inboundType === "external";
       const isPartiallyIssued = Boolean(scanned?.issuedAt);
-      const scannedResolvedWeight =
-        isPartiallyIssued && scanned
-          ? Number((Number(scanned.weightKg) || 0).toFixed(3))
-          : scanned && scanned.weightKg > 0
-          ? isScannedExternal
-            ? Number(scanned.weightKg.toFixed(3))
-            : resolveRmRowWeightKg(scanned.weightKg, certThickness, width, length)
-          : 0;
-      const weightKg =
-        isPartiallyIssued && scanned
-          ? scannedResolvedWeight
-          : scanned && (scannedResolvedWeight > 0 || (isScannedExternal && scanned.inboundQty > 0))
-          ? scannedResolvedWeight
-          : sapResolvedWeight > 0
-          ? sapResolvedWeight
-          : scannedResolvedWeight;
-
-      // 2) หาจำนวน = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785
-      //    (สำหรับรับภายนอกหรือรายการที่จ่ายออกบางส่วนให้ยึดจำนวนแผ่นคงเหลือจริง)
-      const formulaQty = calculateRmQtyFromWeightKg(
-        weightKg,
+      const needsPreSapLiveMerge = Boolean(
+        scanned &&
+          (!scanned.hasSapData ||
+            (Number(scanned.pendingPreSapQty) || 0) > 0 ||
+            (Number(scanned.pendingPreSapWeightKg) || 0) > 0)
+      );
+      const sapFormulaQty = calculateRmQtyFromWeightKg(
+        sapResolvedWeight,
         certThickness,
         width,
         length
       );
-      const qtyNum =
-        isPartiallyIssued && scanned
-          ? Number(scanned.inboundQty) || 0
-          : isScannedExternal && scanned && scanned.inboundQty > 0
-          ? scanned.inboundQty
-          : formulaQty > 0
-          ? formulaQty
-          : scanned && scanned.inboundQty > 0
-          ? scanned.inboundQty
-          : sap.inboundQty || sapUnrestrNum || 0;
+      const sapBaseQty =
+        sapFormulaQty > 0 ? sapFormulaQty : sap.inboundQty || sapUnrestrNum || 0;
+
+      let weightKg = 0;
+      let qtyNum = 0;
+
+      if (needsPreSapLiveMerge && scanned) {
+        const preSapQty =
+          Number(scanned.pendingPreSapQty) > 0
+            ? Number(scanned.pendingPreSapQty)
+            : Number(scanned.inboundQty) || 0;
+        let preSapWeight =
+          Number(scanned.pendingPreSapWeightKg) > 0
+            ? Number(scanned.pendingPreSapWeightKg)
+            : Number(scanned.weightKg) || 0;
+        if (preSapWeight <= 0 && preSapQty > 0) {
+          const fw = calculateRmFormulaWeightKg(preSapQty, certThickness, width, length);
+          preSapWeight =
+            fw > 0
+              ? fw
+              : sapBaseQty > 0 && sapResolvedWeight > 0
+              ? Number(((sapResolvedWeight / sapBaseQty) * preSapQty).toFixed(3))
+              : 0;
+        }
+        weightKg = Number((sapResolvedWeight + preSapWeight).toFixed(3));
+        qtyNum = Number((sapBaseQty + preSapQty).toFixed(2));
+      } else {
+        const scannedResolvedWeight =
+          isPartiallyIssued && scanned
+            ? Number((Number(scanned.weightKg) || 0).toFixed(3))
+            : scanned && scanned.weightKg > 0
+            ? isScannedExternal
+              ? Number(scanned.weightKg.toFixed(3))
+              : resolveRmRowWeightKg(scanned.weightKg, certThickness, width, length)
+            : 0;
+        weightKg =
+          isPartiallyIssued && scanned
+            ? scannedResolvedWeight
+            : scanned && (scannedResolvedWeight > 0 || (isScannedExternal && scanned.inboundQty > 0))
+            ? scannedResolvedWeight
+            : sapResolvedWeight > 0
+            ? sapResolvedWeight
+            : scannedResolvedWeight;
+
+        // 2) หาจำนวน = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785
+        //    (สำหรับรับภายนอกหรือรายการที่จ่ายออกบางส่วนให้ยึดจำนวนแผ่นคงเหลือจริง)
+        const formulaQty = calculateRmQtyFromWeightKg(
+          weightKg,
+          certThickness,
+          width,
+          length
+        );
+        qtyNum =
+          isPartiallyIssued && scanned
+            ? Number(scanned.inboundQty) || 0
+            : isScannedExternal && scanned && scanned.inboundQty > 0
+            ? scanned.inboundQty
+            : formulaQty > 0
+            ? formulaQty
+            : scanned && scanned.inboundQty > 0
+            ? scanned.inboundQty
+            : sap.inboundQty || sapUnrestrNum || 0;
+      }
       const qtyDisplay =
         qtyNum > 0
           ? qtyNum.toLocaleString(undefined, {
@@ -1904,6 +2082,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     });
 
     // 2. Scanned Batch rows that are NOT in SAP Batch table
+    const noSapRows: typeof rows = [];
     rmStock.forEach((r) => {
       if (r.internalSubMode === "bundle" || r.status === "issued") return;
       const normBatch = (r.batch || "").trim().toUpperCase();
@@ -1914,10 +2093,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       const certThickness = r.certThickness || "-";
       const width = r.width || "-";
       const length = r.length || "-";
-      const unrestrNum =
-        parseFloat(String(r.unrestricted || "").replace(/,/g, "")) || 0;
 
-      // 1) หาน้ำหนัก (weightKg)
+      // 1) หาน้ำหนัก (weightKg) — กรณีรับเข้าก่อนอัปโหลด SAP (ยังไม่มีขนาดแผ่นและน้ำหนัก=0) ไม่นำจำนวนแผ่นไปแสดงเป็นน้ำหนัก KG
       const isExternalRec = r.inboundType === "external";
       const isPartiallyIssued = Boolean(r.issuedAt);
       const weightFromQty =
@@ -1932,10 +2109,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           : resolveRmRowWeightKg(r.weightKg, certThickness, width, length)
         : weightFromQty > 0
         ? weightFromQty
-        : resolveRmRowWeightKg(unrestrNum, certThickness, width, length);
+        : 0;
 
       // 2) หาจำนวน = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785
-      //    (สำหรับรับภายนอกหรือรายการที่จ่ายออกบางส่วนให้ยึดจำนวนแผ่นคงเหลือจริง)
+      //    (สำหรับรับภายนอกหรือรายการที่จ่ายออกบางส่วนหรือยังไม่มี SAP ให้ยึดจำนวนแผ่นที่รับเข้าจริง)
       const formulaQty = calculateRmQtyFromWeightKg(
         weightKg,
         certThickness,
@@ -1948,7 +2125,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         ? r.inboundQty
         : formulaQty > 0
         ? formulaQty
-        : r.inboundQty || unrestrNum || 0;
+        : Number(r.inboundQty) || 0;
       const qtyDisplay =
         qtyNum > 0
           ? qtyNum.toLocaleString(undefined, {
@@ -1960,7 +2137,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       // 3) ความสูงของกอง = จำนวน × หนา Certificated.
       const stackHeight = calculateRmStackHeight(qtyNum, certThickness);
 
-      rows.push({
+      noSapRows.push({
         key: `SCAN-BATCH-${r.id}`,
         sapCategory: cat,
         compareStatus: r.hasSapData ? "matched" : "no_sap",
@@ -1985,7 +2162,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       });
     });
 
-    return rows;
+    // จัดลำดับให้รายการที่สแกนรับเข้าแล้ว (ไม่มีใน SAP / สแกนแล้ว) แสดงด้านบนสุดก่อนรายการรอสแกนจาก SAP
+    const matchedRows = rows.filter((row) => row.compareStatus === "matched");
+    const unscannedRows = rows.filter((row) => row.compareStatus === "unscanned");
+    return [...noSapRows, ...matchedRows, ...unscannedRows];
   }, [rmSapItems, rmStock]);
 
   const categoryFilteredBatchStock = useMemo(() => {
@@ -2017,10 +2197,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const issuedBundleBatchSet = new Set<string>();
     rmStock.forEach((r) => {
       if (r.internalSubMode === "bundle") {
-        const cleanHu = normalizeRmHuCandidate(r.batchHu || "");
+        const cleanHu = normalizeRmHuCandidate(r.batchHu || "").toUpperCase();
         const cleanBatch = (r.batch || "").trim().toUpperCase();
         if (r.status !== "issued") {
-          if (isValidRmBatchHu(cleanHu)) {
+          if (cleanHu) {
             scannedByHu.set(cleanHu, r);
           }
           if (cleanBatch) {
@@ -2029,7 +2209,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             scannedByBatch.set(cleanBatch, list);
           }
         } else {
-          if (isValidRmBatchHu(cleanHu)) {
+          if (cleanHu) {
             issuedBundleHuSet.add(cleanHu);
           } else if (cleanBatch) {
             issuedBundleBatchSet.add(cleanBatch);
@@ -2056,7 +2236,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
     sapBundleItems.forEach((sap, idx) => {
       const normBatch = (sap.batch || "").trim().toUpperCase();
-      const rawSapHu = normalizeRmHuCandidate(sap.batchHu || "");
+      const rawSapHu = normalizeRmHuCandidate(sap.batchHu || "").toUpperCase();
       // BAHCH HU must start with 10 and contain digits only (e.g. 1010144701); never copy Batch
       const validSapHu = isValidRmBatchHu(rawSapHu) ? rawSapHu : "";
 
@@ -2082,11 +2262,50 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         consumedScanIds.add(scanned.id);
       }
 
-      const scannedHu = normalizeRmHuCandidate(scanned?.batchHu || "");
-      const resolvedHu = validSapHu || (isValidRmBatchHu(scannedHu) ? scannedHu : "");
+      const scannedHu = normalizeRmHuCandidate(scanned?.batchHu || "").toUpperCase();
+      const resolvedHu = validSapHu || scannedHu || "";
       const resolvedBatch = normBatch || (scanned?.batch || "").trim().toUpperCase() || "-";
       const resolvedDescription = sap.description || scanned?.description || "-";
       const dims = parseMaterialDescriptionDimensions(resolvedDescription);
+
+      const needsBundlePreSapLiveMerge = Boolean(
+        scanned &&
+          (!scanned.hasSapData ||
+            (Number(scanned.pendingPreSapQty) || 0) > 0 ||
+            (Number(scanned.pendingPreSapWeightKg) || 0) > 0)
+      );
+
+      let resolvedQty = scanned ? Number(scanned.inboundQty) || 0 : sap.inboundQty || 1;
+      let resolvedWeight = scanned ? Number(scanned.weightKg) || 0 : sap.weightKg || 0;
+
+      if (needsBundlePreSapLiveMerge && scanned) {
+        const sapQty = Number(sap.inboundQty) || 0;
+        const sapWeight = Number(sap.weightKg) || 0;
+        const preSapQty =
+          Number(scanned.pendingPreSapQty) > 0
+            ? Number(scanned.pendingPreSapQty)
+            : Number(scanned.inboundQty) || 0;
+        let preSapWeight =
+          Number(scanned.pendingPreSapWeightKg) > 0
+            ? Number(scanned.pendingPreSapWeightKg)
+            : Number(scanned.weightKg) || 0;
+        if (preSapWeight <= 0 && preSapQty > 0) {
+          const fw = calculateRmFormulaWeightKg(
+            preSapQty,
+            dims.thickness,
+            dims.width,
+            dims.length
+          );
+          preSapWeight =
+            fw > 0
+              ? fw
+              : sapQty > 0 && sapWeight > 0
+              ? Number(((sapWeight / sapQty) * preSapQty).toFixed(3))
+              : 0;
+        }
+        resolvedQty = Number((sapQty + preSapQty).toFixed(2));
+        resolvedWeight = Number((sapWeight + preSapWeight).toFixed(3));
+      }
 
       rows.push({
         key: `SAP-BUNDLE-${resolvedHu || normBatch}-${idx}`,
@@ -2095,8 +2314,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         machine: scanned?.machine || "",
         batch: resolvedBatch,
         batchHu: resolvedHu,
-        inboundQty: scanned ? Number(scanned.inboundQty) || 0 : sap.inboundQty || 1,
-        weightKg: scanned ? Number(scanned.weightKg) || 0 : sap.weightKg || 0,
+        inboundQty: resolvedQty,
+        weightKg: resolvedWeight,
         description: resolvedDescription,
         thickness: dims.thickness,
         width: dims.width,
@@ -2104,18 +2323,19 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       });
     });
 
+    const noSapBundleRows: typeof rows = [];
     rmStock.forEach((r) => {
       if (r.internalSubMode !== "bundle" || r.status === "issued") return;
       if (consumedScanIds.has(r.id)) return;
       consumedScanIds.add(r.id);
 
-      const rawScanHu = normalizeRmHuCandidate(r.batchHu || "");
-      const resolvedHu = isValidRmBatchHu(rawScanHu) ? rawScanHu : "";
+      const rawScanHu = normalizeRmHuCandidate(r.batchHu || "").toUpperCase();
+      const resolvedHu = rawScanHu || "";
       const normBatch = (r.batch || "").trim().toUpperCase();
       const resolvedDescription = r.description || "-";
       const dims = parseMaterialDescriptionDimensions(resolvedDescription);
 
-      rows.push({
+      noSapBundleRows.push({
         key: `SCAN-BUNDLE-${r.id}`,
         compareStatus: r.hasSapData ? "matched" : "no_sap",
         scannedLocation: r.location || "-",
@@ -2131,8 +2351,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       });
     });
 
+    const orderedRows = [
+      ...noSapBundleRows,
+      ...rows.filter((row) => row.compareStatus === "matched"),
+      ...rows.filter((row) => row.compareStatus === "unscanned"),
+    ];
+
     const locationHeightMap = new Map<string, number>();
-    rows.forEach((row) => {
+    orderedRows.forEach((row) => {
       const locKey = row.scannedLocation.trim().toUpperCase();
       if (!locKey || locKey === "-") return;
       const t = parseFloat(row.thickness.replace(/,/g, ""));
@@ -2144,7 +2370,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       }
     });
 
-    return rows.map((row) => {
+    return orderedRows.map((row) => {
       const locKey = row.scannedLocation.trim().toUpperCase();
       const totalMm = locKey && locKey !== "-" ? locationHeightMap.get(locKey) || 0 : 0;
       return {

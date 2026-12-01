@@ -80,6 +80,8 @@ export interface RmStockRecord {
   issuedMachineId?: string;
   issuedAt?: string;
   hasSapData?: boolean;
+  pendingPreSapQty?: number; // จำนวนที่รับเข้าก่อนอัปโหลด SAP (รอ + เพิ่มเมื่ออัปโหลด SAP)
+  pendingPreSapWeightKg?: number; // น้ำหนักที่รับเข้าก่อนอัปโหลด SAP (รอ + เพิ่มเมื่ออัปโหลด SAP)
   remark?: string;
   scanTimestamp: string;
   updatedAt: string;
@@ -329,6 +331,8 @@ function sanitizeRmStockPayload(record: RmStockRecord): RmStockRecord {
     issuedMachineId: String(record.issuedMachineId || "").slice(0, 32),
     issuedAt: String(record.issuedAt || "").slice(0, 64),
     hasSapData: Boolean(record.hasSapData),
+    pendingPreSapQty: Math.max(0, Number(record.pendingPreSapQty) || 0),
+    pendingPreSapWeightKg: Math.max(0, Number(record.pendingPreSapWeightKg) || 0),
     remark: String(record.remark || "").slice(0, 256),
     scanTimestamp: String(record.scanTimestamp || formatNowTimestamp().timestamp).slice(0, 64),
     updatedAt: new Date().toISOString(),
@@ -1117,29 +1121,207 @@ export async function relocateRmStockInCloud(params: {
   return updatedRecords.length;
 }
 
+function parseRmDescDimensions(
+  description: string | undefined | null
+): { thickness: string; width: string; length: string } {
+  const text = String(description ?? "").trim();
+  if (!text || text === "-") return { thickness: "-", width: "-", length: "-" };
+  const match = text.match(
+    /(?:^|[^\d.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)(?=$|[^\d])/
+  );
+  if (!match) return { thickness: "-", width: "-", length: "-" };
+  return { thickness: match[1], width: match[2], length: match[3] };
+}
+
+function calcRmFormulaWeightKg(
+  qty: number,
+  tStr: string | number | undefined,
+  wStr: string | number | undefined,
+  lStr: string | number | undefined
+): number {
+  const q = Number(qty) || 0;
+  const t = parseFloat(String(tStr ?? "0").replace(/,/g, "")) || 0;
+  const w = parseFloat(String(wStr ?? "0").replace(/,/g, "")) || 0;
+  const l = parseFloat(String(lStr ?? "0").replace(/,/g, "")) || 0;
+  if (q <= 0 || t <= 0 || w <= 0 || l <= 0) return 0;
+  return Number((q * t * w * l * 0.00000785).toFixed(3));
+}
+
+function calcRmFormulaQtyFromWeightKg(
+  weightKg: number,
+  tStr: string | number | undefined,
+  wStr: string | number | undefined,
+  lStr: string | number | undefined
+): number {
+  const weight = Number(weightKg) || 0;
+  const t = parseFloat(String(tStr ?? "0").replace(/,/g, "")) || 0;
+  const w = parseFloat(String(wStr ?? "0").replace(/,/g, "")) || 0;
+  const l = parseFloat(String(lStr ?? "0").replace(/,/g, "")) || 0;
+  if (weight <= 0 || t <= 0 || w <= 0 || l <= 0) return 0;
+  const rawQty = weight / t / w / l / 0.00000785;
+  if (Math.abs(rawQty - Math.round(rawQty)) < 0.01) {
+    return Math.round(rawQty);
+  }
+  return Number(rawQty.toFixed(2));
+}
+
+function resolveRmSapWeightKg(
+  rawVal: number,
+  tStr: string | number | undefined,
+  wStr: string | number | undefined,
+  lStr: string | number | undefined
+): number {
+  const val = Number(rawVal) || 0;
+  if (val <= 0) return 0;
+  const unitSheetWeight = calcRmFormulaWeightKg(1, tStr, wStr, lStr);
+  if (unitSheetWeight <= 0) return val;
+  const isAlreadyWeightKg =
+    val >= unitSheetWeight * 0.9 ||
+    Math.abs(val - Math.round(val)) > 0.001 ||
+    val * unitSheetWeight > 25000;
+  return isAlreadyWeightKg
+    ? Number(val.toFixed(3))
+    : Number((val * unitSheetWeight).toFixed(3));
+}
+
 export async function saveRmSapChunksToCloud(
   items: RmSapMasterItem[],
-  onProgress?: (currentChunk: number, totalChunks: number) => void
+  onProgress?: (currentChunk: number, totalChunks: number) => void,
+  liveStockRecords?: RmStockRecord[]
 ): Promise<number> {
   writeLocalCache(RM_SAP_CACHE_KEY, items);
 
   // Enrich any existing scanned rmStock records that match Batch or BAHCH HU
+  // Separate Batch vs Bundle lookup maps so Batch and Bundle records match accurately
   const byBatch = new Map<string, RmSapMasterItem>();
+  const byBundleBatch = new Map<string, RmSapMasterItem>();
   const byHu = new Map<string, RmSapMasterItem>();
   items.forEach((it) => {
-    if (it.batch) byBatch.set(it.batch.trim().toUpperCase(), it);
-    if (it.batchHu) byHu.set(it.batchHu.trim().toUpperCase(), it);
+    const isBundleSap = (it.sapType || (it.batchHu ? "bundle" : "batch")) === "bundle";
+    const normBatch = (it.batch || "").trim().toUpperCase();
+    const normHu = (it.batchHu || "").trim().toUpperCase().replace(/^0+(?=10\d{6,14}$)/, "");
+    if (normHu) byHu.set(normHu, it);
+    if (normBatch) {
+      if (isBundleSap) {
+        if (!byBundleBatch.has(normBatch)) byBundleBatch.set(normBatch, it);
+      } else {
+        if (!byBatch.has(normBatch)) byBatch.set(normBatch, it);
+      }
+    }
   });
 
-  const currentStock = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
+  const cachedStock = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
+  const currentStock =
+    liveStockRecords && liveStockRecords.length > 0 ? liveStockRecords : cachedStock;
   const enrichedDocs: RmStockRecord[] = [];
   const nextStock = currentStock.map((rec) => {
-    const match =
-      (rec.batchHu && byHu.get(rec.batchHu.trim().toUpperCase())) ||
-      (rec.batch && byBatch.get(rec.batch.trim().toUpperCase()));
+    const isBundleRec = rec.internalSubMode === "bundle";
+    const normRecHu = (rec.batchHu || "").trim().toUpperCase().replace(/^0+(?=10\d{6,14}$)/, "");
+    const normRecBatch = (rec.batch || "").trim().toUpperCase();
+    const match = isBundleRec
+      ? (normRecHu ? byHu.get(normRecHu) : undefined) ||
+        (normRecBatch ? byBundleBatch.get(normRecBatch) : undefined)
+      : (normRecBatch ? byBatch.get(normRecBatch) : undefined) ||
+        (normRecHu ? byHu.get(normRecHu) : undefined);
+
     if (!match) return rec;
+
     const sapMatchHu = (match.batchHu || "").trim();
     const isValidSapHu = /^10\d{6,14}$/.test(sapMatchHu);
+
+    // Resolve dimensions from SAP (or parse from Material Description for Bundle)
+    const descForDims =
+      match.description && match.description !== "-" ? match.description : rec.description;
+    const parsedDescDims = parseRmDescDimensions(descForDims);
+    const pickDim = (a?: string, b?: string, c?: string) => {
+      for (const candidate of [a, b, c]) {
+        const clean = String(candidate || "").trim();
+        if (clean && clean !== "-") return clean;
+      }
+      return "-";
+    };
+    const effThickness = pickDim(match.certThickness, rec.certThickness, parsedDescDims.thickness);
+    const effWidth = pickDim(match.width, rec.width, parsedDescDims.width);
+    const effLength = pickDim(match.length, rec.length, parsedDescDims.length);
+
+    // Determine SAP base quantity & weight
+    const sapUnrestrNum =
+      parseFloat(String(match.unrestricted || "").replace(/,/g, "")) || 0;
+    const sapBaseWeightKg = isBundleRec
+      ? Number(match.weightKg) || 0
+      : sapUnrestrNum > 0
+      ? resolveRmSapWeightKg(sapUnrestrNum, effThickness, effWidth, effLength)
+      : Number(match.weightKg) > 0
+      ? resolveRmSapWeightKg(Number(match.weightKg), effThickness, effWidth, effLength)
+      : 0;
+    const sapFormulaQty = !isBundleRec
+      ? calcRmFormulaQtyFromWeightKg(sapBaseWeightKg, effThickness, effWidth, effLength)
+      : 0;
+    const sapBaseQty = isBundleRec
+      ? Number(match.inboundQty) || 0
+      : sapFormulaQty > 0
+      ? sapFormulaQty
+      : Number(match.inboundQty) || sapUnrestrNum || 0;
+
+    // Check if this record was received BEFORE SAP was uploaded -> MUST ADD (+) onto SAP stock!
+    const isActive = rec.status !== "issued";
+    const explicitPendingQty = Number(rec.pendingPreSapQty) || 0;
+    const explicitPendingWeightKg = Number(rec.pendingPreSapWeightKg) || 0;
+    const needsPreSapMerge =
+      isActive && (!rec.hasSapData || explicitPendingQty > 0 || explicitPendingWeightKg > 0);
+    const preSapQty =
+      explicitPendingQty > 0
+        ? explicitPendingQty
+        : !rec.hasSapData
+        ? Number(rec.inboundQty) || 0
+        : 0;
+    const preSapWeightKg =
+      explicitPendingWeightKg > 0
+        ? explicitPendingWeightKg
+        : !rec.hasSapData
+        ? Number(rec.weightKg) || 0
+        : 0;
+
+    let finalQty = Number(rec.inboundQty) || 0;
+    let finalWeightKg = Number(rec.weightKg) || 0;
+    let finalInitialWeightKg = Number(rec.initialWeightKg) || 0;
+    let finalUnrestricted = rec.unrestricted || "0";
+
+    if (needsPreSapMerge && (preSapQty > 0 || preSapWeightKg > 0)) {
+      let addedPreSapWeightKg = preSapWeightKg;
+      if (addedPreSapWeightKg <= 0 && preSapQty > 0) {
+        const formulaW = calcRmFormulaWeightKg(preSapQty, effThickness, effWidth, effLength);
+        if (formulaW > 0) {
+          addedPreSapWeightKg = formulaW;
+        } else if (sapBaseQty > 0 && sapBaseWeightKg > 0) {
+          addedPreSapWeightKg = Number(((sapBaseWeightKg / sapBaseQty) * preSapQty).toFixed(3));
+        }
+      }
+      finalQty = Number((sapBaseQty + preSapQty).toFixed(2));
+      finalWeightKg = Number((sapBaseWeightKg + addedPreSapWeightKg).toFixed(3));
+      finalInitialWeightKg = sapBaseWeightKg > 0 ? sapBaseWeightKg : finalWeightKg;
+      finalUnrestricted =
+        finalWeightKg > 0 ? finalWeightKg.toFixed(3) : finalQty.toFixed(3);
+    } else if (isActive) {
+      // Already merged with SAP or received after SAP: preserve accumulated/remaining stock!
+      if (finalWeightKg <= 0 && finalQty > 0) {
+        const calcW = calcRmFormulaWeightKg(finalQty, effThickness, effWidth, effLength);
+        if (calcW > 0) {
+          finalWeightKg = calcW;
+          finalUnrestricted = calcW.toFixed(3);
+        }
+      }
+      if (finalQty <= 0 && !rec.issuedAt && sapBaseQty > 0) {
+        finalQty = sapBaseQty;
+        finalWeightKg = sapBaseWeightKg;
+        finalUnrestricted =
+          finalWeightKg > 0 ? finalWeightKg.toFixed(3) : finalQty.toFixed(3);
+      }
+      if (finalInitialWeightKg <= 0) {
+        finalInitialWeightKg = sapBaseWeightKg > 0 ? sapBaseWeightKg : finalWeightKg;
+      }
+    }
+
     const updated = sanitizeRmStockPayload({
       ...rec,
       batch:
@@ -1160,35 +1342,14 @@ export async function saveRmSapChunksToCloud(
       materialNo: match.materialNo && match.materialNo !== "-" ? match.materialNo : rec.materialNo,
       description:
         match.description && match.description !== "-" ? match.description : rec.description,
-      certThickness:
-        match.certThickness && match.certThickness !== "-"
-          ? match.certThickness
-          : rec.certThickness,
-      width: match.width && match.width !== "-" ? match.width : rec.width,
-      length: match.length && match.length !== "-" ? match.length : rec.length,
+      certThickness: effThickness,
+      width: effWidth,
+      length: effLength,
       grade: match.grade && match.grade !== "-" ? match.grade : rec.grade,
-      unrestricted:
-        rec.inboundType === "internal" && rec.weightKg > 0
-          ? rec.unrestricted
-          : match.unrestricted || rec.unrestricted,
-      weightKg:
-        rec.inboundType === "internal" && rec.weightKg > 0
-          ? rec.weightKg
-          : match.weightKg > 0
-          ? match.weightKg
-          : rec.weightKg,
-      initialWeightKg:
-        rec.inboundType === "internal" && rec.initialWeightKg > 0
-          ? rec.initialWeightKg
-          : match.weightKg > 0
-          ? match.weightKg
-          : rec.initialWeightKg,
-      inboundQty:
-        rec.inboundType === "internal" && rec.inboundQty > 0
-          ? rec.inboundQty
-          : match.inboundQty > 0
-          ? match.inboundQty
-          : rec.inboundQty,
+      unrestricted: finalUnrestricted,
+      weightKg: finalWeightKg,
+      initialWeightKg: finalInitialWeightKg,
+      inboundQty: finalQty,
       manufacturer:
         match.manufacturer !== undefined && match.manufacturer !== "-"
           ? match.manufacturer
@@ -1197,6 +1358,8 @@ export async function saveRmSapChunksToCloud(
       salesItem: match.salesItem ?? rec.salesItem ?? "0",
       conditionText: match.conditionText ?? rec.conditionText ?? "",
       hasSapData: true,
+      pendingPreSapQty: 0,
+      pendingPreSapWeightKg: 0,
     });
     enrichedDocs.push(updated);
     return updated;
