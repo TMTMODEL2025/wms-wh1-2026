@@ -599,6 +599,45 @@ function markForkliftWriteExhausted(): void {
   forkliftQuotaExhaustedUntil = Date.now() + FORKLIFT_QUOTA_COOLDOWN_MS;
 }
 
+// ============================================================================
+// In-Memory Session Cache (5-min TTL) for Material Handling Collections
+// Prevents redundant Firestore getDocs() reads on menu/tab switches
+// ============================================================================
+const MH_MEMORY_CACHE_TTL_MS = 5 * 60 * 1000;
+interface MhCacheEntry<T = unknown> {
+  data: T;
+  fetchedAt: number;
+}
+const mhMemoryCache = new Map<string, MhCacheEntry>();
+
+function getFreshMhCache<T>(collectionKey: string): T | null {
+  const entry = mhMemoryCache.get(collectionKey);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > MH_MEMORY_CACHE_TTL_MS) {
+    return null;
+  }
+  return entry.data as T;
+}
+
+function getAnyMhCache<T>(collectionKey: string): T | null {
+  const entry = mhMemoryCache.get(collectionKey);
+  return entry ? (entry.data as T) : null;
+}
+
+function setMhCache<T>(collectionKey: string, data: T): void {
+  mhMemoryCache.set(collectionKey, { data, fetchedAt: Date.now() });
+}
+
+export function invalidateForkliftMemoryCache(keyOrPath?: string): void {
+  if (!keyOrPath) {
+    mhMemoryCache.clear();
+    return;
+  }
+  const rootCollection = keyOrPath.split("/")[0];
+  mhMemoryCache.delete(keyOrPath);
+  mhMemoryCache.delete(rootCollection);
+}
+
 async function runForkliftFirestoreWriteWithGuard(
   writeFn: () => Promise<void>,
   opType: OperationType,
@@ -619,6 +658,7 @@ async function runForkliftFirestoreWriteWithGuard(
       markForkliftWriteExhausted();
       return false;
     }
+    invalidateForkliftMemoryCache(path);
     return true;
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
@@ -905,7 +945,11 @@ function sortMhTransfers(items: MhTransferRecord[]): MhTransferRecord[] {
   });
 }
 
-export async function fetchMhTransfersOnce(): Promise<MhTransferRecord[]> {
+export async function fetchMhTransfersOnce(forceRefresh = false): Promise<MhTransferRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhTransferRecord[]>(MH_TRANSFERS_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_TRANSFERS_COLLECTION));
     const records: MhTransferRecord[] = [];
@@ -915,10 +959,12 @@ export async function fetchMhTransfersOnce(): Promise<MhTransferRecord[]> {
         records.push(data);
       }
     });
-    return sortMhTransfers(records);
+    const sorted = sortMhTransfers(records);
+    setMhCache(MH_TRANSFERS_COLLECTION, sorted);
+    return sorted;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_TRANSFERS_COLLECTION);
-    return [];
+    return getAnyMhCache<MhTransferRecord[]>(MH_TRANSFERS_COLLECTION) || [];
   }
 }
 
@@ -928,9 +974,12 @@ export function subscribeToMhTransfers(
 ): () => void {
   const channelKey = "mh_transfers_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhTransfersOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhTransfersOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhTransferRecord[]>(MH_TRANSFERS_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_TRANSFERS_COLLECTION);
   const unsub = onSnapshot(
@@ -943,7 +992,9 @@ export function subscribeToMhTransfers(
           records.push(data);
         }
       });
-      onData(sortMhTransfers(records));
+      const sorted = sortMhTransfers(records);
+      setMhCache(MH_TRANSFERS_COLLECTION, sorted);
+      onData(sorted);
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, MH_TRANSFERS_COLLECTION);
@@ -1497,7 +1548,11 @@ function normalizeMhMaintenanceRecord(data: MhMaintenanceRecord): MhMaintenanceR
   };
 }
 
-export async function fetchMhMaintenanceOnce(): Promise<MhMaintenanceRecord[]> {
+export async function fetchMhMaintenanceOnce(forceRefresh = false): Promise<MhMaintenanceRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhMaintenanceRecord[]>(MH_MAINTENANCE_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_MAINTENANCE_COLLECTION));
     const records: MhMaintenanceRecord[] = [];
@@ -1507,10 +1562,12 @@ export async function fetchMhMaintenanceOnce(): Promise<MhMaintenanceRecord[]> {
         records.push(normalizeMhMaintenanceRecord(data));
       }
     });
-    return sortMhMaintenance(records);
+    const sorted = sortMhMaintenance(records);
+    setMhCache(MH_MAINTENANCE_COLLECTION, sorted);
+    return sorted;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_MAINTENANCE_COLLECTION);
-    return [];
+    return getAnyMhCache<MhMaintenanceRecord[]>(MH_MAINTENANCE_COLLECTION) || [];
   }
 }
 
@@ -1520,9 +1577,12 @@ export function subscribeToMhMaintenance(
 ): () => void {
   const channelKey = "mh_maintenance_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhMaintenanceOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhMaintenanceOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhMaintenanceRecord[]>(MH_MAINTENANCE_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_MAINTENANCE_COLLECTION);
   const unsub = onSnapshot(
@@ -1535,7 +1595,9 @@ export function subscribeToMhMaintenance(
           records.push(normalizeMhMaintenanceRecord(data));
         }
       });
-      onData(sortMhMaintenance(records));
+      const sorted = sortMhMaintenance(records);
+      setMhCache(MH_MAINTENANCE_COLLECTION, sorted);
+      onData(sorted);
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, MH_MAINTENANCE_COLLECTION);
@@ -1621,7 +1683,11 @@ function sortMhFuelStock(items: MhFuelStockRecord[]): MhFuelStockRecord[] {
   });
 }
 
-export async function fetchMhFuelStockOnce(): Promise<MhFuelStockRecord[]> {
+export async function fetchMhFuelStockOnce(forceRefresh = false): Promise<MhFuelStockRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhFuelStockRecord[]>(MH_FUEL_STOCK_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_FUEL_STOCK_COLLECTION));
     const records: MhFuelStockRecord[] = [];
@@ -1631,10 +1697,12 @@ export async function fetchMhFuelStockOnce(): Promise<MhFuelStockRecord[]> {
         records.push(data);
       }
     });
-    return sortMhFuelStock(records);
+    const sorted = sortMhFuelStock(records);
+    setMhCache(MH_FUEL_STOCK_COLLECTION, sorted);
+    return sorted;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_FUEL_STOCK_COLLECTION);
-    return [];
+    return getAnyMhCache<MhFuelStockRecord[]>(MH_FUEL_STOCK_COLLECTION) || [];
   }
 }
 
@@ -1644,9 +1712,12 @@ export function subscribeToMhFuelStock(
 ): () => void {
   const channelKey = "mh_fuel_stock_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhFuelStockOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhFuelStockOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhFuelStockRecord[]>(MH_FUEL_STOCK_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_FUEL_STOCK_COLLECTION);
   const unsub = onSnapshot(
@@ -1659,7 +1730,9 @@ export function subscribeToMhFuelStock(
           records.push(data);
         }
       });
-      onData(sortMhFuelStock(records));
+      const sorted = sortMhFuelStock(records);
+      setMhCache(MH_FUEL_STOCK_COLLECTION, sorted);
+      onData(sorted);
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, MH_FUEL_STOCK_COLLECTION);
@@ -1813,7 +1886,11 @@ function sortMhTireStock(items: MhTireStockRecord[]): MhTireStockRecord[] {
   });
 }
 
-export async function fetchMhTireStockOnce(): Promise<MhTireStockRecord[]> {
+export async function fetchMhTireStockOnce(forceRefresh = false): Promise<MhTireStockRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_TIRE_STOCK_COLLECTION));
     const records: MhTireStockRecord[] = [];
@@ -1823,10 +1900,12 @@ export async function fetchMhTireStockOnce(): Promise<MhTireStockRecord[]> {
         records.push(data);
       }
     });
-    return sortMhTireStock(records);
+    const sorted = sortMhTireStock(records);
+    setMhCache(MH_TIRE_STOCK_COLLECTION, sorted);
+    return sorted;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
-    return [];
+    return getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION) || [];
   }
 }
 
@@ -1836,9 +1915,12 @@ export function subscribeToMhTireStock(
 ): () => void {
   const channelKey = "mh_tire_stock_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhTireStockOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhTireStockOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_TIRE_STOCK_COLLECTION);
   const unsub = onSnapshot(
@@ -1851,7 +1933,9 @@ export function subscribeToMhTireStock(
           records.push(data);
         }
       });
-      onData(sortMhTireStock(records));
+      const sorted = sortMhTireStock(records);
+      setMhCache(MH_TIRE_STOCK_COLLECTION, sorted);
+      onData(sorted);
     },
     (error) => {
       handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
@@ -1965,7 +2049,11 @@ export function saveCachedMhDailyDuties(records: MhDailyDutyRecord[]): void {
   }
 }
 
-export async function fetchMhDailyDutiesOnce(): Promise<MhDailyDutyRecord[]> {
+export async function fetchMhDailyDutiesOnce(forceRefresh = false): Promise<MhDailyDutyRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhDailyDutyRecord[]>(MH_DAILY_DUTY_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_DAILY_DUTY_COLLECTION));
     const records: MhDailyDutyRecord[] = [];
@@ -1978,9 +2066,12 @@ export async function fetchMhDailyDutiesOnce(): Promise<MhDailyDutyRecord[]> {
     const sorted = sortMhDailyDuties(records);
     if (sorted.length > 0) {
       saveCachedMhDailyDuties(sorted);
+      setMhCache(MH_DAILY_DUTY_COLLECTION, sorted);
       return sorted;
     }
-    return loadCachedMhDailyDuties();
+    const fallback = loadCachedMhDailyDuties();
+    setMhCache(MH_DAILY_DUTY_COLLECTION, fallback);
+    return fallback;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
     return loadCachedMhDailyDuties();
@@ -1993,9 +2084,12 @@ export function subscribeToMhDailyDuties(
 ): () => void {
   const channelKey = "mh_daily_duty_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhDailyDutiesOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhDailyDutiesOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhDailyDutyRecord[]>(MH_DAILY_DUTY_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_DAILY_DUTY_COLLECTION);
   const unsub = onSnapshot(
@@ -2011,6 +2105,7 @@ export function subscribeToMhDailyDuties(
       const sorted = sortMhDailyDuties(records);
       if (sorted.length > 0 || !snapshot.metadata.fromCache) {
         saveCachedMhDailyDuties(sorted);
+        setMhCache(MH_DAILY_DUTY_COLLECTION, sorted);
       }
       onData(sorted);
     },
@@ -2163,7 +2258,13 @@ export function saveCachedMhDeliveryPoints(records: MhDeliveryPointRecord[]): vo
   }
 }
 
-export async function fetchMhDeliveryPointsOnce(): Promise<MhDeliveryPointRecord[]> {
+export async function fetchMhDeliveryPointsOnce(
+  forceRefresh = false
+): Promise<MhDeliveryPointRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhDeliveryPointRecord[]>(MH_DELIVERY_POINTS_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_DELIVERY_POINTS_COLLECTION));
     const records: MhDeliveryPointRecord[] = [];
@@ -2176,9 +2277,12 @@ export async function fetchMhDeliveryPointsOnce(): Promise<MhDeliveryPointRecord
     const sorted = sortMhDeliveryPoints(records);
     if (sorted.length > 0) {
       saveCachedMhDeliveryPoints(sorted);
+      setMhCache(MH_DELIVERY_POINTS_COLLECTION, sorted);
       return sorted;
     }
-    return loadCachedMhDeliveryPoints();
+    const fallback = loadCachedMhDeliveryPoints();
+    setMhCache(MH_DELIVERY_POINTS_COLLECTION, fallback);
+    return fallback;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_DELIVERY_POINTS_COLLECTION);
     return loadCachedMhDeliveryPoints();
@@ -2191,9 +2295,12 @@ export function subscribeToMhDeliveryPoints(
 ): () => void {
   const channelKey = "mh_delivery_points_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhDeliveryPointsOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhDeliveryPointsOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhDeliveryPointRecord[]>(MH_DELIVERY_POINTS_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_DELIVERY_POINTS_COLLECTION);
   const unsub = onSnapshot(
@@ -2209,6 +2316,7 @@ export function subscribeToMhDeliveryPoints(
       const sorted = sortMhDeliveryPoints(records);
       if (sorted.length > 0 || !snapshot.metadata.fromCache) {
         saveCachedMhDeliveryPoints(sorted);
+        setMhCache(MH_DELIVERY_POINTS_COLLECTION, sorted);
       }
       onData(sorted);
     },
@@ -2582,7 +2690,13 @@ export function saveCachedMhPmSchedules(records: MhPmScheduleRecord[]): void {
   }
 }
 
-export async function fetchMhPmSchedulesOnce(): Promise<MhPmScheduleRecord[]> {
+export async function fetchMhPmSchedulesOnce(
+  forceRefresh = false
+): Promise<MhPmScheduleRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhPmScheduleRecord[]>(MH_PM_SCHEDULES_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_PM_SCHEDULES_COLLECTION));
     const records: MhPmScheduleRecord[] = [];
@@ -2598,9 +2712,12 @@ export async function fetchMhPmSchedulesOnce(): Promise<MhPmScheduleRecord[]> {
     const sorted = sortMhPmSchedules(records);
     if (sorted.length > 0) {
       saveCachedMhPmSchedules(sorted);
+      setMhCache(MH_PM_SCHEDULES_COLLECTION, sorted);
       return sorted;
     }
-    return loadCachedMhPmSchedules();
+    const fallback = loadCachedMhPmSchedules();
+    setMhCache(MH_PM_SCHEDULES_COLLECTION, fallback);
+    return fallback;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_PM_SCHEDULES_COLLECTION);
     return loadCachedMhPmSchedules();
@@ -2613,9 +2730,12 @@ export function subscribeToMhPmSchedules(
 ): () => void {
   const channelKey = "mh_pm_schedules_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhPmSchedulesOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhPmSchedulesOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhPmScheduleRecord[]>(MH_PM_SCHEDULES_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_PM_SCHEDULES_COLLECTION);
   const unsub = onSnapshot(
@@ -2634,6 +2754,7 @@ export function subscribeToMhPmSchedules(
       const sorted = sortMhPmSchedules(records);
       if (sorted.length > 0 || !snapshot.metadata.fromCache) {
         saveCachedMhPmSchedules(sorted);
+        setMhCache(MH_PM_SCHEDULES_COLLECTION, sorted);
       }
       onData(sorted);
     },
@@ -2801,7 +2922,15 @@ export function saveCachedMhPreStartInspections(
   }
 }
 
-export async function fetchMhPreStartInspectionsOnce(): Promise<MhPreStartInspectionRecord[]> {
+export async function fetchMhPreStartInspectionsOnce(
+  forceRefresh = false
+): Promise<MhPreStartInspectionRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhPreStartInspectionRecord[]>(
+      MH_PRESTART_INSPECTIONS_COLLECTION
+    );
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_PRESTART_INSPECTIONS_COLLECTION));
     const records: MhPreStartInspectionRecord[] = [];
@@ -2821,9 +2950,12 @@ export async function fetchMhPreStartInspectionsOnce(): Promise<MhPreStartInspec
     const sorted = sortMhPreStartInspections(records);
     if (sorted.length > 0) {
       saveCachedMhPreStartInspections(sorted);
+      setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, sorted);
       return sorted;
     }
-    return loadCachedMhPreStartInspections();
+    const fallback = loadCachedMhPreStartInspections();
+    setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, fallback);
+    return fallback;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_PRESTART_INSPECTIONS_COLLECTION);
     return loadCachedMhPreStartInspections();
@@ -2835,12 +2967,14 @@ export function subscribeToMhPreStartInspections(
   onError?: (error: unknown) => void
 ): () => void {
   const channelKey = "mh_prestart_inspections_listener";
-  const cached = loadCachedMhPreStartInspections();
+  const cached =
+    getAnyMhCache<MhPreStartInspectionRecord[]>(MH_PRESTART_INSPECTIONS_COLLECTION) ||
+    loadCachedMhPreStartInspections();
   if (cached.length > 0) {
     onData(cached);
   }
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhPreStartInspectionsOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhPreStartInspectionsOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
 
@@ -2865,6 +2999,7 @@ export function subscribeToMhPreStartInspections(
       const sorted = sortMhPreStartInspections(records);
       if (sorted.length > 0 || !snapshot.metadata.fromCache) {
         saveCachedMhPreStartInspections(sorted);
+        setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, sorted);
       }
       onData(sorted);
     },
@@ -3022,7 +3157,13 @@ export function saveCachedMhPmMatrixRecords(records: MhPmMatrixRecord[]): void {
   }
 }
 
-export async function fetchMhPmMatrixRecordsOnce(): Promise<MhPmMatrixRecord[]> {
+export async function fetchMhPmMatrixRecordsOnce(
+  forceRefresh = false
+): Promise<MhPmMatrixRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhPmMatrixRecord[]>(MH_PM_MATRIX_COLLECTION);
+    if (cached) return cached;
+  }
   try {
     const snap = await getDocs(collection(dbForklift, MH_PM_MATRIX_COLLECTION));
     const records: MhPmMatrixRecord[] = [];
@@ -3034,9 +3175,12 @@ export async function fetchMhPmMatrixRecordsOnce(): Promise<MhPmMatrixRecord[]> 
     });
     if (records.length > 0) {
       saveCachedMhPmMatrixRecords(records);
+      setMhCache(MH_PM_MATRIX_COLLECTION, records);
       return records;
     }
-    return loadCachedMhPmMatrixRecords();
+    const fallback = loadCachedMhPmMatrixRecords();
+    setMhCache(MH_PM_MATRIX_COLLECTION, fallback);
+    return fallback;
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, MH_PM_MATRIX_COLLECTION);
     return loadCachedMhPmMatrixRecords();
@@ -3049,9 +3193,12 @@ export function subscribeToMhPmMatrixRecords(
 ): () => void {
   const channelKey = "mh_pm_matrix_listener";
   if (!forkliftCloudRealtimeEnabled) {
-    fetchMhPmMatrixRecordsOnce().then(onData).catch((err) => onError?.(err));
+    fetchMhPmMatrixRecordsOnce(false).then(onData).catch((err) => onError?.(err));
     return () => {};
   }
+
+  const warm = getAnyMhCache<MhPmMatrixRecord[]>(MH_PM_MATRIX_COLLECTION);
+  if (warm) onData(warm);
 
   const colRef = collection(dbForklift, MH_PM_MATRIX_COLLECTION);
   const unsub = onSnapshot(
@@ -3066,6 +3213,7 @@ export function subscribeToMhPmMatrixRecords(
       });
       if (records.length > 0 || !snapshot.metadata.fromCache) {
         saveCachedMhPmMatrixRecords(records);
+        setMhCache(MH_PM_MATRIX_COLLECTION, records);
       }
       onData(records);
     },

@@ -654,7 +654,7 @@ export function DailyDutyAssignmentPanel({
   const handleRefreshCloud = async () => {
     setIsRefreshing(true);
     try {
-      const latest = await fetchMhDailyDutiesOnce();
+      const latest = await fetchMhDailyDutiesOnce(true);
       setAllDuties(latest);
       setFeedback({ type: "success", text: "ซิงค์ข้อมูลมอบหมายงานล่าสุดแล้ว" });
     } finally {

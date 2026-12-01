@@ -149,6 +149,7 @@ export interface CoilQueryOptions {
   onlyPositiveStock?: boolean;
   dateFilter?: string;
   endDateFilter?: string;
+  forceRefresh?: boolean;
 }
 
 export interface CoilSapMasterItem {
@@ -284,6 +285,48 @@ function markCoilWriteExhausted(): void {
   coilQuotaExhaustedUntil = Date.now() + COIL_QUOTA_COOLDOWN_MS;
 }
 
+// ============================================================================
+// In-Memory Session Cache (5-min TTL) for Steel Coil Collections
+// Prevents redundant Firestore getDocs() reads on menu switches
+// ============================================================================
+const COIL_MEMORY_CACHE_TTL_MS = 5 * 60 * 1000;
+interface CoilCacheEntry<T = unknown> {
+  data: T;
+  fetchedAt: number;
+}
+const coilMemoryCache = new Map<string, CoilCacheEntry>();
+
+function getFreshCoilCache<T>(key: string): T | null {
+  const entry = coilMemoryCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > COIL_MEMORY_CACHE_TTL_MS) {
+    return null;
+  }
+  return entry.data as T;
+}
+
+function getAnyCoilCache<T>(key: string): T | null {
+  const entry = coilMemoryCache.get(key);
+  return entry ? (entry.data as T) : null;
+}
+
+function setCoilCache<T>(key: string, data: T): void {
+  coilMemoryCache.set(key, { data, fetchedAt: Date.now() });
+}
+
+export function invalidateCoilMemoryCache(keyOrPrefix?: string): void {
+  if (!keyOrPrefix) {
+    coilMemoryCache.clear();
+    return;
+  }
+  const rootCollection = keyOrPrefix.split("/")[0];
+  for (const k of Array.from(coilMemoryCache.keys())) {
+    if (k === keyOrPrefix || k === rootCollection || k.startsWith(`${rootCollection}/`)) {
+      coilMemoryCache.delete(k);
+    }
+  }
+}
+
 async function runCoilFirestoreWriteWithGuard(
   writeFn: () => Promise<void>,
   opType: OperationType,
@@ -305,6 +348,7 @@ async function runCoilFirestoreWriteWithGuard(
       console.warn(`Firestore write timed out after ${timeoutMs}ms on ${path}`);
       return false;
     }
+    invalidateCoilMemoryCache(path);
     return true;
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
@@ -606,12 +650,27 @@ export function subscribeToCoilStock(
     onData(sorted);
   };
 
+  const isFullStockQuery = !options?.onlyPositiveStock;
+
   if (!coilCloudRealtimeEnabled) {
+    const cached = !options?.forceRefresh
+      ? getFreshCoilCache<CoilStockRecord[]>(COIL_STOCK_COLLECTION)
+      : null;
+    if (cached) {
+      sortAndEmit(cached);
+      return () => {
+        isDisposed = true;
+      };
+    }
+
     getDocs(targetQuery)
       .then((snapshot) => {
         if (isDisposed) return;
         const list: CoilStockRecord[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilStockRecord));
+        if (isFullStockQuery) {
+          setCoilCache(COIL_STOCK_COLLECTION, list);
+        }
         sortAndEmit(list);
       })
       .catch((error) => {
@@ -625,6 +684,11 @@ export function subscribeToCoilStock(
     };
   }
 
+  const warmStock = getAnyCoilCache<CoilStockRecord[]>(COIL_STOCK_COLLECTION);
+  if (warmStock) {
+    sortAndEmit(warmStock);
+  }
+
   const unsub = registerCoilFirestoreListener(
     COIL_STOCK_COLLECTION,
     onSnapshot(
@@ -633,6 +697,9 @@ export function subscribeToCoilStock(
         if (isDisposed) return;
         const list: CoilStockRecord[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilStockRecord));
+        if (isFullStockQuery) {
+          setCoilCache(COIL_STOCK_COLLECTION, list);
+        }
         sortAndEmit(list);
       },
       (error) => {
@@ -668,18 +735,40 @@ export function subscribeToCoilTransactions(
 
   const sortAndEmit = (raw: CoilTransactionRecord[]) => {
     if (isDisposed) return;
-    const sorted = [...raw].sort((a, b) =>
+    const filtered =
+      options?.dateFilter && options.dateFilter.trim()
+        ? raw.filter((r) => {
+            const d = (r.dateYmd || "").trim();
+            return d >= options.dateFilter!.trim() && d <= (options.endDateFilter || options.dateFilter!).trim();
+          })
+        : raw;
+    const sorted = [...filtered].sort((a, b) =>
       String(b.timestamp || "").localeCompare(String(a.timestamp || ""))
     );
     onData(sorted);
   };
 
+  const isFullTxQuery = !(options?.dateFilter && options.dateFilter.trim());
+
   if (!coilCloudRealtimeEnabled) {
+    const cached = !options?.forceRefresh
+      ? getFreshCoilCache<CoilTransactionRecord[]>(COIL_TRANSACTIONS_COLLECTION)
+      : null;
+    if (cached) {
+      sortAndEmit(cached);
+      return () => {
+        isDisposed = true;
+      };
+    }
+
     getDocs(targetQuery)
       .then((snapshot) => {
         if (isDisposed) return;
         const list: CoilTransactionRecord[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilTransactionRecord));
+        if (isFullTxQuery) {
+          setCoilCache(COIL_TRANSACTIONS_COLLECTION, list);
+        }
         sortAndEmit(list);
       })
       .catch((error) => {
@@ -693,6 +782,11 @@ export function subscribeToCoilTransactions(
     };
   }
 
+  const warmTx = getAnyCoilCache<CoilTransactionRecord[]>(COIL_TRANSACTIONS_COLLECTION);
+  if (warmTx) {
+    sortAndEmit(warmTx);
+  }
+
   const unsub = registerCoilFirestoreListener(
     COIL_TRANSACTIONS_COLLECTION,
     onSnapshot(
@@ -701,6 +795,9 @@ export function subscribeToCoilTransactions(
         if (isDisposed) return;
         const list: CoilTransactionRecord[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilTransactionRecord));
+        if (isFullTxQuery) {
+          setCoilCache(COIL_TRANSACTIONS_COLLECTION, list);
+        }
         sortAndEmit(list);
       },
       (error) => {
@@ -719,7 +816,8 @@ export function subscribeToCoilTransactions(
 
 export function subscribeToCoilStaging(
   onData: (orders: CoilStagingOrder[]) => void,
-  onError?: (err: unknown) => void
+  onError?: (err: unknown) => void,
+  options?: { forceRefresh?: boolean }
 ): () => void {
   let isDisposed = false;
   const colRef = collection(dbCoil, COIL_STAGING_COLLECTION);
@@ -735,11 +833,22 @@ export function subscribeToCoilStaging(
   };
 
   if (!coilCloudRealtimeEnabled) {
+    const cached = !options?.forceRefresh
+      ? getFreshCoilCache<CoilStagingOrder[]>(COIL_STAGING_COLLECTION)
+      : null;
+    if (cached) {
+      sortAndEmit(cached);
+      return () => {
+        isDisposed = true;
+      };
+    }
+
     getDocs(colRef)
       .then((snapshot) => {
         if (isDisposed) return;
         const list: CoilStagingOrder[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilStagingOrder));
+        setCoilCache(COIL_STAGING_COLLECTION, list);
         sortAndEmit(list);
       })
       .catch((error) => {
@@ -753,6 +862,11 @@ export function subscribeToCoilStaging(
     };
   }
 
+  const warmStaging = getAnyCoilCache<CoilStagingOrder[]>(COIL_STAGING_COLLECTION);
+  if (warmStaging) {
+    sortAndEmit(warmStaging);
+  }
+
   const unsub = registerCoilFirestoreListener(
     COIL_STAGING_COLLECTION,
     onSnapshot(
@@ -761,6 +875,7 @@ export function subscribeToCoilStaging(
         if (isDisposed) return;
         const list: CoilStagingOrder[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilStagingOrder));
+        setCoilCache(COIL_STAGING_COLLECTION, list);
         sortAndEmit(list);
       },
       (error) => {
@@ -779,7 +894,8 @@ export function subscribeToCoilStaging(
 
 export function subscribeToCoilLayouts(
   onData: (zones: CoilLayoutZone[]) => void,
-  onError?: (err: unknown) => void
+  onError?: (err: unknown) => void,
+  options?: { forceRefresh?: boolean }
 ): () => void {
   let isDisposed = false;
   const colRef = collection(dbCoil, COIL_LAYOUTS_COLLECTION);
@@ -796,11 +912,22 @@ export function subscribeToCoilLayouts(
   };
 
   if (!coilCloudRealtimeEnabled) {
+    const cached = !options?.forceRefresh
+      ? getFreshCoilCache<CoilLayoutZone[]>(COIL_LAYOUTS_COLLECTION)
+      : null;
+    if (cached) {
+      emitOrSeed(cached);
+      return () => {
+        isDisposed = true;
+      };
+    }
+
     getDocs(colRef)
       .then((snapshot) => {
         if (isDisposed) return;
         const list: CoilLayoutZone[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilLayoutZone));
+        setCoilCache(COIL_LAYOUTS_COLLECTION, list);
         emitOrSeed(list);
       })
       .catch((error) => {
@@ -815,6 +942,11 @@ export function subscribeToCoilLayouts(
     };
   }
 
+  const warmLayouts = getAnyCoilCache<CoilLayoutZone[]>(COIL_LAYOUTS_COLLECTION);
+  if (warmLayouts) {
+    emitOrSeed(warmLayouts);
+  }
+
   const unsub = registerCoilFirestoreListener(
     COIL_LAYOUTS_COLLECTION,
     onSnapshot(
@@ -823,6 +955,7 @@ export function subscribeToCoilLayouts(
         if (isDisposed) return;
         const list: CoilLayoutZone[] = [];
         snapshot.forEach((d) => list.push(d.data() as CoilLayoutZone));
+        setCoilCache(COIL_LAYOUTS_COLLECTION, list);
         emitOrSeed(list);
       },
       (error) => {
@@ -1470,7 +1603,8 @@ export async function clearAllCoilDataFromCloud(options?: {
 
 export function subscribeToCoilSapChunks(
   onData: (items: CoilSapMasterItem[], chunkCount: number) => void,
-  onError?: (err: unknown) => void
+  onError?: (err: unknown) => void,
+  options?: { forceRefresh?: boolean }
 ): () => void {
   let isDisposed = false;
   const colRef = collection(dbCoil, COIL_SAP_CHUNKS_COLLECTION);
@@ -1484,10 +1618,21 @@ export function subscribeToCoilSapChunks(
         merged.push(...chunk.items);
       }
     }
+    setCoilCache(COIL_SAP_CHUNKS_COLLECTION, { items: merged, chunkCount: sorted.length });
     onData(merged, sorted.length);
   };
 
   if (!coilCloudRealtimeEnabled) {
+    const cached = !options?.forceRefresh
+      ? getFreshCoilCache<{ items: CoilSapMasterItem[]; chunkCount: number }>(COIL_SAP_CHUNKS_COLLECTION)
+      : null;
+    if (cached) {
+      onData(cached.items, cached.chunkCount);
+      return () => {
+        isDisposed = true;
+      };
+    }
+
     getDocs(colRef)
       .then((snapshot) => {
         if (isDisposed) return;
@@ -1504,6 +1649,13 @@ export function subscribeToCoilSapChunks(
     return () => {
       isDisposed = true;
     };
+  }
+
+  const warmSap = getAnyCoilCache<{ items: CoilSapMasterItem[]; chunkCount: number }>(
+    COIL_SAP_CHUNKS_COLLECTION
+  );
+  if (warmSap) {
+    onData(warmSap.items, warmSap.chunkCount);
   }
 
   const unsub = registerCoilFirestoreListener(

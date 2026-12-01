@@ -117,6 +117,7 @@ import {
   setCloudRealtimeEnabled,
   subscribeCloudRealtimeMode,
   unsubscribeAllFirestoreListeners,
+  invalidateSlitMemoryCache,
   SlitQueryOptions,
   SAP_CHUNK_SIZE,
 } from "../services/slitDataService";
@@ -1654,13 +1655,16 @@ export function SlitFilmManagement({
     });
   }, []);
 
+  const lastManualRefreshTickRef = useRef<number>(0);
+
   useEffect(() => {
     let isMounted = true;
     let loadedInbound = false;
     let loadedOutbound = false;
     let loadedPickLists = false;
 
-    setIsCloudLoading(true);
+    const isExplicitManualRefresh = manualRefreshTick > lastManualRefreshTickRef.current;
+    lastManualRefreshTickRef.current = manualRefreshTick;
 
     const checkAllLoaded = () => {
       if (isMounted && loadedInbound && loadedOutbound && loadedPickLists) {
@@ -1671,27 +1675,14 @@ export function SlitFilmManagement({
     // Purge any legacy localStorage keys so old browser data never contaminates live Firestore state
     clearLegacySlitLocalStorage();
 
-    // Ensure any previous listeners are cleared before attaching new menu/tab listeners
+    // Ensure any previous listeners are cleared before attaching listeners
     unsubscribeAllFirestoreListeners();
 
-    // Compute query options based on active menu/section to prevent full-collection reads
-    const inboundQueryOpts: SlitQueryOptions = {};
-    const outboundQueryOpts: SlitQueryOptions = {};
-    const pickListQueryOpts: SlitQueryOptions = {};
+    // Unified query options (movement_history & reports filter accurately on client side,
+    // so switching between sub-tabs never tears down listeners or wastes Firestore read quota)
+    const queryOpts: SlitQueryOptions = isExplicitManualRefresh ? { forceRefresh: true } : {};
 
-    if (activeMode === "stock_balance") {
-      // Load all active inbound records (including newly scanned shopfloor batches awaiting SAP weight data)
-    } else if (activeMode === "movement_history" && historyDateFilter) {
-      // Rule 4: For daily history, fetch only records for the selected date
-      inboundQueryOpts.dateFilter = historyDateFilter;
-      outboundQueryOpts.dateFilter = historyDateFilter;
-      pickListQueryOpts.dateFilter = historyDateFilter;
-    } else if (activeMode === "daily_report") {
-      // Load full active inbound, outbound, and picklist records so Daily, Monthly, and Space reports
-      // accurately filter all date formats (ISO, YYYY-MM-DD, Thai BE DD/MM/YYYY) and cross-day shifts/picklists
-    }
-
-    // Subscribe to Inbound collection (or one-time getDocs when Cloud Real-time is OFF)
+    // Subscribe to Inbound collection (or cached one-time getDocs when Cloud Real-time is OFF)
     const unsubscribeInbound = subscribeToSlitInbound(
       (cloudInbound) => {
         if (!isMounted || !Array.isArray(cloudInbound)) return;
@@ -1703,10 +1694,10 @@ export function SlitFilmManagement({
         loadedInbound = true;
         checkAllLoaded();
       },
-      inboundQueryOpts
+      queryOpts
     );
 
-    // Subscribe to Outbound collection (or one-time getDocs when Cloud Real-time is OFF)
+    // Subscribe to Outbound collection (or cached one-time getDocs when Cloud Real-time is OFF)
     const unsubscribeOutbound = subscribeToSlitOutbound(
       (cloudOutbound) => {
         if (!isMounted || !Array.isArray(cloudOutbound)) return;
@@ -1718,10 +1709,10 @@ export function SlitFilmManagement({
         loadedOutbound = true;
         checkAllLoaded();
       },
-      outboundQueryOpts
+      queryOpts
     );
 
-    // Subscribe to Pick Lists collection (or one-time getDocs when Cloud Real-time is OFF)
+    // Subscribe to Pick Lists collection (or cached one-time getDocs when Cloud Real-time is OFF)
     const unsubscribePickLists = subscribeToSlitPickLists(
       (cloudPickLists) => {
         if (!isMounted || !Array.isArray(cloudPickLists)) return;
@@ -1734,7 +1725,7 @@ export function SlitFilmManagement({
           const removedOrders = prev.filter(
             (o) => o.orderNo && !cloudOrderNoSet.has(o.orderNo.trim().toUpperCase())
           );
-          if (removedOrders.length > 0 && !pickListQueryOpts.dateFilter) {
+          if (removedOrders.length > 0) {
             removedOrders.forEach((remOrd) => {
               (remOrd.items || []).forEach((itm) => {
                 if (itm.batch) {
@@ -1743,7 +1734,7 @@ export function SlitFilmManagement({
               });
             });
           }
-          if (cloudPickLists.length === 0 && prev.length > 0 && !pickListQueryOpts.dateFilter) {
+          if (cloudPickLists.length === 0 && prev.length > 0) {
             resetAllMachineStagingToEmpty();
           }
           return cloudPickLists;
@@ -1755,10 +1746,10 @@ export function SlitFilmManagement({
         loadedPickLists = true;
         checkAllLoaded();
       },
-      pickListQueryOpts
+      queryOpts
     );
 
-    // Subscribe to Chunked SAP Master Data (or one-time getDocs when Cloud Real-time is OFF)
+    // Subscribe to Chunked SAP Master Data (or cached one-time getDocs when Cloud Real-time is OFF)
     const unsubscribeSapMaster = subscribeToSlitSapMaster(
       (cloudSapItems, chunkCount) => {
         if (!isMounted || !Array.isArray(cloudSapItems)) return;
@@ -1783,8 +1774,15 @@ export function SlitFilmManagement({
         });
         setSapMasterMap(nextMap);
         setSapChunkCount(chunkCount);
-      }
+      },
+      undefined,
+      isExplicitManualRefresh ? { forceRefresh: true } : undefined
     );
+
+    // Only show loading spinner if data wasn't already satisfied synchronously from warm cache
+    if (!loadedInbound || !loadedOutbound || !loadedPickLists) {
+      setIsCloudLoading(true);
+    }
 
     return () => {
       isMounted = false;
@@ -1793,7 +1791,7 @@ export function SlitFilmManagement({
       unsubscribePickLists();
       unsubscribeSapMaster();
     };
-  }, [activeMode, isCloudRealtime, historyDateFilter, manualRefreshTick]);
+  }, [isCloudRealtime, manualRefreshTick]);
 
   // Outbound active machine category & active machine selection
   const [activeCategory, setActiveCategory] = useState<string>("pipe");
@@ -6788,6 +6786,7 @@ export function SlitFilmManagement({
               <button
                 type="button"
                 onClick={() => {
+                  invalidateSlitMemoryCache();
                   setManualRefreshTick((t) => t + 1);
                   showToast(
                     isThai ? "กำลังดึงข้อมูลล่าสุดจาก Cloud..." : "Fetching latest data from Cloud...",

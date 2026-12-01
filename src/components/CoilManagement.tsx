@@ -103,6 +103,7 @@ import {
   setCoilCloudRealtimeEnabled,
   subscribeCoilCloudRealtimeMode,
   unsubscribeAllCoilFirestoreListeners,
+  invalidateCoilMemoryCache,
   formatNowTimestamp,
 } from "../services/coilDataService";
 
@@ -1091,6 +1092,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     });
   }, []);
 
+  const lastManualRefreshTickRef = useRef<number>(0);
+
   // Connect to coilDataService ONLY when CoilManagement is mounted, and unsubscribe immediately on unmount
   useEffect(() => {
     let isMounted = true;
@@ -1098,7 +1101,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     let txLoaded = false;
     let stagingLoaded = false;
 
-    setIsCloudLoading(true);
+    const isExplicitManualRefresh = manualRefreshTick > lastManualRefreshTickRef.current;
+    lastManualRefreshTickRef.current = manualRefreshTick;
+    const refreshOpts = isExplicitManualRefresh ? { forceRefresh: true } : undefined;
 
     const checkLoaded = () => {
       if (isMounted && stockLoaded && txLoaded && stagingLoaded) {
@@ -1120,7 +1125,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       () => {
         stockLoaded = true;
         checkLoaded();
-      }
+      },
+      refreshOpts
     );
 
     const unsubTx = subscribeToCoilTransactions(
@@ -1133,7 +1139,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       () => {
         txLoaded = true;
         checkLoaded();
-      }
+      },
+      refreshOpts
     );
 
     const unsubStaging = subscribeToCoilStaging(
@@ -1146,26 +1153,39 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       () => {
         stagingLoaded = true;
         checkLoaded();
-      }
+      },
+      refreshOpts
     );
 
-    const unsubLayouts = subscribeToCoilLayouts((zones) => {
-      if (!isMounted) return;
-      if (zones && zones.length > 0) {
-        setLayoutZones(zones);
-      }
-    });
+    const unsubLayouts = subscribeToCoilLayouts(
+      (zones) => {
+        if (!isMounted) return;
+        if (zones && zones.length > 0) {
+          setLayoutZones(zones);
+        }
+      },
+      undefined,
+      refreshOpts
+    );
 
-    const unsubSap = subscribeToCoilSapChunks((items, chunkCount) => {
-      if (!isMounted) return;
-      const nextMap = new Map<string, CoilSapMasterItem>();
-      items.forEach((itm) => {
-        const key = String(itm.batch || "").trim().toUpperCase();
-        if (key) nextMap.set(key, itm);
-      });
-      setCoilSapMap(nextMap);
-      setCoilSapChunkCount(chunkCount);
-    });
+    const unsubSap = subscribeToCoilSapChunks(
+      (items, chunkCount) => {
+        if (!isMounted) return;
+        const nextMap = new Map<string, CoilSapMasterItem>();
+        items.forEach((itm) => {
+          const key = String(itm.batch || "").trim().toUpperCase();
+          if (key) nextMap.set(key, itm);
+        });
+        setCoilSapMap(nextMap);
+        setCoilSapChunkCount(chunkCount);
+      },
+      undefined,
+      refreshOpts
+    );
+
+    if (!stockLoaded || !txLoaded || !stagingLoaded) {
+      setIsCloudLoading(true);
+    }
 
     return () => {
       isMounted = false;
@@ -3406,6 +3426,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
             <button
               type="button"
               onClick={() => {
+                invalidateCoilMemoryCache();
                 setManualRefreshTick((t) => t + 1);
                 showToast(
                   isThai ? "กำลังดึงข้อมูลเหล็กม้วนล่าสุดจาก Cloud..." : "Reloading Coil data...",

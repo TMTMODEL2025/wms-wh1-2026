@@ -60,6 +60,48 @@ function markFirestoreWriteExhausted(): void {
   firestoreQuotaExhaustedUntil = Date.now() + QUOTA_COOLDOWN_MS;
 }
 
+// ============================================================================
+// In-Memory Session Cache (5-min TTL) to Prevent Redundant Firestore Reads
+// on Tab/Menu Switches when Cloud Real-Time is OFF or Re-mounting
+// ============================================================================
+const SLIT_MEMORY_CACHE_TTL_MS = 5 * 60 * 1000;
+interface SlitCacheEntry<T = unknown> {
+  data: T;
+  fetchedAt: number;
+}
+const slitMemoryCache = new Map<string, SlitCacheEntry>();
+
+function getFreshSlitCache<T>(key: string): T | null {
+  const entry = slitMemoryCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > SLIT_MEMORY_CACHE_TTL_MS) {
+    return null;
+  }
+  return entry.data as T;
+}
+
+function getAnySlitCache<T>(key: string): T | null {
+  const entry = slitMemoryCache.get(key);
+  return entry ? (entry.data as T) : null;
+}
+
+function setSlitCache<T>(key: string, data: T): void {
+  slitMemoryCache.set(key, { data, fetchedAt: Date.now() });
+}
+
+export function invalidateSlitMemoryCache(keyOrPrefix?: string): void {
+  if (!keyOrPrefix) {
+    slitMemoryCache.clear();
+    return;
+  }
+  const rootCollection = keyOrPrefix.split("/")[0];
+  for (const k of Array.from(slitMemoryCache.keys())) {
+    if (k === keyOrPrefix || k === rootCollection || k.startsWith(`${rootCollection}/`)) {
+      slitMemoryCache.delete(k);
+    }
+  }
+}
+
 async function runFirestoreWriteWithQuotaGuard(
   writeFn: () => Promise<void>,
   opType: OperationType,
@@ -79,6 +121,7 @@ async function runFirestoreWriteWithQuotaGuard(
     if (result === "timeout") {
       return false;
     }
+    invalidateSlitMemoryCache(path);
     return true;
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
@@ -236,6 +279,8 @@ export interface SlitQueryOptions {
   dateFilter?: string;
   /** Optional end date (YYYY-MM-DD) for shift spanning next morning */
   endDateFilter?: string;
+  /** Bypass in-memory TTL cache and force a fresh Firestore read */
+  forceRefresh?: boolean;
 }
 
 function normalizeScanTimestampYMD(rawTs?: string): string {
@@ -583,8 +628,21 @@ export function subscribeToSlitInbound(
 
   const targetQuery = buildInboundFirestoreQuery(options);
 
+  const isFullQuery = !options?.onlyPositiveStock && !options?.dateFilter;
+
   if (!cloudRealtimeEnabled) {
-    // Cloud Real-time is OFF: use one-time getDocs() instead of onSnapshot
+    // Cloud Real-time is OFF: serve fresh in-memory cache first to avoid wasting Firestore read quota
+    const cachedFull = !options?.forceRefresh
+      ? getFreshSlitCache<SlitBarcodeRecord[]>(INBOUND_COLLECTION)
+      : null;
+    if (cachedFull) {
+      emitSorted(cachedFull);
+      return () => {
+        isDisposed = true;
+        unsubSse();
+      };
+    }
+
     getDocs(targetQuery)
       .then((snapshot) => {
         if (isDisposed) return;
@@ -592,6 +650,9 @@ export function subscribeToSlitInbound(
         snapshot.forEach((d) => {
           records.push(d.data() as SlitBarcodeRecord);
         });
+        if (isFullQuery) {
+          setSlitCache(INBOUND_COLLECTION, records);
+        }
         emitSorted(records);
       })
       .catch((error) => {
@@ -606,6 +667,12 @@ export function subscribeToSlitInbound(
     };
   }
 
+  // Paint immediately from memory cache while live onSnapshot attaches (eliminates loading flash)
+  const warmInbound = getAnySlitCache<SlitBarcodeRecord[]>(INBOUND_COLLECTION);
+  if (warmInbound) {
+    emitSorted(warmInbound);
+  }
+
   const unsubFirestore = registerFirestoreListener(
     INBOUND_COLLECTION,
     onSnapshot(
@@ -616,6 +683,9 @@ export function subscribeToSlitInbound(
         snapshot.forEach((d) => {
           records.push(d.data() as SlitBarcodeRecord);
         });
+        if (isFullQuery) {
+          setSlitCache(INBOUND_COLLECTION, records);
+        }
         if (
           records.length > 0 &&
           !options?.onlyPositiveStock &&
@@ -696,8 +766,21 @@ export function subscribeToSlitOutbound(
 
   const targetQuery = buildOutboundFirestoreQuery(options);
 
+  const isFullQuery = !options?.dateFilter;
+
   if (!cloudRealtimeEnabled) {
-    // Cloud Real-time is OFF: use one-time getDocs() instead of onSnapshot
+    // Cloud Real-time is OFF: serve fresh in-memory cache first to save Firestore read quota
+    const cachedFull = !options?.forceRefresh
+      ? getFreshSlitCache<SlitBarcodeRecord[]>(OUTBOUND_COLLECTION)
+      : null;
+    if (cachedFull) {
+      emitSorted(cachedFull);
+      return () => {
+        isDisposed = true;
+        unsubSse();
+      };
+    }
+
     getDocs(targetQuery)
       .then((snapshot) => {
         if (isDisposed) return;
@@ -705,6 +788,9 @@ export function subscribeToSlitOutbound(
         snapshot.forEach((d) => {
           records.push(d.data() as SlitBarcodeRecord);
         });
+        if (isFullQuery) {
+          setSlitCache(OUTBOUND_COLLECTION, records);
+        }
         emitSorted(records);
       })
       .catch((error) => {
@@ -719,6 +805,11 @@ export function subscribeToSlitOutbound(
     };
   }
 
+  const warmOutbound = getAnySlitCache<SlitBarcodeRecord[]>(OUTBOUND_COLLECTION);
+  if (warmOutbound) {
+    emitSorted(warmOutbound);
+  }
+
   const unsubFirestore = registerFirestoreListener(
     OUTBOUND_COLLECTION,
     onSnapshot(
@@ -729,6 +820,9 @@ export function subscribeToSlitOutbound(
         snapshot.forEach((d) => {
           records.push(d.data() as SlitBarcodeRecord);
         });
+        if (isFullQuery) {
+          setSlitCache(OUTBOUND_COLLECTION, records);
+        }
         if (records.length > 0 && !options?.dateFilter && typeof window !== "undefined") {
           fetch("/api/slit-outbound", {
             method: "POST",
@@ -884,8 +978,23 @@ export function subscribeToSlitPickLists(
 
   const targetQuery = buildPickListFirestoreQuery(options);
 
+  const isFullQuery = !options?.dateFilter;
+
   if (!cloudRealtimeEnabled) {
-    // Cloud Real-time is OFF: use one-time getDocs() instead of onSnapshot
+    // Cloud Real-time is OFF: serve fresh in-memory cache first to save Firestore read quota
+    const cachedFull = !options?.forceRefresh
+      ? getFreshSlitCache<PickListOrder[]>(PICKLIST_COLLECTION)
+      : null;
+    if (cachedFull) {
+      latestFirestoreOrders = cachedFull;
+      hasFirestoreServerSnapshot = true;
+      emitSorted(cachedFull);
+      return () => {
+        isDisposed = true;
+        unsubSse();
+      };
+    }
+
     getDocs(targetQuery)
       .then((snapshot) => {
         if (isDisposed) return;
@@ -895,6 +1004,9 @@ export function subscribeToSlitPickLists(
         });
         latestFirestoreOrders = dedupeAndSortPickLists(orders);
         hasFirestoreServerSnapshot = true;
+        if (isFullQuery) {
+          setSlitCache(PICKLIST_COLLECTION, latestFirestoreOrders);
+        }
         emitSorted(latestFirestoreOrders);
       })
       .catch((error) => {
@@ -907,6 +1019,12 @@ export function subscribeToSlitPickLists(
       isDisposed = true;
       unsubSse();
     };
+  }
+
+  const warmPickLists = getAnySlitCache<PickListOrder[]>(PICKLIST_COLLECTION);
+  if (warmPickLists) {
+    latestFirestoreOrders = warmPickLists;
+    emitSorted(warmPickLists);
   }
 
   const unsubFirestore = registerFirestoreListener(
@@ -923,6 +1041,9 @@ export function subscribeToSlitPickLists(
         latestFirestoreOrders = deduped;
         if (!snapshot.metadata.fromCache || deduped.length > 0) {
           hasFirestoreServerSnapshot = true;
+        }
+        if (isFullQuery) {
+          setSlitCache(PICKLIST_COLLECTION, deduped);
         }
         if (deduped.length > 0 && !options?.dateFilter && typeof window !== "undefined") {
           fetch("/api/slit-picklists", {
@@ -1536,7 +1657,8 @@ export interface SlitSapChunkDoc {
  */
 export function subscribeToSlitSapMaster(
   onData: (items: SapMasterItem[], chunkCount: number) => void,
-  onError?: (err: unknown) => void
+  onError?: (err: unknown) => void,
+  options?: { forceRefresh?: boolean }
 ): () => void {
   let isDisposed = false;
   let hasServerSap = false;
@@ -1560,13 +1682,20 @@ export function subscribeToSlitSapMaster(
               : data.items.length === 0
               ? 0
               : Math.ceil(data.items.length / SAP_CHUNK_SIZE);
+          setSlitCache(SAP_CHUNKS_COLLECTION, { items: data.items as SapMasterItem[], chunkCount: count });
           onData(data.items as SapMasterItem[], count);
         }
       })
       .catch(() => {});
   };
 
-  fetchServerSap();
+  const cachedSap = !options?.forceRefresh
+    ? getFreshSlitCache<{ items: SapMasterItem[]; chunkCount: number }>(SAP_CHUNKS_COLLECTION)
+    : null;
+
+  if (cloudRealtimeEnabled || !cachedSap) {
+    fetchServerSap();
+  }
 
   const unsubSse = cloudRealtimeEnabled
     ? subscribeSharedSse("slit_sap_updated", (payload) => {
@@ -1596,6 +1725,7 @@ export function subscribeToSlitSapMaster(
         }
       }
     }
+    setSlitCache(SAP_CHUNKS_COLLECTION, { items: allItems, chunkCount: chunks.length });
     if (allItems.length > 0 && typeof window !== "undefined") {
       fetch("/api/slit-sap", {
         method: "POST",
@@ -1609,6 +1739,14 @@ export function subscribeToSlitSapMaster(
   };
 
   if (!cloudRealtimeEnabled) {
+    if (cachedSap) {
+      onData(cachedSap.items, cachedSap.chunkCount);
+      return () => {
+        isDisposed = true;
+        unsubSse();
+      };
+    }
+
     getDocs(colRef)
       .then(processSapChunksSnapshot)
       .catch((error) => {
@@ -1621,6 +1759,11 @@ export function subscribeToSlitSapMaster(
       isDisposed = true;
       unsubSse();
     };
+  }
+
+  const warmSap = getAnySlitCache<{ items: SapMasterItem[]; chunkCount: number }>(SAP_CHUNKS_COLLECTION);
+  if (warmSap) {
+    onData(warmSap.items, warmSap.chunkCount);
   }
 
   const unsubFirestore = registerFirestoreListener(

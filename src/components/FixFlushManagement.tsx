@@ -581,7 +581,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
   const handleManualReload = async () => {
     setIsRefreshing(true);
     try {
-      const latestMaint = await fetchMhMaintenanceOnce();
+      const latestMaint = await fetchMhMaintenanceOnce(true);
       setRecords(latestMaint);
     } finally {
       setIsRefreshing(false);

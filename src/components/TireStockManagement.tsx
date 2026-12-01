@@ -368,7 +368,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   const handleManualReload = async () => {
     setIsRefreshing(true);
     try {
-      const latestTires = await fetchMhTireStockOnce();
+      const latestTires = await fetchMhTireStockOnce(true);
       setTireRecords(latestTires);
     } finally {
       setIsRefreshing(false);

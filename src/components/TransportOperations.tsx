@@ -666,9 +666,9 @@ export function TransportOperations({
     setIsRefreshing(true);
     try {
       const [latestTransfers, latestDuties, latestDeliveryPoints] = await Promise.all([
-        fetchMhTransfersOnce(),
-        fetchMhDailyDutiesOnce(),
-        fetchMhDeliveryPointsOnce(),
+        fetchMhTransfersOnce(true),
+        fetchMhDailyDutiesOnce(true),
+        fetchMhDeliveryPointsOnce(true),
       ]);
       setTransfers(latestTransfers);
       setDailyDuties(latestDuties);

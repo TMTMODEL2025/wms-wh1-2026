@@ -92,7 +92,7 @@ export function FuelManagement({ vehicles }: FuelManagementProps) {
   const handleManualReload = async () => {
     setIsRefreshing(true);
     try {
-      const latest = await fetchMhFuelStockOnce();
+      const latest = await fetchMhFuelStockOnce(true);
       setTransactions(latest);
     } finally {
       setIsRefreshing(false);

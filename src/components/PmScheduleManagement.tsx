@@ -488,8 +488,8 @@ export function PmScheduleManagement({ vehicles, employees = [] }: PmScheduleMan
     setIsRefreshing(true);
     try {
       const [latestPm, latestInsp] = await Promise.all([
-        fetchMhPmSchedulesOnce(),
-        fetchMhPreStartInspectionsOnce(),
+        fetchMhPmSchedulesOnce(true),
+        fetchMhPreStartInspectionsOnce(true),
       ]);
       setSchedules(latestPm);
       setPreStartInspections(latestInsp);

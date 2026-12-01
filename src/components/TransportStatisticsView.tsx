@@ -178,7 +178,6 @@ export function TransportStatisticsView({
   useEffect(() => {
     let cancelled = false;
     let resolved = false;
-    setIsLoading(true);
 
     const unsub = subscribeToMhTransfers(
       (records) => {
@@ -194,19 +193,9 @@ export function TransportStatisticsView({
       }
     );
 
-    // Fallback one-time fetch so data displays quickly and never hangs if snapshot is slow
-    fetchMhTransfersOnce()
-      .then((records) => {
-        if (cancelled || resolved) return;
-        resolved = true;
-        setTransfers(records);
-        setIsLoading(false);
-      })
-      .catch(() => {
-        if (cancelled || resolved) return;
-        resolved = true;
-        setIsLoading(false);
-      });
+    if (!resolved) {
+      setIsLoading(true);
+    }
 
     const safetyTimer = window.setTimeout(() => {
       if (!cancelled && !resolved) {
@@ -225,7 +214,7 @@ export function TransportStatisticsView({
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
     try {
-      const latest = await fetchMhTransfersOnce();
+      const latest = await fetchMhTransfersOnce(true);
       setTransfers(latest);
     } finally {
       setIsRefreshing(false);
