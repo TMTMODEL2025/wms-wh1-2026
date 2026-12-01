@@ -2,10 +2,12 @@ import React, { useMemo, useRef, useState } from "react";
 import Swal from "sweetalert2";
 import * as XLSX from "xlsx";
 import {
+  Check,
   CheckCircle2,
   ClipboardList,
   FileSpreadsheet,
   MapPin,
+  Pencil,
   Search,
   Trash2,
   Upload,
@@ -364,6 +366,10 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
   const [planPage, setPlanPage] = useState<number>(1);
   const [planPageSize, setPlanPageSize] = useState<number>(20);
 
+  const [editingBatchRowKey, setEditingBatchRowKey] = useState<string | null>(null);
+  const [editingBatchValue, setEditingBatchValue] = useState<string>("");
+  const [savingBatchRowKey, setSavingBatchRowKey] = useState<string | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Map active RM stock Location by Batch so staging table shows current warehouse location
@@ -391,8 +397,10 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
     rmStagingOrders.forEach((order) => {
       (order.items || []).forEach((item, idx) => {
         const cleanBatch = (item.batch || "").trim().toUpperCase();
+        const primaryBatchToken = cleanBatch.split(/[\s,+/]+/).find(Boolean) || "";
         const warehouseLocation =
           stockLocationByBatch.get(cleanBatch) ||
+          (primaryBatchToken ? stockLocationByBatch.get(primaryBatchToken) : undefined) ||
           (item.sourceLocation && item.sourceLocation !== "-" ? item.sourceLocation : "");
         list.push({
           order,
@@ -637,6 +645,70 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
       });
     }
     showToast(isThai ? "ลบรายการแผนผลิตแล้ว" : "Plan item deleted", "info");
+  };
+
+  const handleStartEditBatch = (rowKey: string, currentBatch: string) => {
+    setEditingBatchRowKey(rowKey);
+    setEditingBatchValue(currentBatch && currentBatch !== "-" ? currentBatch : "");
+  };
+
+  const handleCancelEditBatch = () => {
+    setEditingBatchRowKey(null);
+    setEditingBatchValue("");
+  };
+
+  const handleSaveEditBatch = async (
+    order: RmStagingOrder,
+    item: RmStagingItem,
+    rowKey: string
+  ) => {
+    const normalizedBatch = editingBatchValue.trim().toUpperCase();
+    const prevBatch = (item.batch || "").trim().toUpperCase();
+    if (normalizedBatch === prevBatch) {
+      handleCancelEditBatch();
+      return;
+    }
+
+    setSavingBatchRowKey(rowKey);
+    try {
+      const primaryToken = normalizedBatch.split(/[\s,+/]+/).find(Boolean) || "";
+      const matchedLoc =
+        (normalizedBatch ? stockLocationByBatch.get(normalizedBatch) : undefined) ||
+        (primaryToken ? stockLocationByBatch.get(primaryToken) : undefined) ||
+        "";
+
+      const nextItems = (order.items || []).map((it) =>
+        it.id === item.id
+          ? {
+              ...it,
+              batch: normalizedBatch,
+              sourceLocation: matchedLoc || (normalizedBatch ? it.sourceLocation || "" : ""),
+            }
+          : it
+      );
+
+      await saveRmStagingOrderToCloud({
+        ...order,
+        items: nextItems,
+      });
+
+      playBeep("success");
+      showToast(
+        isThai
+          ? `บันทึก Batch no. ${normalizedBatch || "-"} เรียบร้อยแล้ว`
+          : `Saved Batch no. ${normalizedBatch || "-"}`,
+        "success"
+      );
+      onLogTransaction?.(
+        `RM Staging Batch Updated (${order.orderNo}): ${prevBatch || "-"} -> ${normalizedBatch || "-"}`,
+        normalizedBatch || order.orderNo,
+        "Completed"
+      );
+      setEditingBatchRowKey(null);
+      setEditingBatchValue("");
+    } finally {
+      setSavingBatchRowKey(null);
+    }
   };
 
   const handleClearAllPlans = async () => {
@@ -910,7 +982,19 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                     <th className="rm-col-left">Production order</th>
                     <th className="rm-col-left">Machine</th>
                     <th className="rm-col-left">Raw Material</th>
-                    <th className="rm-col-left">Batch no.</th>
+                    <th
+                      className="rm-col-left"
+                      title={
+                        isThai
+                          ? "คลิกที่ช่อง Batch no. เพื่อเพิ่มหรือแก้ไขข้อมูล"
+                          : "Click Batch no. cell to add or edit"
+                      }
+                    >
+                      <span className="inline-flex items-center gap-1">
+                        <span>Batch no.</span>
+                        <Pencil size={11} className="text-[#087eaf] dark:text-[#38bdf8] opacity-80" />
+                      </span>
+                    </th>
                     <th className="rm-col-right">หนา</th>
                     <th className="rm-col-right">กว้าง</th>
                     <th className="rm-col-right">ยาว</th>
@@ -931,7 +1015,10 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedRows.map(({ order, item, rowKey, warehouseLocation }) => (
+                  {paginatedRows.map(({ order, item, rowKey, warehouseLocation }) => {
+                    const isEditingBatch = editingBatchRowKey === rowKey;
+                    const isSavingBatch = savingBatchRowKey === rowKey;
+                    return (
                     <tr key={rowKey}>
                       <td className="rm-col-left">{renderStatusBadge(item)}</td>
                       <td className="rm-col-left font-mono font-bold text-[#075985] dark:text-[#38bdf8]">
@@ -945,8 +1032,74 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                       <td className="rm-col-left font-mono font-medium">
                         {item.rawMaterial || item.materialNo || "-"}
                       </td>
-                      <td className="rm-col-left font-mono font-bold text-[#107e3e] dark:text-emerald-300">
-                        {item.batch || "-"}
+                      <td className="rm-col-left">
+                        {isEditingBatch ? (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={editingBatchValue}
+                              autoFocus
+                              disabled={isSavingBatch}
+                              onChange={(e) => setEditingBatchValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  void handleSaveEditBatch(order, item, rowKey);
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  handleCancelEditBatch();
+                                }
+                              }}
+                              placeholder={isThai ? "ระบุ Batch no." : "Enter Batch no."}
+                              className="h-[26px] w-[148px] px-2 rounded-[4px] border border-[#087eaf] dark:border-[#38bdf8] bg-white dark:bg-[#041029] text-[12px] font-mono font-bold text-[#107e3e] dark:text-emerald-300 uppercase focus:outline-none focus:ring-1 focus:ring-[#087eaf]"
+                            />
+                            <button
+                              type="button"
+                              disabled={isSavingBatch}
+                              onClick={() => void handleSaveEditBatch(order, item, rowKey)}
+                              className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] bg-[#107e3e] text-white hover:bg-[#0d6933] disabled:opacity-50 transition-colors cursor-pointer"
+                              title={isThai ? "บันทึก (Enter)" : "Save (Enter)"}
+                            >
+                              <Check size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isSavingBatch}
+                              onClick={handleCancelEditBatch}
+                              className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-500 hover:bg-slate-100 dark:hover:bg-[#152b4f] disabled:opacity-50 transition-colors cursor-pointer"
+                              title={isThai ? "ยกเลิก (Esc)" : "Cancel (Esc)"}
+                            >
+                              <X size={13} />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditBatch(rowKey, item.batch || "")}
+                            className={`group inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] border font-mono text-[12px] transition-colors cursor-pointer ${
+                              item.batch
+                                ? "border-transparent hover:border-[#b9c9d2] dark:hover:border-[#1e3a5f] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] font-bold text-[#107e3e] dark:text-emerald-300"
+                                : "border-dashed border-[#087eaf]/50 dark:border-[#38bdf8]/50 bg-[#edf7fb]/60 dark:bg-sky-950/30 text-[#075985] dark:text-[#38bdf8] hover:border-[#087eaf] hover:bg-[#edf7fb] font-semibold"
+                            }`}
+                            title={
+                              isThai
+                                ? "คลิกเพื่อเพิ่มหรือแก้ไข Batch no."
+                                : "Click to add or edit Batch no."
+                            }
+                          >
+                            <span>
+                              {item.batch || (isThai ? "+ ใส่ Batch no." : "+ Add Batch")}
+                            </span>
+                            <Pencil
+                              size={11}
+                              className={
+                                item.batch
+                                  ? "opacity-45 group-hover:opacity-100 text-[#087eaf] dark:text-[#38bdf8] transition-opacity"
+                                  : "opacity-80 text-[#087eaf] dark:text-[#38bdf8]"
+                              }
+                            />
+                          </button>
+                        )}
                       </td>
                       <td className="rm-col-right font-mono tabular-nums">
                         {item.thickness && item.thickness !== "-" ? (
@@ -1036,7 +1189,8 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {totalItems === 0 && (
                     <tr>
                       <td colSpan={17} className="rm-col-center py-8 text-[13px] text-slate-400">

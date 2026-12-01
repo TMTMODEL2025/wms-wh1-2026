@@ -146,6 +146,36 @@ function calculateRmQtyFromWeightKg(
   return Number(rawQty.toFixed(2));
 }
 
+function resolveRmSapBatchQtyAndWeight(
+  sap: Pick<RmSapMasterItem, "unrestricted" | "inboundQty" | "weightKg"> | undefined,
+  certThickness: string | number | undefined,
+  width: string | number | undefined,
+  length: string | number | undefined
+): { sapQty: number; sapWeightKg: number } {
+  if (!sap) return { sapQty: 0, sapWeightKg: 0 };
+  const sapUnrestrNum =
+    parseFloat(String(sap.unrestricted || "").replace(/,/g, "")) || 0;
+  const sapQty =
+    sapUnrestrNum > 0
+      ? sapUnrestrNum
+      : Number(sap.inboundQty) > 0
+      ? Number(sap.inboundQty)
+      : 0;
+  const formulaWeight = calculateRmFormulaWeightKg(
+    sapQty,
+    certThickness,
+    width,
+    length
+  );
+  const sapWeightKg =
+    formulaWeight > 0
+      ? formulaWeight
+      : Number(sap.weightKg) > 0
+      ? Number(Number(sap.weightKg).toFixed(3))
+      : 0;
+  return { sapQty, sapWeightKg };
+}
+
 function resolveRmRowWeightKg(
   rawUnrestrOrWeight: number,
   certThickness: string | number | undefined,
@@ -168,7 +198,7 @@ function resolveRmRowWeightKg(
   return Number((val * unitSheetWeight).toFixed(3));
 }
 
-// ความสูงของกอง (หน่วย: เมตร) = (จำนวน × หนา Certificated.) ÷ 1000
+// ความสูงของกอง (หน่วย: มิลลิเมตร) = จำนวน × หนา Certificated.
 function calculateRmStackHeight(
   qty: number,
   certThickness: string | number | undefined
@@ -176,7 +206,7 @@ function calculateRmStackHeight(
   const q = Number(qty) || 0;
   const t = parseFloat(String(certThickness ?? "0").replace(/,/g, "")) || 0;
   if (q <= 0 || t <= 0) return 0;
-  return Number(((q * t) / 1000).toFixed(4));
+  return Number((q * t).toFixed(2));
 }
 
 // แยกขนาด ความหนา x ความกว้าง x ความยาว จากข้อความ Material Description
@@ -430,20 +460,40 @@ function parseRmSapMasterText(
       const widthVal = getCol("width") || "-";
       const lengthVal = getCol("length") || "-";
 
-      // Resolve น้ำหนัก (weightKg) and จำนวน (qty = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785)
+      // Resolve จำนวน (SAP) และคำนวณ น้ำหนัก (SAP) อัตโนมัติ = จำนวน × หนา Certificated. × กว้าง × ยาว × 0.00000785
       const parsedUnrestrNum = parseFloat(rawUnrestr.replace(/,/g, "")) || 0;
       const explicitQtyNum = parseFloat(rawQty.replace(/,/g, "")) || 0;
-      const parsedWeight = isBundleRow
-        ? parsedUnrestrNum
-        : parsedUnrestrNum > 0
-        ? resolveRmRowWeightKg(parsedUnrestrNum, certThicknessVal, widthVal, lengthVal)
+      const descVal = getCol("description") || "-";
+      const bundleDims = isBundleRow
+        ? parseMaterialDescriptionDimensions(descVal)
+        : { thickness: "-", width: "-", length: "-" };
+      const parsedQty = !isBundleRow
+        ? explicitQtyNum > 0
+          ? explicitQtyNum
+          : parsedUnrestrNum
         : explicitQtyNum > 0
-        ? calculateRmFormulaWeightKg(explicitQtyNum, certThicknessVal, widthVal, lengthVal)
+        ? explicitQtyNum
+        : 1;
+      const batchFormulaWeight = !isBundleRow
+        ? calculateRmFormulaWeightKg(parsedQty, certThicknessVal, widthVal, lengthVal)
         : 0;
-      const calculatedQty = !isBundleRow
-        ? calculateRmQtyFromWeightKg(parsedWeight, certThicknessVal, widthVal, lengthVal)
-        : explicitQtyNum || 1;
-      const parsedQty = calculatedQty > 0 ? calculatedQty : explicitQtyNum || parsedUnrestrNum || 1;
+      const bundleFormulaWeight = isBundleRow
+        ? calculateRmFormulaWeightKg(
+            parsedQty,
+            bundleDims.thickness,
+            bundleDims.width,
+            bundleDims.length
+          )
+        : 0;
+      const parsedWeight = isBundleRow
+        ? parsedUnrestrNum > 0
+          ? parsedUnrestrNum
+          : bundleFormulaWeight
+        : batchFormulaWeight > 0
+        ? batchFormulaWeight
+        : explicitQtyNum > 0 && parsedUnrestrNum > 0
+        ? parsedUnrestrNum
+        : 0;
 
       // Fallback positional reading for columns 9, 10, 11, 12 if standard 13-col Batch table
       const manufacturerVal =
@@ -476,15 +526,16 @@ function parseRmSapMasterText(
         sapCategory: isBundleRow ? "Bundle" : sapCategory,
         storageLocation: getCol("storageLocation") || "2A06",
         materialNo: getCol("materialNo") || "-",
-        description: getCol("description") || "-",
+        description: descVal,
         batch: batchVal || batchHuVal,
         batchHu: isBundleRow ? batchHuVal : "",
         certThickness: certThicknessVal,
         width: widthVal,
         length: lengthVal,
         grade: getCol("grade") || "-",
-        unrestricted:
-          rawUnrestr || rawQty || (parsedWeight > 0 ? parsedWeight.toFixed(3) : "0.000"),
+        unrestricted: !isBundleRow
+          ? rawQty || rawUnrestr || (parsedQty > 0 ? String(parsedQty) : "0")
+          : rawUnrestr || (parsedWeight > 0 ? parsedWeight.toFixed(3) : "0.000"),
         weightKg: parsedWeight,
         inboundQty: parsedQty,
         manufacturer: manufacturerVal,
@@ -495,7 +546,7 @@ function parseRmSapMasterText(
     } else {
       // Fallback positional parser matching standard 13-column SAP Batch layout:
       // 0: Storage Location | 1: Material No. | 2: Discription | 3: Batch | 4: หนา Certificated. |
-      // 5: กว้าง | 6: ยาว | 7: Grade | 8: Unrestricted | 9: ผู้ผลิต | 10: Sales Document | 11: Item | 12: Text สภาพสินค้า
+      // 5: กว้าง | 6: ยาว | 7: Grade | 8: Unrestricted (จำนวน) | 9: ผู้ผลิต | 10: Sales Document | 11: Item | 12: Text สภาพสินค้า
       if (defaultType === "batch" && cols.length >= 9) {
         const rawUnrestr = (cols[8] || "0").trim();
         const parsedUnrestrNum = parseFloat(rawUnrestr.replace(/,/g, "")) || 0;
@@ -504,21 +555,13 @@ function parseRmSapMasterText(
         const certThicknessVal = (cols[4] || "").trim() || "-";
         const widthVal = (cols[5] || "").trim() || "-";
         const lengthVal = (cols[6] || "").trim() || "-";
-        const resolvedWeight = resolveRmRowWeightKg(
-          parsedUnrestrNum,
+        const batchQty = parsedUnrestrNum;
+        const resolvedWeight = calculateRmFormulaWeightKg(
+          batchQty,
           certThicknessVal,
           widthVal,
           lengthVal
         );
-        const calculatedQty =
-          calculateRmQtyFromWeightKg(
-            resolvedWeight,
-            certThicknessVal,
-            widthVal,
-            lengthVal
-          ) ||
-          parsedUnrestrNum ||
-          1;
 
         results.push({
           sapType: "batch",
@@ -532,9 +575,9 @@ function parseRmSapMasterText(
           width: widthVal,
           length: lengthVal,
           grade: (cols[7] || "").trim() || "-",
-          unrestricted: rawUnrestr || (resolvedWeight > 0 ? resolvedWeight.toFixed(3) : "0.000"),
+          unrestricted: rawUnrestr || (batchQty > 0 ? String(batchQty) : "0"),
           weightKg: resolvedWeight,
-          inboundQty: calculatedQty,
+          inboundQty: batchQty,
           manufacturer: (cols[9] ?? "").trim(),
           salesDocument: (cols[10] ?? "").trim(),
           salesItem:
@@ -879,14 +922,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       };
     }
 
-    const sapUnrestrNum =
-      parseFloat(String(sapMatch?.unrestricted || "").replace(/,/g, "")) || 0;
-    const sapResolvedWeight =
-      sapUnrestrNum > 0
-        ? resolveRmRowWeightKg(sapUnrestrNum, certThickness, width, length)
-        : sapMatch && sapMatch.weightKg > 0
-        ? resolveRmRowWeightKg(sapMatch.weightKg, certThickness, width, length)
-        : 0;
+    const { sapQty: sapBaseQty, sapWeightKg: sapResolvedWeight } =
+      resolveRmSapBatchQtyAndWeight(sapMatch, certThickness, width, length);
 
     const isExternalRec = existingRec?.inboundType === "external";
     const isPartiallyIssued = Boolean(existingRec?.issuedAt);
@@ -897,14 +934,6 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           (Number(existingRec.pendingPreSapQty) || 0) > 0 ||
           (Number(existingRec.pendingPreSapWeightKg) || 0) > 0)
     );
-    const sapFormulaQty = calculateRmQtyFromWeightKg(
-      sapResolvedWeight,
-      certThickness,
-      width,
-      length
-    );
-    const sapBaseQty =
-      sapFormulaQty > 0 ? sapFormulaQty : sapMatch?.inboundQty || sapUnrestrNum || 0;
 
     let existingWeightKg = 0;
     let existingQty = 0;
@@ -961,7 +990,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         width,
         length
       );
-      existingQty =
+        existingQty =
         isPartiallyIssued && existingRec
           ? Number(existingRec.inboundQty) || 0
           : isExternalRec && existingRec && existingRec.inboundQty > 0
@@ -970,7 +999,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           ? formulaExistingQty
           : existingRec && existingRec.inboundQty > 0
           ? existingRec.inboundQty
-          : sapMatch?.inboundQty || existingRec?.inboundQty || sapUnrestrNum || 0;
+          : sapBaseQty || existingRec?.inboundQty || 0;
     }
 
     const existsInStock = Boolean(
@@ -1963,15 +1992,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       const width = sap.width || scanned?.width || "-";
       const length = sap.length || scanned?.length || "-";
 
-      // 1) หาน้ำหนัก (weightKg) จากรายการสแกน หรือจาก SAP
-      const sapUnrestrNum =
-        parseFloat(String(sap.unrestricted || "").replace(/,/g, "")) || 0;
-      const sapResolvedWeight =
-        sapUnrestrNum > 0
-          ? resolveRmRowWeightKg(sapUnrestrNum, certThickness, width, length)
-          : sap.weightKg > 0
-          ? resolveRmRowWeightKg(sap.weightKg, certThickness, width, length)
-          : 0;
+      // 1) จำนวน (SAP) จากข้อมูลที่อัปโหลด และคำนวณ น้ำหนัก (SAP) อัตโนมัติจากสูตร จำนวน × หนา Certificated. × กว้าง × ยาว × 0.00000785
+      const { sapQty: sapBaseQty, sapWeightKg: sapResolvedWeight } =
+        resolveRmSapBatchQtyAndWeight(sap, certThickness, width, length);
       const isScannedExternal = scanned?.inboundType === "external";
       const isPartiallyIssued = Boolean(scanned?.issuedAt);
       const needsPreSapLiveMerge = Boolean(
@@ -1980,14 +2003,6 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             (Number(scanned.pendingPreSapQty) || 0) > 0 ||
             (Number(scanned.pendingPreSapWeightKg) || 0) > 0)
       );
-      const sapFormulaQty = calculateRmQtyFromWeightKg(
-        sapResolvedWeight,
-        certThickness,
-        width,
-        length
-      );
-      const sapBaseQty =
-        sapFormulaQty > 0 ? sapFormulaQty : sap.inboundQty || sapUnrestrNum || 0;
 
       let weightKg = 0;
       let qtyNum = 0;
@@ -2043,11 +2058,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             ? Number(scanned.inboundQty) || 0
             : isScannedExternal && scanned && scanned.inboundQty > 0
             ? scanned.inboundQty
+            : !scanned
+            ? sapBaseQty
             : formulaQty > 0
             ? formulaQty
             : scanned && scanned.inboundQty > 0
             ? scanned.inboundQty
-            : sap.inboundQty || sapUnrestrNum || 0;
+            : sapBaseQty;
       }
       const qtyDisplay =
         qtyNum > 0
@@ -2291,12 +2308,22 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             (Number(scanned.pendingPreSapWeightKg) || 0) > 0)
       );
 
-      let resolvedQty = scanned ? Number(scanned.inboundQty) || 0 : sap.inboundQty || 1;
-      let resolvedWeight = scanned ? Number(scanned.weightKg) || 0 : sap.weightKg || 0;
+      const sapBundleQty = Number(sap.inboundQty) || 0;
+      const sapBundleFormulaWeight = calculateRmFormulaWeightKg(
+        sapBundleQty,
+        dims.thickness,
+        dims.width,
+        dims.length
+      );
+      const sapBundleWeight =
+        Number(sap.weightKg) > 0 ? Number(sap.weightKg) : sapBundleFormulaWeight;
+
+      let resolvedQty = scanned ? Number(scanned.inboundQty) || 0 : sapBundleQty || 1;
+      let resolvedWeight = scanned ? Number(scanned.weightKg) || 0 : sapBundleWeight;
 
       if (needsBundlePreSapLiveMerge && scanned) {
-        const sapQty = Number(sap.inboundQty) || 0;
-        const sapWeight = Number(sap.weightKg) || 0;
+        const sapQty = sapBundleQty;
+        const sapWeight = sapBundleWeight;
         const preSapQty =
           Number(scanned.pendingPreSapQty) > 0
             ? Number(scanned.pendingPreSapQty)
@@ -2332,8 +2359,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         batchHu: resolvedHu,
         inboundQty: resolvedQty,
         weightKg: resolvedWeight,
-        sapQtyNum: Number(sap.inboundQty) || 0,
-        sapWeightKg: Number(sap.weightKg) || 0,
+        sapQtyNum: sapBundleQty,
+        sapWeightKg: sapBundleWeight,
         scannedQtyNum: scanned ? resolvedQty : null,
         scannedWeightKg: scanned ? resolvedWeight : null,
         description: resolvedDescription,
@@ -4395,7 +4422,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             {isThai ? "น้ำหนัก (หน้างาน)" : "Stock Weight"}
                           </th>
                           <th className="rm-col-right">
-                            {isThai ? "ความสูงของกอง (ม.)" : "Stack Height (m)"}
+                            {isThai ? "ความสูงของกอง (มม.)" : "Stack Height (mm)"}
                           </th>
                           <th className="rm-col-left">ผู้ผลิต</th>
                           <th className="rm-col-left">Text สภาพสินค้า</th>
@@ -4535,10 +4562,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             <td className="rm-col-right font-mono font-bold tabular-nums text-[#b45309] dark:text-amber-400">
                               {r.stackHeight > 0
                                 ? `${r.stackHeight.toLocaleString(undefined, {
-                                    minimumFractionDigits: 3,
-                                    maximumFractionDigits: 4,
-                                  })} ม.`
-                                : "0.000 ม."}
+                                    minimumFractionDigits: 2,
+                                    maximumFractionDigits: 2,
+                                  })} ${isThai ? "มม." : "mm"}`
+                                : isThai
+                                ? "0.00 มม."
+                                : "0.00 mm"}
                             </td>
                             <td className="rm-col-left">
                               {r.manufacturer ? (
@@ -5194,7 +5223,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             <th className="text-right">{isThai ? "จำนวน" : "Quantity"}</th>
                             <th className="text-right">{isThai ? "น้ำหนัก" : "Weight"}</th>
                             <th className="text-right">
-                              {isThai ? "ความสูงของกอง (ม.)" : "Stack Height (m)"}
+                              {isThai ? "ความสูงของกอง (มม.)" : "Stack Height (mm)"}
                             </th>
                             <th>ผู้ผลิต</th>
                             <th>Sales Document</th>
@@ -5204,26 +5233,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         </thead>
                         <tbody>
                           {parsedSapPreview.slice(0, 50).map((item, idx) => {
-                            const rawNum =
-                              parseFloat(String(item.unrestricted || "").replace(/,/g, "")) || 0;
-                            const previewWeight =
-                              item.weightKg > 0
-                                ? item.weightKg
-                                : resolveRmRowWeightKg(
-                                    rawNum,
-                                    item.certThickness,
-                                    item.width,
-                                    item.length
-                                  );
-                            const previewQty =
-                              calculateRmQtyFromWeightKg(
-                                previewWeight,
+                            const { sapQty: previewQty, sapWeightKg: previewWeight } =
+                              resolveRmSapBatchQtyAndWeight(
+                                item,
                                 item.certThickness,
                                 item.width,
                                 item.length
-                              ) ||
-                              item.inboundQty ||
-                              0;
+                              );
                             const previewStackHeight = calculateRmStackHeight(
                               previewQty,
                               item.certThickness
@@ -5261,10 +5277,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                                 <td className="font-mono font-bold tabular-nums text-right text-[#b45309] dark:text-amber-400">
                                   {previewStackHeight > 0
                                     ? `${previewStackHeight.toLocaleString(undefined, {
-                                        minimumFractionDigits: 3,
-                                        maximumFractionDigits: 4,
-                                      })} ม.`
-                                    : "0.000 ม."}
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2,
+                                      })} ${isThai ? "มม." : "mm"}`
+                                    : isThai
+                                    ? "0.00 มม."
+                                    : "0.00 mm"}
                                 </td>
                                 <td>{item.manufacturer}</td>
                                 <td className="font-mono">{item.salesDocument}</td>

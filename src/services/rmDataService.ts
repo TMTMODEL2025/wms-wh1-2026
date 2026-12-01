@@ -877,21 +877,16 @@ export async function issueRmStockToCloud(
 export async function saveRmStagingOrderToCloud(
   order: RmStagingOrder
 ): Promise<RmStagingOrder> {
-  const safeId = sanitizeRmDocId(order.id || `RMSTG-${order.orderNo}`, "RMSTG");
-  const cleanOrder: RmStagingOrder = {
-    ...order,
-    id: safeId,
-    orderNo: String(order.orderNo || "").trim().toUpperCase(),
-    updatedAt: new Date().toISOString(),
-  };
+  const cleanOrder = sanitizeRmStagingOrderPayload(order);
 
   const currentOrders = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
-  const nextOrders = [
-    cleanOrder,
-    ...currentOrders.filter(
-      (o) => o.id !== cleanOrder.id && o.orderNo !== cleanOrder.orderNo
-    ),
-  ];
+  const existsIdx = currentOrders.findIndex(
+    (o) => o.id === cleanOrder.id || o.orderNo === cleanOrder.orderNo
+  );
+  const nextOrders =
+    existsIdx >= 0
+      ? currentOrders.map((o, idx) => (idx === existsIdx ? cleanOrder : o))
+      : [cleanOrder, ...currentOrders];
   writeLocalCache(RM_STAGING_CACHE_KEY, nextOrders);
   notifyLocalRmListeners();
 
@@ -1247,21 +1242,28 @@ export async function saveRmSapChunksToCloud(
     // Determine SAP base quantity & weight
     const sapUnrestrNum =
       parseFloat(String(match.unrestricted || "").replace(/,/g, "")) || 0;
-    const sapBaseWeightKg = isBundleRec
-      ? Number(match.weightKg) || 0
-      : sapUnrestrNum > 0
-      ? resolveRmSapWeightKg(sapUnrestrNum, effThickness, effWidth, effLength)
-      : Number(match.weightKg) > 0
-      ? resolveRmSapWeightKg(Number(match.weightKg), effThickness, effWidth, effLength)
-      : 0;
-    const sapFormulaQty = !isBundleRec
-      ? calcRmFormulaQtyFromWeightKg(sapBaseWeightKg, effThickness, effWidth, effLength)
-      : 0;
     const sapBaseQty = isBundleRec
       ? Number(match.inboundQty) || 0
-      : sapFormulaQty > 0
-      ? sapFormulaQty
-      : Number(match.inboundQty) || sapUnrestrNum || 0;
+      : sapUnrestrNum > 0
+      ? sapUnrestrNum
+      : Number(match.inboundQty) > 0
+      ? Number(match.inboundQty)
+      : 0;
+    const sapFormulaWeightKg = calcRmFormulaWeightKg(
+      sapBaseQty,
+      effThickness,
+      effWidth,
+      effLength
+    );
+    const sapBaseWeightKg = isBundleRec
+      ? Number(match.weightKg) > 0
+        ? Number(match.weightKg)
+        : sapFormulaWeightKg
+      : sapFormulaWeightKg > 0
+      ? sapFormulaWeightKg
+      : Number(match.weightKg) > 0
+      ? Number(Number(match.weightKg).toFixed(3))
+      : 0;
 
     // Check if this record was received BEFORE SAP was uploaded -> MUST ADD (+) onto SAP stock!
     const isActive = rec.status !== "issued";
