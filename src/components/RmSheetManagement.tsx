@@ -1907,7 +1907,27 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       });
     });
 
-    return rows;
+    const locationHeightMap = new Map<string, number>();
+    rows.forEach((row) => {
+      const locKey = row.scannedLocation.trim().toUpperCase();
+      if (!locKey || locKey === "-") return;
+      const t = parseFloat(row.thickness.replace(/,/g, ""));
+      if (!Number.isNaN(t) && t > 0) {
+        locationHeightMap.set(
+          locKey,
+          Number(((locationHeightMap.get(locKey) || 0) + t).toFixed(4))
+        );
+      }
+    });
+
+    return rows.map((row) => {
+      const locKey = row.scannedLocation.trim().toUpperCase();
+      const totalMm = locKey && locKey !== "-" ? locationHeightMap.get(locKey) || 0 : 0;
+      return {
+        ...row,
+        locationHeightMm: totalMm > 0 ? totalMm : null,
+      };
+    });
   }, [rmSapItems, rmStock]);
 
   const filteredBundleStockComparison = useMemo(() => {
@@ -4072,6 +4092,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           <th className="text-right whitespace-nowrap">
                             {isThai ? "ความยาว" : "Length"}
                           </th>
+                          <th className="text-right whitespace-nowrap">
+                            {isThai ? "ความสูงของ Location (มม.)" : "Location Height (mm)"}
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -4136,11 +4159,21 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                                 <span className="text-slate-400">-</span>
                               )}
                             </td>
+                            <td className="font-mono font-bold tabular-nums text-right text-[#075985] dark:text-sky-300 whitespace-nowrap">
+                              {r.locationHeightMm !== null ? (
+                                `${r.locationHeightMm.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 3,
+                                })} ${isThai ? "มม." : "mm"}`
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
+                            </td>
                           </tr>
                         ))}
                         {totalItems === 0 && (
                           <tr>
-                            <td colSpan={11} className="text-center py-8 text-[13px] text-slate-400">
+                            <td colSpan={12} className="text-center py-8 text-[13px] text-slate-400">
                               {isThai ? "ไม่มีข้อมูล" : "No records"}
                             </td>
                           </tr>
