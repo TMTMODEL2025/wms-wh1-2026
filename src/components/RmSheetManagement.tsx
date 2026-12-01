@@ -177,11 +177,71 @@ function calculateRmStackHeight(
   return Number(((q * t) / 1000).toFixed(4));
 }
 
+// แยกขนาด ความหนา x ความกว้าง x ความยาว จากข้อความ Material Description
+// เช่น "วัตถุดิบแผ่นดำ 6.00 X 1,260 X 6,000" หรือ "6.00 X 1,524 X 5,665"
+function parseMaterialDescriptionDimensions(
+  description: string | undefined | null
+): { thickness: string; width: string; length: string } {
+  const text = String(description ?? "").trim();
+  if (!text || text === "-") {
+    return { thickness: "-", width: "-", length: "-" };
+  }
+  const match = text.match(
+    /(?:^|[^\d.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)(?=$|[^\d])/
+  );
+  if (!match) {
+    return { thickness: "-", width: "-", length: "-" };
+  }
+  return {
+    thickness: match[1],
+    width: match[2],
+    length: match[3],
+  };
+}
+
+// ============================================================================
+// Helper: Normalize & Validate BAHCH HU (Handling Unit)
+// BAHCH HU always starts with "10" and contains digits only (no letters), e.g. 1010144701
+// ============================================================================
+function normalizeRmHuCandidate(raw: string): string {
+  const trimmed = String(raw ?? "")
+    .replace(/^"+|"+$/g, "")
+    .replace(/\s+/g, "")
+    .trim();
+  if (!trimmed) return "";
+
+  // Convert Excel scientific notation (e.g. 1.010144701E+09 -> 1010144701)
+  if (/^1\.0\d*e\+\d+$/i.test(trimmed)) {
+    const num = Number(trimmed);
+    if (Number.isFinite(num) && Math.abs(num - Math.round(num)) < 1e-6) {
+      return Math.round(num).toLocaleString("en-US", {
+        useGrouping: false,
+        maximumFractionDigits: 0,
+      });
+    }
+  }
+
+  // Strip trailing ".0" / ".00" from float-formatted integer cells
+  const noZeroDec = trimmed.replace(/\.0+$/, "");
+
+  // Strip SAP 20-char EXIDV leading zeros if the underlying value is 10xxxxxxxx (8-16 digits)
+  if (/^0+10\d{6,14}$/.test(noZeroDec)) {
+    return noZeroDec.replace(/^0+(?=10\d{6,14}$)/, "");
+  }
+
+  return noZeroDec;
+}
+
+function isValidRmBatchHu(raw: string): boolean {
+  const clean = normalizeRmHuCandidate(raw);
+  return /^10\d{6,14}$/.test(clean);
+}
+
 // ============================================================================
 // Helper: Parse SAP Master Text / Table for RM Steel Sheet
 // Supports 13-column SAP Batch Stock table (Batch, VM, AB, STL, ฝาก):
 // Storage Location | Material No. | Discription | Batch | หนา Certificated. | กว้าง | ยาว | Grade | Unrestricted (จำนวน) | ผู้ผลิต | Sales Document | Item | Text สภาพสินค้า
-// And Bundle (BAHCH HU / BATCH HU) SAP exports
+// And Bundle (BAHCH HU / BATCH HU = 10xxxxxxxx pure digits) SAP exports
 // ============================================================================
 function parseRmSapMasterText(
   rawText: string,
@@ -208,6 +268,7 @@ function parseRmSapMasterText(
     if (cols.length < 2) continue;
 
     const lowerLine = line.toLowerCase();
+    const normLowerLine = lowerLine.replace(/[\s_.\-/]+/g, " ");
     const isHeaderRow =
       lowerLine.includes("material") ||
       lowerLine.includes("storage location") ||
@@ -215,16 +276,51 @@ function parseRmSapMasterText(
       lowerLine.includes("unrestr") ||
       lowerLine.includes("sales document") ||
       lowerLine.includes("สภาพสินค้า") ||
-      lowerLine.includes("bahch hu") ||
-      lowerLine.includes("batch hu") ||
-      (lowerLine.includes("batch") &&
-        (lowerLine.includes("grade") || lowerLine.includes("กว้าง")));
+      normLowerLine.includes("bahch hu") ||
+      normLowerLine.includes("batch hu") ||
+      normLowerLine.includes("bahchhu") ||
+      normLowerLine.includes("batchhu") ||
+      normLowerLine.includes("handling unit") ||
+      normLowerLine.includes("storage unit") ||
+      normLowerLine.includes("exidv") ||
+      normLowerLine.includes("lenum") ||
+      (normLowerLine.includes("batch") &&
+        (normLowerLine.includes("grade") ||
+          lowerLine.includes("กว้าง") ||
+          /\bhu\b/.test(normLowerLine) ||
+          normLowerLine.includes("location") ||
+          lowerLine.includes("จำนวน") ||
+          lowerLine.includes("น้ำหนัก") ||
+          normLowerLine.includes("qty") ||
+          normLowerLine.includes("weight") ||
+          normLowerLine.includes("desc")));
 
     if (isHeaderRow && !headerMap) {
       headerMap = {};
       cols.forEach((colName, idx) => {
         const c = colName.toLowerCase().trim();
-        if (c.includes("storage") || c === "sloc" || c.includes("คลัง")) {
+        const nc = c.replace(/[\s_.\-/]+/g, " ").trim();
+        if (
+          nc.includes("bahch hu") ||
+          nc.includes("batch hu") ||
+          nc.includes("bahchhu") ||
+          nc.includes("batchhu") ||
+          nc.includes("handling unit") ||
+          nc.includes("storage unit") ||
+          nc.includes("bundle hu") ||
+          nc.includes("exidv") ||
+          nc.includes("venum") ||
+          nc.includes("lenum") ||
+          nc === "hu" ||
+          nc === "su" ||
+          /\bhu\b/.test(nc) ||
+          c.includes("รหัส hu") ||
+          c.includes("เลข hu") ||
+          c.includes("หมายเลข hu") ||
+          c.includes("เลขที่ hu")
+        ) {
+          if (headerMap!["batchHu"] === undefined) headerMap!["batchHu"] = idx;
+        } else if (c.includes("storage") || c === "sloc" || c.includes("คลัง")) {
           headerMap!["storageLocation"] = idx;
         } else if (
           (c.includes("material") && !c.includes("desc")) ||
@@ -240,14 +336,11 @@ function parseRmSapMasterText(
         ) {
           headerMap!["description"] = idx;
         } else if (
-          c.includes("bahch hu") ||
-          c.includes("batch hu") ||
-          c === "hu" ||
-          c.includes("handling unit")
+          nc === "batch" ||
+          (nc.includes("batch") && !nc.includes("hu")) ||
+          c.includes("แบทช์")
         ) {
-          headerMap!["batchHu"] = idx;
-        } else if (c === "batch" || (c.includes("batch") && !c.includes("hu"))) {
-          headerMap!["batch"] = idx;
+          if (headerMap!["batch"] === undefined) headerMap!["batch"] = idx;
         } else if (c.includes("หนา") || c.includes("thick") || c.includes("cert")) {
           if (headerMap!["certThickness"] === undefined) headerMap!["certThickness"] = idx;
         } else if (c.includes("กว้าง") || c.includes("width")) {
@@ -291,13 +384,45 @@ function parseRmSapMasterText(
           : "";
 
       const batchVal = getCol("batch").toUpperCase();
-      const batchHuVal = getCol("batchHu").toUpperCase();
+      const rawMappedHu = normalizeRmHuCandidate(getCol("batchHu"));
+      const isBundleRow =
+        defaultType === "bundle" ||
+        sapCategory === "Bundle" ||
+        isValidRmBatchHu(rawMappedHu) ||
+        headerMap["batchHu"] !== undefined;
+
+      // Resolve BAHCH HU: strictly pure numeric 10xxxxxxxx (no letters), never duplicate Batch
+      let batchHuVal = isValidRmBatchHu(rawMappedHu) ? rawMappedHu : "";
+      if (isBundleRow && !batchHuVal) {
+        // Pass 1: check unmapped columns first for a valid 10xxxxxxxx Handling Unit
+        const mappedIndices = new Set<number>(Object.values(headerMap));
+        for (let i = 0; i < cols.length; i++) {
+          if (mappedIndices.has(i)) continue;
+          const candidate = normalizeRmHuCandidate(cols[i]);
+          if (isValidRmBatchHu(candidate) && candidate !== batchVal) {
+            batchHuVal = candidate;
+            break;
+          }
+        }
+        // Pass 2: check any non-Batch, non-MaterialNo column (in case HU column had a generic header)
+        if (!batchHuVal) {
+          const batchIdx = headerMap["batch"];
+          const matIdx = headerMap["materialNo"];
+          for (let i = 0; i < cols.length; i++) {
+            if (i === batchIdx || i === matIdx) continue;
+            const candidate = normalizeRmHuCandidate(cols[i]);
+            if (isValidRmBatchHu(candidate) && candidate !== batchVal) {
+              batchHuVal = candidate;
+              break;
+            }
+          }
+        }
+      }
+
       if (!batchVal && !batchHuVal) continue;
 
       const rawUnrestr = getCol("unrestricted");
       const rawQty = getCol("inboundQty");
-      const isBundleRow =
-        defaultType === "bundle" || Boolean(batchHuVal) || headerMap["batchHu"] !== undefined;
 
       const certThicknessVal = getCol("certThickness") || "-";
       const widthVal = getCol("width") || "-";
@@ -346,7 +471,7 @@ function parseRmSapMasterText(
 
       results.push({
         sapType: isBundleRow ? "bundle" : "batch",
-        sapCategory: isBundleRow ? "Bundle" : sapCategory === "Bundle" ? "Batch" : sapCategory,
+        sapCategory: isBundleRow ? "Bundle" : sapCategory,
         storageLocation: getCol("storageLocation") || "2A06",
         materialNo: getCol("materialNo") || "-",
         description: getCol("description") || "-",
@@ -415,10 +540,21 @@ function parseRmSapMasterText(
           conditionText: (cols[12] ?? "").trim(),
         });
       } else if (cols.length >= 5) {
-        // 6-column Bundle layout:
+        // 6-column Bundle layout (or headerless Bundle export):
         // Location | Batch | BAHCH HU | จำนวนรับเข้า | น้ำหนักรับเข้า | Material Description
         const batchVal = (cols[1] || "").trim().toUpperCase();
-        const batchHuVal = (cols[2] || "").trim().toUpperCase();
+        const rawPosHu = normalizeRmHuCandidate(cols[2] || "");
+        let batchHuVal = isValidRmBatchHu(rawPosHu) ? rawPosHu : "";
+        if (!batchHuVal) {
+          for (let i = 0; i < cols.length; i++) {
+            if (i === 1) continue;
+            const candidate = normalizeRmHuCandidate(cols[i]);
+            if (isValidRmBatchHu(candidate) && candidate !== batchVal) {
+              batchHuVal = candidate;
+              break;
+            }
+          }
+        }
         if (!batchVal && !batchHuVal) continue;
         const parsedQty = parseFloat((cols[3] || "1").replace(/,/g, "")) || 1;
         const rawWeight = (cols[4] || "0").trim();
@@ -431,7 +567,7 @@ function parseRmSapMasterText(
           materialNo: "-",
           description: (cols[5] || "").trim() || "-",
           batch: batchVal || batchHuVal,
-          batchHu: batchHuVal || batchVal,
+          batchHu: batchHuVal,
           certThickness: "-",
           width: "-",
           length: "-",
@@ -633,6 +769,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   });
   const [inboundBarcodeInput, setInboundBarcodeInput] = useState<string>("");
   const [inboundQtyInput, setInboundQtyInput] = useState<string>("");
+  const [bundleQtyError, setBundleQtyError] = useState<string>("");
   const [bundleBatchInput, setBundleBatchInput] = useState<string>("");
   const [externalVendorInput, setExternalVendorInput] = useState<string>("");
   const [externalQtyInput, setExternalQtyInput] = useState<string>("");
@@ -951,14 +1088,50 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const effectiveSubMode: RmInternalSubMode =
       inboundCategory === "internal" ? internalSubMode : "batch";
 
+    const rawQtyStr = inboundQtyInput.trim();
+    const parsedStrictQty = rawQtyStr !== "" ? parseFloat(rawQtyStr.replace(/,/g, "")) : NaN;
+
+    if (
+      effectiveSubMode === "bundle" &&
+      (rawQtyStr === "" || Number.isNaN(parsedStrictQty) || parsedStrictQty <= 0)
+    ) {
+      if (overrideBarcode) {
+        setInboundBarcodeInput(rawScanned);
+      }
+      setBundleQtyError(
+        isThai
+          ? "กรุณาระบุจำนวน (แผ่น) มากกว่า 0"
+          : "Please enter quantity (> 0)"
+      );
+      playBeep("warning");
+      setLastScannedBanner({
+        type: "warning",
+        message: isThai
+          ? "กรุณาระบุจำนวน (แผ่น) ในโหมดรับภายใน Bundle ก่อนบันทึก"
+          : "Quantity is required for Internal Bundle Inbound",
+      });
+      showToast(
+        isThai
+          ? "กรุณาระบุจำนวน (แผ่น) ก่อนบันทึก"
+          : "Please enter Quantity before saving",
+        "warning"
+      );
+      qtyInputRef.current?.focus();
+      return;
+    }
+
+    setBundleQtyError("");
+
     const parsedInputQty =
-      inboundQtyInput.trim() !== ""
-        ? parseFloat(inboundQtyInput.replace(/,/g, "")) || 1
+      rawQtyStr !== ""
+        ? parseFloat(rawQtyStr.replace(/,/g, "")) || 1
         : 0;
 
     // Clear barcode input immediately so operator can continue rapid scanning
     setInboundBarcodeInput("");
-    focusBarcodeInput();
+    if (effectiveSubMode !== "bundle") {
+      focusBarcodeInput();
+    }
 
     if (effectiveSubMode === "bundle") {
       // ----------------------------------------------------------------------
@@ -983,14 +1156,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         sapMatch?.batch ||
         existingRec?.batch ||
         scannedHu;
-      const resolvedQty =
-        parsedInputQty > 0
-          ? parsedInputQty
-          : sapMatch && sapMatch.inboundQty > 0
-          ? sapMatch.inboundQty
-          : existingRec && existingRec.inboundQty > 0
-          ? existingRec.inboundQty
-          : 1;
+      const resolvedQty = parsedStrictQty;
 
       const formulaWeight = calculateRmFormulaWeightKg(
         resolvedQty,
@@ -1046,6 +1212,15 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         updatedAt: new Date().toISOString(),
       });
 
+      setInboundLocation("");
+      if (typeof window !== "undefined") {
+        window.localStorage.removeItem(STICKY_RM_LOCATION_KEY);
+      }
+      setInboundQtyInput("");
+      setBundleBatchInput("");
+      setTimeout(() => {
+        locationInputRef.current?.focus();
+      }, 60);
       playBeep("success");
       setLastScannedBanner({
         type: "success",
@@ -1270,7 +1445,29 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       const firstSheetName = wb.SheetNames[0];
       if (!firstSheetName) return;
       const ws = wb.Sheets[firstSheetName];
-      const tsv = XLSX.utils.sheet_to_csv(ws, { FS: "\t" });
+      const aoa = XLSX.utils.sheet_to_json<unknown[]>(ws, {
+        header: 1,
+        raw: true,
+        defval: "",
+      });
+      const formatExcelCell = (cell: unknown): string => {
+        if (cell === null || cell === undefined) return "";
+        if (typeof cell === "number") {
+          if (!Number.isFinite(cell)) return "";
+          if (Number.isInteger(cell)) {
+            return cell.toLocaleString("en-US", {
+              useGrouping: false,
+              maximumFractionDigits: 0,
+            });
+          }
+          return String(cell);
+        }
+        return String(cell).replace(/[\r\n\t]+/g, " ").trim();
+      };
+      const tsv = aoa
+        .map((row) => (Array.isArray(row) ? row.map(formatExcelCell).join("\t") : ""))
+        .filter((line) => line.replace(/\s+/g, "").length > 0)
+        .join("\n");
       setSapRawText(tsv);
       showToast(
         isThai
@@ -1607,15 +1804,25 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const sapBundleItems = rmSapItems.filter(
       (i) => (i.sapType || (i.batchHu ? "bundle" : "batch")) === "bundle"
     );
-    const scannedBundleMap = new Map<string, RmStockRecord>();
+
+    const scannedByHu = new Map<string, RmStockRecord>();
+    const scannedByBatch = new Map<string, RmStockRecord[]>();
     rmStock.forEach((r) => {
       if (r.internalSubMode === "bundle" && r.status !== "issued") {
-        const key = (r.batchHu || r.batch || "").trim().toUpperCase();
-        if (key) scannedBundleMap.set(key, r);
+        const cleanHu = normalizeRmHuCandidate(r.batchHu || "");
+        if (isValidRmBatchHu(cleanHu)) {
+          scannedByHu.set(cleanHu, r);
+        }
+        const cleanBatch = (r.batch || "").trim().toUpperCase();
+        if (cleanBatch) {
+          const list = scannedByBatch.get(cleanBatch) || [];
+          list.push(r);
+          scannedByBatch.set(cleanBatch, list);
+        }
       }
     });
 
-    const seenHus = new Set<string>();
+    const consumedScanIds = new Set<string>();
     const rows: Array<{
       key: string;
       compareStatus: "matched" | "unscanned" | "no_sap";
@@ -1626,41 +1833,77 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       inboundQty: number;
       weightKg: number;
       description: string;
+      thickness: string;
+      width: string;
+      length: string;
     }> = [];
 
     sapBundleItems.forEach((sap, idx) => {
-      const normHu = (sap.batchHu || sap.batch || "").trim().toUpperCase();
-      if (!normHu) return;
-      seenHus.add(normHu);
-      const scanned = scannedBundleMap.get(normHu);
+      const normBatch = (sap.batch || "").trim().toUpperCase();
+      const rawSapHu = normalizeRmHuCandidate(sap.batchHu || "");
+      // BAHCH HU must start with 10 and contain digits only (e.g. 1010144701); never copy Batch
+      const validSapHu = isValidRmBatchHu(rawSapHu) ? rawSapHu : "";
+
+      if (!normBatch && !validSapHu) return;
+
+      let scanned: RmStockRecord | undefined;
+      if (validSapHu) {
+        scanned = scannedByHu.get(validSapHu);
+      }
+      if (!scanned && normBatch) {
+        const candidates = scannedByBatch.get(normBatch) || [];
+        scanned = candidates.find((c) => !consumedScanIds.has(c.id));
+      }
+      if (scanned) {
+        consumedScanIds.add(scanned.id);
+      }
+
+      const scannedHu = normalizeRmHuCandidate(scanned?.batchHu || "");
+      const resolvedHu = validSapHu || (isValidRmBatchHu(scannedHu) ? scannedHu : "");
+      const resolvedBatch = normBatch || (scanned?.batch || "").trim().toUpperCase() || "-";
+      const resolvedDescription = sap.description || scanned?.description || "-";
+      const dims = parseMaterialDescriptionDimensions(resolvedDescription);
+
       rows.push({
-        key: `SAP-BUNDLE-${normHu}-${idx}`,
+        key: `SAP-BUNDLE-${resolvedHu || normBatch}-${idx}`,
         compareStatus: scanned ? "matched" : "unscanned",
         scannedLocation: scanned?.location || "",
         machine: scanned?.machine || "",
-        batch: sap.batch || scanned?.batch || normHu,
-        batchHu: normHu,
+        batch: resolvedBatch,
+        batchHu: resolvedHu,
         inboundQty: scanned?.inboundQty || sap.inboundQty || 1,
         weightKg: scanned?.weightKg || sap.weightKg || 0,
-        description: sap.description || scanned?.description || "-",
+        description: resolvedDescription,
+        thickness: dims.thickness,
+        width: dims.width,
+        length: dims.length,
       });
     });
 
     rmStock.forEach((r) => {
       if (r.internalSubMode !== "bundle" || r.status === "issued") return;
-      const normHu = (r.batchHu || r.batch || "").trim().toUpperCase();
-      if (!normHu || seenHus.has(normHu)) return;
-      seenHus.add(normHu);
+      if (consumedScanIds.has(r.id)) return;
+      consumedScanIds.add(r.id);
+
+      const rawScanHu = normalizeRmHuCandidate(r.batchHu || "");
+      const resolvedHu = isValidRmBatchHu(rawScanHu) ? rawScanHu : "";
+      const normBatch = (r.batch || "").trim().toUpperCase();
+      const resolvedDescription = r.description || "-";
+      const dims = parseMaterialDescriptionDimensions(resolvedDescription);
+
       rows.push({
         key: `SCAN-BUNDLE-${r.id}`,
         compareStatus: r.hasSapData ? "matched" : "no_sap",
         scannedLocation: r.location || "-",
         machine: r.machine || "",
-        batch: r.batch || normHu,
-        batchHu: normHu,
+        batch: normBatch || "-",
+        batchHu: resolvedHu,
         inboundQty: r.inboundQty || 1,
         weightKg: r.weightKg || 0,
-        description: r.description || "-",
+        description: resolvedDescription,
+        thickness: dims.thickness,
+        width: dims.width,
+        length: dims.length,
       });
     });
 
@@ -2368,111 +2611,96 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   </div>
                 </div>
               ) : (
-                /* SAP Fiori Form Row for "รับภายใน Bundle" */
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-                  {/* Location Input with inline scan button */}
-                  <div className="md:col-span-4 space-y-1.5 min-w-0">
-                    <label className={FIORI_LABEL}>
-                      <MapPin size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-                      <span>Location</span>
-                    </label>
+                /* SAP Fiori Single-Row Form for "รับภายใน Bundle": Location → BAHCH HU → จำนวน (แผ่น) → น้ำหนัก (KG) + บันทึก */
+                <div className="space-y-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-12 lg:grid-cols-[minmax(175px,1.2fr)_minmax(225px,1.6fr)_minmax(100px,0.75fr)_minmax(115px,0.85fr)_auto] gap-3 items-end">
+                    {/* 1. Location + สแกน */}
+                    <div className="col-span-2 sm:col-span-5 lg:col-span-1 space-y-1.5 min-w-0">
+                      <label className={FIORI_LABEL}>
+                        <MapPin size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                        <span>Location</span>
+                      </label>
 
-                    <div className="flex items-center gap-1.5">
-                      <div className="relative flex-1 min-w-0 flex items-center">
-                        <input
-                          ref={locationInputRef}
-                          type="text"
-                          value={inboundLocation}
-                          onChange={(e) => setInboundLocation(e.target.value.toUpperCase())}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              if (inboundLocation.trim()) {
-                                playBeep("success");
-                                focusBarcodeInput();
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative flex-1 min-w-0 flex items-center">
+                          <input
+                            ref={locationInputRef}
+                            type="text"
+                            value={inboundLocation}
+                            onChange={(e) => setInboundLocation(e.target.value.toUpperCase())}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                if (inboundLocation.trim()) {
+                                  playBeep("success");
+                                  focusBarcodeInput();
+                                }
                               }
-                            }
+                            }}
+                            placeholder="Location"
+                            className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
+                          />
+                          {inboundLocation && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInboundLocation("");
+                                locationInputRef.current?.focus();
+                              }}
+                              className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            >
+                              <X size={13} />
+                            </button>
+                          )}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCameraScanTarget("location");
+                            setIsInboundCameraOpen((v) =>
+                              cameraScanTarget === "location" ? !v : true
+                            );
                           }}
-                          placeholder="Location"
-                          className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
-                        />
-                        {inboundLocation && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInboundLocation("");
-                              locationInputRef.current?.focus();
-                            }}
-                            className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                          >
-                            <X size={13} />
-                          </button>
-                        )}
+                          className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3 shrink-0 whitespace-nowrap`}
+                        >
+                          <Camera size={14} />
+                          <span>{isThai ? "สแกน" : "Scan"}</span>
+                        </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCameraScanTarget("location");
-                          setIsInboundCameraOpen((v) =>
-                            cameraScanTarget === "location" ? !v : true
-                          );
-                        }}
-                        className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3`}
-                      >
-                        <Camera size={14} />
-                        <span>{isThai ? "สแกน" : "Scan"}</span>
-                      </button>
                     </div>
-                  </div>
 
-                  {/* Barcode Input + Action Buttons */}
-                  <div className="md:col-span-8 space-y-1.5 min-w-0">
-                    <label className={FIORI_LABEL}>
-                      <Barcode
-                        size={14}
-                        className={
-                          inboundCategory === "internal" && internalSubMode === "bundle"
-                            ? "text-[#4338ca] dark:text-indigo-400 shrink-0"
-                            : "text-[#107e3e] dark:text-emerald-400 shrink-0"
-                        }
-                      />
-                      <span>
-                        {inboundCategory === "internal" && internalSubMode === "bundle"
-                          ? "BAHCH HU"
-                          : "Batch"}
-                      </span>
-                    </label>
+                    {/* 2. BAHCH HU + สแกน HU */}
+                    <div className="col-span-2 sm:col-span-7 lg:col-span-1 space-y-1.5 min-w-0">
+                      <label className={FIORI_LABEL}>
+                        <Barcode size={14} className="text-[#4338ca] dark:text-indigo-400 shrink-0" />
+                        <span>BAHCH HU</span>
+                      </label>
 
-                    <div className="flex flex-col sm:flex-row gap-2">
-                      <div className="relative flex-1 min-w-0 flex items-center">
-                        <input
-                          ref={barcodeInputRef}
-                          type="text"
-                          value={inboundBarcodeInput}
-                          onChange={(e) => setInboundBarcodeInput(e.target.value.toUpperCase())}
-                          placeholder={
-                            inboundCategory === "internal" && internalSubMode === "bundle"
-                              ? "BAHCH HU"
-                              : "Batch"
-                          }
-                          className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
-                        />
-                        {inboundBarcodeInput && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInboundBarcodeInput("");
-                              focusBarcodeInput();
-                            }}
-                            className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                          >
-                            <X size={13} />
-                          </button>
-                        )}
-                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <div className="relative flex-1 min-w-0 flex items-center">
+                          <input
+                            ref={barcodeInputRef}
+                            type="text"
+                            value={inboundBarcodeInput}
+                            onChange={(e) => setInboundBarcodeInput(e.target.value.toUpperCase())}
+                            placeholder="BAHCH HU"
+                            className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
+                          />
+                          {inboundBarcodeInput && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setInboundBarcodeInput("");
+                                focusBarcodeInput();
+                              }}
+                              className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            >
+                              <X size={13} />
+                            </button>
+                          )}
+                        </div>
 
-                      <div className="grid grid-cols-2 sm:flex gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => {
@@ -2481,89 +2709,86 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               cameraScanTarget === "barcode" ? !v : true
                             );
                           }}
-                          className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3`}
+                          className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3 shrink-0 whitespace-nowrap`}
                         >
                           <Camera size={14} />
-                          <span>
-                            {inboundCategory === "internal" && internalSubMode === "bundle"
-                              ? isThai
-                                ? "สแกน HU"
-                                : "Scan HU"
-                              : isThai
-                              ? "สแกน Batch"
-                              : "Scan Batch"}
-                          </span>
-                        </button>
-
-                        <button
-                          type="submit"
-                          className={`${
-                            internalSubMode === "bundle" ? FIORI_BTN_BUNDLE : FIORI_BTN_SUCCESS
-                          } !min-h-[36px] !px-5`}
-                        >
-                          <CheckCircle2 size={15} />
-                          <span>{isThai ? "บันทึก" : "Save"}</span>
+                          <span>{isThai ? "สแกน HU" : "Scan HU"}</span>
                         </button>
                       </div>
                     </div>
+
+                    {/* 3. จำนวน (แผ่น) */}
+                    <div className="col-span-1 sm:col-span-4 lg:col-span-1 space-y-1.5 min-w-0">
+                      <label className={`${FIORI_LABEL} truncate`}>
+                        <span>
+                          {isThai ? "จำนวน (แผ่น)" : "Quantity"}{" "}
+                          <span className="text-[#bb0000] dark:text-rose-400">*</span>
+                        </span>
+                      </label>
+                      <input
+                        ref={qtyInputRef}
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        required
+                        aria-invalid={Boolean(bundleQtyError)}
+                        value={inboundQtyInput}
+                        onChange={(e) => {
+                          setInboundQtyInput(e.target.value);
+                          if (bundleQtyError) setBundleQtyError("");
+                        }}
+                        placeholder={isThai ? "ระบุจำนวน *" : "Enter qty *"}
+                        className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right ${
+                          bundleQtyError
+                            ? "!border-[#bb0000] !ring-1 !ring-[#bb0000]/25 dark:!border-rose-500"
+                            : ""
+                        }`}
+                      />
+                    </div>
+
+                    {/* 4. น้ำหนัก (KG) */}
+                    <div className="col-span-1 sm:col-span-5 lg:col-span-1 space-y-1.5 min-w-0">
+                      <label className={`${FIORI_LABEL} truncate`}>
+                        <span>{isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}</span>
+                      </label>
+                      <input
+                        type="text"
+                        readOnly
+                        value={
+                          autoCalculatedInboundWeight > 0
+                            ? autoCalculatedInboundWeight.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 3,
+                              })
+                            : "0.00"
+                        }
+                        className="w-full h-[36px] px-3 rounded-[4px] !text-[13px] font-mono font-bold tabular-nums text-right border border-[#b7dfc6] dark:border-emerald-700/60 bg-[#f1faf4] dark:bg-emerald-950/30 text-[#107e3e] dark:text-emerald-300 cursor-not-allowed"
+                      />
+                    </div>
+
+                    {/* ปุ่ม บันทึก */}
+                    <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+                      <button
+                        type="submit"
+                        className={`${FIORI_BTN_BUNDLE} w-full lg:w-auto !min-h-[36px] !px-5 whitespace-nowrap`}
+                      >
+                        <CheckCircle2 size={15} />
+                        <span>{isThai ? "บันทึก" : "Save"}</span>
+                      </button>
+                    </div>
                   </div>
+
+                  {bundleQtyError && (
+                    <p className="text-[11px] font-medium text-[#bb0000] dark:text-rose-400">
+                      {bundleQtyError}
+                    </p>
+                  )}
                 </div>
               )}
 
-              {/* Internal Inbound Fields: Bundle Batch/จำนวน/น้ำหนัก + Spec/Stock Preview */}
+              {/* Internal Inbound Spec/Stock Preview */}
               {inboundCategory === "internal" && (
                 <div className="space-y-2.5 pt-0.5">
-                  {internalSubMode === "bundle" && (
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="space-y-1.5">
-                        <label className={FIORI_LABEL}>
-                          <span>Batch</span>
-                        </label>
-                        <input
-                          type="text"
-                          value={bundleBatchInput}
-                          onChange={(e) => setBundleBatchInput(e.target.value.toUpperCase())}
-                          placeholder="Batch"
-                          className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold`}
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className={FIORI_LABEL}>
-                          <span>{isThai ? "จำนวน (แผ่น)" : "Quantity"}</span>
-                        </label>
-                        <input
-                          ref={qtyInputRef}
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={inboundQtyInput}
-                          onChange={(e) => setInboundQtyInput(e.target.value)}
-                          placeholder="1"
-                          className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right`}
-                        />
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label className={`${FIORI_LABEL} truncate`}>
-                          <span>{isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}</span>
-                        </label>
-                        <input
-                          type="text"
-                          readOnly
-                          value={
-                            autoCalculatedInboundWeight > 0
-                              ? autoCalculatedInboundWeight.toLocaleString(undefined, {
-                                  minimumFractionDigits: 2,
-                                  maximumFractionDigits: 3,
-                                })
-                              : "0.00"
-                          }
-                          className="w-full h-[36px] px-3 rounded-[4px] !text-[13px] font-mono font-bold tabular-nums text-right border border-[#b7dfc6] dark:border-emerald-700/60 bg-[#f1faf4] dark:bg-emerald-950/30 text-[#107e3e] dark:text-emerald-300 cursor-not-allowed"
-                        />
-                      </div>
-                    </div>
-                  )}
 
                   {/* แสดงสูตรขนาดแผ่น (ถ้าพบข้อมูลใน SAP/สต๊อก) */}
                   {Boolean(
@@ -3114,7 +3339,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         </td>
                         <td>
                           <span className="code font-mono font-bold text-[#4338ca] dark:text-indigo-300">
-                            {r.batchHu || r.batch}
+                            {r.batchHu || "-"}
                           </span>
                         </td>
                         <td className="font-mono font-bold tabular-nums text-right">
@@ -3838,6 +4063,15 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           <th className="text-right">จำนวนรับเข้า</th>
                           <th className="text-right">น้ำหนักรับเข้า</th>
                           <th>Material Description</th>
+                          <th className="text-right whitespace-nowrap">
+                            {isThai ? "ความหนา" : "Thickness"}
+                          </th>
+                          <th className="text-right whitespace-nowrap">
+                            {isThai ? "ความกว้าง" : "Width"}
+                          </th>
+                          <th className="text-right whitespace-nowrap">
+                            {isThai ? "ความยาว" : "Length"}
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
@@ -3870,7 +4104,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             <td className="font-mono font-semibold">{r.machine || "-"}</td>
                             <td className="font-mono font-semibold">{r.batch}</td>
                             <td className="font-mono font-bold text-[#4338ca] dark:text-indigo-300">
-                              {r.batchHu}
+                              {r.batchHu || <span className="text-slate-400 font-normal">-</span>}
                             </td>
                             <td className="font-mono font-bold tabular-nums text-right">
                               {Number(r.inboundQty || 1).toLocaleString()}
@@ -3881,11 +4115,32 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             <td className="max-w-[280px] truncate" title={r.description}>
                               {r.description}
                             </td>
+                            <td className="font-mono tabular-nums text-right whitespace-nowrap">
+                              {r.thickness !== "-" ? (
+                                r.thickness
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </td>
+                            <td className="font-mono tabular-nums text-right whitespace-nowrap">
+                              {r.width !== "-" ? (
+                                r.width
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </td>
+                            <td className="font-mono tabular-nums text-right whitespace-nowrap">
+                              {r.length !== "-" ? (
+                                r.length
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </td>
                           </tr>
                         ))}
                         {totalItems === 0 && (
                           <tr>
-                            <td colSpan={8} className="text-center py-8 text-[13px] text-slate-400">
+                            <td colSpan={11} className="text-center py-8 text-[13px] text-slate-400">
                               {isThai ? "ไม่มีข้อมูล" : "No records"}
                             </td>
                           </tr>
@@ -4228,10 +4483,23 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
               {parsedSapPreview.length > 0 && (
                 <div className="border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden">
-                  <div className="px-3.5 py-2 bg-[#f5f7f9] dark:bg-[#0c1930] border-b border-[#e5eaee] dark:border-[#1e3a5f] text-[12px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
-                    {isThai
-                      ? `ตัวอย่างข้อมูล ${sapUploadCategory}: ${parsedSapPreview.length.toLocaleString()} รายการ`
-                      : `Preview ${sapUploadCategory}: ${parsedSapPreview.length.toLocaleString()} rows`}
+                  <div className="px-3.5 py-2 bg-[#f5f7f9] dark:bg-[#0c1930] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[12px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
+                    <span>
+                      {isThai
+                        ? `ตัวอย่างข้อมูล ${sapUploadCategory}: ${parsedSapPreview.length.toLocaleString()} รายการ`
+                        : `Preview ${sapUploadCategory}: ${parsedSapPreview.length.toLocaleString()} rows`}
+                    </span>
+                    {sapUploadType === "bundle" && (
+                      <span className="text-[11px] font-semibold text-[#4338ca] dark:text-indigo-300">
+                        {isThai
+                          ? `พบ BAHCH HU (10xxxxxxxx): ${parsedSapPreview
+                              .filter((item) => isValidRmBatchHu(item.batchHu || ""))
+                              .length.toLocaleString()} / ${parsedSapPreview.length.toLocaleString()} รายการ`
+                          : `Valid BAHCH HU (10xxxxxxxx): ${parsedSapPreview
+                              .filter((item) => isValidRmBatchHu(item.batchHu || ""))
+                              .length.toLocaleString()} / ${parsedSapPreview.length.toLocaleString()}`}
+                      </span>
+                    )}
                   </div>
                   <div className="max-h-56 overflow-auto">
                     {sapUploadType === "batch" ? (
@@ -4348,7 +4616,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               <td className="font-mono">{item.storageLocation}</td>
                               <td className="font-mono font-semibold">{item.batch}</td>
                               <td className="font-mono font-bold text-[#4338ca] dark:text-indigo-400">
-                                {item.batchHu || item.batch}
+                                {item.batchHu || <span className="text-slate-400 font-normal">-</span>}
                               </td>
                               <td className="font-mono tabular-nums text-right">
                                 {item.inboundQty}

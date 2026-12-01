@@ -850,8 +850,23 @@ export async function saveRmSapChunksToCloud(
       (rec.batchHu && byHu.get(rec.batchHu.trim().toUpperCase())) ||
       (rec.batch && byBatch.get(rec.batch.trim().toUpperCase()));
     if (!match) return rec;
+    const sapMatchHu = (match.batchHu || "").trim();
+    const isValidSapHu = /^10\d{6,14}$/.test(sapMatchHu);
     const updated = sanitizeRmStockPayload({
       ...rec,
+      batch:
+        match.batch &&
+        (!rec.batch ||
+          rec.batch === "UNKNOWN" ||
+          (rec.internalSubMode === "bundle" && rec.batch === rec.batchHu))
+          ? match.batch
+          : rec.batch,
+      batchHu:
+        rec.internalSubMode === "bundle" &&
+        isValidSapHu &&
+        (!rec.batchHu || rec.batchHu === rec.batch || !/^10\d{6,14}$/.test(rec.batchHu))
+          ? sapMatchHu
+          : rec.batchHu,
       sapCategory: match.sapCategory || rec.sapCategory,
       storageLocation: match.storageLocation || rec.storageLocation,
       materialNo: match.materialNo && match.materialNo !== "-" ? match.materialNo : rec.materialNo,
