@@ -1,0 +1,1671 @@
+import React, { useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Barcode,
+  Camera,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Cpu,
+  Layers,
+  MapPin,
+  Package,
+  Search,
+  X,
+} from "lucide-react";
+import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
+import { cleanBarcode } from "../utils/barcodeUtils";
+import { showToast } from "../utils/swalUtils";
+import { formatNowTimestamp } from "../services/coilDataService";
+import {
+  RmSapBatchCategory,
+  RmSapMasterItem,
+  RmStagingItem,
+  RmStagingOrder,
+  RmStockRecord,
+  RmTransactionRecord,
+  issueRmStockToCloud,
+  sanitizeRmDocId,
+} from "../services/rmDataService";
+
+// ============================================================================
+// SAP Fiori Horizon / Quartz Enterprise Control Tokens
+// ============================================================================
+const FIORI_PANEL =
+  "bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
+const FIORI_LABEL =
+  "flex items-center gap-1.5 text-[12px] font-semibold text-[#32363a] dark:text-slate-200 leading-tight";
+const FIORI_BTN_BASE =
+  "inline-flex min-h-[36px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[6px] !text-[13px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
+const FIORI_BTN_CRITICAL = `${FIORI_BTN_BASE} border-[#b45309] bg-[#b45309] text-white hover:bg-[#92400e] hover:border-[#92400e] dark:border-amber-600 dark:bg-amber-600 dark:text-white dark:hover:bg-amber-700`;
+const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
+const FIORI_BTN_COMPACT_SECONDARY =
+  "inline-flex min-h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-1 !text-[11px] font-semibold text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] transition-colors cursor-pointer whitespace-nowrap";
+const FIORI_CONTROL_INPUT =
+  "h-[36px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[13px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+const FIORI_SEARCH_INPUT =
+  "w-full h-[34px] pl-8 pr-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[13px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+const FIORI_SELECT_COMPACT =
+  "h-[30px] px-2.5 rounded-[4px] !text-[12px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none cursor-pointer";
+
+export interface RmBatchStockViewRow {
+  key: string;
+  sapCategory: RmSapBatchCategory;
+  compareStatus: "matched" | "unscanned" | "no_sap";
+  scannedLocation: string;
+  machine: string;
+  storageLocation: string;
+  materialNo: string;
+  description: string;
+  batch: string;
+  certThickness: string;
+  width: string;
+  length: string;
+  grade: string;
+  qtyDisplay: string;
+  qtyNum: number;
+  weightKg: number;
+  stackHeight: number;
+  manufacturer: string;
+  salesDocument: string;
+  salesItem: string;
+  conditionText: string;
+}
+
+export interface RmBundleStockViewRow {
+  key: string;
+  compareStatus: "matched" | "unscanned" | "no_sap";
+  scannedLocation: string;
+  machine: string;
+  batch: string;
+  batchHu: string;
+  inboundQty: number;
+  weightKg: number;
+  description: string;
+  thickness: string;
+  width: string;
+  length: string;
+  locationHeightMm: number | null;
+}
+
+interface RmIssueTabProps {
+  batchStockRows: RmBatchStockViewRow[];
+  bundleStockRows: RmBundleStockViewRow[];
+  rmStock: RmStockRecord[];
+  rmSapItems: RmSapMasterItem[];
+  rmTransactions: RmTransactionRecord[];
+  rmStagingOrders: RmStagingOrder[];
+  isThai: boolean;
+  playBeep: (type: "success" | "warning" | "error") => void;
+  onLogTransaction?: (activity: string, reference: string, status: string) => void;
+}
+
+interface ResolvedIssueTarget {
+  kind: "batch" | "bundle";
+  displayCode: string;
+  batch: string;
+  batchHu: string;
+  location: string;
+  storageLocation: string;
+  machine: string;
+  materialNo: string;
+  description: string;
+  certThickness: string;
+  width: string;
+  length: string;
+  grade: string;
+  sapCategory: RmSapBatchCategory | "Bundle";
+  manufacturer: string;
+  salesDocument: string;
+  salesItem: string;
+  conditionText: string;
+  availableQty: number;
+  availableWeightKg: number;
+  existingRec?: RmStockRecord;
+  sapMatch?: RmSapMasterItem;
+}
+
+function normalizeScanCode(raw: string): string {
+  const cleaned = cleanBarcode(raw || "")
+    .replace(/[\x00-\x1F\x7F\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .toUpperCase();
+  if (/^0+10\d{6,14}$/.test(cleaned)) {
+    return cleaned.replace(/^0+(?=10\d{6,14}$)/, "");
+  }
+  return cleaned;
+}
+
+function parseDimensionsFromDesc(description: string | undefined | null): {
+  thickness: string;
+  width: string;
+  length: string;
+} {
+  const text = String(description ?? "").trim();
+  if (!text || text === "-") {
+    return { thickness: "-", width: "-", length: "-" };
+  }
+  const match = text.match(
+    /(?:^|[^\d.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)(?=$|[^\d])/
+  );
+  if (!match) {
+    return { thickness: "-", width: "-", length: "-" };
+  }
+  return {
+    thickness: match[1],
+    width: match[2],
+    length: match[3],
+  };
+}
+
+function calculateFormulaWeightKg(
+  qty: number,
+  certThickness: string | number | undefined,
+  width: string | number | undefined,
+  length: string | number | undefined
+): number {
+  const q = Number(qty) || 0;
+  const t = parseFloat(String(certThickness ?? "0").replace(/,/g, "")) || 0;
+  const w = parseFloat(String(width ?? "0").replace(/,/g, "")) || 0;
+  const l = parseFloat(String(length ?? "0").replace(/,/g, "")) || 0;
+  if (q <= 0 || t <= 0 || w <= 0 || l <= 0) return 0;
+  return Number((q * t * w * l * 0.00000785).toFixed(3));
+}
+
+function computeIssuedWeightKg(
+  issueQty: number,
+  availableQty: number,
+  availableWeightKg: number,
+  certThickness: string,
+  width: string,
+  length: string,
+  description: string
+): number {
+  if (issueQty <= 0) return 0;
+  if (availableQty > 0 && issueQty >= availableQty - 0.0001) {
+    return Number(availableWeightKg.toFixed(3));
+  }
+
+  const parsed = parseDimensionsFromDesc(description);
+  const effT = certThickness && certThickness !== "-" ? certThickness : parsed.thickness;
+  const effW = width && width !== "-" ? width : parsed.width;
+  const effL = length && length !== "-" ? length : parsed.length;
+
+  const formulaWeight = calculateFormulaWeightKg(issueQty, effT, effW, effL);
+  if (formulaWeight > 0) {
+    if (availableWeightKg > 0 && formulaWeight > availableWeightKg) {
+      return Number(availableWeightKg.toFixed(3));
+    }
+    return formulaWeight;
+  }
+
+  if (availableQty > 0 && availableWeightKg > 0) {
+    return Number(((availableWeightKg / availableQty) * issueQty).toFixed(3));
+  }
+
+  return 0;
+}
+
+export const RmIssueTab: React.FC<RmIssueTabProps> = ({
+  batchStockRows,
+  bundleStockRows,
+  rmStock,
+  rmSapItems,
+  rmTransactions,
+  rmStagingOrders,
+  isThai,
+  playBeep,
+  onLogTransaction,
+}) => {
+  const [scanInput, setScanInput] = useState<string>("");
+  const [issueQtyInput, setIssueQtyInput] = useState<string>("");
+  const [orderNoInput, setOrderNoInput] = useState<string>("");
+  const [machineInput, setMachineInput] = useState<string>("");
+  const [remarkInput, setRemarkInput] = useState<string>("");
+  const [showCameraScanner, setShowCameraScanner] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [lastIssuedBanner, setLastIssuedBanner] = useState<{
+    type: "success" | "warning" | "error";
+    message: string;
+    detail?: string;
+  } | null>(null);
+
+  const [historySearch, setHistorySearch] = useState<string>("");
+  const [historyPage, setHistoryPage] = useState<number>(1);
+  const [historyPageSize, setHistoryPageSize] = useState<number>(20);
+  const [planSearch, setPlanSearch] = useState<string>("");
+
+  const scanInputRef = useRef<HTMLInputElement>(null);
+  const qtyInputRef = useRef<HTMLInputElement>(null);
+
+  // ============================================================================
+  // Lookup Indexes (Exact Sync with หน้าสต๊อก)
+  // ============================================================================
+  const { batchRowMap, bundleByHuMap, bundleByBatchMap } = useMemo(() => {
+    const bMap = new Map<string, RmBatchStockViewRow>();
+    batchStockRows.forEach((row) => {
+      const key = row.batch.trim().toUpperCase();
+      if (key && !bMap.has(key)) bMap.set(key, row);
+    });
+
+    const huMap = new Map<string, RmBundleStockViewRow>();
+    const bBundleMap = new Map<string, RmBundleStockViewRow>();
+    bundleStockRows.forEach((row) => {
+      const hu = normalizeScanCode(row.batchHu);
+      if (hu && !huMap.has(hu)) huMap.set(hu, row);
+      const b = row.batch.trim().toUpperCase();
+      if (b && b !== "-" && !bBundleMap.has(b)) bBundleMap.set(b, row);
+    });
+
+    return { batchRowMap: bMap, bundleByHuMap: huMap, bundleByBatchMap: bBundleMap };
+  }, [batchStockRows, bundleStockRows]);
+
+  const { sapByBatch, sapByHu } = useMemo(() => {
+    const byBatch = new Map<string, RmSapMasterItem>();
+    const byHu = new Map<string, RmSapMasterItem>();
+    rmSapItems.forEach((item) => {
+      const b = (item.batch || "").trim().toUpperCase();
+      if (b && !byBatch.has(b)) byBatch.set(b, item);
+      const hu = normalizeScanCode(item.batchHu || "");
+      if (hu && !byHu.has(hu)) byHu.set(hu, item);
+    });
+    return { sapByBatch: byBatch, sapByHu: byHu };
+  }, [rmSapItems]);
+
+  // Active Staging / Production Plan Items (Step 1 -> Step 2 integration)
+  const pendingPlanRows = useMemo(() => {
+    const list: Array<{
+      order: RmStagingOrder;
+      item: RmStagingItem;
+      stockAvailableQty: number;
+      stockAvailableWeightKg: number;
+      stockLocation: string;
+    }> = [];
+    rmStagingOrders.forEach((order) => {
+      (order.items || []).forEach((item) => {
+        if (item.status === "issued") return;
+        const code = normalizeScanCode(item.batchHu || item.batch);
+        const bRow = batchRowMap.get(code);
+        const huRow = bundleByHuMap.get(code) || bundleByBatchMap.get(code);
+        const stockAvailableQty = bRow ? bRow.qtyNum : huRow ? huRow.inboundQty : 0;
+        const stockAvailableWeightKg = bRow ? bRow.weightKg : huRow ? huRow.weightKg : 0;
+        const stockLocation =
+          (bRow?.scannedLocation && bRow.scannedLocation !== "-" ? bRow.scannedLocation : "") ||
+          (huRow?.scannedLocation && huRow.scannedLocation !== "-" ? huRow.scannedLocation : "") ||
+          item.sourceLocation ||
+          "-";
+        list.push({
+          order,
+          item,
+          stockAvailableQty,
+          stockAvailableWeightKg,
+          stockLocation,
+        });
+      });
+    });
+    return list;
+  }, [rmStagingOrders, batchRowMap, bundleByHuMap, bundleByBatchMap]);
+
+  const filteredPendingPlanRows = useMemo(() => {
+    const q = planSearch.trim().toLowerCase();
+    if (!q) return pendingPlanRows;
+    return pendingPlanRows.filter(({ order, item, stockLocation }) =>
+      `${order.orderNo} ${order.machineId} ${item.batch} ${item.batchHu || ""} ${item.rawMaterial || ""} ${item.grade} ${item.customerFor || ""} ${stockLocation}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [pendingPlanRows, planSearch]);
+
+  // ============================================================================
+  // Resolve Currently Scanned / Typed Code
+  // ============================================================================
+  const normalizedCode = useMemo(() => normalizeScanCode(scanInput), [scanInput]);
+
+  const resolvedTarget: ResolvedIssueTarget | null = useMemo(() => {
+    if (!normalizedCode) return null;
+
+    // 1. Check Bundle by BAHCH HU first (digits starting with 10...)
+    const bundleHuRow = bundleByHuMap.get(normalizedCode);
+    if (bundleHuRow) {
+      const existingRec = rmStock.find(
+        (r) =>
+          r.internalSubMode === "bundle" &&
+          r.status !== "issued" &&
+          (normalizeScanCode(r.batchHu || "") === normalizedCode ||
+            r.id === `RM-HU-${normalizedCode}`)
+      );
+      const sapMatch =
+        sapByHu.get(normalizedCode) ||
+        (bundleHuRow.batch && bundleHuRow.batch !== "-"
+          ? sapByBatch.get(bundleHuRow.batch.trim().toUpperCase())
+          : undefined);
+      return {
+        kind: "bundle",
+        displayCode: bundleHuRow.batchHu || normalizedCode,
+        batch: bundleHuRow.batch !== "-" ? bundleHuRow.batch : existingRec?.batch || normalizedCode,
+        batchHu: bundleHuRow.batchHu || normalizedCode,
+        location: bundleHuRow.scannedLocation || existingRec?.location || "-",
+        storageLocation: existingRec?.storageLocation || sapMatch?.storageLocation || "1101",
+        machine: bundleHuRow.machine || existingRec?.machine || "CL03",
+        materialNo: existingRec?.materialNo || sapMatch?.materialNo || "-",
+        description: bundleHuRow.description || existingRec?.description || sapMatch?.description || "-",
+        certThickness: bundleHuRow.thickness || existingRec?.certThickness || sapMatch?.certThickness || "-",
+        width: bundleHuRow.width || existingRec?.width || sapMatch?.width || "-",
+        length: bundleHuRow.length || existingRec?.length || sapMatch?.length || "-",
+        grade: existingRec?.grade || sapMatch?.grade || "-",
+        sapCategory: "Bundle",
+        manufacturer: existingRec?.manufacturer || sapMatch?.manufacturer || "",
+        salesDocument: existingRec?.salesDocument || sapMatch?.salesDocument || "",
+        salesItem: existingRec?.salesItem || sapMatch?.salesItem || "0",
+        conditionText: existingRec?.conditionText || sapMatch?.conditionText || "",
+        availableQty: Number(bundleHuRow.inboundQty) || 0,
+        availableWeightKg: Number(bundleHuRow.weightKg) || 0,
+        existingRec,
+        sapMatch,
+      };
+    }
+
+    // 2. Check Batch Stock
+    const batchRow = batchRowMap.get(normalizedCode);
+    if (batchRow) {
+      const existingRec = rmStock.find(
+        (r) =>
+          r.internalSubMode !== "bundle" &&
+          r.status !== "issued" &&
+          r.batch.trim().toUpperCase() === normalizedCode
+      );
+      const sapMatch = sapByBatch.get(normalizedCode);
+      return {
+        kind: "batch",
+        displayCode: batchRow.batch,
+        batch: batchRow.batch,
+        batchHu: existingRec?.batchHu || sapMatch?.batchHu || "",
+        location: batchRow.scannedLocation || existingRec?.location || "-",
+        storageLocation: batchRow.storageLocation || existingRec?.storageLocation || sapMatch?.storageLocation || "2A06",
+        machine: batchRow.machine || existingRec?.machine || "CL03",
+        materialNo: batchRow.materialNo || existingRec?.materialNo || sapMatch?.materialNo || "-",
+        description: batchRow.description || existingRec?.description || sapMatch?.description || "-",
+        certThickness: batchRow.certThickness || existingRec?.certThickness || sapMatch?.certThickness || "-",
+        width: batchRow.width || existingRec?.width || sapMatch?.width || "-",
+        length: batchRow.length || existingRec?.length || sapMatch?.length || "-",
+        grade: batchRow.grade || existingRec?.grade || sapMatch?.grade || "-",
+        sapCategory: batchRow.sapCategory || "Batch",
+        manufacturer: batchRow.manufacturer || existingRec?.manufacturer || sapMatch?.manufacturer || "",
+        salesDocument: batchRow.salesDocument || existingRec?.salesDocument || sapMatch?.salesDocument || "",
+        salesItem: batchRow.salesItem || existingRec?.salesItem || sapMatch?.salesItem || "0",
+        conditionText: batchRow.conditionText || existingRec?.conditionText || sapMatch?.conditionText || "",
+        availableQty: Number(batchRow.qtyNum) || 0,
+        availableWeightKg: Number(batchRow.weightKg) || 0,
+        existingRec,
+        sapMatch,
+      };
+    }
+
+    // 3. Fallback: Check Bundle Stock by Batch
+    const bundleBatchRow = bundleByBatchMap.get(normalizedCode);
+    if (bundleBatchRow) {
+      const huCode = normalizeScanCode(bundleBatchRow.batchHu);
+      const existingRec = rmStock.find(
+        (r) =>
+          r.internalSubMode === "bundle" &&
+          r.status !== "issued" &&
+          ((huCode && normalizeScanCode(r.batchHu || "") === huCode) ||
+            r.batch.trim().toUpperCase() === normalizedCode)
+      );
+      const sapMatch = (huCode ? sapByHu.get(huCode) : undefined) || sapByBatch.get(normalizedCode);
+      return {
+        kind: "bundle",
+        displayCode: bundleBatchRow.batchHu || bundleBatchRow.batch,
+        batch: bundleBatchRow.batch,
+        batchHu: bundleBatchRow.batchHu || "",
+        location: bundleBatchRow.scannedLocation || existingRec?.location || "-",
+        storageLocation: existingRec?.storageLocation || sapMatch?.storageLocation || "1101",
+        machine: bundleBatchRow.machine || existingRec?.machine || "CL03",
+        materialNo: existingRec?.materialNo || sapMatch?.materialNo || "-",
+        description: bundleBatchRow.description || existingRec?.description || sapMatch?.description || "-",
+        certThickness: bundleBatchRow.thickness || existingRec?.certThickness || sapMatch?.certThickness || "-",
+        width: bundleBatchRow.width || existingRec?.width || sapMatch?.width || "-",
+        length: bundleBatchRow.length || existingRec?.length || sapMatch?.length || "-",
+        grade: existingRec?.grade || sapMatch?.grade || "-",
+        sapCategory: "Bundle",
+        manufacturer: existingRec?.manufacturer || sapMatch?.manufacturer || "",
+        salesDocument: existingRec?.salesDocument || sapMatch?.salesDocument || "",
+        salesItem: existingRec?.salesItem || sapMatch?.salesItem || "0",
+        conditionText: existingRec?.conditionText || sapMatch?.conditionText || "",
+        availableQty: Number(bundleBatchRow.inboundQty) || 0,
+        availableWeightKg: Number(bundleBatchRow.weightKg) || 0,
+        existingRec,
+        sapMatch,
+      };
+    }
+
+    return null;
+  }, [normalizedCode, batchRowMap, bundleByHuMap, bundleByBatchMap, rmStock, sapByBatch, sapByHu]);
+
+  // Check if already fully issued previously
+  const alreadyIssuedRecord = useMemo(() => {
+    if (!normalizedCode || resolvedTarget) return null;
+    return (
+      rmStock.find(
+        (r) =>
+          r.status === "issued" &&
+          (r.batch.trim().toUpperCase() === normalizedCode ||
+            normalizeScanCode(r.batchHu || "") === normalizedCode)
+      ) || null
+    );
+  }, [normalizedCode, resolvedTarget, rmStock]);
+
+  // Check if scanned code matches a pending Production Plan item from Step 1
+  const matchedStagingMatch = useMemo(() => {
+    if (!normalizedCode) return null;
+    for (const order of rmStagingOrders) {
+      for (const item of order.items || []) {
+        if (item.status === "issued") continue;
+        const itemBatch = item.batch.trim().toUpperCase();
+        const itemHu = normalizeScanCode(item.batchHu || "");
+        if (
+          itemBatch === normalizedCode ||
+          (itemHu && itemHu === normalizedCode) ||
+          (resolvedTarget &&
+            (itemBatch === resolvedTarget.batch.trim().toUpperCase() ||
+              (resolvedTarget.batchHu &&
+                itemHu === normalizeScanCode(resolvedTarget.batchHu))))
+        ) {
+          return { order, item };
+        }
+      }
+    }
+    return null;
+  }, [normalizedCode, rmStagingOrders, resolvedTarget]);
+
+  // ============================================================================
+  // Deduction Calculation Preview
+  // ============================================================================
+  const parsedIssueQty = useMemo(() => {
+    const raw = issueQtyInput.trim();
+    if (!raw) return 0;
+    const n = parseFloat(raw.replace(/,/g, ""));
+    return Number.isFinite(n) && n > 0 ? Number(n.toFixed(2)) : 0;
+  }, [issueQtyInput]);
+
+  const deductionPreview = useMemo(() => {
+    if (!resolvedTarget) {
+      return {
+        issuedWeightKg: 0,
+        remainingQty: 0,
+        remainingWeightKg: 0,
+        isFullIssue: false,
+        exceedsStock: false,
+      };
+    }
+
+    const availQty = resolvedTarget.availableQty;
+    const availWeight = resolvedTarget.availableWeightKg;
+    const exceedsStock = parsedIssueQty > availQty + 0.0001;
+    const effectiveQty = exceedsStock ? 0 : parsedIssueQty;
+    const isFullIssue =
+      effectiveQty > 0 && availQty > 0 && effectiveQty >= availQty - 0.0001;
+
+    const issuedWeightKg = computeIssuedWeightKg(
+      effectiveQty,
+      availQty,
+      availWeight,
+      resolvedTarget.certThickness,
+      resolvedTarget.width,
+      resolvedTarget.length,
+      resolvedTarget.description
+    );
+
+    const remainingQty = isFullIssue
+      ? 0
+      : Math.max(0, Number((availQty - effectiveQty).toFixed(2)));
+    const remainingWeightKg = isFullIssue
+      ? 0
+      : Math.max(0, Number((availWeight - issuedWeightKg).toFixed(3)));
+
+    return {
+      issuedWeightKg,
+      remainingQty,
+      remainingWeightKg,
+      isFullIssue,
+      exceedsStock,
+    };
+  }, [resolvedTarget, parsedIssueQty]);
+
+  // ============================================================================
+  // Handlers
+  // ============================================================================
+  const applyScannedCode = (rawCode: string, presetOrderNo?: string, presetMachine?: string, presetQty?: number) => {
+    const cleaned = normalizeScanCode(rawCode);
+    setScanInput(cleaned);
+    if (presetOrderNo !== undefined) setOrderNoInput(presetOrderNo);
+    if (presetMachine !== undefined) setMachineInput(presetMachine);
+    if (presetQty !== undefined && presetQty > 0) {
+      setIssueQtyInput(String(presetQty));
+    } else {
+      setIssueQtyInput("");
+    }
+    setTimeout(() => {
+      qtyInputRef.current?.focus();
+      qtyInputRef.current?.select();
+    }, 60);
+  };
+
+  const handleBarcodeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!normalizedCode) {
+      playBeep("warning");
+      return;
+    }
+    if (!resolvedTarget) {
+      playBeep("error");
+      showToast(
+        alreadyIssuedRecord
+          ? isThai
+            ? `รหัส ${normalizedCode} ถูกจ่ายออกตัดสต๊อกหมดแล้ว`
+            : `${normalizedCode} has already been fully issued`
+          : isThai
+          ? `ไม่พบรหัส ${normalizedCode} ในหน้าสต๊อก`
+          : `Code ${normalizedCode} not found in stock`,
+        "warning"
+      );
+      return;
+    }
+
+    // Auto-fill order & machine from matched staging plan if empty
+    if (matchedStagingMatch) {
+      if (!orderNoInput.trim()) setOrderNoInput(matchedStagingMatch.order.orderNo);
+      if (!machineInput.trim()) setMachineInput(matchedStagingMatch.order.machineId);
+    }
+
+    playBeep("success");
+    setTimeout(() => {
+      qtyInputRef.current?.focus();
+      qtyInputRef.current?.select();
+    }, 40);
+  };
+
+  const handleCameraScan = (scannedText: string) => {
+    const cleaned = normalizeScanCode(scannedText);
+    if (!cleaned) return;
+    setShowCameraScanner(false);
+    applyScannedCode(cleaned);
+    playBeep("success");
+  };
+
+  const handleConfirmIssue = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (isSubmitting) return;
+
+    if (!normalizedCode) {
+      playBeep("warning");
+      showToast(
+        isThai ? "กรุณาสแกนหรือพิมพ์รหัส Batch / BAHCH HU" : "Please scan or enter Batch / BAHCH HU",
+        "warning"
+      );
+      scanInputRef.current?.focus();
+      return;
+    }
+
+    if (!resolvedTarget) {
+      playBeep("error");
+      showToast(
+        alreadyIssuedRecord
+          ? isThai
+            ? `รหัส ${normalizedCode} ถูกจ่ายออกตัดสต๊อกหมดแล้ว`
+            : `${normalizedCode} is already fully issued`
+          : isThai
+          ? `ไม่พบรหัส ${normalizedCode} ในสต๊อก`
+          : `Code ${normalizedCode} not found in stock`,
+        "error"
+      );
+      scanInputRef.current?.focus();
+      return;
+    }
+
+    if (parsedIssueQty <= 0) {
+      playBeep("warning");
+      showToast(
+        isThai ? "กรุณาระบุจำนวนจ่ายออก (แผ่น) มากกว่า 0" : "Please enter issue quantity (> 0)",
+        "warning"
+      );
+      qtyInputRef.current?.focus();
+      return;
+    }
+
+    if (deductionPreview.exceedsStock) {
+      playBeep("error");
+      showToast(
+        isThai
+          ? `จำนวนจ่ายออก (${parsedIssueQty.toLocaleString()} แผ่น) เกินสต๊อกคงเหลือ (${resolvedTarget.availableQty.toLocaleString()} แผ่น)`
+          : `Issue qty (${parsedIssueQty}) exceeds available stock (${resolvedTarget.availableQty})`,
+        "error"
+      );
+      qtyInputRef.current?.focus();
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const { timestamp } = formatNowTimestamp();
+      const isBundle = resolvedTarget.kind === "bundle";
+      const recordId =
+        resolvedTarget.existingRec?.id ||
+        sanitizeRmDocId(
+          isBundle
+            ? `RM-HU-${resolvedTarget.batchHu || resolvedTarget.batch}`
+            : `RM-BATCH-${resolvedTarget.batch}`,
+          "RM"
+        );
+
+      const effectiveOrderNo =
+        orderNoInput.trim().toUpperCase() || matchedStagingMatch?.order.orderNo || "";
+      const effectiveMachine =
+        machineInput.trim().toUpperCase() || matchedStagingMatch?.order.machineId || "";
+
+      const updatedStockRecord: RmStockRecord = {
+        id: recordId,
+        inboundType: resolvedTarget.existingRec?.inboundType || "internal",
+        internalSubMode: isBundle ? "bundle" : "batch",
+        sapCategory: resolvedTarget.sapCategory,
+        machine: resolvedTarget.machine || "CL03",
+        location: resolvedTarget.location || "-",
+        previousLocation: resolvedTarget.existingRec?.previousLocation || "",
+        storageLocation: resolvedTarget.storageLocation || (isBundle ? "1101" : "2A06"),
+        materialNo: resolvedTarget.materialNo || "-",
+        description: resolvedTarget.description || "-",
+        batch: resolvedTarget.batch,
+        batchHu: resolvedTarget.batchHu || "",
+        certThickness: resolvedTarget.certThickness || "-",
+        width: resolvedTarget.width || "-",
+        length: resolvedTarget.length || "-",
+        grade: resolvedTarget.grade || "-",
+        unrestricted: deductionPreview.remainingWeightKg.toFixed(3),
+        weightKg: deductionPreview.remainingWeightKg,
+        initialWeightKg:
+          resolvedTarget.existingRec?.initialWeightKg &&
+          resolvedTarget.existingRec.initialWeightKg > 0
+            ? resolvedTarget.existingRec.initialWeightKg
+            : resolvedTarget.availableWeightKg,
+        inboundQty: deductionPreview.remainingQty,
+        manufacturer: resolvedTarget.manufacturer || "",
+        salesDocument: resolvedTarget.salesDocument || "",
+        salesItem: resolvedTarget.salesItem || "0",
+        conditionText: resolvedTarget.conditionText || "",
+        status: deductionPreview.isFullIssue ? "issued" : "available",
+        orderNo: effectiveOrderNo,
+        stagedOrderNo: resolvedTarget.existingRec?.stagedOrderNo || "",
+        stagedMachineId: resolvedTarget.existingRec?.stagedMachineId || "",
+        stagedAt: resolvedTarget.existingRec?.stagedAt || "",
+        issuedOrderNo: effectiveOrderNo,
+        issuedMachineId: effectiveMachine,
+        issuedAt: timestamp,
+        hasSapData: Boolean(resolvedTarget.existingRec?.hasSapData || resolvedTarget.sapMatch),
+        remark: remarkInput.trim(),
+        scanTimestamp: resolvedTarget.existingRec?.scanTimestamp || timestamp,
+        updatedAt: new Date().toISOString(),
+      };
+
+      await issueRmStockToCloud({
+        record: updatedStockRecord,
+        issuedQty: parsedIssueQty,
+        issuedWeightKg: deductionPreview.issuedWeightKg,
+        orderNo: effectiveOrderNo,
+        machineId: effectiveMachine,
+        remark: remarkInput.trim(),
+        matchedStagingOrder: matchedStagingMatch?.order,
+        matchedStagingItemId: matchedStagingMatch?.item.id,
+      });
+
+      playBeep("success");
+      const statusSummaryTh = deductionPreview.isFullIssue
+        ? "ตัดออกจากหน้าสต๊อกทั้งหมดแล้ว (คงเหลือ 0 แผ่น)"
+        : `คงเหลือในสต๊อก ${deductionPreview.remainingQty.toLocaleString()} แผ่น (${deductionPreview.remainingWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`;
+      const statusSummaryEn = deductionPreview.isFullIssue
+        ? "Removed from stock completely (0 pcs remaining)"
+        : `Remaining in stock: ${deductionPreview.remainingQty.toLocaleString()} pcs (${deductionPreview.remainingWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`;
+
+      setLastIssuedBanner({
+        type: "success",
+        message: isThai
+          ? `จ่ายออกสำเร็จ! ${isBundle ? "Bundle HU" : "Batch"}: [${resolvedTarget.displayCode}] จำนวน -${parsedIssueQty.toLocaleString()} แผ่น (-${deductionPreview.issuedWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`
+          : `Issued ${isBundle ? "Bundle HU" : "Batch"} [${resolvedTarget.displayCode}]: -${parsedIssueQty} pcs (-${deductionPreview.issuedWeightKg} KG)`,
+        detail: isThai ? statusSummaryTh : statusSummaryEn,
+      });
+
+      showToast(
+        isThai
+          ? `ตัดสต๊อก ${resolvedTarget.displayCode} ออก ${parsedIssueQty.toLocaleString()} แผ่น สำเร็จ`
+          : `Deducted ${parsedIssueQty} pcs from ${resolvedTarget.displayCode}`,
+        "success"
+      );
+
+      onLogTransaction?.(
+        `RM Issue ${isBundle ? "Bundle" : "Batch"} ${resolvedTarget.displayCode}: -${parsedIssueQty} pcs (-${deductionPreview.issuedWeightKg} KG) | Remaining: ${deductionPreview.remainingQty} pcs${effectiveMachine ? ` -> ${effectiveMachine}` : ""}${effectiveOrderNo ? ` (${effectiveOrderNo})` : ""}`,
+        resolvedTarget.displayCode,
+        "Completed"
+      );
+
+      // Clear scan & quantity for next barcode scan immediately
+      setScanInput("");
+      setIssueQtyInput("");
+      setOrderNoInput("");
+      setMachineInput("");
+      setRemarkInput("");
+      setTimeout(() => {
+        scanInputRef.current?.focus();
+      }, 60);
+    } catch {
+      playBeep("error");
+      showToast(
+        isThai ? "บันทึกการจ่ายออกไม่สำเร็จ กรุณาลองใหม่" : "Failed to save issue transaction",
+        "error"
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  // ============================================================================
+  // Issue History Table Data
+  // ============================================================================
+  const issueHistory = useMemo(() => {
+    return rmTransactions.filter((t) => t.txType === "issue");
+  }, [rmTransactions]);
+
+  const filteredIssueHistory = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return issueHistory;
+    return issueHistory.filter((tx) =>
+      `${tx.batch} ${tx.batchHu || ""} ${tx.materialNo || ""} ${tx.description || ""} ${tx.fromLocation} ${tx.toLocation} ${tx.machineId || ""} ${tx.orderNo || ""} ${tx.grade || ""} ${tx.operator || ""} ${tx.remark || ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [issueHistory, historySearch]);
+
+  const historyTotals = useMemo(() => {
+    let totalQty = 0;
+    let totalWeightKg = 0;
+    filteredIssueHistory.forEach((tx) => {
+      totalQty += Number(tx.inboundQty) || 0;
+      totalWeightKg += Number(tx.weightKg) || 0;
+    });
+    return {
+      count: filteredIssueHistory.length,
+      totalQty: Number(totalQty.toFixed(2)),
+      totalWeightKg: Number(totalWeightKg.toFixed(3)),
+    };
+  }, [filteredIssueHistory]);
+
+  const totalHistoryPages = Math.max(
+    1,
+    Math.ceil(filteredIssueHistory.length / historyPageSize)
+  );
+  const safeHistoryPage = Math.min(historyPage, totalHistoryPages);
+  const pagedHistory = useMemo(() => {
+    const start = (safeHistoryPage - 1) * historyPageSize;
+    return filteredIssueHistory.slice(start, start + historyPageSize);
+  }, [filteredIssueHistory, safeHistoryPage, historyPageSize]);
+
+  const canSubmit =
+    Boolean(resolvedTarget) &&
+    parsedIssueQty > 0 &&
+    !deductionPreview.exceedsStock &&
+    !isSubmitting;
+
+  return (
+    <div className="space-y-4">
+      {/* =====================================================================
+          SECTION 1: Scan & Issue Deduction Form
+         ===================================================================== */}
+      <div className={`${FIORI_PANEL} overflow-hidden`}>
+        <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ArrowUpRight size={17} className="text-[#b45309] dark:text-amber-400" />
+            <div>
+              <h3 className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
+                {isThai
+                  ? "จ่ายออกเหล็กแผ่น RM (สแกนและระบุจำนวนตัดสต๊อก)"
+                  : "RM Sheet Issue (Scan & Deduct Stock)"}
+              </h3>
+              <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0 mt-0.5">
+                {isThai
+                  ? "สแกนบาร์โค้ด Batch หรือ BAHCH HU แล้วระบุจำนวนแผ่นที่จ่ายออก ระบบจะตัดยอดและน้ำหนักออกจากหน้าสต๊อกทันที"
+                  : "Scan Batch or BAHCH HU barcode, specify issue quantity, and stock will be deducted automatically."}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-[11px] text-[#556b82] dark:text-slate-300 font-semibold">
+            <span>
+              {isThai
+                ? `สต๊อกพร้อมจ่าย: Batch ${batchStockRows.length.toLocaleString()} • Bundle ${bundleStockRows.length.toLocaleString()}`
+                : `Available: Batch ${batchStockRows.length.toLocaleString()} • Bundle ${bundleStockRows.length.toLocaleString()}`}
+            </span>
+          </div>
+        </div>
+
+        <form onSubmit={handleConfirmIssue} className="p-4 space-y-4">
+          {/* Primary Single-Row Scan & Issue Inputs */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_0.9fr_1fr_auto] gap-3 items-end">
+            {/* 1. Scan Barcode (Batch / BAHCH HU) */}
+            <div className="space-y-1.5">
+              <label className={FIORI_LABEL}>
+                <Barcode size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                <span>
+                  {isThai ? "สแกน Batch / BAHCH HU *" : "Scan Batch / BAHCH HU *"}
+                </span>
+              </label>
+              <div className="flex items-center gap-1.5">
+                <div className="relative flex-1">
+                  <input
+                    ref={scanInputRef}
+                    type="text"
+                    value={scanInput}
+                    onChange={(e) => setScanInput(e.target.value)}
+                    onKeyDown={handleBarcodeKeyDown}
+                    placeholder={
+                      isThai
+                        ? "ยิงสแกนหรือพิมพ์ Batch / BAHCH HU..."
+                        : "Scan or type Batch / BAHCH HU..."
+                    }
+                    className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-8 font-mono font-bold uppercase`}
+                    autoFocus
+                  />
+                  {scanInput && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScanInput("");
+                        setIssueQtyInput("");
+                        scanInputRef.current?.focus();
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                      title={isThai ? "ล้างช่องสแกน" : "Clear"}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCameraScanner((prev) => !prev)}
+                  className={`${FIORI_BTN_SECONDARY} !px-2.5`}
+                  title={isThai ? "สแกนด้วยกล้อง" : "Camera Scanner"}
+                >
+                  <Camera size={15} />
+                </button>
+              </div>
+            </div>
+
+            {/* 2. Issue Quantity (Sheets) */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <label className={FIORI_LABEL}>
+                  <Layers size={13} className="text-[#b45309] dark:text-amber-400" />
+                  <span>{isThai ? "จำนวนจ่ายออก (แผ่น) *" : "Issue Qty (Sheets) *"}</span>
+                </label>
+                {resolvedTarget && resolvedTarget.availableQty > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssueQtyInput(String(resolvedTarget.availableQty));
+                      qtyInputRef.current?.focus();
+                    }}
+                    className="text-[11px] font-bold text-[#087eaf] dark:text-[#38bdf8] hover:underline cursor-pointer"
+                  >
+                    {isThai
+                      ? `ทั้งหมด (${resolvedTarget.availableQty.toLocaleString()})`
+                      : `All (${resolvedTarget.availableQty.toLocaleString()})`}
+                  </button>
+                )}
+              </div>
+              <input
+                ref={qtyInputRef}
+                type="number"
+                inputMode="decimal"
+                step="any"
+                min="0"
+                value={issueQtyInput}
+                onChange={(e) => setIssueQtyInput(e.target.value)}
+                placeholder={
+                  resolvedTarget
+                    ? isThai
+                      ? `สูงสุด ${resolvedTarget.availableQty.toLocaleString()} แผ่น`
+                      : `Max ${resolvedTarget.availableQty.toLocaleString()}`
+                    : isThai
+                    ? "ระบุจำนวนแผ่น..."
+                    : "Enter qty..."
+                }
+                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-bold text-right ${
+                  deductionPreview.exceedsStock
+                    ? "!border-rose-500 !text-rose-600 dark:!text-rose-400"
+                    : ""
+                }`}
+              />
+            </div>
+
+            {/* 3. Auto-Calculated Weight to Deduct (KG) */}
+            <div className="space-y-1.5">
+              <label className={FIORI_LABEL}>
+                <Package size={13} className="text-[#556b82] dark:text-slate-400" />
+                <span>{isThai ? "น้ำหนักตัดออก (KG)" : "Deduct Weight (KG)"}</span>
+              </label>
+              <div className="h-[36px] px-3 rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f5f6f7] dark:bg-[#0a162b] flex items-center justify-end font-mono text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                {deductionPreview.issuedWeightKg > 0
+                  ? `-${deductionPreview.issuedWeightKg.toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 3,
+                    })}`
+                  : "0.00"}
+              </div>
+            </div>
+
+            {/* 4. Machine / Production Order (Optional) */}
+            <div className="space-y-1.5">
+              <label className={FIORI_LABEL}>
+                <Cpu size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                <span>{isThai ? "เครื่องจักร / ใบสั่งผลิต" : "Machine / Prod. Order"}</span>
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <input
+                  type="text"
+                  value={machineInput}
+                  onChange={(e) => setMachineInput(e.target.value)}
+                  placeholder={isThai ? "เครื่อง (SL01)" : "Machine"}
+                  className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono uppercase`}
+                />
+                <input
+                  type="text"
+                  value={orderNoInput}
+                  onChange={(e) => setOrderNoInput(e.target.value)}
+                  placeholder={isThai ? "Order No." : "Order No."}
+                  className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono uppercase`}
+                />
+              </div>
+            </div>
+
+            {/* 5. Confirm Button */}
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className={FIORI_BTN_CRITICAL}
+            >
+              <ArrowUpRight size={15} />
+              <span>
+                {isSubmitting
+                  ? isThai
+                    ? "กำลังตัดสต๊อก..."
+                    : "Issuing..."
+                  : isThai
+                  ? "ยืนยันจ่ายออก"
+                  : "Confirm Issue"}
+              </span>
+            </button>
+          </div>
+
+          {/* Optional Camera Scanner */}
+          {showCameraScanner && (
+            <div className="border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 bg-[#f8fafc] dark:bg-[#081326]">
+              <CameraBarcodeScanner
+                onScan={handleCameraScan}
+                onClose={() => setShowCameraScanner(false)}
+                isThai={isThai}
+              />
+            </div>
+          )}
+
+          {/* Live Stock Lookup & 3-Card Deduction Preview */}
+          {normalizedCode && (
+            <div className="pt-1">
+              {resolvedTarget ? (
+                <div className="rounded-[6px] border border-[#cbd5e1] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#0a162b] p-3.5 space-y-3">
+                  {/* Matched Item Header Info */}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#e2e8f0] dark:border-[#1e3a5f]">
+                    <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                      <span
+                        className={`px-2 py-0.5 rounded-[4px] font-bold text-[11px] ${
+                          resolvedTarget.kind === "bundle"
+                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300"
+                            : "bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300"
+                        }`}
+                      >
+                        {resolvedTarget.kind === "bundle"
+                          ? "Bundle (BAHCH HU)"
+                          : `Batch (${resolvedTarget.sapCategory})`}
+                      </span>
+                      <span className="font-mono font-bold text-[#1d2d3e] dark:text-slate-100 text-[13px]">
+                        {resolvedTarget.displayCode}
+                      </span>
+                      {resolvedTarget.kind === "bundle" &&
+                        resolvedTarget.batch &&
+                        resolvedTarget.batch !== resolvedTarget.displayCode && (
+                          <span className="text-[#556b82] dark:text-slate-400 font-mono">
+                            Batch: {resolvedTarget.batch}
+                          </span>
+                        )}
+                      <span className="inline-flex items-center gap-1 text-[#075985] dark:text-[#38bdf8] font-semibold">
+                        <MapPin size={12} />
+                        {resolvedTarget.location || "-"}
+                      </span>
+                      <span className="text-[#556b82] dark:text-slate-300">
+                        {resolvedTarget.certThickness} × {resolvedTarget.width} ×{" "}
+                        {resolvedTarget.length}
+                      </span>
+                      {resolvedTarget.grade && resolvedTarget.grade !== "-" && (
+                        <span className="font-semibold text-[#1d2d3e] dark:text-slate-200">
+                          Grade: {resolvedTarget.grade}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="text-[11px] text-[#556b82] dark:text-slate-400 truncate max-w-[420px]">
+                      {resolvedTarget.description}
+                    </div>
+                  </div>
+
+                  {/* Matched Production Plan Banner (if exists in Step 1) */}
+                  {matchedStagingMatch && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223d] border border-[#b9d9eb] dark:border-[#1e4976] text-[12px]">
+                      <div className="flex flex-wrap items-center gap-2 text-[#075985] dark:text-[#7dd3fc]">
+                        <ClipboardList size={14} />
+                        <span className="font-bold">
+                          {isThai ? "ตรงกับแผนเตรียมเบิก:" : "Matched Production Plan:"}
+                        </span>
+                        <span className="font-mono font-bold">
+                          Order {matchedStagingMatch.order.orderNo}
+                        </span>
+                        <span>•</span>
+                        <span className="font-mono font-bold">
+                          {matchedStagingMatch.order.machineId || "-"}
+                        </span>
+                        {matchedStagingMatch.item.inboundQty ? (
+                          <>
+                            <span>•</span>
+                            <span>
+                              {isThai
+                                ? `ยอดตามแผน: ${matchedStagingMatch.item.inboundQty.toLocaleString()} แผ่น`
+                                : `Planned: ${matchedStagingMatch.item.inboundQty.toLocaleString()} pcs`}
+                            </span>
+                          </>
+                        ) : null}
+                        {matchedStagingMatch.item.customerFor && (
+                          <>
+                            <span>•</span>
+                            <span className="truncate max-w-[260px]">
+                              {matchedStagingMatch.item.customerFor}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                      {matchedStagingMatch.item.inboundQty &&
+                        matchedStagingMatch.item.inboundQty > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const targetQty = Math.min(
+                                matchedStagingMatch.item.inboundQty || 0,
+                                resolvedTarget.availableQty
+                              );
+                              setIssueQtyInput(String(targetQty));
+                              setOrderNoInput(matchedStagingMatch.order.orderNo);
+                              setMachineInput(matchedStagingMatch.order.machineId);
+                              qtyInputRef.current?.focus();
+                            }}
+                            className={FIORI_BTN_COMPACT_SECONDARY}
+                          >
+                            {isThai
+                              ? `ใช้ยอดตามแผน (${Math.min(
+                                  matchedStagingMatch.item.inboundQty,
+                                  resolvedTarget.availableQty
+                                ).toLocaleString()} แผ่น)`
+                              : `Use Planned Qty (${Math.min(
+                                  matchedStagingMatch.item.inboundQty,
+                                  resolvedTarget.availableQty
+                                ).toLocaleString()})`}
+                          </button>
+                        )}
+                    </div>
+                  )}
+
+                  {/* 3-Card Stock Deduction Summary */}
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                    {/* Card 1: Current Stock */}
+                    <div className="rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] px-3 py-2.5">
+                      <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                        {isThai ? "สต๊อกคงเหลือเดิม" : "Current Stock"}
+                      </div>
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <span className="text-[16px] font-bold font-mono text-[#1d2d3e] dark:text-slate-100">
+                          {resolvedTarget.availableQty.toLocaleString()} {isThai ? "แผ่น" : "pcs"}
+                        </span>
+                        <span className="text-[12px] font-mono text-[#556b82] dark:text-slate-300">
+                          {resolvedTarget.availableWeightKg.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 3,
+                          })}{" "}
+                          KG
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Card 2: Deducting Now */}
+                    <div className="rounded-[4px] border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 px-3 py-2.5">
+                      <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                        {isThai ? "- จ่ายออกครั้งนี้" : "- Issuing Now"}
+                      </div>
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <span className="text-[16px] font-bold font-mono text-amber-800 dark:text-amber-300">
+                          {parsedIssueQty > 0 && !deductionPreview.exceedsStock
+                            ? `-${parsedIssueQty.toLocaleString()}`
+                            : "0"}{" "}
+                          {isThai ? "แผ่น" : "pcs"}
+                        </span>
+                        <span className="text-[12px] font-mono text-amber-700 dark:text-amber-400">
+                          {deductionPreview.issuedWeightKg > 0
+                            ? `-${deductionPreview.issuedWeightKg.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 3,
+                              })}`
+                            : "0.00"}{" "}
+                          KG
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Card 3: Remaining After Issue */}
+                    <div
+                      className={`rounded-[4px] border px-3 py-2.5 ${
+                        deductionPreview.exceedsStock
+                          ? "border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30"
+                          : deductionPreview.isFullIssue
+                          ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30"
+                          : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                          {isThai ? "คงเหลือหลังตัดสต๊อก" : "Remaining After Issue"}
+                        </span>
+                        {deductionPreview.isFullIssue && !deductionPreview.exceedsStock && (
+                          <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                            {isThai ? "ตัดออกจากหน้าสต๊อกหมด" : "Fully Cleared"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                        <span
+                          className={`text-[16px] font-bold font-mono ${
+                            deductionPreview.exceedsStock
+                              ? "text-rose-600 dark:text-rose-400"
+                              : deductionPreview.isFullIssue
+                              ? "text-emerald-700 dark:text-emerald-300"
+                              : "text-[#075985] dark:text-[#38bdf8]"
+                          }`}
+                        >
+                          {deductionPreview.exceedsStock
+                            ? isThai
+                              ? "เกินสต๊อก"
+                              : "Exceeds"
+                            : `${deductionPreview.remainingQty.toLocaleString()} ${
+                                isThai ? "แผ่น" : "pcs"
+                              }`}
+                        </span>
+                        {!deductionPreview.exceedsStock && (
+                          <span className="text-[12px] font-mono text-[#556b82] dark:text-slate-300">
+                            {deductionPreview.remainingWeightKg.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 3,
+                            })}{" "}
+                            KG
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Over-stock Error */}
+                  {deductionPreview.exceedsStock && (
+                    <div className="flex items-center gap-2 text-[12px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-[4px] px-3 py-2">
+                      <AlertTriangle size={14} className="shrink-0" />
+                      <span>
+                        {isThai
+                          ? `จำนวนจ่ายออก (${parsedIssueQty.toLocaleString()} แผ่น) เกินยอดคงเหลือในสต๊อก (สูงสุด ${resolvedTarget.availableQty.toLocaleString()} แผ่น)`
+                          : `Issue quantity (${parsedIssueQty.toLocaleString()}) exceeds available stock (max ${resolvedTarget.availableQty.toLocaleString()}).`}
+                      </span>
+                    </div>
+                  )}
+
+                  {/* Optional Remark Input */}
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400 whitespace-nowrap">
+                      {isThai ? "หมายเหตุ (ถ้ามี):" : "Remark (optional):"}
+                    </span>
+                    <input
+                      type="text"
+                      value={remarkInput}
+                      onChange={(e) => setRemarkInput(e.target.value)}
+                      placeholder={
+                        isThai ? "ระบุหมายเหตุการจ่ายออก..." : "Add issue remark..."
+                      }
+                      className="flex-1 h-[30px] px-2.5 rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[12px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : alreadyIssuedRecord ? (
+                <div className="flex items-center gap-2.5 rounded-[6px] border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 px-3.5 py-2.5 text-[12px] text-amber-800 dark:text-amber-300">
+                  <AlertTriangle size={16} className="shrink-0" />
+                  <div>
+                    <span className="font-bold">
+                      {isThai
+                        ? `รหัส [${normalizedCode}] ถูกจ่ายออกตัดสต๊อกหมดแล้ว`
+                        : `Code [${normalizedCode}] has already been fully issued`}
+                    </span>
+                    {alreadyIssuedRecord.issuedAt && (
+                      <span className="ml-2 opacity-80">
+                        ({isThai ? "จ่ายออกล่าสุด:" : "Last issued:"}{" "}
+                        {alreadyIssuedRecord.issuedAt})
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2.5 rounded-[6px] border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-3.5 py-2.5 text-[12px] text-rose-700 dark:text-rose-300">
+                  <AlertTriangle size={16} className="shrink-0" />
+                  <span>
+                    {isThai
+                      ? `ไม่พบรหัส [${normalizedCode}] ในหน้าสต๊อก Batch หรือ Bundle กรุณาตรวจสอบรหัสบาร์โค้ดอีกครั้ง`
+                      : `Code [${normalizedCode}] was not found in Batch or Bundle stock.`}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Last Issued Feedback Banner */}
+          {lastIssuedBanner && (
+            <div
+              className={`flex items-start justify-between gap-2 rounded-[6px] border px-3.5 py-2.5 text-[12px] ${
+                lastIssuedBanner.type === "success"
+                  ? "border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200"
+                  : "border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200"
+              }`}
+            >
+              <div className="flex items-start gap-2">
+                <CheckCircle2 size={16} className="shrink-0 mt-0.5" />
+                <div>
+                  <div className="font-bold">{lastIssuedBanner.message}</div>
+                  {lastIssuedBanner.detail && (
+                    <div className="text-[11px] opacity-90 mt-0.5">
+                      {lastIssuedBanner.detail}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLastIssuedBanner(null)}
+                className="opacity-60 hover:opacity-100 cursor-pointer"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          )}
+        </form>
+      </div>
+
+      {/* =====================================================================
+          SECTION 2: Quick-Pick Pending Production Plan Items (From Step 1)
+         ===================================================================== */}
+      {pendingPlanRows.length > 0 && (
+        <div className={`${FIORI_PANEL} overflow-hidden`}>
+          <div className="px-4 py-2.5 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ClipboardList size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                {isThai
+                  ? `รายการรอจ่ายออกตามแผนเตรียมเบิก (${pendingPlanRows.length} รายการ)`
+                  : `Pending Production Plan Items (${pendingPlanRows.length})`}
+              </span>
+            </div>
+            <div className="relative w-full sm:w-[260px]">
+              <Search
+                size={13}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              />
+              <input
+                type="text"
+                value={planSearch}
+                onChange={(e) => setPlanSearch(e.target.value)}
+                placeholder={isThai ? "ค้นหา Order / Machine / Batch..." : "Search plan..."}
+                className={FIORI_SEARCH_INPUT}
+              />
+            </div>
+          </div>
+
+          <div className="overflow-x-auto max-h-[240px] overflow-y-auto">
+            <table className="rm-stock-table w-full text-xs border-collapse">
+              <thead className="sticky top-0 z-10 bg-[#f5f6f7] dark:bg-[#0d1b33] text-[#32363a] dark:text-slate-200 border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
+                <tr>
+                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
+                    Production order
+                  </th>
+                  <th className="rm-col-center px-3 py-2 font-semibold whitespace-nowrap">
+                    Machine
+                  </th>
+                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
+                    Batch no.
+                  </th>
+                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
+                    Location
+                  </th>
+                  <th className="rm-col-right px-3 py-2 font-semibold whitespace-nowrap">
+                    {isThai ? "ตามแผน (แผ่น)" : "Planned"}
+                  </th>
+                  <th className="rm-col-right px-3 py-2 font-semibold whitespace-nowrap">
+                    {isThai ? "คงเหลือในสต๊อก" : "In Stock"}
+                  </th>
+                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
+                    For
+                  </th>
+                  <th className="rm-col-center px-3 py-2 font-semibold whitespace-nowrap">
+                    {isThai ? "เลือก" : "Action"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]">
+                {filteredPendingPlanRows.slice(0, 30).map(({ order, item, stockAvailableQty, stockLocation }) => {
+                  const plannedQty = Number(item.inboundQty) || 0;
+                  const canPick = stockAvailableQty > 0;
+                  return (
+                    <tr
+                      key={`${order.id}-${item.id}`}
+                      className="hover:bg-[#f8fbfd] dark:hover:bg-[#152542] transition-colors"
+                    >
+                      <td className="rm-col-left px-3 py-2 font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        {order.orderNo}
+                      </td>
+                      <td className="rm-col-center px-3 py-2 font-mono font-bold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                        {order.machineId || "-"}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 font-mono font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        {item.batchHu || item.batch}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 font-mono text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                        {stockLocation}
+                      </td>
+                      <td className="rm-col-right px-3 py-2 font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        {plannedQty > 0 ? plannedQty.toLocaleString() : "-"}
+                      </td>
+                      <td
+                        className={`rm-col-right px-3 py-2 font-mono font-bold whitespace-nowrap ${
+                          canPick
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-rose-600 dark:text-rose-400"
+                        }`}
+                      >
+                        {stockAvailableQty.toLocaleString()}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 text-[#556b82] dark:text-slate-300 max-w-[220px] truncate">
+                        {item.customerFor || "-"}
+                      </td>
+                      <td className="rm-col-center px-3 py-2 whitespace-nowrap">
+                        <button
+                          type="button"
+                          disabled={!canPick}
+                          onClick={() => {
+                            const suggestedQty =
+                              plannedQty > 0
+                                ? Math.min(plannedQty, stockAvailableQty)
+                                : undefined;
+                            applyScannedCode(
+                              item.batchHu || item.batch,
+                              order.orderNo,
+                              order.machineId,
+                              suggestedQty
+                            );
+                          }}
+                          className={`${FIORI_BTN_COMPACT_SECONDARY} disabled:opacity-40 disabled:cursor-not-allowed`}
+                        >
+                          {isThai ? "เลือกจ่ายออก" : "Select"}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          SECTION 3: Issue History Table (ประวัติการจ่ายออก)
+         ===================================================================== */}
+      <div className={`${FIORI_PANEL} overflow-hidden`}>
+        <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Clock size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                {isThai ? "ประวัติการจ่ายออก (ตัดสต๊อกแล้ว)" : "Issue History"}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#556b82] dark:text-slate-300">
+              <span>
+                {isThai ? "รายการ:" : "Records:"}{" "}
+                <strong className="font-mono text-[#1d2d3e] dark:text-slate-100">
+                  {historyTotals.count.toLocaleString()}
+                </strong>
+              </span>
+              <span>
+                {isThai ? "จ่ายออกรวม:" : "Total Issued:"}{" "}
+                <strong className="font-mono text-amber-700 dark:text-amber-300">
+                  {historyTotals.totalQty.toLocaleString()} {isThai ? "แผ่น" : "pcs"}
+                </strong>
+              </span>
+              <span>
+                {isThai ? "น้ำหนักรวม:" : "Total Weight:"}{" "}
+                <strong className="font-mono text-[#075985] dark:text-[#38bdf8]">
+                  {historyTotals.totalWeightKg.toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 3,
+                  })}{" "}
+                  KG
+                </strong>
+              </span>
+            </div>
+          </div>
+
+          <div className="relative w-full sm:w-[280px]">
+            <Search
+              size={14}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={historySearch}
+              onChange={(e) => {
+                setHistorySearch(e.target.value);
+                setHistoryPage(1);
+              }}
+              placeholder={
+                isThai
+                  ? "ค้นหา Batch / HU / Order / เครื่องจักร..."
+                  : "Search Batch / HU / Order..."
+              }
+              className={FIORI_SEARCH_INPUT}
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="rm-stock-table w-full text-xs border-collapse">
+            <thead className="bg-[#f5f6f7] dark:bg-[#0d1b33] text-[#32363a] dark:text-slate-200 border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
+              <tr>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "วัน-เวลา" : "Timestamp"}
+                </th>
+                <th className="rm-col-center px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "ประเภท" : "Type"}
+                </th>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  Batch / BAHCH HU
+                </th>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  Location
+                </th>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "เครื่องจักร / Order" : "Machine / Order"}
+                </th>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "ขนาด (หนา×กว้าง×ยาว)" : "Spec (T×W×L)"}
+                </th>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  Grade
+                </th>
+                <th className="rm-col-right px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "จำนวนจ่ายออก (แผ่น)" : "Issued Qty"}
+                </th>
+                <th className="rm-col-right px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}
+                </th>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "ผู้บันทึก" : "Operator"}
+                </th>
+                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
+                  {isThai ? "หมายเหตุ" : "Remark"}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]">
+              {pagedHistory.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={11}
+                    className="rm-col-center px-4 py-8 text-[#556b82] dark:text-slate-400"
+                  >
+                    {isThai
+                      ? "ยังไม่มีประวัติการจ่ายออกเหล็กแผ่น RM"
+                      : "No RM sheet issue history yet."}
+                  </td>
+                </tr>
+              ) : (
+                pagedHistory.map((tx) => {
+                  const isBundle = tx.internalSubMode === "bundle";
+                  return (
+                    <tr
+                      key={tx.id}
+                      className="hover:bg-[#f8fbfd] dark:hover:bg-[#152542] transition-colors"
+                    >
+                      <td className="rm-col-left px-3 py-2 font-mono text-[#556b82] dark:text-slate-300 whitespace-nowrap">
+                        {tx.timestamp}
+                      </td>
+                      <td className="rm-col-center px-3 py-2 whitespace-nowrap">
+                        <span
+                          className={`px-2 py-0.5 rounded-[4px] text-[11px] font-bold ${
+                            isBundle
+                              ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300"
+                              : "bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300"
+                          }`}
+                        >
+                          {isBundle ? "Bundle" : "Batch"}
+                        </span>
+                      </td>
+                      <td className="rm-col-left px-3 py-2 font-mono font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        {isBundle && tx.batchHu ? tx.batchHu : tx.batch}
+                        {isBundle && tx.batchHu && tx.batch && tx.batch !== tx.batchHu && (
+                          <div className="text-[10px] font-normal text-[#556b82] dark:text-slate-400">
+                            Batch: {tx.batch}
+                          </div>
+                        )}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 font-mono text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                        {tx.fromLocation || "-"}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 font-mono text-[#1d2d3e] dark:text-slate-200 whitespace-nowrap">
+                        {tx.machineId || tx.orderNo
+                          ? `${tx.machineId || "-"} ${tx.orderNo ? `/ ${tx.orderNo}` : ""}`
+                          : tx.toLocation || "-"}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 font-mono text-[#556b82] dark:text-slate-300 whitespace-nowrap">
+                        {tx.thickness || "-"} × {tx.width || "-"} × {tx.length || "-"}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 text-[#1d2d3e] dark:text-slate-200 whitespace-nowrap">
+                        {tx.grade || "-"}
+                      </td>
+                      <td className="rm-col-right px-3 py-2 font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                        -{(Number(tx.inboundQty) || 0).toLocaleString()}
+                      </td>
+                      <td className="rm-col-right px-3 py-2 font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        {(Number(tx.weightKg) || 0).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 3,
+                        })}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 text-[#556b82] dark:text-slate-300 whitespace-nowrap">
+                        {tx.operator || "-"}
+                      </td>
+                      <td className="rm-col-left px-3 py-2 text-[#556b82] dark:text-slate-300 max-w-[260px] truncate">
+                        {tx.remark || "-"}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        {filteredIssueHistory.length > 0 && (
+          <div className="px-4 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#556b82] dark:text-slate-300">
+            <div className="flex items-center gap-2">
+              <span>{isThai ? "แสดงต่อหน้า:" : "Rows:"}</span>
+              <select
+                value={historyPageSize}
+                onChange={(e) => {
+                  setHistoryPageSize(Number(e.target.value));
+                  setHistoryPage(1);
+                }}
+                className={FIORI_SELECT_COMPACT}
+              >
+                {[10, 20, 50, 100].map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span>
+                {isThai
+                  ? `หน้า ${safeHistoryPage} / ${totalHistoryPages}`
+                  : `Page ${safeHistoryPage} / ${totalHistoryPages}`}
+              </span>
+              <button
+                type="button"
+                disabled={safeHistoryPage <= 1}
+                onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                className={`${FIORI_BTN_COMPACT_SECONDARY} disabled:opacity-40`}
+              >
+                {isThai ? "ก่อนหน้า" : "Prev"}
+              </button>
+              <button
+                type="button"
+                disabled={safeHistoryPage >= totalHistoryPages}
+                onClick={() => setHistoryPage((p) => Math.min(totalHistoryPages, p + 1))}
+                className={`${FIORI_BTN_COMPACT_SECONDARY} disabled:opacity-40`}
+              >
+                {isThai ? "ถัดไป" : "Next"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

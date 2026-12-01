@@ -117,8 +117,10 @@ export interface RmStagingItem {
   batch: string;
   batchHu?: string;
   materialNo?: string;
+  rawMaterial?: string;
   description?: string;
   grade: string;
+  qualityGrade?: string;
   thickness: string;
   width: string;
   length: string;
@@ -126,6 +128,10 @@ export interface RmStagingItem {
   inboundQty?: number;
   sourceLocation: string;
   storageLocation?: string;
+  salesOrder?: string;
+  salesItem?: string;
+  customerFor?: string;
+  planStatus?: string;
   status: "pending" | "staged" | "issued";
   stagedAt?: string;
   issuedAt?: string;
@@ -716,6 +722,154 @@ export async function deleteRmStockFromCloud(id: string): Promise<void> {
   }
 }
 
+export interface IssueRmStockParams {
+  record: RmStockRecord;
+  issuedQty: number;
+  issuedWeightKg: number;
+  orderNo?: string;
+  machineId?: string;
+  remark?: string;
+  matchedStagingOrder?: RmStagingOrder;
+  matchedStagingItemId?: string;
+}
+
+export async function issueRmStockToCloud(
+  params: IssueRmStockParams
+): Promise<{ record: RmStockRecord; transaction: RmTransactionRecord }> {
+  const {
+    record,
+    issuedQty,
+    issuedWeightKg,
+    orderNo = "",
+    machineId = "",
+    remark = "",
+    matchedStagingOrder,
+    matchedStagingItemId,
+  } = params;
+
+  const { dateYmd, timestamp } = formatNowTimestamp();
+  const cleanOrderNo = String(orderNo || "").trim().toUpperCase().slice(0, 64);
+  const cleanMachine = String(machineId || "").trim().toUpperCase().slice(0, 32);
+
+  const cleanRecord = sanitizeRmStockPayload({
+    ...record,
+    issuedOrderNo: cleanOrderNo || record.issuedOrderNo || "",
+    issuedMachineId: cleanMachine || record.issuedMachineId || "",
+    issuedAt: timestamp,
+    updatedAt: new Date().toISOString(),
+  });
+
+  const isBundle = cleanRecord.internalSubMode === "bundle";
+  const displayCode = isBundle && cleanRecord.batchHu ? cleanRecord.batchHu : cleanRecord.batch;
+  const txId = sanitizeRmDocId(
+    `RMTX-OUT-${displayCode}-${Date.now()}`,
+    "RMTX"
+  );
+
+  const autoRemark =
+    remark.trim() ||
+    `${isBundle ? "จ่ายออก Bundle" : "จ่ายออก Batch"} (${displayCode}) จำนวน ${issuedQty.toLocaleString()} แผ่น (${issuedWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)${
+      cleanRecord.status === "issued"
+        ? " [ตัดสต๊อกหมด]"
+        : ` [คงเหลือ ${cleanRecord.inboundQty.toLocaleString()} แผ่น]`
+    }${cleanMachine ? ` -> เครื่อง ${cleanMachine}` : ""}${
+      cleanOrderNo ? ` • Order: ${cleanOrderNo}` : ""
+    }`;
+
+  const txRecord: RmTransactionRecord = {
+    id: txId,
+    txType: "issue",
+    inboundType: cleanRecord.inboundType,
+    internalSubMode: cleanRecord.internalSubMode,
+    batch: cleanRecord.batch,
+    batchHu: cleanRecord.batchHu || "",
+    materialNo: cleanRecord.materialNo,
+    description: cleanRecord.description,
+    weightKg: Number(issuedWeightKg) || 0,
+    inboundQty: Number(issuedQty) || 0,
+    fromLocation: cleanRecord.location || "-",
+    toLocation: cleanMachine || cleanOrderNo || "PRODUCTION",
+    machineId: cleanMachine,
+    orderNo: cleanOrderNo,
+    grade: cleanRecord.grade,
+    thickness: cleanRecord.certThickness,
+    width: cleanRecord.width,
+    length: cleanRecord.length,
+    manufacturer: cleanRecord.manufacturer,
+    operator: getActiveRecorderDisplay().label,
+    remark: autoRemark.slice(0, 256),
+    timestamp,
+    dateYmd,
+    updatedAt: new Date().toISOString(),
+  };
+
+  let updatedStagingOrder: RmStagingOrder | null = null;
+  if (matchedStagingOrder && matchedStagingItemId) {
+    const nextItems = matchedStagingOrder.items.map((item) =>
+      item.id === matchedStagingItemId
+        ? {
+            ...item,
+            status: "issued" as const,
+            issuedAt: timestamp,
+          }
+        : item
+    );
+    const allIssued = nextItems.length > 0 && nextItems.every((i) => i.status === "issued");
+    updatedStagingOrder = sanitizeRmStagingOrderPayload({
+      ...matchedStagingOrder,
+      items: nextItems,
+      status: allIssued ? "completed" : "in_progress",
+      updatedAt: new Date().toISOString(),
+    });
+  }
+
+  // Update Local Caches immediately for instant UI synchronization
+  const currentStock = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
+  const nextStock = [
+    cleanRecord,
+    ...currentStock.filter((item) => item.id !== cleanRecord.id),
+  ];
+  writeLocalCache(RM_STOCK_CACHE_KEY, nextStock);
+
+  const currentTx = readLocalCache<RmTransactionRecord[]>(RM_TX_CACHE_KEY, []);
+  writeLocalCache(RM_TX_CACHE_KEY, [txRecord, ...currentTx]);
+
+  if (updatedStagingOrder) {
+    const currentOrders = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
+    const nextOrders = [
+      updatedStagingOrder,
+      ...currentOrders.filter(
+        (o) => o.id !== updatedStagingOrder!.id && o.orderNo !== updatedStagingOrder!.orderNo
+      ),
+    ];
+    writeLocalCache(RM_STAGING_CACHE_KEY, nextOrders);
+  }
+
+  notifyLocalRmListeners();
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, RM_STOCK_COLLECTION, cleanRecord.id), cleanRecord, { merge: true });
+    batch.set(doc(db, RM_TRANSACTIONS_COLLECTION, txRecord.id), txRecord, { merge: true });
+    if (updatedStagingOrder) {
+      batch.set(
+        doc(db, RM_STAGING_COLLECTION, updatedStagingOrder.id),
+        updatedStagingOrder,
+        { merge: true }
+      );
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `${RM_STOCK_COLLECTION}/${cleanRecord.id}`
+    );
+  }
+
+  return { record: cleanRecord, transaction: txRecord };
+}
+
 export async function saveRmStagingOrderToCloud(
   order: RmStagingOrder
 ): Promise<RmStagingOrder> {
@@ -761,6 +915,140 @@ export async function deleteRmStagingOrderFromCloud(order: RmStagingOrder): Prom
     await deleteDoc(doc(db, RM_STAGING_COLLECTION, safeId));
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, `${RM_STAGING_COLLECTION}/${safeId}`);
+  }
+}
+
+function sanitizeRmStagingOrderPayload(order: RmStagingOrder): RmStagingOrder {
+  const safeOrderNo = String(order.orderNo || "").trim().toUpperCase().slice(0, 64);
+  const safeId = sanitizeRmDocId(order.id || `RMSTG-${safeOrderNo}`, "RMSTG").slice(0, 128);
+  const cleanItems: RmStagingItem[] = (order.items || []).map((item, idx) => {
+    const cleanItem: RmStagingItem = {
+      id: String(item.id || `${safeId}-ITEM-${idx + 1}`),
+      batch: String(item.batch || "").trim().toUpperCase(),
+      grade: String(item.grade || "").trim(),
+      thickness: String(item.thickness || "").trim(),
+      width: String(item.width || "").trim(),
+      length: String(item.length || "").trim(),
+      weightKg: Number(item.weightKg) || 0,
+      inboundQty: Number(item.inboundQty) || 0,
+      sourceLocation: String(item.sourceLocation || "").trim(),
+      status: item.status || "pending",
+    };
+    if (item.batchHu) cleanItem.batchHu = String(item.batchHu).trim();
+    if (item.materialNo) cleanItem.materialNo = String(item.materialNo).trim();
+    if (item.rawMaterial) cleanItem.rawMaterial = String(item.rawMaterial).trim();
+    if (item.description) cleanItem.description = String(item.description).trim();
+    if (item.qualityGrade) cleanItem.qualityGrade = String(item.qualityGrade).trim();
+    if (item.storageLocation) cleanItem.storageLocation = String(item.storageLocation).trim();
+    if (item.salesOrder) cleanItem.salesOrder = String(item.salesOrder).trim();
+    if (item.salesItem) cleanItem.salesItem = String(item.salesItem).trim();
+    if (item.customerFor) cleanItem.customerFor = String(item.customerFor).trim();
+    if (item.planStatus) cleanItem.planStatus = String(item.planStatus).trim();
+    if (item.stagedAt) cleanItem.stagedAt = item.stagedAt;
+    if (item.issuedAt) cleanItem.issuedAt = item.issuedAt;
+    if (item.bomItem) cleanItem.bomItem = item.bomItem;
+    if (item.unit) cleanItem.unit = item.unit;
+    if (item.isTemporary !== undefined) cleanItem.isTemporary = Boolean(item.isTemporary);
+    if (item.tempOrderRef) cleanItem.tempOrderRef = item.tempOrderRef;
+    return cleanItem;
+  });
+
+  const cleanOrder: RmStagingOrder = {
+    id: safeId,
+    orderNo: safeOrderNo,
+    machineId: String(order.machineId || "").trim().toUpperCase(),
+    createdDate: String(order.createdDate || ""),
+    createdAt: String(order.createdAt || ""),
+    status: order.status || "pending",
+    items: cleanItems,
+    updatedAt: new Date().toISOString(),
+  };
+  if (order.isTemporary !== undefined) cleanOrder.isTemporary = Boolean(order.isTemporary);
+  if (order.matchedOrderNo) cleanOrder.matchedOrderNo = order.matchedOrderNo;
+  if (order.operatorDismissed !== undefined) {
+    cleanOrder.operatorDismissed = Boolean(order.operatorDismissed);
+  }
+  return cleanOrder;
+}
+
+export async function saveRmStagingOrdersBatchToCloud(
+  incomingOrders: RmStagingOrder[],
+  mode: "merge" | "replace" = "merge"
+): Promise<RmStagingOrder[]> {
+  const cleanIncoming = incomingOrders
+    .filter((o) => String(o.orderNo || "").trim().length > 0 && (o.items?.length || 0) > 0)
+    .map(sanitizeRmStagingOrderPayload);
+
+  const currentOrders = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
+  const incomingIdSet = new Set(cleanIncoming.map((o) => o.id));
+  const incomingOrderNoSet = new Set(cleanIncoming.map((o) => o.orderNo));
+
+  const nextOrders: RmStagingOrder[] =
+    mode === "replace"
+      ? cleanIncoming
+      : [
+          ...cleanIncoming,
+          ...currentOrders.filter(
+            (o) => !incomingIdSet.has(o.id) && !incomingOrderNoSet.has(o.orderNo)
+          ),
+        ];
+
+  writeLocalCache(RM_STAGING_CACHE_KEY, nextOrders);
+  notifyLocalRmListeners();
+
+  try {
+    const ops: Array<{ type: "set"; order: RmStagingOrder } | { type: "delete"; id: string }> = [];
+
+    if (mode === "replace") {
+      const snap = await getDocs(collection(db, RM_STAGING_COLLECTION));
+      snap.forEach((d) => {
+        if (!incomingIdSet.has(d.id)) {
+          ops.push({ type: "delete", id: d.id });
+        }
+      });
+    }
+
+    cleanIncoming.forEach((order) => {
+      ops.push({ type: "set", order });
+    });
+
+    const BATCH_LIMIT = 400;
+    for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+      const slice = ops.slice(i, i + BATCH_LIMIT);
+      const batch = writeBatch(db);
+      slice.forEach((op) => {
+        if (op.type === "delete") {
+          batch.delete(doc(db, RM_STAGING_COLLECTION, op.id));
+        } else {
+          batch.set(doc(db, RM_STAGING_COLLECTION, op.order.id), op.order, { merge: true });
+        }
+      });
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, RM_STAGING_COLLECTION);
+  }
+
+  return nextOrders;
+}
+
+export async function clearRmStagingOrdersFromCloud(): Promise<void> {
+  writeLocalCache(RM_STAGING_CACHE_KEY, []);
+  notifyLocalRmListeners();
+
+  try {
+    const snap = await getDocs(collection(db, RM_STAGING_COLLECTION));
+    const ids = snap.docs.map((d) => d.id);
+    const BATCH_LIMIT = 400;
+    for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
+      const batch = writeBatch(db);
+      ids.slice(i, i + BATCH_LIMIT).forEach((id) => {
+        batch.delete(doc(db, RM_STAGING_COLLECTION, id));
+      });
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, RM_STAGING_COLLECTION);
   }
 }
 

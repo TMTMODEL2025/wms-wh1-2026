@@ -68,6 +68,35 @@ table.ts-stats-table tbody td.ts-wrap {
   white-space: normal;
 }
 
+/* RM Sheet Stock tables (Batch & Bundle): enforce identical header/cell alignment and padding */
+table.rm-stock-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.rm-stock-table thead th,
+table.rm-stock-table tbody td {
+  padding: 10px 14px;
+  vertical-align: middle;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+
+table.rm-stock-table thead th.rm-col-left,
+table.rm-stock-table tbody td.rm-col-left {
+  text-align: left !important;
+}
+
+table.rm-stock-table thead th.rm-col-center,
+table.rm-stock-table tbody td.rm-col-center {
+  text-align: center !important;
+}
+
+table.rm-stock-table thead th.rm-col-right,
+table.rm-stock-table tbody td.rm-col-right {
+  text-align: right !important;
+}
+
 /* TMT Weight Ticket Printing Rules */
 @media print {
   body.printing-weight-ticket > *:not(#tmt-weight-ticket-print-portal) {
