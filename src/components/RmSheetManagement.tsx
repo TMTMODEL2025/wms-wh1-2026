@@ -1938,6 +1938,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       qtyDisplay: string;
       qtyNum: number;
       weightKg: number;
+      sapQtyNum: number | null;
+      sapWeightKg: number | null;
+      scannedQtyNum: number | null;
+      scannedWeightKg: number | null;
       stackHeight: number;
       manufacturer: string;
       salesDocument: string;
@@ -2073,6 +2077,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         qtyDisplay,
         qtyNum,
         weightKg,
+        sapQtyNum: sapBaseQty,
+        sapWeightKg: sapResolvedWeight,
+        scannedQtyNum: scanned ? qtyNum : null,
+        scannedWeightKg: scanned ? weightKg : null,
         stackHeight,
         manufacturer: sap.manufacturer || scanned?.manufacturer || "",
         salesDocument: sap.salesDocument ?? scanned?.salesDocument ?? "",
@@ -2154,6 +2162,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         qtyDisplay,
         qtyNum,
         weightKg,
+        sapQtyNum: null,
+        sapWeightKg: null,
+        scannedQtyNum: qtyNum,
+        scannedWeightKg: weightKg,
         stackHeight,
         manufacturer: r.manufacturer && r.manufacturer !== "-" ? r.manufacturer : "",
         salesDocument: r.salesDocument ?? "",
@@ -2228,6 +2240,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       batchHu: string;
       inboundQty: number;
       weightKg: number;
+      sapQtyNum: number | null;
+      sapWeightKg: number | null;
+      scannedQtyNum: number | null;
+      scannedWeightKg: number | null;
       description: string;
       thickness: string;
       width: string;
@@ -2316,6 +2332,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         batchHu: resolvedHu,
         inboundQty: resolvedQty,
         weightKg: resolvedWeight,
+        sapQtyNum: Number(sap.inboundQty) || 0,
+        sapWeightKg: Number(sap.weightKg) || 0,
+        scannedQtyNum: scanned ? resolvedQty : null,
+        scannedWeightKg: scanned ? resolvedWeight : null,
         description: resolvedDescription,
         thickness: dims.thickness,
         width: dims.width,
@@ -2344,6 +2364,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         batchHu: resolvedHu,
         inboundQty: Number(r.inboundQty) || 0,
         weightKg: Number(r.weightKg) || 0,
+        sapQtyNum: null,
+        sapWeightKg: null,
+        scannedQtyNum: Number(r.inboundQty) || 0,
+        scannedWeightKg: Number(r.weightKg) || 0,
         description: resolvedDescription,
         thickness: dims.thickness,
         width: dims.width,
@@ -4358,8 +4382,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           <th className="rm-col-right">กว้าง</th>
                           <th className="rm-col-right">ยาว</th>
                           <th className="rm-col-left">Grade</th>
-                          <th className="rm-col-right">{isThai ? "จำนวน" : "Quantity"}</th>
-                          <th className="rm-col-right">{isThai ? "น้ำหนัก" : "Weight"}</th>
+                          <th className="rm-col-right bg-[#f1f5f9] dark:bg-slate-800/70 text-[#334155] dark:text-slate-200 border-l border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            {isThai ? "จำนวน (SAP)" : "SAP Qty"}
+                          </th>
+                          <th className="rm-col-right bg-[#f1f5f9] dark:bg-slate-800/70 text-[#334155] dark:text-slate-200">
+                            {isThai ? "น้ำหนัก (SAP)" : "SAP Weight"}
+                          </th>
+                          <th className="rm-col-right bg-[#edf7fb] dark:bg-sky-950/50 text-[#075985] dark:text-sky-300 border-l border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            {isThai ? "จำนวน (หน้างาน)" : "Stock Qty"}
+                          </th>
+                          <th className="rm-col-right bg-[#edf7fb] dark:bg-sky-950/50 text-[#107e3e] dark:text-emerald-300 border-r border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            {isThai ? "น้ำหนัก (หน้างาน)" : "Stock Weight"}
+                          </th>
                           <th className="rm-col-right">
                             {isThai ? "ความสูงของกอง (ม.)" : "Stack Height (m)"}
                           </th>
@@ -4442,16 +4476,61 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                                 <span className="text-slate-400 font-normal">-</span>
                               )}
                             </td>
-                            <td className="rm-col-right font-mono font-bold tabular-nums text-[#075985] dark:text-sky-300">
-                              {r.qtyDisplay}
+                            <td className="rm-col-right font-mono font-semibold tabular-nums bg-[#f8fafc] dark:bg-slate-900/40 text-[#334155] dark:text-slate-300 border-l border-[#e5eaee] dark:border-[#1e3a5f]">
+                              {r.sapQtyNum !== null ? (
+                                r.sapQtyNum.toLocaleString(undefined, {
+                                  minimumFractionDigits: 0,
+                                  maximumFractionDigits: 2,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
                             </td>
-                            <td className="rm-col-right font-mono font-bold tabular-nums text-[#107e3e] dark:text-emerald-400">
-                              {r.weightKg > 0
-                                ? r.weightKg.toLocaleString(undefined, {
-                                    minimumFractionDigits: 2,
-                                    maximumFractionDigits: 3,
-                                  })
-                                : "0.00"}
+                            <td className="rm-col-right font-mono font-semibold tabular-nums bg-[#f8fafc] dark:bg-slate-900/40 text-[#475569] dark:text-slate-300">
+                              {r.sapWeightKg !== null ? (
+                                r.sapWeightKg.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 3,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
+                            </td>
+                            <td
+                              className={`rm-col-right font-mono font-bold tabular-nums bg-[#f4fafe] dark:bg-sky-950/20 border-l border-[#e5eaee] dark:border-[#1e3a5f] ${
+                                r.scannedQtyNum !== null &&
+                                r.sapQtyNum !== null &&
+                                Math.abs(r.scannedQtyNum - r.sapQtyNum) > 0.001
+                                  ? "text-[#b45309] dark:text-amber-300"
+                                  : "text-[#075985] dark:text-sky-300"
+                              }`}
+                            >
+                              {r.scannedQtyNum !== null ? (
+                                r.scannedQtyNum.toLocaleString(undefined, {
+                                  minimumFractionDigits: 0,
+                                  maximumFractionDigits: 2,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
+                            </td>
+                            <td
+                              className={`rm-col-right font-mono font-bold tabular-nums bg-[#f4fafe] dark:bg-sky-950/20 border-r border-[#e5eaee] dark:border-[#1e3a5f] ${
+                                r.scannedWeightKg !== null &&
+                                r.sapWeightKg !== null &&
+                                Math.abs(r.scannedWeightKg - r.sapWeightKg) > 0.01
+                                  ? "text-[#b45309] dark:text-amber-300"
+                                  : "text-[#107e3e] dark:text-emerald-400"
+                              }`}
+                            >
+                              {r.scannedWeightKg !== null ? (
+                                r.scannedWeightKg.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 3,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
                             </td>
                             <td className="rm-col-right font-mono font-bold tabular-nums text-[#b45309] dark:text-amber-400">
                               {r.stackHeight > 0
@@ -4480,7 +4559,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         {totalItems === 0 && (
                           <tr>
                             <td
-                              colSpan={16}
+                              colSpan={18}
                               className="rm-col-center py-8 text-[13px] text-slate-400"
                             >
                               {isThai ? "ไม่มีข้อมูล" : "No records"}
@@ -4575,8 +4654,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           <th className="rm-col-left">{isThai ? "เครื่อง" : "Machine"}</th>
                           <th className="rm-col-left">Batch</th>
                           <th className="rm-col-left">BAHCH HU</th>
-                          <th className="rm-col-right">จำนวนรับเข้า</th>
-                          <th className="rm-col-right">น้ำหนักรับเข้า</th>
+                          <th className="rm-col-right bg-[#f1f5f9] dark:bg-slate-800/70 text-[#334155] dark:text-slate-200 border-l border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            {isThai ? "จำนวน (SAP)" : "SAP Qty"}
+                          </th>
+                          <th className="rm-col-right bg-[#f1f5f9] dark:bg-slate-800/70 text-[#334155] dark:text-slate-200">
+                            {isThai ? "น้ำหนัก (SAP)" : "SAP Weight"}
+                          </th>
+                          <th className="rm-col-right bg-[#edf7fb] dark:bg-sky-950/50 text-[#075985] dark:text-sky-300 border-l border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            {isThai ? "จำนวน (หน้างาน)" : "Stock Qty"}
+                          </th>
+                          <th className="rm-col-right bg-[#edf7fb] dark:bg-sky-950/50 text-[#107e3e] dark:text-emerald-300 border-r border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            {isThai ? "น้ำหนัก (หน้างาน)" : "Stock Weight"}
+                          </th>
                           <th className="rm-col-left">Material Description</th>
                           <th className="rm-col-right">
                             {isThai ? "ความหนา" : "Thickness"}
@@ -4628,11 +4717,61 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             <td className="rm-col-left font-mono font-bold text-[#4338ca] dark:text-indigo-300">
                               {r.batchHu || <span className="text-slate-400 font-normal">-</span>}
                             </td>
-                            <td className="rm-col-right font-mono font-bold tabular-nums">
-                              {Number(r.inboundQty || 1).toLocaleString()}
+                            <td className="rm-col-right font-mono font-semibold tabular-nums bg-[#f8fafc] dark:bg-slate-900/40 text-[#334155] dark:text-slate-300 border-l border-[#e5eaee] dark:border-[#1e3a5f]">
+                              {r.sapQtyNum !== null ? (
+                                r.sapQtyNum.toLocaleString(undefined, {
+                                  minimumFractionDigits: 0,
+                                  maximumFractionDigits: 2,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
                             </td>
-                            <td className="rm-col-right font-mono font-bold tabular-nums text-[#107e3e] dark:text-emerald-400">
-                              {Number(r.weightKg || 0).toLocaleString()}
+                            <td className="rm-col-right font-mono font-semibold tabular-nums bg-[#f8fafc] dark:bg-slate-900/40 text-[#475569] dark:text-slate-300">
+                              {r.sapWeightKg !== null ? (
+                                r.sapWeightKg.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 3,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
+                            </td>
+                            <td
+                              className={`rm-col-right font-mono font-bold tabular-nums bg-[#f4fafe] dark:bg-sky-950/20 border-l border-[#e5eaee] dark:border-[#1e3a5f] ${
+                                r.scannedQtyNum !== null &&
+                                r.sapQtyNum !== null &&
+                                Math.abs(r.scannedQtyNum - r.sapQtyNum) > 0.001
+                                  ? "text-[#b45309] dark:text-amber-300"
+                                  : "text-[#075985] dark:text-sky-300"
+                              }`}
+                            >
+                              {r.scannedQtyNum !== null ? (
+                                r.scannedQtyNum.toLocaleString(undefined, {
+                                  minimumFractionDigits: 0,
+                                  maximumFractionDigits: 2,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
+                            </td>
+                            <td
+                              className={`rm-col-right font-mono font-bold tabular-nums bg-[#f4fafe] dark:bg-sky-950/20 border-r border-[#e5eaee] dark:border-[#1e3a5f] ${
+                                r.scannedWeightKg !== null &&
+                                r.sapWeightKg !== null &&
+                                Math.abs(r.scannedWeightKg - r.sapWeightKg) > 0.01
+                                  ? "text-[#b45309] dark:text-amber-300"
+                                  : "text-[#107e3e] dark:text-emerald-400"
+                              }`}
+                            >
+                              {r.scannedWeightKg !== null ? (
+                                r.scannedWeightKg.toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 3,
+                                })
+                              ) : (
+                                <span className="text-slate-400 font-normal">-</span>
+                              )}
                             </td>
                             <td
                               className="rm-col-left max-w-[280px] truncate"
@@ -4676,7 +4815,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         {totalItems === 0 && (
                           <tr>
                             <td
-                              colSpan={12}
+                              colSpan={14}
                               className="rm-col-center py-8 text-[13px] text-slate-400"
                             >
                               {isThai ? "ไม่มีข้อมูล" : "No records"}
