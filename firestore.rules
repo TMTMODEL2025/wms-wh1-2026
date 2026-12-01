@@ -125,7 +125,44 @@ service cloud.firestore {
 
     function isValidMhTireStock(data) {
       return data.id is string && data.id.size() <= 128
-        && data.transactionNo is string && data.transactionNo.size() <= 64;
+        && data.transactionNo is string && data.transactionNo.size() <= 64
+        && (!('dotCode' in data) || (data.dotCode is string && data.dotCode.size() <= 16))
+        && (!('manufactureDate' in data) || (data.manufactureDate is string && data.manufactureDate.size() <= 32))
+        && (!('lotNo' in data) || (data.lotNo is string && data.lotNo.size() <= 64))
+        && (!('storageLocation' in data) || (data.storageLocation is string && data.storageLocation.size() <= 64));
+    }
+
+    function isValidMhTireStockPolicy(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.policyScope in ['global', 'sku']
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('skuKey' in data) || (data.skuKey is string && data.skuKey.size() <= 200))
+        && (!('tireSize' in data) || (data.tireSize is string && data.tireSize.size() <= 128))
+        && (!('brand' in data) || (data.brand is string && data.brand.size() <= 64))
+        && (!('defaultMinStock' in data) || (data.defaultMinStock is number && data.defaultMinStock >= 0 && data.defaultMinStock <= 10000))
+        && (!('defaultReorderPoint' in data) || (data.defaultReorderPoint is number && data.defaultReorderPoint >= 0 && data.defaultReorderPoint <= 10000))
+        && (!('defaultMaxStock' in data) || (data.defaultMaxStock is number && data.defaultMaxStock >= 0 && data.defaultMaxStock <= 10000))
+        && (!('defaultReorderWindowDays' in data) || (data.defaultReorderWindowDays is number && data.defaultReorderWindowDays >= 1 && data.defaultReorderWindowDays <= 3650))
+        && (!('defaultWarningBeforeDays' in data) || (data.defaultWarningBeforeDays is number && data.defaultWarningBeforeDays >= 0 && data.defaultWarningBeforeDays <= 365))
+        && (!('defaultLeadTimeDays' in data) || (data.defaultLeadTimeDays is number && data.defaultLeadTimeDays >= 0 && data.defaultLeadTimeDays <= 365))
+        && (!('defaultMaxShelfLifeMonths' in data) || (data.defaultMaxShelfLifeMonths is number && data.defaultMaxShelfLifeMonths >= 1 && data.defaultMaxShelfLifeMonths <= 240))
+        && (!('defaultShelfWarningMonths' in data) || (data.defaultShelfWarningMonths is number && data.defaultShelfWarningMonths >= 0 && data.defaultShelfWarningMonths <= 120))
+        && (!('defaultMaxServiceLifeMonths' in data) || (data.defaultMaxServiceLifeMonths is number && data.defaultMaxServiceLifeMonths >= 1 && data.defaultMaxServiceLifeMonths <= 240))
+        && (!('defaultMaxServiceLifeHours' in data) || (data.defaultMaxServiceLifeHours is number && data.defaultMaxServiceLifeHours >= 0 && data.defaultMaxServiceLifeHours <= 100000))
+        && (!('minStock' in data) || (data.minStock is number && data.minStock >= 0 && data.minStock <= 10000))
+        && (!('reorderPoint' in data) || (data.reorderPoint is number && data.reorderPoint >= 0 && data.reorderPoint <= 10000))
+        && (!('maxStock' in data) || (data.maxStock is number && data.maxStock >= 0 && data.maxStock <= 10000))
+        && (!('reorderWindowDays' in data) || (data.reorderWindowDays is number && data.reorderWindowDays >= 1 && data.reorderWindowDays <= 3650))
+        && (!('warningBeforeDays' in data) || (data.warningBeforeDays is number && data.warningBeforeDays >= 0 && data.warningBeforeDays <= 365))
+        && (!('leadTimeDays' in data) || (data.leadTimeDays is number && data.leadTimeDays >= 0 && data.leadTimeDays <= 365))
+        && (!('maxShelfLifeMonths' in data) || (data.maxShelfLifeMonths is number && data.maxShelfLifeMonths >= 1 && data.maxShelfLifeMonths <= 240))
+        && (!('maxServiceLifeMonths' in data) || (data.maxServiceLifeMonths is number && data.maxServiceLifeMonths <= 240 && data.maxServiceLifeMonths >= 1))
+        && (!('maxServiceLifeHours' in data) || (data.maxServiceLifeHours is number && data.maxServiceLifeHours >= 0 && data.maxServiceLifeHours <= 100000))
+        && (!('storageLocation' in data) || (data.storageLocation is string && data.storageLocation.size() <= 64))
+        && (!('preferredSupplier' in data) || (data.preferredSupplier is string && data.preferredSupplier.size() <= 128))
+        && (!('activeOrder' in data) || data.activeOrder == null || (data.activeOrder is map && data.activeOrder.size() <= 16))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
     function isValidMhDailyDuty(data) {
@@ -416,6 +453,12 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(tireTxId) && isValidMhTireStock(request.resource.data);
       allow delete: if isValidId(tireTxId);
+    }
+
+    match /mh_tire_stock_policies/{policyId} {
+      allow read: if true;
+      allow create, update: if isValidId(policyId) && isValidMhTireStockPolicy(request.resource.data);
+      allow delete: if isValidId(policyId);
     }
 
     match /mh_daily_duty/{dutyId} {

@@ -366,10 +366,52 @@
         "qty": { "type": "number" },
         "unitCost": { "type": "number" },
         "totalCost": { "type": "number" },
+        "dotCode": { "type": "string", "maxLength": 16 },
+        "manufactureDate": { "type": "string", "maxLength": 32 },
+        "lotNo": { "type": "string", "maxLength": 64 },
+        "storageLocation": { "type": "string", "maxLength": 64 },
         "technicianOrReceiver": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "transactionNo"]
+    },
+    "MhTireStockPolicyRecord": {
+      "title": "Material Handling Tire Stock Policy & Procurement Record",
+      "description": "Global default policy or per-SKU override for forklift tire inventory thresholds (Min/ROP/Max), post-withdrawal reorder window, FIFO/in-service aging limits, storage location, and active PR/PO replenishment status",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "policyScope": { "type": "string", "enum": ["global", "sku"], "maxLength": 16 },
+        "skuKey": { "type": "string", "maxLength": 200 },
+        "tireSize": { "type": "string", "maxLength": 128 },
+        "brand": { "type": "string", "maxLength": 64 },
+        "defaultMinStock": { "type": "number" },
+        "defaultReorderPoint": { "type": "number" },
+        "defaultMaxStock": { "type": "number" },
+        "defaultReorderWindowDays": { "type": "number" },
+        "defaultWarningBeforeDays": { "type": "number" },
+        "defaultLeadTimeDays": { "type": "number" },
+        "defaultMaxShelfLifeMonths": { "type": "number" },
+        "defaultShelfWarningMonths": { "type": "number" },
+        "defaultMaxServiceLifeMonths": { "type": "number" },
+        "defaultMaxServiceLifeHours": { "type": "number" },
+        "minStock": { "type": "number" },
+        "reorderPoint": { "type": "number" },
+        "maxStock": { "type": "number" },
+        "reorderWindowDays": { "type": "number" },
+        "warningBeforeDays": { "type": "number" },
+        "leadTimeDays": { "type": "number" },
+        "maxShelfLifeMonths": { "type": "number" },
+        "maxServiceLifeMonths": { "type": "number" },
+        "maxServiceLifeHours": { "type": "number" },
+        "storageLocation": { "type": "string", "maxLength": 64 },
+        "preferredSupplier": { "type": "string", "maxLength": 128 },
+        "activeOrder": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "policyScope", "updatedAt"]
     },
     "MhDeliveryPointRecord": {
       "title": "Material Handling Delivery Point",
@@ -813,6 +855,10 @@
     "/mh_tire_stock/{tireTxId}": {
       "schema": "MhTireStockRecord",
       "description": "Dedicated collection for Material Handling tire stock inbound and replacement records"
+    },
+    "/mh_tire_stock_policies/{policyId}": {
+      "schema": "MhTireStockPolicyRecord",
+      "description": "Dedicated collection for Material Handling tire stock global policy, per-SKU Min/ROP/Max & reorder window overrides, and active PR/PO procurement status"
     },
     "/mh_daily_duty/{dutyId}": {
       "schema": "MhDailyDutyRecord",

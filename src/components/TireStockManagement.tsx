@@ -34,10 +34,19 @@ import {
   MhTireQtyByType,
   MhTireUnitCostByType,
   MH_TIRE_COMPONENT_TYPES,
+  MhTireGlobalPolicy,
+  MhTireSkuPolicy,
+  MhTireStockPolicyDoc,
+  DEFAULT_TIRE_GLOBAL_POLICY,
+  GLOBAL_TIRE_POLICY_DOC_ID,
   subscribeToMhTireStock,
   fetchMhTireStockOnce,
   saveMhTireTransactionToCloud,
   deleteMhTireTransactionFromCloud,
+  subscribeToMhTireStockPolicies,
+  fetchMhTireStockPoliciesOnce,
+  saveMhTireStockPolicyToCloud,
+  deleteMhTireStockPolicyFromCloud,
   getForkliftCloudRealtimeEnabled,
   setForkliftCloudRealtimeEnabled,
   subscribeForkliftCloudRealtimeMode,
@@ -55,6 +64,13 @@ import {
   TireRepairPointViewer,
   SelectedOutboundTirePreviewItem,
 } from "./TireRepairPointViewer";
+import { TireStockInventoryView } from "./TireStockInventoryView";
+import {
+  TireStockSkuSummary,
+  computeInServiceTires,
+  computeTireStockInventory,
+  parseDotCodeToYmd,
+} from "../utils/tireStockEngine";
 
 interface TireStockManagementProps {
   vehicles: Vehicle[];
@@ -98,7 +114,9 @@ interface OutboundTireSelection {
 
 export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   const { currentUser } = useAuth();
+  const [activeTab, setActiveTab] = useState<"stock" | "transactions">("stock");
   const [tireRecords, setTireRecords] = useState<MhTireStockRecord[]>([]);
+  const [policyDocs, setPolicyDocs] = useState<MhTireStockPolicyDoc[]>([]);
   const [cloudRealtime, setCloudRealtime] = useState<boolean>(() =>
     getForkliftCloudRealtimeEnabled()
   );
@@ -128,6 +146,11 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   });
   const [tireUnitCostError, setTireUnitCostError] = useState<string>("");
   const [tireSupplierOrInvoice, setTireSupplierOrInvoice] = useState<string>("");
+  const [tireDotCode, setTireDotCode] = useState<string>("");
+  const [tireManufactureDate, setTireManufactureDate] = useState<string>("");
+  const [tireLotNo, setTireLotNo] = useState<string>("");
+  const [tireStorageLocation, setTireStorageLocation] = useState<string>("");
+  const [inboundLinkedPolicyDocId, setInboundLinkedPolicyDocId] = useState<string | null>(null);
   const [selectedCompatibleVehicles, setSelectedCompatibleVehicles] = useState<string[]>([]);
   const [vehicleFilterQuery, setVehicleFilterQuery] = useState<string>("");
   const [tireVehicleId, setTireVehicleId] = useState<string>("");
@@ -181,8 +204,12 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     const unsubTires = subscribeToMhTireStock((cloudTires) => {
       setTireRecords(cloudTires);
     });
+    const unsubPolicies = subscribeToMhTireStockPolicies((cloudPolicies) => {
+      setPolicyDocs(cloudPolicies);
+    });
     return () => {
       unsubTires();
+      unsubPolicies();
     };
   }, [cloudRealtime]);
 
@@ -213,6 +240,11 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     setTireUnitCostByType({ ...EMPTY_QTY_BY_TYPE });
     setTireUnitCostError("");
     setTireSupplierOrInvoice("");
+    setTireDotCode("");
+    setTireManufactureDate("");
+    setTireLotNo("");
+    setTireStorageLocation("");
+    setInboundLinkedPolicyDocId(null);
     setSelectedCompatibleVehicles([]);
     setVehicleFilterQuery("");
     setTireVehicleId("");
@@ -368,10 +400,60 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   const handleManualReload = async () => {
     setIsRefreshing(true);
     try {
-      const latestTires = await fetchMhTireStockOnce(true);
+      const [latestTires, latestPolicies] = await Promise.all([
+        fetchMhTireStockOnce(true),
+        fetchMhTireStockPoliciesOnce(true),
+      ]);
       setTireRecords(latestTires);
+      setPolicyDocs(latestPolicies);
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  // Global & Per-SKU Tire Stock Policies derived from Cloud
+  const { globalPolicy, skuPoliciesByKey } = useMemo(() => {
+    let gp: MhTireGlobalPolicy = DEFAULT_TIRE_GLOBAL_POLICY;
+    const skuMap = new Map<string, MhTireSkuPolicy>();
+    policyDocs.forEach((docItem) => {
+      if (docItem.policyScope === "global" || docItem.id === GLOBAL_TIRE_POLICY_DOC_ID) {
+        gp = { ...DEFAULT_TIRE_GLOBAL_POLICY, ...(docItem as MhTireGlobalPolicy) };
+      } else if (docItem.policyScope === "sku" && docItem.skuKey) {
+        skuMap.set(docItem.skuKey, docItem);
+      }
+    });
+    return { globalPolicy: gp, skuPoliciesByKey: skuMap };
+  }, [policyDocs]);
+
+  const handleSaveTirePolicy = async (policy: MhTireStockPolicyDoc): Promise<boolean> => {
+    setPolicyDocs((prev) => [...prev.filter((p) => p.id !== policy.id), policy]);
+    const ok = await saveMhTireStockPolicyToCloud(policy);
+    if (ok) {
+      void appendWmsActivityLog({
+        module: "สต๊อกยางโฟล์คลิฟท์",
+        sectionId: "fleet_ops",
+        reference: policy.id,
+        activity:
+          policy.policyScope === "global"
+            ? `อัปเดตเกณฑ์มาตรฐานสต๊อกยางกลาง (สั่งซื้อภายใน ${policy.defaultReorderWindowDays} วันหลังเบิก)`
+            : `อัปเดตเกณฑ์/สถานะสั่งซื้อยาง ${policy.tireSize} (${policy.brand})`,
+        status: "Completed",
+      });
+    }
+    return ok;
+  };
+
+  const handleDeleteTireSkuPolicy = async (docId: string): Promise<boolean> => {
+    setPolicyDocs((prev) => prev.filter((p) => p.id !== docId));
+    return deleteMhTireStockPolicyFromCloud(docId);
+  };
+
+  const handleDotCodeChange = (raw: string) => {
+    const cleaned = raw.toUpperCase().slice(0, 16);
+    setTireDotCode(cleaned);
+    const parsedYmd = parseDotCodeToYmd(cleaned);
+    if (parsedYmd) {
+      setTireManufactureDate(parsedYmd);
     }
   };
 
@@ -942,6 +1024,81 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     return matched.length > 0 ? matched : cloudOutboundNotesOptions;
   }, [cloudOutboundNotesOptions, tireNotes]);
 
+  // Full Inventory Master (FIFO, Min/ROP/Max, Post-Withdrawal Reorder Countdown) & In-Service Fleet Tracker
+  const skuSummaries = useMemo(
+    () =>
+      computeTireStockInventory(
+        tireRecords,
+        globalPolicy,
+        skuPoliciesByKey,
+        compatibleVehiclesBySize
+      ),
+    [tireRecords, globalPolicy, skuPoliciesByKey, compatibleVehiclesBySize]
+  );
+
+  const inServiceTires = useMemo(
+    () => computeInServiceTires(tireRecords, globalPolicy, skuPoliciesByKey, vehicleById),
+    [tireRecords, globalPolicy, skuPoliciesByKey, vehicleById]
+  );
+
+  const inventoryAlertCount = useMemo(
+    () =>
+      skuSummaries.filter((s) => s.needsLowStockAction || s.needsReorderCycleAction).length,
+    [skuSummaries]
+  );
+
+  const totalStockValue = useMemo(
+    () => skuSummaries.reduce((sum, s) => sum + s.stockValue, 0),
+    [skuSummaries]
+  );
+
+  const handleOpenInboundFromSku = (sku: TireStockSkuSummary) => {
+    resetModalFields();
+    setTireTxType("Inbound");
+    setTireSize(sku.tireSize);
+    setTireBrand(sku.brand);
+    setTireStorageLocation(sku.effectivePolicy.storageLocation || "");
+    const poRef = sku.activeOrder?.poNo
+      ? `${sku.activeOrder.supplier || sku.effectivePolicy.preferredSupplier || ""} (${sku.activeOrder.poNo})`.trim()
+      : sku.activeOrder?.supplier || sku.effectivePolicy.preferredSupplier || "";
+    setTireSupplierOrInvoice(poRef);
+    setSelectedCompatibleVehicles([...sku.compatibleVehicles]);
+
+    const defaultType: MhTireComponentType =
+      sku.knownTireTypes.length > 0 ? sku.knownTireTypes[0] : "ยางนอก";
+    const defaultField =
+      TIRE_TYPE_QTY_FIELDS.find((f) => f.type === defaultType) || TIRE_TYPE_QTY_FIELDS[0];
+    const targetQty = sku.activeOrder?.orderedQty || sku.suggestedOrderQty || 2;
+    setSelectedTireTypes([defaultType]);
+    setTireQtyByType({
+      ...EMPTY_QTY_BY_TYPE,
+      [defaultField.key]: String(targetQty),
+    });
+    const refUnitCost =
+      sku.latestUnitCostByType[defaultField.key] || sku.latestUnitCost || 0;
+    if (refUnitCost > 0) {
+      setTireUnitCostByType({
+        ...EMPTY_QTY_BY_TYPE,
+        [defaultField.key]: String(refUnitCost),
+      });
+    }
+    if (sku.activeOrder && sku.skuPolicyDoc?.id) {
+      setInboundLinkedPolicyDocId(sku.skuPolicyDoc.id);
+    }
+    setIsTireModalOpen(true);
+  };
+
+  const handleOpenOutboundForSlot = (vehicleId: string, wheelPosition: string) => {
+    resetModalFields();
+    setTireTxType("Outbound");
+    setTireVehicleId(vehicleId);
+    if (wheelPosition && wheelPosition !== "ไม่ระบุตำแหน่งล้อ") {
+      setTireWheelPosition(wheelPosition);
+      setIsOutboundExpanded(true);
+    }
+    setIsTireModalOpen(true);
+  };
+
   const totalTiresInStock = useMemo(() => {
     let total = 0;
     tireStockBySize.forEach((v) => {
@@ -1049,6 +1206,10 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         unitCost: safeAvgUnit,
         totalCost: safeTotalCost,
         supplierOrInvoice: tireSupplierOrInvoice.trim(),
+        dotCode: tireDotCode.trim() ? tireDotCode.trim().toUpperCase() : undefined,
+        manufactureDate: tireManufactureDate.trim() || undefined,
+        lotNo: tireLotNo.trim() || undefined,
+        storageLocation: tireStorageLocation.trim() || undefined,
         compatibleVehicles:
           selectedCompatibleVehicles.length > 0
             ? [...selectedCompatibleVehicles].sort((a, b) => {
@@ -1063,10 +1224,32 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         updatedAt: `${dateStr} ${timeStr}`,
       };
 
+      const linkedPolicyIdToClose = inboundLinkedPolicyDocId;
       setTireRecords((prev) => [newTireRecord, ...prev]);
       setIsTireModalOpen(false);
       resetModalFields();
       await saveMhTireTransactionToCloud(newTireRecord);
+
+      // Automatically clear active PR/PO status when receiving inbound linked to an open PO
+      if (linkedPolicyIdToClose) {
+        const matchedPolicy = policyDocs.find(
+          (p): p is MhTireSkuPolicy =>
+            p.policyScope === "sku" && p.id === linkedPolicyIdToClose
+        );
+        if (matchedPolicy && matchedPolicy.activeOrder) {
+          const clearedPolicy: MhTireSkuPolicy = {
+            ...matchedPolicy,
+            activeOrder: null,
+            updatedBy: cleanTech,
+            updatedAt: `${dateStr} ${timeStr}`,
+          };
+          setPolicyDocs((prev) => [
+            ...prev.filter((p) => p.id !== clearedPolicy.id),
+            clearedPolicy,
+          ]);
+          await saveMhTireStockPolicyToCloud(clearedPolicy);
+        }
+      }
 
       const compatSuffix =
         newTireRecord.compatibleVehicles && newTireRecord.compatibleVehicles.length > 0
@@ -1223,15 +1406,15 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
       <button
         type="button"
         onClick={() => setForkliftCloudRealtimeEnabled(!cloudRealtime)}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] font-semibold border transition-colors whitespace-nowrap shrink-0 ${
           cloudRealtime
             ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-            : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50 dark:bg-[#0d1b33] dark:text-slate-300 dark:border-[#1e3a5f]"
+            : "bg-white text-slate-700 border-[#b9c9d2] hover:bg-[#f0f4f8] dark:bg-[#0d1b33] dark:text-slate-200 dark:border-[#1e3a5f] dark:hover:bg-[#162744]"
         }`}
         title="สลับโหมด Cloud Real-time เพื่อประหยัดโควต้าการอ่านข้อมูล"
       >
         {cloudRealtime ? <Wifi size={13} /> : <WifiOff size={13} />}
-        <span>{cloudRealtime ? "Cloud Sync: ON" : "Cloud Sync: OFF"}</span>
+        <span>{cloudRealtime ? "Cloud: ON" : "Cloud: OFF"}</span>
       </button>
 
       {!cloudRealtime && (
@@ -1239,7 +1422,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
           type="button"
           onClick={handleManualReload}
           disabled={isRefreshing}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] whitespace-nowrap shrink-0 disabled:opacity-60"
+          className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-[#f0f4f8] dark:hover:bg-[#162744] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
         >
           <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
           <span>{isRefreshing ? "กำลังโหลด..." : "ดึงข้อมูลล่าสุด"}</span>
@@ -1252,15 +1435,16 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     <div className="space-y-4">
       {headingPortalTarget ? createPortal(cloudSyncControls, headingPortalTarget) : null}
 
-      <section className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-lg overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-3">
+      {/* SAP Fiori Object Header + 2-Tab Navigation Bar */}
+      <section className="bg-white dark:bg-[#111e38] border border-[#d5dce0] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden">
+        <div className="px-5 py-3.5 bg-[#f4f6f8] dark:bg-[#0d1b33] border-b border-[#e4eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+            <h2 className="text-[14px] font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Disc size={16} className="text-[#087eaf]" />
-              <span>สต๊อกยางโฟล์คลิฟท์และบันทึกการเบิกเปลี่ยนยาง (mh_tire_stock)</span>
+              <span>บริหารสต๊อกยางโฟล์คลิฟท์และการเบิกเปลี่ยนยาง</span>
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-              คงเหลือรวมทั้งสิ้น {totalTiresInStock.toLocaleString()} เส้น · แยกฐานข้อมูลอิสระสำหรับงานโฟล์คลิฟท์
+            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+              คงเหลือรวม {totalTiresInStock.toLocaleString()} เส้น · {skuSummaries.length.toLocaleString()} รุ่นยาง · มูลค่า {totalStockValue.toLocaleString()} บาท
             </p>
           </div>
 
@@ -1269,94 +1453,88 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
             <button
               type="button"
               onClick={() => openTireModal("Inbound")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-[4px] text-[12.5px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap shrink-0"
             >
-              <ArrowDownLeft size={14} /> + รับเข้ายางใหม่ (Inbound)
+              <ArrowDownLeft size={14} />
+              <span>+ รับเข้ายาง (Inbound)</span>
             </button>
             <button
               type="button"
               onClick={() => openTireModal("Outbound")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-bold bg-[#087eaf] hover:bg-[#075985] text-white whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-[4px] text-[12.5px] font-semibold bg-[#087eaf] hover:bg-[#07668f] text-white transition-colors whitespace-nowrap shrink-0"
             >
-              <ArrowUpRight size={14} /> - เบิกเปลี่ยนยาง (Outbound)
+              <ArrowUpRight size={14} />
+              <span>- เบิกเปลี่ยนยาง (Outbound)</span>
             </button>
           </div>
         </div>
 
-        <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 border-b border-slate-200 dark:border-[#1e3a5f]">
-          {tireStockBySize.size === 0 ? (
-            <div className="sm:col-span-2 lg:col-span-4 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
-              ยังไม่มีรายการขนาดยางในสต๊อก กด "+ รับเข้ายางใหม่ (Inbound)" เพื่อบันทึกขนาดยางและยี่ห้อลงคลาวด์
-            </div>
-          ) : (
-            Array.from(tireStockBySize.entries()).map(([sizeLabel, stats]) => {
-              const compatList = compatibleVehiclesBySize.get(sizeLabel) || [];
-              return (
-                <div
-                  key={sizeLabel}
-                  className="p-3 rounded-lg border border-slate-200 dark:border-[#1e3a5f] bg-slate-50/70 dark:bg-[#0d1b33] flex flex-col justify-between gap-2"
-                >
-                  <div>
-                    <div className="text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                      {sizeLabel}
-                    </div>
-                    <div className="flex justify-between items-baseline mt-1.5 tabular-nums">
-                      <span
-                        className={`text-lg font-extrabold ${
-                          stats.balance > 0
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-slate-500 dark:text-slate-400"
-                        }`}
-                      >
-                        {stats.balance} <span className="text-[11px] font-semibold">เส้น</span>
-                      </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                        รับ +{stats.inbound} · เบิก -{stats.outbound}
-                      </span>
-                    </div>
-                    {stats.hasTypeBreakdown && (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1 tabular-nums">
-                        {TIRE_TYPE_QTY_FIELDS.map((f) => (
-                          <span
-                            key={f.key}
-                            className="px-1.5 py-0.5 rounded text-[10px] font-semibold border border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-600 dark:text-slate-300"
-                          >
-                            {f.type}: {stats.byType[f.key]}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+        {/* 2 Primary SAP Fiori Tabs */}
+        <div
+          role="tablist"
+          aria-label="มุมมองจัดการสต๊อกยางโฟล์คลิฟท์"
+          className="px-4 bg-white dark:bg-[#111e38] flex items-center gap-6 overflow-x-auto"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "stock"}
+            onClick={() => setActiveTab("stock")}
+            className={`relative py-3 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 border-b-2 ${
+              activeTab === "stock"
+                ? "border-[#087eaf] text-[#087eaf] dark:text-sky-400"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            <span>สต๊อกยาง (Stock & Replenishment)</span>
+            <span className="text-[11.5px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+              {skuSummaries.length}
+            </span>
+            {inventoryAlertCount > 0 && (
+              <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+                · เตือน {inventoryAlertCount}
+              </span>
+            )}
+          </button>
 
-                  {compatList.length > 0 && (
-                    <div className="pt-2 border-t border-slate-200/80 dark:border-[#1e3a5f] flex flex-wrap items-center gap-1">
-                      <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mr-0.5">
-                        ใช้กับ:
-                      </span>
-                      {compatList.map((vid) => {
-                        const trailer = isTrailerId(vid);
-                        return (
-                          <span
-                            key={vid}
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border tabular-nums ${
-                              trailer
-                                ? "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                                : "bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
-                            }`}
-                          >
-                            {vid}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "transactions"}
+            onClick={() => setActiveTab("transactions")}
+            className={`relative py-3 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 border-b-2 ${
+              activeTab === "transactions"
+                ? "border-[#087eaf] text-[#087eaf] dark:text-sky-400"
+                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+            }`}
+          >
+            <span>รับเข้า-เบิกออก (Inbound & Outbound)</span>
+            <span className="text-[11.5px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+              {tireRecords.length}
+            </span>
+          </button>
         </div>
+      </section>
 
-        <div className="filterbar px-3 py-2.5 sm:px-[18px] sm:py-3 border-b border-slate-200 dark:border-[#1e3a5f]">
+      {/* TAB 1: Professional International-Standard Tire Inventory Control */}
+      {activeTab === "stock" && (
+        <TireStockInventoryView
+          skuSummaries={skuSummaries}
+          inServiceTires={inServiceTires}
+          globalPolicy={globalPolicy}
+          currentUserName={getDefaultTechnicianName()}
+          onSavePolicy={handleSaveTirePolicy}
+          onDeleteSkuPolicy={handleDeleteTireSkuPolicy}
+          onOpenInboundGeneral={() => openTireModal("Inbound")}
+          onOpenInboundFromSku={handleOpenInboundFromSku}
+          onOpenOutboundForSlot={handleOpenOutboundForSlot}
+        />
+      )}
+
+      {/* TAB 2: Inbound & Outbound Transaction History */}
+      {activeTab === "transactions" && (
+      <section className="bg-white dark:bg-[#111e38] border border-[#d5dce0] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#e4eaee] dark:border-[#1e3a5f] bg-[#f4f6f8] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2.5">
           <div className="relative max-w-md w-full">
             <Search
               size={14}
@@ -1367,9 +1545,11 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
               placeholder="ค้นหาเลขที่รายการ, ขนาดยาง, ยี่ห้อ, เบอร์รถ/หางลาก, ช่างผู้เบิก..."
               value={tireSearchQuery}
               onChange={(e) => setTireSearchQuery(e.target.value)}
-              className="field w-full font-normal rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf]"
-              style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px 7px 32px", borderRadius: 6, fontSize: 12 }}
+              className="w-full h-[34px] pl-8 pr-3 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] text-[12.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#087eaf]"
             />
+          </div>
+          <div className="text-[11.5px] text-slate-500 dark:text-slate-400 tabular-nums">
+            รับเข้า {filteredInboundRecords.length.toLocaleString()} รายการ · เบิกออก {filteredOutboundRecords.length.toLocaleString()} รายการ
           </div>
         </div>
 
@@ -1683,8 +1863,29 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                                             : "หมายเหตุเพิ่มเติม"}
                                         </div>
                                         {isInbound && (
-                                          <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                            {tr.supplierOrInvoice || "-"}
+                                          <div className="space-y-0.5">
+                                            <div className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                              {tr.supplierOrInvoice || "-"}
+                                            </div>
+                                            {(tr.dotCode ||
+                                              tr.manufactureDate ||
+                                              tr.lotNo ||
+                                              tr.storageLocation) && (
+                                              <div className="text-[10.5px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                                {[
+                                                  tr.dotCode ? `DOT ${tr.dotCode}` : "",
+                                                  tr.manufactureDate
+                                                    ? `ผลิต ${tr.manufactureDate}`
+                                                    : "",
+                                                  tr.lotNo ? `Lot ${tr.lotNo}` : "",
+                                                  tr.storageLocation
+                                                    ? `Bin ${tr.storageLocation}`
+                                                    : "",
+                                                ]
+                                                  .filter(Boolean)
+                                                  .join(" · ")}
+                                              </div>
+                                            )}
                                           </div>
                                         )}
                                         <div className="text-[11px] text-slate-700 dark:text-slate-300">
@@ -1707,6 +1908,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
           })}
         </div>
       </section>
+      )}
 
       {/* Tire Stock Outbound Stage 1 Modal (Vehicle Selector + Top-Down Wheel Diagram) */}
       {isTireModalOpen && tireTxType === "Outbound" && (
@@ -2178,142 +2380,168 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                           )}
                         </div>
 
-                        {/* 3-Column Quantity Inputs Split by Tire Type */}
-                        <div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                              ระบุจำนวน (เส้น) แยกตามประเภทยาง *
-                            </label>
-                            <span
-                              className={`text-xs font-bold tabular-nums ${
-                                totalInputTireQty > 0
-                                  ? "text-emerald-700 dark:text-emerald-400"
-                                  : "text-slate-500 dark:text-slate-400"
-                              }`}
-                            >
-                              รวมทั้งหมด {totalInputTireQty.toLocaleString()} เส้น
-                            </span>
-                          </div>
-                          <div
-                            className={`grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-md border transition-colors ${
-                              tireQtyError
-                                ? "border-rose-400 bg-rose-50/50 dark:border-rose-700 dark:bg-rose-950/20"
-                                : "border-slate-200 bg-slate-50/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/70"
-                            }`}
-                          >
-                            {TIRE_TYPE_QTY_FIELDS.map((field) => {
-                              const isCheckedInbound = selectedTireTypes.includes(field.type);
-                              const hasVal = parsedQtyByType[field.key] > 0;
-                              return (
-                                <div key={field.key} className="space-y-1">
-                                  <label className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                    <span>{field.label} (เส้น)</span>
-                                    {isCheckedInbound && (
-                                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                                        *
-                                      </span>
-                                    )}
-                                  </label>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step={1}
-                                    value={tireQtyByType[field.key]}
-                                    onChange={(e) =>
-                                      handleQtyByTypeChange(field.key, field.type, e.target.value)
-                                    }
-                                    placeholder={`จำนวน${field.type} (เส้น)`}
-                                    className={`w-full px-3 py-2 rounded border text-slate-900 dark:text-slate-100 tabular-nums transition-colors ${
-                                      isCheckedInbound || hasVal
-                                        ? "border-emerald-500 bg-white dark:bg-[#111e38] dark:border-emerald-500"
-                                        : "border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930]"
-                                    }`}
-                                  />
-                                </div>
-                              );
-                            })}
-                          </div>
-                          {tireQtyError && (
-                            <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                              {tireQtyError}
-                            </p>
-                          )}
-                        </div>
+                        {/* Quantity Inputs Split by Selected Tire Type(s) Only */}
+                        {(() => {
+                          const selectedInboundFields = TIRE_TYPE_QTY_FIELDS.filter((field) =>
+                            selectedTireTypes.includes(field.type)
+                          );
+                          const fieldGridClass =
+                            selectedInboundFields.length === 1
+                              ? "grid-cols-1"
+                              : selectedInboundFields.length === 2
+                              ? "grid-cols-1 sm:grid-cols-2"
+                              : "grid-cols-1 sm:grid-cols-3";
 
-                        {/* 3-Column Unit Cost Inputs Split by Tire Type */}
-                        <div>
-                          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                            <label className="block font-semibold text-slate-700 dark:text-slate-300">
-                              ราคาต่อเส้น (บาท) แยกตามประเภทยาง *
-                            </label>
-                            <span
-                              className={`text-xs font-bold tabular-nums ${
-                                totalInputTireCost > 0
-                                  ? "text-emerald-700 dark:text-emerald-400"
-                                  : "text-slate-500 dark:text-slate-400"
-                              }`}
-                            >
-                              รวมเป็นเงิน {totalInputTireCost.toLocaleString()} บาท
-                            </span>
-                          </div>
-                          <div
-                            className={`grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-md border transition-colors ${
-                              tireUnitCostError
-                                ? "border-rose-400 bg-rose-50/50 dark:border-rose-700 dark:bg-rose-950/20"
-                                : "border-slate-200 bg-slate-50/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/70"
-                            }`}
-                          >
-                            {TIRE_TYPE_QTY_FIELDS.map((field) => {
-                              const isActive =
-                                selectedTireTypes.includes(field.type) ||
-                                parsedQtyByType[field.key] > 0;
-                              const subtotal =
-                                parsedQtyByType[field.key] * parsedUnitCostByType[field.key];
-                              return (
-                                <div key={field.key} className="space-y-1">
-                                  <label className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                                    <span>{field.label} (บาท/เส้น)</span>
-                                    {isActive && (
-                                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                                        *
-                                      </span>
-                                    )}
+                          return (
+                            <>
+                              <div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                  <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                                    ระบุจำนวน (เส้น) แยกตามประเภทยาง *
                                   </label>
-                                  <input
-                                    type="number"
-                                    min={0}
-                                    step="any"
-                                    value={tireUnitCostByType[field.key]}
-                                    onChange={(e) =>
-                                      handleUnitCostByTypeChange(
-                                        field.key,
-                                        field.type,
-                                        e.target.value
-                                      )
-                                    }
-                                    placeholder={`ราคา${field.type} (บาท)`}
-                                    className={`w-full px-3 py-2 rounded border text-slate-900 dark:text-slate-100 tabular-nums transition-colors ${
-                                      isActive || tireUnitCostByType[field.key] !== ""
-                                        ? "border-emerald-500 bg-white dark:bg-[#111e38] dark:border-emerald-500"
-                                        : "border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930]"
+                                  <span
+                                    className={`text-xs font-bold tabular-nums ${
+                                      totalInputTireQty > 0
+                                        ? "text-emerald-700 dark:text-emerald-400"
+                                        : "text-slate-500 dark:text-slate-400"
                                     }`}
-                                  />
-                                  {parsedQtyByType[field.key] > 0 &&
-                                    tireUnitCostByType[field.key] !== "" && (
-                                      <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums text-right">
-                                        รวม {subtotal.toLocaleString()} บาท
-                                      </div>
-                                    )}
+                                  >
+                                    รวมทั้งหมด {totalInputTireQty.toLocaleString()} เส้น
+                                  </span>
                                 </div>
-                              );
-                            })}
-                          </div>
-                          {tireUnitCostError && (
-                            <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-                              {tireUnitCostError}
-                            </p>
-                          )}
-                        </div>
+                                {selectedInboundFields.length === 0 ? (
+                                  <div
+                                    className={`px-3 py-3 rounded-md border border-dashed text-xs transition-colors ${
+                                      tireQtyError
+                                        ? "border-rose-400 bg-rose-50/50 text-rose-700 dark:border-rose-700 dark:bg-rose-950/20 dark:text-rose-300"
+                                        : "border-slate-300 bg-slate-50/70 text-slate-500 dark:border-[#1e3a5f] dark:bg-[#0c1930]/70 dark:text-slate-400"
+                                    }`}
+                                  >
+                                    กรุณาติ๊กเลือก <span className="font-semibold">ประเภทยาง</span> ด้านบนก่อน เพื่อแสดงช่องระบุจำนวนเฉพาะประเภทที่เลือก
+                                  </div>
+                                ) : (
+                                  <div
+                                    className={`grid ${fieldGridClass} gap-2.5 p-3 rounded-md border transition-colors ${
+                                      tireQtyError
+                                        ? "border-rose-400 bg-rose-50/50 dark:border-rose-700 dark:bg-rose-950/20"
+                                        : "border-slate-200 bg-slate-50/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/70"
+                                    }`}
+                                  >
+                                    {selectedInboundFields.map((field) => (
+                                      <div key={field.key} className="space-y-1">
+                                        <label className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                                          <span>{field.label} (เส้น)</span>
+                                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                            *
+                                          </span>
+                                        </label>
+                                        <input
+                                          type="number"
+                                          min={1}
+                                          step={1}
+                                          value={tireQtyByType[field.key]}
+                                          onChange={(e) =>
+                                            handleQtyByTypeChange(
+                                              field.key,
+                                              field.type,
+                                              e.target.value
+                                            )
+                                          }
+                                          placeholder={`จำนวน${field.type} (เส้น)`}
+                                          className="w-full px-3 py-2 rounded border border-emerald-500 bg-white dark:bg-[#111e38] dark:border-emerald-500 text-slate-900 dark:text-slate-100 tabular-nums transition-colors"
+                                        />
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                                {tireQtyError && (
+                                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                    {tireQtyError}
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Unit Cost Inputs Split by Selected Tire Type(s) Only */}
+                              <div>
+                                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                                  <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                                    ราคาต่อเส้น (บาท) แยกตามประเภทยาง *
+                                  </label>
+                                  <span
+                                    className={`text-xs font-bold tabular-nums ${
+                                      totalInputTireCost > 0
+                                        ? "text-emerald-700 dark:text-emerald-400"
+                                        : "text-slate-500 dark:text-slate-400"
+                                    }`}
+                                  >
+                                    รวมเป็นเงิน {totalInputTireCost.toLocaleString()} บาท
+                                  </span>
+                                </div>
+                                {selectedInboundFields.length === 0 ? (
+                                  <div
+                                    className={`px-3 py-3 rounded-md border border-dashed text-xs transition-colors ${
+                                      tireUnitCostError
+                                        ? "border-rose-400 bg-rose-50/50 text-rose-700 dark:border-rose-700 dark:bg-rose-950/20 dark:text-rose-300"
+                                        : "border-slate-300 bg-slate-50/70 text-slate-500 dark:border-[#1e3a5f] dark:bg-[#0c1930]/70 dark:text-slate-400"
+                                    }`}
+                                  >
+                                    กรุณาติ๊กเลือก <span className="font-semibold">ประเภทยาง</span> ด้านบนก่อน เพื่อแสดงช่องระบุราคาต่อเส้นเฉพาะประเภทที่เลือก
+                                  </div>
+                                ) : (
+                                  <div
+                                    className={`grid ${fieldGridClass} gap-2.5 p-3 rounded-md border transition-colors ${
+                                      tireUnitCostError
+                                        ? "border-rose-400 bg-rose-50/50 dark:border-rose-700 dark:bg-rose-950/20"
+                                        : "border-slate-200 bg-slate-50/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/70"
+                                    }`}
+                                  >
+                                    {selectedInboundFields.map((field) => {
+                                      const subtotal =
+                                        parsedQtyByType[field.key] *
+                                        parsedUnitCostByType[field.key];
+                                      return (
+                                        <div key={field.key} className="space-y-1">
+                                          <label className="flex items-center justify-between gap-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                                            <span>{field.label} (บาท/เส้น)</span>
+                                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                                              *
+                                            </span>
+                                          </label>
+                                          <input
+                                            type="number"
+                                            min={0}
+                                            step="any"
+                                            value={tireUnitCostByType[field.key]}
+                                            onChange={(e) =>
+                                              handleUnitCostByTypeChange(
+                                                field.key,
+                                                field.type,
+                                                e.target.value
+                                              )
+                                            }
+                                            placeholder={`ราคา${field.type} (บาท)`}
+                                            className="w-full px-3 py-2 rounded border border-emerald-500 bg-white dark:bg-[#111e38] dark:border-emerald-500 text-slate-900 dark:text-slate-100 tabular-nums transition-colors"
+                                          />
+                                          {parsedQtyByType[field.key] > 0 &&
+                                            tireUnitCostByType[field.key] !== "" && (
+                                              <div className="text-[10px] font-medium text-slate-500 dark:text-slate-400 tabular-nums text-right">
+                                                รวม {subtotal.toLocaleString()} บาท
+                                              </div>
+                                            )}
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                                {tireUnitCostError && (
+                                  <p className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                                    {tireUnitCostError}
+                                  </p>
+                                )}
+                              </div>
+                            </>
+                          );
+                        })()}
                       </div>
                     </div>
 
@@ -2357,6 +2585,65 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                             required
                             className="w-full px-3 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
                           />
+                        </div>
+
+                        {/* Optional FIFO & Tire Age Metadata (DOT / Manufacture Date / Lot / Bin) */}
+                        <div className="pt-2 border-t border-slate-200 dark:border-[#1e3a5f] space-y-2.5">
+                          <div className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                            ข้อมูลล็อตและอายุยางสำหรับระบบ FIFO (ไม่บังคับ)
+                          </div>
+                          <div className="grid grid-cols-2 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                รหัส DOT (สัปดาห์/ปี)
+                              </label>
+                              <input
+                                type="text"
+                                value={tireDotCode}
+                                onChange={(e) => handleDotCodeChange(e.target.value)}
+                                placeholder="เช่น 2625"
+                                maxLength={16}
+                                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                วันที่ผลิตยาง
+                              </label>
+                              <input
+                                type="date"
+                                value={tireManufactureDate}
+                                onChange={(e) => setTireManufactureDate(e.target.value)}
+                                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 tabular-nums"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                เลข Lot / Batch
+                              </label>
+                              <input
+                                type="text"
+                                value={tireLotNo}
+                                onChange={(e) => setTireLotNo(e.target.value)}
+                                placeholder="เช่น LOT-2606-A"
+                                maxLength={64}
+                                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                                ตำแหน่งจัดเก็บ (Bin / Rack)
+                              </label>
+                              <input
+                                type="text"
+                                value={tireStorageLocation}
+                                onChange={(e) => setTireStorageLocation(e.target.value)}
+                                placeholder="เช่น Rack T-01"
+                                maxLength={64}
+                                className="w-full px-2.5 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                              />
+                            </div>
+                          </div>
                         </div>
 
                         <div>

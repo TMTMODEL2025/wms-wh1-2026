@@ -18,6 +18,7 @@ export const MH_TRANSFERS_COLLECTION = "mh_transfers";
 export const MH_MAINTENANCE_COLLECTION = "mh_maintenance";
 export const MH_FUEL_STOCK_COLLECTION = "mh_fuel_stock";
 export const MH_TIRE_STOCK_COLLECTION = "mh_tire_stock";
+export const MH_TIRE_STOCK_POLICIES_COLLECTION = "mh_tire_stock_policies";
 export const MH_DAILY_DUTY_COLLECTION = "mh_daily_duty";
 export const MH_DELIVERY_POINTS_COLLECTION = "mh_delivery_points";
 export const MH_PM_SCHEDULES_COLLECTION = "mh_pm_schedules";
@@ -406,11 +407,90 @@ export interface MhTireStockRecord {
   vehicleNumber?: string;
   wheelPosition?: string; // e.g. "ล้อหน้าซ้าย (FL)", "ล้อหน้าขวา (FR)", "ล้อหลังซ้าย (RL)", "ล้อหลังขวา (RR)", "ครบชุด 4 ล้อ"
   operatingHours?: number;
+  dotCode?: string; // รหัส DOT สัปดาห์/ปีผลิต เช่น 2625 (สัปดาห์ที่ 26 ปี 2025)
+  manufactureDate?: string; // วันที่ผลิต YYYY-MM-DD (สำหรับคำนวณอายุเก็บ FIFO)
+  lotNo?: string; // เลข Lot / Batch รับเข้า
+  storageLocation?: string; // ตำแหน่งจัดเก็บ เช่น Rack A-01
   technicianOrReceiver: string;
   workOrderRef?: string;
   notes?: string;
   updatedAt?: string;
 }
+
+export type MhTireProcurementStatus = "PR_OPEN" | "PO_ISSUED";
+
+export interface MhTireActiveOrder {
+  status: MhTireProcurementStatus;
+  prNo?: string;
+  poNo?: string;
+  orderedQty: number;
+  orderDate: string; // YYYY-MM-DD
+  expectedArrivalDate?: string; // YYYY-MM-DD (ETA)
+  supplier?: string;
+  notes?: string;
+  updatedBy?: string;
+  updatedAt?: string;
+}
+
+export interface MhTireGlobalPolicy {
+  id: "GLOBAL_TIRE_POLICY";
+  policyScope: "global";
+  defaultMinStock: number; // สต๊อกขั้นต่ำวิกฤต (Safety Stock)
+  defaultReorderPoint: number; // จุดสั่งซื้อ (ROP)
+  defaultMaxStock: number; // สต๊อกสูงสุดเป้าหมาย (Max / Par Level)
+  defaultReorderWindowDays: number; // ระยะเวลาต้องสั่งซื้อเพิ่มหลังการเบิก (วัน) เช่น 90 วัน = 3 เดือน
+  defaultWarningBeforeDays: number; // แจ้งเตือนล่วงหน้าก่อนครบกำหนดสั่งซื้อ (วัน)
+  defaultLeadTimeDays: number; // ระยะเวลารอสินค้าจากผู้ขาย (Lead Time วัน)
+  defaultMaxShelfLifeMonths: number; // อายุเก็บสูงสุดในคลัง (เดือน) เช่น 48 เดือน
+  defaultShelfWarningMonths: number; // แจ้งเตือนก่อนหมดอายุเก็บ (เดือน) เช่น 6 เดือน
+  defaultMaxServiceLifeMonths: number; // อายุใช้งานมาตรฐานบนรถ (เดือน) เช่น 24 เดือน
+  defaultMaxServiceLifeHours: number; // อายุใช้งานมาตรฐานบนรถ (ชม.) เช่น 2000 ชม.
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+export interface MhTireSkuPolicy {
+  id: string; // SKU_<safeHash>
+  policyScope: "sku";
+  skuKey: string; // `${tireSize}|||${brand}`
+  tireSize: string;
+  brand: string;
+  minStock?: number;
+  reorderPoint?: number;
+  maxStock?: number;
+  reorderWindowDays?: number;
+  warningBeforeDays?: number;
+  leadTimeDays?: number;
+  maxShelfLifeMonths?: number;
+  maxServiceLifeMonths?: number;
+  maxServiceLifeHours?: number;
+  storageLocation?: string;
+  preferredSupplier?: string;
+  activeOrder?: MhTireActiveOrder | null;
+  notes?: string;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+export type MhTireStockPolicyDoc = MhTireGlobalPolicy | MhTireSkuPolicy;
+
+export const GLOBAL_TIRE_POLICY_DOC_ID = "GLOBAL_TIRE_POLICY" as const;
+
+export const DEFAULT_TIRE_GLOBAL_POLICY: MhTireGlobalPolicy = {
+  id: GLOBAL_TIRE_POLICY_DOC_ID,
+  policyScope: "global",
+  defaultMinStock: 2,
+  defaultReorderPoint: 4,
+  defaultMaxStock: 8,
+  defaultReorderWindowDays: 90,
+  defaultWarningBeforeDays: 14,
+  defaultLeadTimeDays: 14,
+  defaultMaxShelfLifeMonths: 48,
+  defaultShelfWarningMonths: 6,
+  defaultMaxServiceLifeMonths: 24,
+  defaultMaxServiceLifeHours: 2000,
+  updatedAt: "",
+};
 
 // ============================================================================
 // 5. Preventive Maintenance Schedule (mh_pm_schedules) Types & Constants
@@ -1870,6 +1950,14 @@ function sanitizeMhTireStockPayload(r: MhTireStockRecord): MhTireStockRecord {
       typeof r.operatingHours === "number" && !isNaN(r.operatingHours)
         ? Math.max(0, r.operatingHours)
         : undefined,
+    dotCode: r.dotCode ? String(r.dotCode).trim().toUpperCase().slice(0, 16) : undefined,
+    manufactureDate: r.manufactureDate
+      ? String(r.manufactureDate).trim().slice(0, 32)
+      : undefined,
+    lotNo: r.lotNo ? String(r.lotNo).trim().slice(0, 64) : undefined,
+    storageLocation: r.storageLocation
+      ? String(r.storageLocation).trim().slice(0, 64)
+      : undefined,
     technicianOrReceiver: String(r.technicianOrReceiver || "-").trim().slice(0, 128),
     workOrderRef: r.workOrderRef ? String(r.workOrderRef).trim().slice(0, 64) : undefined,
     notes: r.notes ? String(r.notes).trim().slice(0, 500) : undefined,
@@ -1967,6 +2055,212 @@ export async function deleteMhTireTransactionFromCloud(id: string): Promise<bool
     OperationType.DELETE,
     `${MH_TIRE_STOCK_COLLECTION}/${cleanId}`
   );
+}
+
+// ============================================================================
+// 4B. mh_tire_stock_policies (Global & Per-SKU Inventory Policy + PR/PO Status)
+// ============================================================================
+export function buildTireSkuPolicyDocId(tireSize: string, brand: string): string {
+  const raw = `${tireSize.trim()}|||${brand.trim()}`;
+  let hash = 2166136261;
+  for (let i = 0; i < raw.length; i += 1) {
+    hash ^= raw.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hex = (hash >>> 0).toString(16).padStart(8, "0");
+  const slug = `${tireSize}_${brand}`
+    .replace(/[^a-zA-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 48);
+  return sanitizeDocId(`SKU_${slug || "TIRE"}_${hex}`);
+}
+
+function clampSafeNum(
+  val: unknown,
+  min: number,
+  max: number,
+  fallback?: number
+): number | undefined {
+  if (val === undefined || val === null || val === "") return fallback;
+  const n = Number(val);
+  if (isNaN(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+function sanitizeMhTirePolicyPayload(docData: MhTireStockPolicyDoc): MhTireStockPolicyDoc {
+  const { timestamp, dateYmd } = formatForkliftNowTimestamp();
+  if (docData.policyScope === "global") {
+    const cleanGlobal: MhTireGlobalPolicy = {
+      id: GLOBAL_TIRE_POLICY_DOC_ID,
+      policyScope: "global",
+      defaultMinStock: clampSafeNum(docData.defaultMinStock, 0, 10000, 2) ?? 2,
+      defaultReorderPoint: clampSafeNum(docData.defaultReorderPoint, 0, 10000, 4) ?? 4,
+      defaultMaxStock: clampSafeNum(docData.defaultMaxStock, 0, 10000, 8) ?? 8,
+      defaultReorderWindowDays: clampSafeNum(docData.defaultReorderWindowDays, 1, 3650, 90) ?? 90,
+      defaultWarningBeforeDays: clampSafeNum(docData.defaultWarningBeforeDays, 0, 365, 14) ?? 14,
+      defaultLeadTimeDays: clampSafeNum(docData.defaultLeadTimeDays, 0, 365, 14) ?? 14,
+      defaultMaxShelfLifeMonths: clampSafeNum(docData.defaultMaxShelfLifeMonths, 1, 240, 48) ?? 48,
+      defaultShelfWarningMonths: clampSafeNum(docData.defaultShelfWarningMonths, 0, 120, 6) ?? 6,
+      defaultMaxServiceLifeMonths:
+        clampSafeNum(docData.defaultMaxServiceLifeMonths, 1, 240, 24) ?? 24,
+      defaultMaxServiceLifeHours:
+        clampSafeNum(docData.defaultMaxServiceLifeHours, 0, 100000, 2000) ?? 2000,
+      updatedBy: docData.updatedBy ? String(docData.updatedBy).trim().slice(0, 128) : undefined,
+      updatedAt: String(docData.updatedAt || timestamp).slice(0, 64),
+    };
+    return stripUndefinedDeep(cleanGlobal);
+  }
+
+  const docId = sanitizeDocId(
+    docData.id || buildTireSkuPolicyDocId(docData.tireSize || "", docData.brand || "")
+  );
+  let safeActiveOrder: MhTireActiveOrder | null | undefined = undefined;
+  if (docData.activeOrder === null) {
+    safeActiveOrder = null;
+  } else if (docData.activeOrder && typeof docData.activeOrder === "object") {
+    const ao = docData.activeOrder;
+    safeActiveOrder = stripUndefinedDeep({
+      status: ao.status === "PO_ISSUED" ? "PO_ISSUED" : "PR_OPEN",
+      prNo: ao.prNo ? String(ao.prNo).trim().slice(0, 64) : undefined,
+      poNo: ao.poNo ? String(ao.poNo).trim().slice(0, 64) : undefined,
+      orderedQty: clampSafeNum(ao.orderedQty, 1, 10000, 1) ?? 1,
+      orderDate: String(ao.orderDate || dateYmd).trim().slice(0, 32),
+      expectedArrivalDate: ao.expectedArrivalDate
+        ? String(ao.expectedArrivalDate).trim().slice(0, 32)
+        : undefined,
+      supplier: ao.supplier ? String(ao.supplier).trim().slice(0, 128) : undefined,
+      notes: ao.notes ? String(ao.notes).trim().slice(0, 300) : undefined,
+      updatedBy: ao.updatedBy ? String(ao.updatedBy).trim().slice(0, 128) : undefined,
+      updatedAt: String(ao.updatedAt || timestamp).slice(0, 64),
+    });
+  }
+
+  const cleanSku: MhTireSkuPolicy = {
+    id: docId,
+    policyScope: "sku",
+    skuKey: String(docData.skuKey || `${docData.tireSize}|||${docData.brand}`)
+      .trim()
+      .slice(0, 200),
+    tireSize: String(docData.tireSize || "-").trim().slice(0, 128),
+    brand: String(docData.brand || "-").trim().slice(0, 64),
+    minStock: clampSafeNum(docData.minStock, 0, 10000),
+    reorderPoint: clampSafeNum(docData.reorderPoint, 0, 10000),
+    maxStock: clampSafeNum(docData.maxStock, 0, 10000),
+    reorderWindowDays: clampSafeNum(docData.reorderWindowDays, 1, 3650),
+    warningBeforeDays: clampSafeNum(docData.warningBeforeDays, 0, 365),
+    leadTimeDays: clampSafeNum(docData.leadTimeDays, 0, 365),
+    maxShelfLifeMonths: clampSafeNum(docData.maxShelfLifeMonths, 1, 240),
+    maxServiceLifeMonths: clampSafeNum(docData.maxServiceLifeMonths, 1, 240),
+    maxServiceLifeHours: clampSafeNum(docData.maxServiceLifeHours, 0, 100000),
+    storageLocation: docData.storageLocation
+      ? String(docData.storageLocation).trim().slice(0, 64)
+      : undefined,
+    preferredSupplier: docData.preferredSupplier
+      ? String(docData.preferredSupplier).trim().slice(0, 128)
+      : undefined,
+    activeOrder: safeActiveOrder,
+    notes: docData.notes ? String(docData.notes).trim().slice(0, 500) : undefined,
+    updatedBy: docData.updatedBy ? String(docData.updatedBy).trim().slice(0, 128) : undefined,
+    updatedAt: String(docData.updatedAt || timestamp).slice(0, 64),
+  };
+  return stripUndefinedDeep(cleanSku);
+}
+
+export async function fetchMhTireStockPoliciesOnce(
+  forceRefresh = false
+): Promise<MhTireStockPolicyDoc[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION);
+    if (cached) return cached;
+  }
+  try {
+    const snap = await getDocs(collection(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION));
+    const docs: MhTireStockPolicyDoc[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as MhTireStockPolicyDoc;
+      if (data && data.id && (data.policyScope === "global" || data.policyScope === "sku")) {
+        docs.push(data);
+      }
+    });
+    setMhCache(MH_TIRE_STOCK_POLICIES_COLLECTION, docs);
+    return docs;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_POLICIES_COLLECTION);
+    return getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION) || [];
+  }
+}
+
+export function subscribeToMhTireStockPolicies(
+  onData: (policies: MhTireStockPolicyDoc[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const channelKey = "mh_tire_stock_policies_listener";
+  if (!forkliftCloudRealtimeEnabled) {
+    fetchMhTireStockPoliciesOnce(false).then(onData).catch((err) => onError?.(err));
+    return () => {};
+  }
+
+  const warm = getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION);
+  if (warm) onData(warm);
+
+  const colRef = collection(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION);
+  const unsub = onSnapshot(
+    colRef,
+    (snapshot) => {
+      const docs: MhTireStockPolicyDoc[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data() as MhTireStockPolicyDoc;
+        if (data && data.id && (data.policyScope === "global" || data.policyScope === "sku")) {
+          docs.push(data);
+        }
+      });
+      setMhCache(MH_TIRE_STOCK_POLICIES_COLLECTION, docs);
+      onData(docs);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_POLICIES_COLLECTION);
+      onError?.(error);
+    }
+  );
+
+  return registerForkliftFirestoreListener(channelKey, unsub);
+}
+
+export async function saveMhTireStockPolicyToCloud(
+  policy: MhTireStockPolicyDoc
+): Promise<boolean> {
+  const payload = sanitizeMhTirePolicyPayload(policy);
+  const docRef = doc(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION, payload.id);
+  const ok = await runForkliftFirestoreWriteWithGuard(
+    () => setDoc(docRef, payload),
+    OperationType.WRITE,
+    `${MH_TIRE_STOCK_POLICIES_COLLECTION}/${payload.id}`
+  );
+  if (ok) {
+    const existing = getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION) || [];
+    const next = [...existing.filter((p) => p.id !== payload.id), payload];
+    setMhCache(MH_TIRE_STOCK_POLICIES_COLLECTION, next);
+  }
+  return ok;
+}
+
+export async function deleteMhTireStockPolicyFromCloud(id: string): Promise<boolean> {
+  const cleanId = sanitizeDocId(id);
+  if (!cleanId) return false;
+  const docRef = doc(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION, cleanId);
+  const ok = await runForkliftFirestoreWriteWithGuard(
+    () => deleteDoc(docRef),
+    OperationType.DELETE,
+    `${MH_TIRE_STOCK_POLICIES_COLLECTION}/${cleanId}`
+  );
+  if (ok) {
+    const existing = getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION) || [];
+    setMhCache(
+      MH_TIRE_STOCK_POLICIES_COLLECTION,
+      existing.filter((p) => p.id !== cleanId)
+    );
+  }
+  return ok;
 }
 
 // ============================================================================
