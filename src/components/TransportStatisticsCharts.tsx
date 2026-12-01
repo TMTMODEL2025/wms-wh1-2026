@@ -4,7 +4,7 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { BarChart3, Clock, Layers, PieChart, Truck, Users } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { MhTransferRecord } from "../services/forkliftDataService";
 
 export type ChartMetric = "weightTon" | "trips" | "bundles";
@@ -88,15 +88,22 @@ interface TransportStatisticsChartsProps {
 }
 
 const PALETTE = [
-  "#2563eb", // blue-600
-  "#059669", // emerald-600
-  "#d97706", // amber-600
-  "#7c3aed", // violet-600
-  "#0891b2", // cyan-600
-  "#dc2626", // rose-600
-  "#4f46e5", // indigo-600
-  "#65a30d", // lime-600
+  "#087eaf", // SAP Fiori Horizon Blue
+  "#107e3e", // SAP Fiori Positive Green
+  "#d97706", // SAP Fiori Critical Amber
+  "#4f46e5", // Indigo
+  "#0e7490", // Cyan
+  "#bb0000", // SAP Fiori Negative Red
+  "#6366f1", // Soft Indigo
+  "#475569", // Slate
 ];
+
+const FIORI_CHART_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38]";
+const FIORI_CHART_HEADER =
+  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const FIORI_SEGMENT_GROUP =
+  "inline-flex h-[34px] items-center gap-[2px] rounded-[4px] border border-[#b9c9d2] bg-[#f2f5f7] p-[2px] dark:border-[#1e3a5f] dark:bg-[#091529]";
 
 function formatNum(val: number, decimals = 0): string {
   return val.toLocaleString("th-TH", {
@@ -353,23 +360,23 @@ export function TransportStatisticsCharts({
 
   return (
     <div className="space-y-4">
-      {/* Shared Chart Metric Control Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-5 py-3.5">
-        <div className="flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-blue-600 dark:text-blue-400 shrink-0" />
-          <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      {/* Shared SAP Fiori Chart Metric Control Bar */}
+      <div className={`${FIORI_CHART_PANEL} flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5`}>
+        <div className="flex min-w-0 items-center gap-2">
+          <BarChart3 size={15} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+          <span className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
             กราฟวิเคราะห์สถิติการย้ายงาน
           </span>
-          <span className="text-xs text-slate-500 dark:text-slate-400 hidden md:inline">
-            · แสดงผลตามตัวกรองวันที่และเงื่อนไขปัจจุบัน
+          <span className="hidden text-[11.5px] text-[#6a6d70] md:inline dark:text-slate-400">
+            · แสดงผลตามตัวกรองปัจจุบัน
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
-            แกนเปรียบเทียบกราฟ:
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11.5px] font-semibold text-[#556b82] whitespace-nowrap dark:text-slate-400">
+            แกนเปรียบเทียบ:
           </span>
-          <div className="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-1 gap-1">
+          <div className={FIORI_SEGMENT_GROUP}>
             {[
               { id: "weightTon" as ChartMetric, label: "น้ำหนัก (ตัน)" },
               { id: "trips" as ChartMetric, label: "จำนวนเที่ยว" },
@@ -381,10 +388,10 @@ export function TransportStatisticsCharts({
                   key={opt.id}
                   type="button"
                   onClick={() => setMetric(opt.id)}
-                  className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  className={`h-[28px] rounded-[3px] px-2.5 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     active
-                      ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                      ? "bg-[#087eaf] text-white"
+                      : "text-[#4a5568] hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:text-white"
                   }`}
                 >
                   {opt.label}
@@ -397,37 +404,34 @@ export function TransportStatisticsCharts({
 
       {/* OVERVIEW MODE: Trend + Product Donut + Vehicle Bar + Driver Bar + SLA/TransferType */}
       {mode === "overview" && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 items-stretch">
           {/* 1. Time Series Bar Chart (7 cols) */}
-          <div className="xl:col-span-7 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col">
-            <div className="flex items-start justify-between gap-3 mb-4">
+          <div className={`xl:col-span-7 ${FIORI_CHART_PANEL} flex flex-col`}>
+            <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Clock className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  <span>
-                    {isHourlyMode
-                      ? `ปริมาณงานย้ายสินค้ารายชั่วโมง (${getMetricUnitName(metric)})`
-                      : `แนวโน้มการขนย้ายรายวัน (${getMetricUnitName(metric)})`}
-                  </span>
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  {isHourlyMode
+                    ? `ปริมาณงานย้ายสินค้ารายชั่วโมง (${getMetricUnitName(metric)})`
+                    : `แนวโน้มการขนย้ายรายวัน (${getMetricUnitName(metric)})`}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   {isHourlyMode
                     ? "แสดงช่วงเวลาที่มีการจ่ายงานหนาแน่นตลอดวัน"
                     : `เปรียบเทียบปริมาณงาน ${timeSeriesPoints.length} วันตามลำดับเวลา`}
                 </p>
               </div>
               {hoveredTimeIdx !== null && timeSeriesPoints[hoveredTimeIdx] && (
-                <div className="text-right text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-3 py-1.5 shrink-0">
-                  <div className="font-semibold font-mono text-slate-900 dark:text-slate-100">
-                    {timeSeriesPoints[hoveredTimeIdx].label}
+                <div className="shrink-0 rounded-[4px] border border-[#b9d9eb] bg-[#edf7fb] px-2.5 py-1 text-right text-[11.5px] dark:border-sky-800 dark:bg-sky-950/60">
+                  <div className="font-mono font-bold text-[#1d2d3e] dark:text-white">
+                    {timeSeriesPoints[hoveredTimeIdx].label} ·{" "}
+                    <span className="text-[#087eaf] dark:text-[#38bdf8]">
+                      {formatMetricLabel(
+                        getMetricValue(timeSeriesPoints[hoveredTimeIdx], metric),
+                        metric
+                      )}
+                    </span>
                   </div>
-                  <div className="font-mono tabular-nums text-blue-600 dark:text-blue-400 font-semibold">
-                    {formatMetricLabel(
-                      getMetricValue(timeSeriesPoints[hoveredTimeIdx], metric),
-                      metric
-                    )}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  <div className="font-mono text-[10.5px] text-[#556b82] dark:text-slate-300">
                     {timeSeriesPoints[hoveredTimeIdx].trips} เที่ยว ·{" "}
                     {formatNum(timeSeriesPoints[hoveredTimeIdx].weightKg / 1000, 2)} ตัน
                   </div>
@@ -435,113 +439,114 @@ export function TransportStatisticsCharts({
               )}
             </div>
 
-            {timeSeriesPoints.length === 0 ? (
-              <div className="flex-1 flex items-center justify-center py-12 text-xs text-slate-400">
-                ไม่มีข้อมูลช่วงเวลาสำหรับแสดงกราฟ
-              </div>
-            ) : (
-              <div className="flex-1 flex flex-col justify-end pt-2">
-                <div className="relative h-52 flex items-end gap-1.5 border-b border-slate-200 dark:border-slate-800 pb-2 px-1">
-                  {/* Horizontal Gridlines */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 bottom-2 flex flex-col justify-between">
-                    {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
-                      <div
-                        key={ratio}
-                        className="w-full border-t border-dashed border-slate-100 dark:border-slate-800/80 relative"
-                      >
-                        <span className="absolute -top-2.5 left-0 text-[10px] font-mono tabular-nums text-slate-400 bg-white dark:bg-slate-900 pr-1">
-                          {ratio === 0
-                            ? "0"
-                            : metric === "weightTon"
-                            ? formatNum(maxTimeValue * ratio, maxTimeValue < 5 ? 1 : 0)
-                            : formatNum(Math.round(maxTimeValue * ratio))}
-                        </span>
-                      </div>
-                    ))}
+            <div className="flex flex-1 flex-col p-4">
+              {timeSeriesPoints.length === 0 ? (
+                <div className="flex flex-1 items-center justify-center py-12 text-xs text-slate-400">
+                  ไม่มีข้อมูลช่วงเวลาสำหรับแสดงกราฟ
+                </div>
+              ) : (
+                <div className="flex flex-1 flex-col justify-end pt-2">
+                  <div className="relative flex h-52 items-end gap-1.5 border-b border-[#d9e0e5] px-1 pb-2 dark:border-[#1e3a5f]">
+                    {/* Horizontal Gridlines */}
+                    <div className="pointer-events-none absolute inset-x-0 top-0 bottom-2 flex flex-col justify-between">
+                      {[1, 0.75, 0.5, 0.25, 0].map((ratio) => (
+                        <div
+                          key={ratio}
+                          className="relative w-full border-t border-dashed border-[#e5eaee] dark:border-[#1e3a5f]/80"
+                        >
+                          <span className="absolute -top-2.5 left-0 bg-white pr-1 font-mono text-[10px] tabular-nums text-slate-400 dark:bg-[#111e38]">
+                            {ratio === 0
+                              ? "0"
+                              : metric === "weightTon"
+                              ? formatNum(maxTimeValue * ratio, maxTimeValue < 5 ? 1 : 0)
+                              : formatNum(Math.round(maxTimeValue * ratio))}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Bars */}
+                    <div className="relative z-10 flex h-full flex-1 items-end gap-1.5 pl-7">
+                      {timeSeriesPoints.map((pt, idx) => {
+                        const val = getMetricValue(pt, metric);
+                        const heightPct = val > 0 ? Math.max(4, (val / maxTimeValue) * 100) : 0;
+                        const isHovered = hoveredTimeIdx === idx;
+                        return (
+                          <div
+                            key={pt.key}
+                            onMouseEnter={() => setHoveredTimeIdx(idx)}
+                            onMouseLeave={() => setHoveredTimeIdx(null)}
+                            className="group flex h-full min-w-[14px] flex-1 cursor-pointer flex-col items-center justify-end"
+                            title={`${pt.label}: ${formatMetricLabel(val, metric)} (${pt.trips} เที่ยว)`}
+                          >
+                            {val > 0 && (
+                              <span
+                                className={`mb-1 font-mono text-[10px] tabular-nums transition-opacity ${
+                                  isHovered
+                                    ? "font-bold text-[#087eaf] opacity-100 dark:text-[#38bdf8]"
+                                    : "text-[#6a6d70] opacity-0 sm:opacity-80 dark:text-slate-400"
+                                }`}
+                              >
+                                {metric === "weightTon"
+                                  ? formatNum(val, val >= 10 ? 0 : 1)
+                                  : formatNum(val)}
+                              </span>
+                            )}
+                            <div
+                              className={`w-full max-w-[32px] rounded-t-[3px] transition-colors ${
+                                val === 0
+                                  ? "h-[2px] bg-[#e5eaee] dark:bg-[#1a2f52]"
+                                  : isHovered
+                                  ? "bg-[#075985] dark:bg-[#38bdf8]"
+                                  : "bg-[#087eaf] dark:bg-[#087eaf]"
+                              }`}
+                              style={val > 0 ? { height: `${heightPct}%` } : undefined}
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
 
-                  {/* Bars */}
-                  <div className="relative z-10 flex-1 h-full flex items-end gap-1.5 pl-7">
+                  {/* X-axis Labels */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto pl-8 pr-1 pt-2">
                     {timeSeriesPoints.map((pt, idx) => {
-                      const val = getMetricValue(pt, metric);
-                      const heightPct = val > 0 ? Math.max(4, (val / maxTimeValue) * 100) : 0;
-                      const isHovered = hoveredTimeIdx === idx;
+                      const showLabel =
+                        timeSeriesPoints.length <= 12 ||
+                        idx % 2 === 0 ||
+                        idx === timeSeriesPoints.length - 1;
                       return (
                         <div
                           key={pt.key}
-                          onMouseEnter={() => setHoveredTimeIdx(idx)}
-                          onMouseLeave={() => setHoveredTimeIdx(null)}
-                          className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer min-w-[14px]"
-                          title={`${pt.label}: ${formatMetricLabel(val, metric)} (${pt.trips} เที่ยว)`}
+                          className="min-w-[14px] flex-1 whitespace-nowrap text-center font-mono text-[10px] text-[#6a6d70] dark:text-slate-400"
                         >
-                          {val > 0 && (
-                            <span
-                              className={`text-[10px] font-mono tabular-nums mb-1 transition-opacity ${
-                                isHovered
-                                  ? "opacity-100 text-blue-600 dark:text-blue-400 font-semibold"
-                                  : "opacity-0 sm:opacity-80 text-slate-500 dark:text-slate-400"
-                              }`}
-                            >
-                              {metric === "weightTon"
-                                ? formatNum(val, val >= 10 ? 0 : 1)
-                                : formatNum(val)}
-                            </span>
-                          )}
-                          <div
-                            className={`w-full max-w-[34px] rounded-t-md transition-all ${
-                              val === 0
-                                ? "bg-slate-100 dark:bg-slate-800/40 h-[2px]"
-                                : isHovered
-                                ? "bg-blue-500 dark:bg-blue-400"
-                                : "bg-blue-600/85 dark:bg-blue-500/80"
-                            }`}
-                            style={val > 0 ? { height: `${heightPct}%` } : undefined}
-                          />
+                          {showLabel ? pt.label : ""}
                         </div>
                       );
                     })}
                   </div>
                 </div>
-
-                {/* X-axis Labels */}
-                <div className="flex items-center gap-1.5 pl-8 pr-1 pt-2 overflow-x-auto">
-                  {timeSeriesPoints.map((pt, idx) => {
-                    const showLabel =
-                      timeSeriesPoints.length <= 12 ||
-                      idx % 2 === 0 ||
-                      idx === timeSeriesPoints.length - 1;
-                    return (
-                      <div
-                        key={pt.key}
-                        className="flex-1 text-center text-[10px] font-mono text-slate-500 dark:text-slate-400 min-w-[14px] whitespace-nowrap"
-                      >
-                        {showLabel ? pt.label : ""}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           {/* 2. Product Share Donut Chart (5 cols) */}
-          <div className="xl:col-span-5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col">
-            <div className="flex items-start justify-between gap-2 mb-4">
+          <div className={`xl:col-span-5 ${FIORI_CHART_PANEL} flex flex-col`}>
+            <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <PieChart className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                  <span>สัดส่วนแยกตามสินค้า ({getMetricUnitName(metric)})</span>
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  สัดส่วนแยกตามสินค้า ({getMetricUnitName(metric)})
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   ชี้ที่กราฟหรือชื่อสินค้าเพื่อดูรายละเอียดแต่ละรายการ
                 </p>
               </div>
             </div>
 
-            <div className="flex-1 flex flex-col sm:flex-row items-center gap-5">
+            <div className="flex flex-1 flex-col items-center gap-5 p-4 sm:flex-row">
               {/* SVG Donut */}
-              <div className="relative w-40 h-40 shrink-0">
-                <svg viewBox="0 0 140 140" className="w-full h-full -rotate-90">
+              <div className="relative h-40 w-40 shrink-0">
+                <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
                   <circle
                     cx="70"
                     cy="70"
@@ -549,7 +554,7 @@ export function TransportStatisticsCharts({
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="18"
-                    className="text-slate-100 dark:text-slate-800"
+                    className="text-[#eef2f5] dark:text-[#1a2f52]"
                   />
                   {donutSegments.map((seg, idx) => {
                     const isHovered = hoveredProductIdx === idx;
@@ -564,27 +569,27 @@ export function TransportStatisticsCharts({
                         strokeWidth={isHovered ? 22 : 18}
                         strokeDasharray={seg.dashArray}
                         strokeDashoffset={seg.dashOffset}
-                        className="transition-all duration-200 cursor-pointer"
+                        className="cursor-pointer transition-all duration-200"
                         onMouseEnter={() => setHoveredProductIdx(idx)}
                         onMouseLeave={() => setHoveredProductIdx(null)}
                       />
                     );
                   })}
                 </svg>
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-3">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[90px]">
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+                  <span className="max-w-[90px] truncate text-[11px] text-[#6a6d70] dark:text-slate-400">
                     {hoveredProductIdx !== null && donutSegments[hoveredProductIdx]
                       ? donutSegments[hoveredProductIdx].name
                       : "รวมทั้งหมด"}
                   </span>
-                  <span className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  <span className="font-mono text-lg font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
                     {hoveredProductIdx !== null && donutSegments[hoveredProductIdx]
                       ? metric === "weightTon"
                         ? formatNum(donutSegments[hoveredProductIdx].value, 2)
                         : formatNum(donutSegments[hoveredProductIdx].value)
                       : metricTotalDisplay}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                     {hoveredProductIdx !== null && donutSegments[hoveredProductIdx]
                       ? `${formatNum(donutSegments[hoveredProductIdx].pct * 100, 1)}%`
                       : getMetricUnitName(metric)}
@@ -593,7 +598,7 @@ export function TransportStatisticsCharts({
               </div>
 
               {/* Legend */}
-              <div className="flex-1 w-full space-y-1.5">
+              <div className="w-full flex-1 space-y-1">
                 {donutSegments.map((seg, idx) => {
                   const isHovered = hoveredProductIdx === idx;
                   return (
@@ -601,21 +606,21 @@ export function TransportStatisticsCharts({
                       key={seg.name}
                       onMouseEnter={() => setHoveredProductIdx(idx)}
                       onMouseLeave={() => setHoveredProductIdx(null)}
-                      className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs transition-colors cursor-pointer ${
-                        isHovered ? "bg-slate-100 dark:bg-slate-800" : ""
+                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-[12px] transition-colors ${
+                        isHovered ? "bg-[#edf7fb] dark:bg-[#162744]" : ""
                       }`}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex min-w-0 items-center gap-2">
                         <span
-                          className="h-2.5 w-2.5 rounded-sm shrink-0"
+                          className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
                           style={{ backgroundColor: seg.color }}
                         />
-                        <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                        <span className="truncate font-semibold text-[#1d2d3e] dark:text-slate-200">
                           {seg.name}
                         </span>
                       </div>
-                      <div className="font-mono tabular-nums text-slate-700 dark:text-slate-300 shrink-0">
-                        <span className="font-semibold">
+                      <div className="shrink-0 font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
+                        <span className="font-bold text-[#1d2d3e] dark:text-white">
                           {metric === "weightTon"
                             ? `${formatNum(seg.value, 2)} ต.`
                             : metric === "trips"
@@ -634,41 +639,40 @@ export function TransportStatisticsCharts({
           </div>
 
           {/* 3. Vehicle Horizontal Bar Chart (6 cols) */}
-          <div className="xl:col-span-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-            <div className="flex items-center justify-between mb-4">
+          <div className={`xl:col-span-6 ${FIORI_CHART_PANEL}`}>
+            <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Truck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                  <span>อันดับผลงานรายรถโฟล์คลิฟท์ ({getMetricUnitName(metric)})</span>
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  อันดับผลงานรายรถโฟล์คลิฟท์ ({getMetricUnitName(metric)})
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   เปรียบเทียบปริมาณการขนย้ายแยกตามรหัสรถ (สูงสุด 8 อันดับแรก)
                 </p>
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 p-4">
               {sortedVehicles.map((v) => {
                 const val = getMetricValue(v, metric);
                 const pct = maxVehicleVal > 0 ? (val / maxVehicleVal) * 100 : 0;
                 return (
                   <div key={v.vehicleNumber} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <div className="min-w-0 flex items-baseline gap-2">
-                        <span className="font-semibold font-mono text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className="font-mono font-bold text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
                           {v.vehicleNumber}
                         </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <span className="truncate text-[11px] text-[#6a6d70] dark:text-slate-400">
                           {v.drivers.size > 0 ? Array.from(v.drivers).join(", ") : "-"}
                         </span>
                       </div>
-                      <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      <span className="font-mono font-bold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-200">
                         {formatMetricLabel(val, metric)}
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                       <div
-                        className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-all duration-300"
+                        className="h-full rounded-[2px] bg-[#087eaf] transition-all duration-200 dark:bg-[#38bdf8]"
                         style={{ width: `${Math.max(2, pct)}%` }}
                       />
                     </div>
@@ -679,41 +683,40 @@ export function TransportStatisticsCharts({
           </div>
 
           {/* 4. Driver Horizontal Bar Chart (6 cols) */}
-          <div className="xl:col-span-6 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-            <div className="flex items-center justify-between mb-4">
+          <div className={`xl:col-span-6 ${FIORI_CHART_PANEL}`}>
+            <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Users className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-                  <span>อันดับผลงานรายพนักงานขับรถ ({getMetricUnitName(metric)})</span>
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  อันดับผลงานรายพนักงานขับรถ ({getMetricUnitName(metric)})
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   เปรียบเทียบปริมาณงานของพนักงานขับรถแต่ละคน (สูงสุด 8 อันดับแรก)
                 </p>
               </div>
             </div>
 
-            <div className="space-y-3">
+            <div className="space-y-3 p-4">
               {sortedDrivers.map((d) => {
                 const val = getMetricValue(d, metric);
                 const pct = maxDriverVal > 0 ? (val / maxDriverVal) * 100 : 0;
                 return (
                   <div key={d.driverName} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <div className="min-w-0 flex items-baseline gap-2">
-                        <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className="truncate font-bold text-[#1d2d3e] dark:text-slate-100">
                           {d.driverName}
                         </span>
-                        <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        <span className="font-mono text-[11px] text-[#6a6d70] whitespace-nowrap dark:text-slate-400">
                           ({d.trips} เที่ยว)
                         </span>
                       </div>
-                      <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      <span className="font-mono font-bold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-200">
                         {formatMetricLabel(val, metric)}
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                       <div
-                        className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
+                        className="h-full rounded-[2px] bg-[#4f46e5] transition-all duration-200 dark:bg-indigo-400"
                         style={{ width: `${Math.max(2, pct)}%` }}
                       />
                     </div>
@@ -724,31 +727,31 @@ export function TransportStatisticsCharts({
           </div>
 
           {/* 5. SLA & Transfer Type Stacked Visual Summary (12 cols) */}
-          <div className="xl:col-span-12 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className={`xl:col-span-12 ${FIORI_CHART_PANEL}`}>
+            <div className="grid grid-cols-1 divide-y divide-[#e5eaee] lg:grid-cols-2 lg:divide-x lg:divide-y-0 dark:divide-[#1e3a5f]">
               {/* SLA Stacked Bar */}
-              <div>
-                <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-2">
-                  สัดส่วนสถานะ SLA 20 นาที & ความคืบหน้างาน
+              <div className="p-4">
+                <h4 className="mb-2 text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  สัดส่วนสถานะ SLA 20 นาที &amp; ความคืบหน้างาน
                 </h4>
-                <div className="h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                <div className="flex h-3 w-full overflow-hidden rounded-[3px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                   {onTimeCount > 0 && (
                     <div
-                      className="h-full bg-emerald-500"
+                      className="h-full bg-[#107e3e]"
                       style={{ width: `${(onTimeCount / slaTotalForBar) * 100}%` }}
                       title={`ตรงเวลา SLA: ${onTimeCount} เที่ยว`}
                     />
                   )}
                   {overdueCount > 0 && (
                     <div
-                      className="h-full bg-rose-500"
+                      className="h-full bg-[#bb0000]"
                       style={{ width: `${(overdueCount / slaTotalForBar) * 100}%` }}
                       title={`เกินเวลา SLA (>20 นาที): ${overdueCount} เที่ยว`}
                     />
                   )}
                   {statusSummary.inTransit + statusSummary.pending > 0 && (
                     <div
-                      className="h-full bg-amber-500"
+                      className="h-full bg-[#d97706]"
                       style={{
                         width: `${
                           ((statusSummary.inTransit + statusSummary.pending) / slaTotalForBar) * 100
@@ -758,18 +761,18 @@ export function TransportStatisticsCharts({
                     />
                   )}
                 </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11.5px] tabular-nums text-[#556b82] dark:text-slate-300">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />
-                    ตรงเวลา ≤20น.: <strong className="text-slate-900 dark:text-white">{onTimeCount}</strong>
+                    <span className="h-2.5 w-2.5 rounded-[2px] bg-[#107e3e]" />
+                    ตรงเวลา ≤20น.: <strong className="text-[#1d2d3e] dark:text-white">{onTimeCount}</strong>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-rose-500" />
-                    เกิน SLA: <strong className="text-slate-900 dark:text-white">{overdueCount}</strong>
+                    <span className="h-2.5 w-2.5 rounded-[2px] bg-[#bb0000]" />
+                    เกิน SLA: <strong className="text-[#1d2d3e] dark:text-white">{overdueCount}</strong>
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-sm bg-amber-500" />
-                    กำลังส่ง: <strong className="text-slate-900 dark:text-white">{statusSummary.inTransit + statusSummary.pending}</strong>
+                    <span className="h-2.5 w-2.5 rounded-[2px] bg-[#d97706]" />
+                    กำลังส่ง: <strong className="text-[#1d2d3e] dark:text-white">{statusSummary.inTransit + statusSummary.pending}</strong>
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-slate-400">
                     ยกเลิก: {statusSummary.cancelled}
@@ -778,11 +781,11 @@ export function TransportStatisticsCharts({
               </div>
 
               {/* Transfer Type Stacked Bar */}
-              <div>
-                <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100 mb-2">
+              <div className="p-4">
+                <h4 className="mb-2 text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                   สัดส่วนประเภทงานย้ายสินค้า ({getMetricUnitName(metric)})
                 </h4>
-                <div className="h-3.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden flex">
+                <div className="flex h-3 w-full overflow-hidden rounded-[3px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                   {transferTypeRows.map((tt, idx) => {
                     const totalMetricAll = transferTypeRows.reduce(
                       (acc, r) => acc + getMetricValue(r, metric),
@@ -804,17 +807,17 @@ export function TransportStatisticsCharts({
                     );
                   })}
                 </div>
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 font-mono text-[11.5px] tabular-nums text-[#556b82] dark:text-slate-300">
                   {transferTypeRows.map((tt, idx) => {
                     const val = getMetricValue(tt, metric);
                     return (
                       <span key={tt.transferType} className="inline-flex items-center gap-1.5">
                         <span
-                          className="h-2.5 w-2.5 rounded-sm"
+                          className="h-2.5 w-2.5 rounded-[2px]"
                           style={{ backgroundColor: PALETTE[idx % PALETTE.length] }}
                         />
                         {tt.transferType}:{" "}
-                        <strong className="text-slate-900 dark:text-white">
+                        <strong className="text-[#1d2d3e] dark:text-white">
                           {formatMetricLabel(val, metric)}
                         </strong>
                       </span>
@@ -829,28 +832,35 @@ export function TransportStatisticsCharts({
 
       {/* VEHICLES TAB CHART */}
       {mode === "vehicles" && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
-            <Truck className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-            <span>กราฟเปรียบเทียบปริมาณงานรายรถโฟล์คลิฟท์ ({getMetricUnitName(metric)})</span>
-          </h3>
-          <div className="space-y-3">
+        <div className={FIORI_CHART_PANEL}>
+          <div className={FIORI_CHART_HEADER}>
+            <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              กราฟเปรียบเทียบปริมาณงานรายรถโฟล์คลิฟท์ ({getMetricUnitName(metric)})
+            </h3>
+          </div>
+          <div className="space-y-3 p-4">
             {sortedVehicles.map((v) => {
               const val = getMetricValue(v, metric);
               const pct = maxVehicleVal > 0 ? (val / maxVehicleVal) * 100 : 0;
               return (
                 <div key={v.vehicleNumber} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="font-semibold font-mono text-slate-900 dark:text-slate-100">
-                      {v.vehicleNumber} ({v.vehicleType !== "-" ? v.vehicleType : "ไม่ระบุ"})
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="font-mono font-bold text-[#1d2d3e] dark:text-slate-100">
+                      {v.vehicleNumber}{" "}
+                      <span className="font-sans font-normal text-[#6a6d70] dark:text-slate-400">
+                        ({v.vehicleType !== "-" ? v.vehicleType : "ไม่ระบุ"})
+                      </span>
                     </span>
-                    <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                      {formatMetricLabel(val, metric)} · {v.trips} เที่ยว · {v.bundles} มัด
+                    <span className="font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
+                      <strong className="text-[#1d2d3e] dark:text-white">
+                        {formatMetricLabel(val, metric)}
+                      </strong>{" "}
+                      · {v.trips} เที่ยว · {v.bundles} มัด
                     </span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                     <div
-                      className="h-full rounded-full bg-blue-600 dark:bg-blue-500 transition-all duration-300"
+                      className="h-full rounded-[2px] bg-[#087eaf] transition-all duration-200 dark:bg-[#38bdf8]"
                       style={{ width: `${Math.max(2, pct)}%` }}
                     />
                   </div>
@@ -863,29 +873,32 @@ export function TransportStatisticsCharts({
 
       {/* DRIVERS TAB CHART */}
       {mode === "drivers" && (
-        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
-            <Users className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-            <span>กราฟเปรียบเทียบผลงานพนักงานขับรถ ({getMetricUnitName(metric)})</span>
-          </h3>
-          <div className="space-y-3">
+        <div className={FIORI_CHART_PANEL}>
+          <div className={FIORI_CHART_HEADER}>
+            <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              กราฟเปรียบเทียบผลงานพนักงานขับรถ ({getMetricUnitName(metric)})
+            </h3>
+          </div>
+          <div className="space-y-3 p-4">
             {sortedDrivers.map((d) => {
               const val = getMetricValue(d, metric);
               const pct = maxDriverVal > 0 ? (val / maxDriverVal) * 100 : 0;
               return (
                 <div key={d.driverName} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="flex items-center justify-between gap-2 text-[12px]">
+                    <span className="font-bold text-[#1d2d3e] dark:text-slate-100">
                       {d.driverName}
                     </span>
-                    <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
-                      {formatMetricLabel(val, metric)} · {d.trips} เที่ยว · รถ{" "}
-                      {d.vehicles.size > 0 ? Array.from(d.vehicles).join(", ") : "-"}
+                    <span className="font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
+                      <strong className="text-[#1d2d3e] dark:text-white">
+                        {formatMetricLabel(val, metric)}
+                      </strong>{" "}
+                      · {d.trips} เที่ยว · รถ {d.vehicles.size > 0 ? Array.from(d.vehicles).join(", ") : "-"}
                     </span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                  <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                     <div
-                      className="h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
+                      className="h-full rounded-[2px] bg-[#4f46e5] transition-all duration-200 dark:bg-indigo-400"
                       style={{ width: `${Math.max(2, pct)}%` }}
                     />
                   </div>
@@ -898,28 +911,32 @@ export function TransportStatisticsCharts({
 
       {/* PRODUCTS & ROUTES TAB CHARTS */}
       {mode === "products" && (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
-              <Layers className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-              <span>กราฟเปรียบเทียบสินค้าที่ย้าย ({getMetricUnitName(metric)})</span>
-            </h3>
-            <div className="space-y-3">
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 items-stretch">
+          <div className={FIORI_CHART_PANEL}>
+            <div className={FIORI_CHART_HEADER}>
+              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                กราฟเปรียบเทียบสินค้าที่ย้าย ({getMetricUnitName(metric)})
+              </h3>
+            </div>
+            <div className="space-y-3 p-4">
               {donutProducts.items.map((item) => {
                 const pct = donutProducts.total > 0 ? (item.value / donutProducts.total) * 100 : 0;
                 return (
                   <div key={item.name} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="truncate font-semibold text-[#1d2d3e] dark:text-slate-200">
                         {item.name}
                       </span>
-                      <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        {formatMetricLabel(item.value, metric)} ({formatNum(pct, 1)}%)
+                      <span className="font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                        <strong className="text-[#1d2d3e] dark:text-white">
+                          {formatMetricLabel(item.value, metric)}
+                        </strong>{" "}
+                        ({formatNum(pct, 1)}%)
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                       <div
-                        className="h-full rounded-full transition-all duration-300"
+                        className="h-full rounded-[2px] transition-all duration-200"
                         style={{
                           width: `${Math.max(2, pct)}%`,
                           backgroundColor: item.color,
@@ -932,28 +949,32 @@ export function TransportStatisticsCharts({
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-4 flex items-center gap-2">
-              <BarChart3 className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-              <span>กราฟเส้นทางขนย้ายยอดนิยม ({getMetricUnitName(metric)})</span>
-            </h3>
-            <div className="space-y-3">
+          <div className={FIORI_CHART_PANEL}>
+            <div className={FIORI_CHART_HEADER}>
+              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                กราฟเส้นทางขนย้ายยอดนิยม ({getMetricUnitName(metric)})
+              </h3>
+            </div>
+            <div className="space-y-3 p-4">
               {topRoutes.map((rt) => {
                 const val = getMetricValue(rt, metric);
                 const pct = maxRouteVal > 0 ? (val / maxRouteVal) * 100 : 0;
                 return (
                   <div key={`${rt.origin}-${rt.destination}`} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="truncate font-semibold text-[#1d2d3e] dark:text-slate-200">
                         {rt.origin} → {rt.destination}
                       </span>
-                      <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        {formatMetricLabel(val, metric)} · {rt.trips} เที่ยว
+                      <span className="font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                        <strong className="text-[#1d2d3e] dark:text-white">
+                          {formatMetricLabel(val, metric)}
+                        </strong>{" "}
+                        · {rt.trips} เที่ยว
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div className="h-2 w-full overflow-hidden rounded-[2px] bg-[#e5eaee] dark:bg-[#1a2f52]">
                       <div
-                        className="h-full rounded-full bg-amber-500 transition-all duration-300"
+                        className="h-full rounded-[2px] bg-[#d97706] transition-all duration-200"
                         style={{ width: `${Math.max(2, pct)}%` }}
                       />
                     </div>

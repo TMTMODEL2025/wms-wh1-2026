@@ -29,8 +29,11 @@ import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
-  ClipboardList,
+  ChevronLeft,
+  ChevronRight,
   MapPin,
+  MessageSquareWarning,
+  MessageSquareText,
 } from "lucide-react";
 import { Employee, Vehicle, VehicleAssignment } from "../types/officer";
 import {
@@ -67,7 +70,6 @@ import {
   getActiveRecorderDisplay,
 } from "../services/authWorkforceService";
 import { useAuth } from "../contexts/AuthContext";
-import { DailyDutyAssignmentPanel } from "./DailyDutyAssignmentPanel";
 import {
   showConfirmDialog,
   showErrorAlert,
@@ -111,12 +113,22 @@ interface QueuedTripDraft {
 }
 
 const SLA_LIMIT_SECONDS = 20 * 60; // 1200 seconds (20 minutes)
+const TRANSFER_PAGE_SIZE = 30;
 const LAST_VEHICLE_STORAGE_KEY = "tmt_mh_last_vehicle_v1";
 
 const QUICK_PRODUCTS = ["ท่อดำ", "แป็บแบน", "เหล็กแผ่น", "เหล็กตัวซี", "อื่นๆ"];
 const QUICK_TRANSFER_TYPES = ["งาน Stock", "ทั่วไป", "งานฝาก", "อื่นๆ"];
 const QUICK_BUILDINGS = ["อาคาร A", "อาคาร B", "อาคาร C", "ลานพักสินค้า"];
 const QUICK_TRIP_COUNTS = [1, 2, 3, 4, 5];
+const DELAY_REASON_PRESETS = [
+  "รอคิวหน้าเครื่องจักร / จุดลงสินค้า",
+  "รอเอกสาร / ใบสั่งเบิกไม่พร้อม",
+  "พื้นที่จัดเก็บเต็ม / ต้องจัดเรียงใหม่",
+  "รถโฟล์คลิฟท์ติดภารกิจ / รอรถว่าง",
+  "รถเสีย / ปัญหาอุปกรณ์ขนย้าย",
+  "เส้นทางติดขัด / รอคิวรถบรรทุก",
+  "สินค้าอยู่ด้านใน / ต้องรื้อสต๊อก",
+];
 
 // ============================================================================
 // SAP Fiori Horizon / Quartz Enterprise Control Tokens
@@ -132,13 +144,14 @@ const FIORI_BTN_BASE =
 const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:border-[#075985] dark:hover:bg-[#075985]`;
 const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
 const FIORI_BTN_SUCCESS = `${FIORI_BTN_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:text-white dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
-const FIORI_BTN_CRITICAL_SECONDARY = `${FIORI_BTN_BASE} border-[#d97706]/50 bg-white text-[#b45309] hover:border-[#b45309] hover:bg-[#fef7ec] dark:border-amber-700/70 dark:bg-[#0d1b33] dark:text-amber-300 dark:hover:border-amber-500 dark:hover:bg-amber-950/50`;
 const FIORI_BTN_DANGER_GHOST = `${FIORI_BTN_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:border-[#ef4444] hover:bg-[#fee2e2] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:border-[#ef4444] dark:hover:bg-[#3b121b]`;
 const FIORI_BTN_DANGER = `${FIORI_BTN_BASE} border-[#bb0000] bg-[#bb0000] text-white hover:border-[#991b1b] hover:bg-[#991b1b]`;
 const FIORI_BTN_COMPACT_BASE =
   "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border px-2.5 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_COMPACT_SUCCESS = `${FIORI_BTN_COMPACT_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
 const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const FIORI_BTN_COMPACT_CRITICAL = `${FIORI_BTN_COMPACT_BASE} border-[#d97706] bg-[#fffbeb] text-[#b45309] hover:border-[#b45309] hover:bg-[#fef3c7] dark:border-amber-600/80 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:border-amber-500 dark:hover:bg-amber-950/80`;
+const FIORI_BTN_COMPACT_NOTE_DONE = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf]/50 bg-[#edf7fb] text-[#075985] hover:border-[#087eaf] hover:bg-[#dff1fa] dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:border-sky-500 dark:hover:bg-sky-950/80`;
 const FIORI_CONTROL_INPUT =
   "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
 const FIORI_CONTROL_SELECT = `${FIORI_CONTROL_INPUT} cursor-pointer`;
@@ -317,7 +330,6 @@ export function TransportOperations({
   );
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [isDailyDutyModalOpen, setIsDailyDutyModalOpen] = useState<boolean>(false);
   const [feedbackBanner, setFeedbackBanner] = useState<{
     type: "success" | "error";
     text: string;
@@ -333,7 +345,7 @@ export function TransportOperations({
   // Quick Entry Form toggle (hidden by default)
   const [isQuickFormExpanded, setIsQuickFormExpanded] = useState<boolean>(false);
 
-  // History Table Status Group collapse state
+  // History Table Status Group collapse state & per-group pagination (30 items/page)
   const [expandedStatusGroups, setExpandedStatusGroups] = useState<{
     inProgress: boolean;
     completed: boolean;
@@ -342,6 +354,15 @@ export function TransportOperations({
     inProgress: false,
     completed: false,
     cancelled: false,
+  });
+  const [groupPages, setGroupPages] = useState<{
+    inProgress: number;
+    completed: number;
+    cancelled: number;
+  }>({
+    inProgress: 1,
+    completed: 1,
+    cancelled: 1,
   });
 
   // RM Driver/Vehicle auto-filled & editable confirmation state
@@ -420,6 +441,14 @@ export function TransportOperations({
   const [shiftFilter, setShiftFilter] = useState<string>("All");
   const [selectedRecord, setSelectedRecord] = useState<TransportTransferRecord | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [delayReasonTarget, setDelayReasonTarget] = useState<TransportTransferRecord | null>(null);
+  const [delayReasonText, setDelayReasonText] = useState<string>("");
+  const [isSavingDelayReason, setIsSavingDelayReason] = useState<boolean>(false);
+
+  // Reset pagination to page 1 when filters or scope tab change
+  useEffect(() => {
+    setGroupPages({ inProgress: 1, completed: 1, cancelled: 1 });
+  }, [activeScopeTab, searchQuery, statusFilter, teamFilter, shiftFilter]);
 
   const lastAppliedDutyKeyRef = useRef<string>("");
 
@@ -1131,6 +1160,10 @@ export function TransportOperations({
     if (selectedRecord?.id === id) {
       setSelectedRecord(null);
     }
+    if (delayReasonTarget?.id === id) {
+      setDelayReasonTarget(null);
+      setDelayReasonText("");
+    }
     setConfirmDeleteId(null);
     await deleteMhTransferFromCloud(id);
     void appendWmsActivityLog({
@@ -1140,6 +1173,71 @@ export function TransportOperations({
       activity: `ลบรายการขนย้าย ${id}`,
       status: "Completed",
     });
+  };
+
+  const openDelayReasonModal = (record: TransportTransferRecord) => {
+    setDelayReasonTarget(record);
+    setDelayReasonText(record.delayReason || "");
+  };
+
+  const handleSaveDelayReason = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!delayReasonTarget || isSavingDelayReason) return;
+    const cleanReason = delayReasonText.trim().slice(0, 500);
+    if (!cleanReason) {
+      await showWarningAlert({
+        title: "กรุณาระบุสาเหตุการส่งเกิน 20 นาที",
+        text: "เลือกจากรายการสาเหตุหรือพิมพ์รายละเอียดก่อนกดบันทึก",
+        confirmButtonText: "ตกลง",
+      });
+      return;
+    }
+
+    setIsSavingDelayReason(true);
+    try {
+      const nowDate = new Date();
+      const nowStamp = `${getLocalDateStr(nowDate)} ${getLocalTimeHmsStr(nowDate)}`;
+      const recorder = getActiveRecorderDisplay(
+        delayReasonTarget.driverName || currentUser?.employeeName || "พนักงาน"
+      ).label;
+      const updated: TransportTransferRecord = {
+        ...delayReasonTarget,
+        delayReason: cleanReason,
+        delayReasonUpdatedBy: recorder,
+        delayReasonUpdatedAt: nowStamp.slice(0, 16),
+        updatedAt: nowStamp,
+      };
+
+      setTransfers((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      if (selectedRecord?.id === updated.id) {
+        setSelectedRecord(updated);
+      }
+      await saveMhTransferToCloud(updated);
+      const refLabel =
+        isRmTransferRecord(updated) && updated.sourceOrderNo
+          ? updated.sourceOrderNo
+          : updated.transferCode;
+      void appendWmsActivityLog({
+        module: "Transport Operations",
+        sectionId: "fleet_ops",
+        reference: refLabel,
+        activity: `บันทึกหมายเหตุส่งเกิน 20 นาที (${refLabel}): ${cleanReason}`,
+        status: "Attention",
+      });
+      setDelayReasonTarget(null);
+      setDelayReasonText("");
+      setFeedbackBanner({
+        type: "success",
+        text: `บันทึกหมายเหตุสาเหตุการส่งเกิน 20 นาที สำหรับรายการ ${refLabel} เรียบร้อยแล้ว`,
+      });
+    } catch {
+      setFeedbackBanner({
+        type: "error",
+        text: "ไม่สามารถบันทึกหมายเหตุสาเหตุได้ กรุณาลองใหม่อีกครั้ง",
+      });
+    } finally {
+      setIsSavingDelayReason(false);
+    }
   };
 
   // Group Active Transfers by Driver (+ Vehicle / Team / Shift)
@@ -1157,7 +1255,6 @@ export function TransportOperations({
 
   // Daily KPI metrics (scoped to active FG or RM tab)
   const todayDateStr = getLocalDateStr();
-  const todayAssignedCount = dailyDuties.filter((d) => d.workingDate === todayDateStr).length;
   const activeOverdueCount = activeTransfers.filter((t) => isRecordOverdue(t, nowMs)).length;
   const completedToday = scopedTransfers.filter(
     (t) => t.status === "Completed" && t.workingDate === todayDateStr
@@ -1565,14 +1662,6 @@ export function TransportOperations({
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setIsDailyDutyModalOpen(true)}
-              className={FIORI_BTN_CRITICAL_SECONDARY}
-            >
-              <ClipboardList size={14} className="shrink-0" />
-              <span>มอบหมายงานวันนี้ ({todayAssignedCount})</span>
-            </button>
           </div>
 
           <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-12">
@@ -1677,15 +1766,6 @@ export function TransportOperations({
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setIsDailyDutyModalOpen(true)}
-                className={FIORI_BTN_SECONDARY}
-              >
-                <ClipboardList size={13} className="shrink-0" />
-                <span className="hidden sm:inline">มอบหมายงานวันนี้ ({todayAssignedCount})</span>
-                <span className="sm:hidden">กะวันนี้ ({todayAssignedCount})</span>
-              </button>
               <button
                 type="button"
                 onClick={() => setIsQuickFormExpanded((v) => !v)}
@@ -2574,8 +2654,33 @@ export function TransportOperations({
                 </button>
 
                 {/* Group Table (Rendered only when expanded) */}
-                {isExpanded && (
-                  <div className="overflow-x-auto border-t border-[#d9e0e5] dark:border-[#1e3a5f]">
+                {isExpanded && (() => {
+                  const totalItems = group.items.length;
+                  const totalPages = Math.max(1, Math.ceil(totalItems / TRANSFER_PAGE_SIZE));
+                  const currentPage = Math.min(groupPages[group.key] || 1, totalPages);
+                  const startIdx = (currentPage - 1) * TRANSFER_PAGE_SIZE;
+                  const endIdx = Math.min(startIdx + TRANSFER_PAGE_SIZE, totalItems);
+                  const pagedItems = group.items.slice(startIdx, startIdx + TRANSFER_PAGE_SIZE);
+                  const setCurrentGroupPage = (nextPage: number) => {
+                    const clamped = Math.max(1, Math.min(totalPages, nextPage));
+                    setGroupPages((prev) => ({ ...prev, [group.key]: clamped }));
+                  };
+
+                  // Build compact page button list (up to 5 visible numbers)
+                  const pageNumbers: number[] = [];
+                  const maxButtons = 5;
+                  let pageStart = Math.max(1, currentPage - 2);
+                  let pageEnd = Math.min(totalPages, pageStart + maxButtons - 1);
+                  if (pageEnd - pageStart + 1 < maxButtons) {
+                    pageStart = Math.max(1, pageEnd - maxButtons + 1);
+                  }
+                  for (let p = pageStart; p <= pageEnd; p += 1) {
+                    pageNumbers.push(p);
+                  }
+
+                  return (
+                  <div className="border-t border-[#d9e0e5] dark:border-[#1e3a5f]">
+                    <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-left text-[12.5px]">
                       <thead>
                         {activeScopeTab === "RM" ? (
@@ -2586,13 +2691,15 @@ export function TransportOperations({
                             <th className="px-3.5 py-2.5 whitespace-nowrap">เส้นทาง (ต้นทาง → ปลายทาง)</th>
                             <th className="px-3.5 py-2.5 whitespace-nowrap">จำนวน / น้ำหนักรวม</th>
                             <th className="px-3.5 py-2.5 whitespace-nowrap">เวลาที่ใช้ส่ง (SLA)</th>
-                            <th className="px-3.5 py-2.5 whitespace-nowrap">คนขับ / รถ</th>
+                            <th className="px-3.5 py-2.5 whitespace-nowrap">พนักงาน</th>
+                            <th className="px-3.5 py-2.5 whitespace-nowrap">รถ</th>
                             <th className="px-3.5 py-2.5 text-right whitespace-nowrap">จัดการ</th>
                           </tr>
                         ) : (
                           <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
                             <th className="px-3.5 py-2.5 whitespace-nowrap">วันที่</th>
                             <th className="px-3.5 py-2.5 whitespace-nowrap">พนักงาน</th>
+                            <th className="px-3.5 py-2.5 whitespace-nowrap">รถ</th>
                             <th className="px-3.5 py-2.5 whitespace-nowrap">สินค้า &amp; ประเภท</th>
                             <th className="px-3.5 py-2.5 whitespace-nowrap">เส้นทาง</th>
                             <th className="px-3.5 py-2.5 whitespace-nowrap">ปริมาณ / น้ำหนัก</th>
@@ -2603,17 +2710,17 @@ export function TransportOperations({
                         )}
                       </thead>
                       <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
-                        {group.items.length === 0 ? (
+                        {totalItems === 0 ? (
                           <tr>
                             <td
-                              colSpan={8}
+                              colSpan={9}
                               className="px-5 py-8 text-center text-[12.5px] whitespace-nowrap text-[#6a6d70] dark:text-slate-400"
                             >
                               ไม่มีรายการในกลุ่ม &quot;{group.title}&quot;
                             </td>
                           </tr>
                         ) : activeScopeTab === "RM" ? (
-                          group.items.map((tr) => {
+                          pagedItems.map((tr) => {
                             const durationSec = getRecordDurationSeconds(tr, nowMs);
                             const overdue = isRecordOverdue(tr, nowMs);
                             const durationMins = Math.floor(durationSec / 60);
@@ -2696,47 +2803,80 @@ export function TransportOperations({
                                   {tr.status === "Cancelled" ? (
                                     <span className="text-slate-400">—</span>
                                   ) : (
-                                    <span
-                                      title={overdue ? `เกิน SLA (${durationMins} นาที)` : undefined}
-                                      className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold tabular-nums whitespace-nowrap ${
-                                        overdue
-                                          ? "text-[#bb0000] dark:text-red-400"
-                                          : "text-[#107e3e] dark:text-emerald-400"
-                                      }`}
-                                    >
-                                      {overdue && <AlertTriangle size={12} className="shrink-0" />}
-                                      <span>
-                                        {isActiveRow
-                                          ? `${formatDurationClock(durationSec)} (กำลังส่ง)`
-                                          : formatDurationThai(durationSec)}
-                                      </span>
-                                    </span>
-                                  )}
-                                </td>
-
-                                {/* 7. Driver & Vehicle */}
-                                <td className="px-3.5 py-2.5 whitespace-nowrap">
-                                  {isActiveRow && (!tr.driverName || tr.driverName === "รอยืนยันคนขับ") ? (
-                                    <span className="text-[11.5px] font-semibold text-[#b45309] dark:text-amber-300">
-                                      รอยืนยันคนขับ
-                                    </span>
-                                  ) : (
                                     <div>
-                                      <div className="font-semibold text-[#1d2d3e] dark:text-white">
-                                        {tr.driverName || "-"}
-                                      </div>
-                                      {tr.vehicleNumber && tr.vehicleNumber !== "-" && (
-                                        <div className="font-mono text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
-                                          {tr.vehicleNumber}
+                                      <span
+                                        title={overdue ? `เกิน SLA (${durationMins} นาที)` : undefined}
+                                        className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold tabular-nums whitespace-nowrap ${
+                                          overdue
+                                            ? "text-[#bb0000] dark:text-red-400"
+                                            : "text-[#107e3e] dark:text-emerald-400"
+                                        }`}
+                                      >
+                                        {overdue && <AlertTriangle size={12} className="shrink-0" />}
+                                        <span>
+                                          {isActiveRow
+                                            ? `${formatDurationClock(durationSec)} (กำลังส่ง)`
+                                            : formatDurationThai(durationSec)}
+                                        </span>
+                                      </span>
+                                      {overdue && tr.delayReason?.trim() && (
+                                        <div
+                                          title={`สาเหตุ: ${tr.delayReason}`}
+                                          className="mt-0.5 max-w-[180px] truncate text-[11px] font-medium text-[#b45309] dark:text-amber-300"
+                                        >
+                                          สาเหตุ: {tr.delayReason}
                                         </div>
                                       )}
                                     </div>
                                   )}
                                 </td>
 
-                                {/* 8. Actions */}
+                                {/* 7. Driver */}
+                                <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                  {isActiveRow && (!tr.driverName || tr.driverName === "รอยืนยันคนขับ") ? (
+                                    <span className="text-[11.5px] font-semibold text-[#b45309] dark:text-amber-300">
+                                      รอยืนยันคนขับ
+                                    </span>
+                                  ) : (
+                                    <span className="font-semibold text-[#1d2d3e] dark:text-white">
+                                      {tr.driverName || "-"}
+                                    </span>
+                                  )}
+                                </td>
+
+                                {/* 8. Vehicle */}
+                                <td className="px-3.5 py-2.5 font-mono text-[12px] font-semibold text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                                  {tr.vehicleNumber && tr.vehicleNumber !== "-"
+                                    ? `${tr.vehicleNumber}${tr.trailerNumber ? ` + ${tr.trailerNumber}` : ""}`
+                                    : tr.trailerNumber || "-"}
+                                </td>
+
+                                {/* 9. Actions */}
                                 <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                                   <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                    {overdue && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openDelayReasonModal(tr)}
+                                        title={
+                                          tr.delayReason?.trim()
+                                            ? `สาเหตุ: ${tr.delayReason} (คลิกเพื่อดูหรือแก้ไข)`
+                                            : "แจ้งสาเหตุที่ใช้เวลาส่งเกิน 20 นาที"
+                                        }
+                                        className={
+                                          tr.delayReason?.trim()
+                                            ? FIORI_BTN_COMPACT_NOTE_DONE
+                                            : FIORI_BTN_COMPACT_CRITICAL
+                                        }
+                                      >
+                                        {tr.delayReason?.trim() ? (
+                                          <MessageSquareText size={12} className="shrink-0" />
+                                        ) : (
+                                          <MessageSquareWarning size={12} className="shrink-0" />
+                                        )}
+                                        <span>{tr.delayReason?.trim() ? "หมายเหตุ ✓" : "หมายเหตุ"}</span>
+                                      </button>
+                                    )}
                                     {isActiveRow && (
                                       <button
                                         type="button"
@@ -2764,7 +2904,7 @@ export function TransportOperations({
                             );
                           })
                         ) : (
-                          group.items.map((tr) => {
+                          pagedItems.map((tr) => {
                             const durationSec = getRecordDurationSeconds(tr, nowMs);
                             const overdue = isRecordOverdue(tr, nowMs);
                             const durationMins = Math.floor(durationSec / 60);
@@ -2786,17 +2926,18 @@ export function TransportOperations({
                                 </td>
 
                                 {/* 2. Operator */}
-                                <td className="px-3.5 py-2.5 whitespace-nowrap">
-                                  <div className="font-semibold text-[#1d2d3e] dark:text-white">{tr.driverName}</div>
-                                  {(tr.vehicleNumber !== "-" || tr.trailerNumber) && (
-                                    <div className="font-mono text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
-                                      {tr.vehicleNumber !== "-" ? tr.vehicleNumber : ""}
-                                      {tr.trailerNumber ? `${tr.vehicleNumber !== "-" ? " + " : ""}${tr.trailerNumber}` : ""}
-                                    </div>
-                                  )}
+                                <td className="px-3.5 py-2.5 font-semibold text-[#1d2d3e] whitespace-nowrap dark:text-white">
+                                  {tr.driverName || "-"}
                                 </td>
 
-                                {/* 3. Item & Transfer Type */}
+                                {/* 3. Vehicle */}
+                                <td className="px-3.5 py-2.5 font-mono text-[12px] font-semibold text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                                  {tr.vehicleNumber && tr.vehicleNumber !== "-"
+                                    ? `${tr.vehicleNumber}${tr.trailerNumber ? ` + ${tr.trailerNumber}` : ""}`
+                                    : tr.trailerNumber || "-"}
+                                </td>
+
+                                {/* 4. Item & Transfer Type */}
                                 <td className="px-3.5 py-2.5 whitespace-nowrap">
                                   <span className="font-semibold text-[#1d2d3e] dark:text-white">
                                     {tr.itemName}
@@ -2830,21 +2971,31 @@ export function TransportOperations({
                                   {tr.status === "Cancelled" ? (
                                     <span className="text-slate-400">—</span>
                                   ) : (
-                                    <span
-                                      title={overdue ? `เกิน SLA (${durationMins} นาที)` : undefined}
-                                      className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold tabular-nums whitespace-nowrap ${
-                                        overdue
-                                          ? "text-[#bb0000] dark:text-red-400"
-                                          : "text-[#107e3e] dark:text-emerald-400"
-                                      }`}
-                                    >
-                                      {overdue && <AlertTriangle size={12} className="shrink-0" />}
-                                      <span>
-                                        {isActiveRow
-                                          ? `${formatDurationClock(durationSec)} (กำลังส่ง)`
-                                          : formatDurationThai(durationSec)}
+                                    <div>
+                                      <span
+                                        title={overdue ? `เกิน SLA (${durationMins} นาที)` : undefined}
+                                        className={`inline-flex items-center gap-1 font-mono text-[12px] font-bold tabular-nums whitespace-nowrap ${
+                                          overdue
+                                            ? "text-[#bb0000] dark:text-red-400"
+                                            : "text-[#107e3e] dark:text-emerald-400"
+                                        }`}
+                                      >
+                                        {overdue && <AlertTriangle size={12} className="shrink-0" />}
+                                        <span>
+                                          {isActiveRow
+                                            ? `${formatDurationClock(durationSec)} (กำลังส่ง)`
+                                            : formatDurationThai(durationSec)}
+                                        </span>
                                       </span>
-                                    </span>
+                                      {overdue && tr.delayReason?.trim() && (
+                                        <div
+                                          title={`สาเหตุ: ${tr.delayReason}`}
+                                          className="mt-0.5 max-w-[180px] truncate text-[11px] font-medium text-[#b45309] dark:text-amber-300"
+                                        >
+                                          สาเหตุ: {tr.delayReason}
+                                        </div>
+                                      )}
+                                    </div>
                                   )}
                                 </td>
 
@@ -2860,6 +3011,29 @@ export function TransportOperations({
                                 {/* 8. Actions */}
                                 <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                                   <div className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap">
+                                    {overdue && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openDelayReasonModal(tr)}
+                                        title={
+                                          tr.delayReason?.trim()
+                                            ? `สาเหตุ: ${tr.delayReason} (คลิกเพื่อดูหรือแก้ไข)`
+                                            : "แจ้งสาเหตุที่ใช้เวลาส่งเกิน 20 นาที"
+                                        }
+                                        className={
+                                          tr.delayReason?.trim()
+                                            ? FIORI_BTN_COMPACT_NOTE_DONE
+                                            : FIORI_BTN_COMPACT_CRITICAL
+                                        }
+                                      >
+                                        {tr.delayReason?.trim() ? (
+                                          <MessageSquareText size={12} className="shrink-0" />
+                                        ) : (
+                                          <MessageSquareWarning size={12} className="shrink-0" />
+                                        )}
+                                        <span>{tr.delayReason?.trim() ? "หมายเหตุ ✓" : "หมายเหตุ"}</span>
+                                      </button>
+                                    )}
                                     {isActiveRow && (
                                       <button
                                         type="button"
@@ -2889,8 +3063,90 @@ export function TransportOperations({
                         )}
                       </tbody>
                     </table>
+                    </div>
+
+                    {/* SAP Fiori Next-Page Pagination Bar (30 items/page) */}
+                    {totalItems > 0 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#e5eaee] bg-[#fafbfc] px-4 py-2 text-[12px] dark:border-[#1e3a5f] dark:bg-[#0b172d]">
+                        <div className="font-medium text-[#556b82] tabular-nums dark:text-slate-300">
+                          แสดง <span className="font-bold text-[#1d2d3e] dark:text-white">{(startIdx + 1).toLocaleString()}–{endIdx.toLocaleString()}</span> จาก{" "}
+                          <span className="font-bold text-[#1d2d3e] dark:text-white">{totalItems.toLocaleString()}</span> รายการ
+                          <span className="ml-1.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                            (หน้า {currentPage}/{totalPages} · {TRANSFER_PAGE_SIZE} รายการ/หน้า)
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1">
+                          <button
+                            type="button"
+                            disabled={currentPage <= 1}
+                            onClick={() => setCurrentGroupPage(currentPage - 1)}
+                            className={FIORI_BTN_COMPACT_SECONDARY}
+                          >
+                            <ChevronLeft size={13} className="shrink-0" />
+                            <span>ก่อนหน้า</span>
+                          </button>
+
+                          {pageStart > 1 && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setCurrentGroupPage(1)}
+                                className={`${FIORI_BTN_COMPACT_SECONDARY} min-w-[28px] px-2 font-mono`}
+                              >
+                                1
+                              </button>
+                              {pageStart > 2 && (
+                                <span className="px-1 text-slate-400 select-none">…</span>
+                              )}
+                            </>
+                          )}
+
+                          {pageNumbers.map((pageNum) => (
+                            <button
+                              key={`${group.key}-page-${pageNum}`}
+                              type="button"
+                              onClick={() => setCurrentGroupPage(pageNum)}
+                              className={`inline-flex h-[28px] min-w-[28px] items-center justify-center rounded-[4px] border px-2 font-mono text-[12px] font-bold tabular-nums transition-colors cursor-pointer ${
+                                pageNum === currentPage
+                                  ? "border-[#087eaf] bg-[#087eaf] text-white"
+                                  : "border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8]"
+                              }`}
+                            >
+                              {pageNum}
+                            </button>
+                          ))}
+
+                          {pageEnd < totalPages && (
+                            <>
+                              {pageEnd < totalPages - 1 && (
+                                <span className="px-1 text-slate-400 select-none">…</span>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => setCurrentGroupPage(totalPages)}
+                                className={`${FIORI_BTN_COMPACT_SECONDARY} min-w-[28px] px-2 font-mono`}
+                              >
+                                {totalPages}
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            disabled={currentPage >= totalPages}
+                            onClick={() => setCurrentGroupPage(currentPage + 1)}
+                            className={FIORI_BTN_COMPACT_SECONDARY}
+                          >
+                            <span>ถัดไป</span>
+                            <ChevronRight size={13} className="shrink-0" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
+                  );
+                })()}
               </div>
             );
           })}
@@ -2903,59 +3159,6 @@ export function TransportOperations({
           <span>ระบบปฏิบัติการขนย้ายโฟล์คลิฟท์ (Material Handling)</span>
         </div>
       </section>
-
-      {/* ===================================================================== */}
-      {/* 4. DAILY DUTY ASSIGNMENT MODAL (Shortcut for Supervisors)             */}
-      {/* ===================================================================== */}
-      {isDailyDutyModalOpen && (
-        <div className="modal-backdrop" onMouseDown={() => setIsDailyDutyModalOpen(false)}>
-          <div
-            className="modal-container transfer-modal-card"
-            style={{ maxWidth: 1080, width: "96%", maxHeight: "92vh", overflowY: "auto" }}
-            onMouseDown={(e) => e.stopPropagation()}
-          >
-            <div className="modal-header-box" style={{ padding: "16px 22px" }}>
-              <div>
-                <div className="modal-title-text flex items-center gap-2">
-                  <ClipboardList size={18} className="text-indigo-600 dark:text-indigo-400" />
-                  ระบบมอบหมายงานประจำวันสำหรับหัวหน้างาน (Daily Duty Assignment)
-                </div>
-                <div className="modal-sub-text" style={{ marginTop: 2 }}>
-                  กำหนดพื้นที่การทำงาน รถที่ขับ กะทำงาน และทีม — เมื่อพนักงานเลือกชื่อในหน้าขนย้าย ระบบจะดึงข้อมูลไปเติมให้อัตโนมัติทันที
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsDailyDutyModalOpen(false)}
-                className="modal-close-btn"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="p-5">
-              <DailyDutyAssignmentPanel
-                employees={employees}
-                vehicles={vehicles}
-                duties={dailyDuties}
-                onDutiesChange={setDailyDuties}
-                defaultDate={workingDate}
-                compact
-              />
-            </div>
-
-            <div className="modal-footer-box flex justify-end">
-              <button
-                type="button"
-                className={FIORI_BTN_PRIMARY}
-                onClick={() => setIsDailyDutyModalOpen(false)}
-              >
-                เสร็จสิ้น / กลับหน้าขนย้าย
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* ===================================================================== */}
       {/* 5. VIEW DETAILS MODAL                                                 */}
@@ -3089,9 +3292,46 @@ export function TransportOperations({
                 </div>
               </div>
 
+              {isRecordOverdue(selectedRecord, nowMs) && (
+                <div className="sm:col-span-2 rounded-[6px] border border-amber-300 bg-amber-50/80 p-3.5 dark:border-amber-800/80 dark:bg-amber-950/30">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#b45309] dark:text-amber-300">
+                      <MessageSquareWarning size={14} className="shrink-0" />
+                      <span>หมายเหตุสาเหตุการส่งเกิน 20 นาที</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openDelayReasonModal(selectedRecord)}
+                      className={FIORI_BTN_COMPACT_CRITICAL}
+                    >
+                      <span>{selectedRecord.delayReason?.trim() ? "แก้ไขสาเหตุ" : "แจ้งสาเหตุ"}</span>
+                    </button>
+                  </div>
+                  {selectedRecord.delayReason?.trim() ? (
+                    <div className="mt-2 space-y-1">
+                      <div className="text-[12.5px] font-semibold text-slate-900 dark:text-slate-100 whitespace-pre-wrap">
+                        {selectedRecord.delayReason}
+                      </div>
+                      {(selectedRecord.delayReasonUpdatedBy || selectedRecord.delayReasonUpdatedAt) && (
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                          บันทึกโดย {selectedRecord.delayReasonUpdatedBy || "-"}
+                          {selectedRecord.delayReasonUpdatedAt
+                            ? ` · ${selectedRecord.delayReasonUpdatedAt}`
+                            : ""}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="mt-1.5 text-[11.5px] text-amber-800 dark:text-amber-200/80">
+                      ยังไม่ได้บันทึกสาเหตุที่ส่งเกิน 20 นาที กดปุ่ม &quot;แจ้งสาเหตุ&quot; เพื่อระบุรายละเอียด
+                    </div>
+                  )}
+                </div>
+              )}
+
               {selectedRecord.notes && (
                 <div className="modal-notes-box sm:col-span-2">
-                  <div className="modal-label-text">หมายเหตุ</div>
+                  <div className="modal-label-text">หมายเหตุทั่วไป</div>
                   <div className="modal-val-text mt-1 font-medium">{selectedRecord.notes}</div>
                 </div>
               )}
@@ -3360,6 +3600,161 @@ export function TransportOperations({
               >
                 <CheckCircle2 size={14} className="shrink-0" />
                 <span>{isConfirmingRm ? "กำลังบันทึก..." : "ยืนยันการส่งสำเร็จ"}</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* 7. SLA DELAY REASON MODAL (> 20 MINUTES)                              */}
+      {/* ===================================================================== */}
+      {delayReasonTarget && (
+        <div
+          className="modal-backdrop z-[130]!"
+          onMouseDown={() => {
+            if (!isSavingDelayReason) {
+              setDelayReasonTarget(null);
+              setDelayReasonText("");
+            }
+          }}
+        >
+          <form
+            onSubmit={handleSaveDelayReason}
+            onMouseDown={(e) => e.stopPropagation()}
+            className="modal-container transfer-modal-card max-h-[calc(100dvh-32px)] flex flex-col min-h-0 overflow-hidden"
+            style={{ maxWidth: 540, width: "95%" }}
+          >
+            <div className="modal-header-box shrink-0" style={{ padding: "16px 22px" }}>
+              <div>
+                <div className="modal-title-text flex items-center gap-2">
+                  <MessageSquareWarning size={18} className="text-[#d97706] dark:text-amber-400" />
+                  <span>แจ้งสาเหตุการส่งเกิน 20 นาที</span>
+                </div>
+                <div className="modal-sub-text" style={{ marginTop: 2 }}>
+                  ระบุหมายเหตุหรือสาเหตุที่ทำให้การขนย้ายใช้เวลาเกินเกณฑ์ SLA 20 นาที
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSavingDelayReason}
+                onClick={() => {
+                  setDelayReasonTarget(null);
+                  setDelayReasonText("");
+                }}
+                className="modal-close-btn"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5 text-xs">
+              {/* Overdue Transfer Summary */}
+              <div className="rounded-[6px] border border-red-200 bg-red-50/75 p-3.5 dark:border-red-900/60 dark:bg-red-950/25">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[13px] font-bold text-slate-900 dark:text-white">
+                      {isRmTransferRecord(delayReasonTarget) && delayReasonTarget.sourceOrderNo
+                        ? `ใบสั่ง ${delayReasonTarget.sourceOrderNo}`
+                        : delayReasonTarget.transferCode}
+                    </span>
+                    <span className="text-slate-400">·</span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {delayReasonTarget.itemName}
+                    </span>
+                  </div>
+                  <span className="inline-flex items-center gap-1 font-mono text-[12px] font-bold text-[#bb0000] tabular-nums dark:text-red-400">
+                    <AlertTriangle size={12} className="shrink-0" />
+                    <span>
+                      ใช้เวลา {formatDurationThai(getRecordDurationSeconds(delayReasonTarget, nowMs))}
+                    </span>
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-slate-600 dark:text-slate-300">
+                  <span>
+                    เส้นทาง: <strong className="text-[#075985] dark:text-sky-300">{delayReasonTarget.originFacility}</strong>{" "}
+                    → <strong className="text-[#107e3e] dark:text-emerald-400">{delayReasonTarget.destinationFacility}</strong>
+                  </span>
+                  <span>
+                    พนักงาน: <strong>{delayReasonTarget.driverName || "-"}</strong>
+                  </span>
+                </div>
+              </div>
+
+              {/* Quick Reason Presets */}
+              <div>
+                <div className={FIORI_LABEL}>เลือกสาเหตุที่พบบ่อย (คลิกเพื่อเติมข้อความ)</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {DELAY_REASON_PRESETS.map((preset) => {
+                    const isSelected = delayReasonText.trim() === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setDelayReasonText(preset)}
+                        className={`rounded-[4px] border px-2.5 py-1.5 text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                          isSelected
+                            ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-sky-500 dark:bg-sky-950/60 dark:text-sky-300"
+                            : "border-[#cfd8df] bg-white text-slate-700 hover:border-[#087eaf] hover:bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:border-sky-500"
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Reason Textarea */}
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="mh-delay-reason-input" className={FIORI_LABEL}>
+                    <span>
+                      รายละเอียดสาเหตุที่ส่งเกิน 20 นาที <span className="text-[#bb0000]">*</span>
+                    </span>
+                  </label>
+                  <span className="text-[11px] font-mono text-slate-400 tabular-nums">
+                    {delayReasonText.length}/500
+                  </span>
+                </div>
+                <textarea
+                  id="mh-delay-reason-input"
+                  rows={3}
+                  maxLength={500}
+                  required
+                  value={delayReasonText}
+                  onChange={(e) => setDelayReasonText(e.target.value)}
+                  placeholder="ระบุสาเหตุที่ทำให้การขนย้ายเกิน 20 นาที เช่น รอคิวลงสินค้าหน้าเครื่อง TM03 หรือรอเปิดประตูคลัง..."
+                  className="w-full rounded-[4px] border border-[#b9c9d2] bg-white p-2.5 text-[12.5px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]"
+                />
+                {delayReasonTarget.delayReasonUpdatedBy && delayReasonTarget.delayReasonUpdatedAt && (
+                  <div className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    บันทึกล่าสุดโดย {delayReasonTarget.delayReasonUpdatedBy} เมื่อ{" "}
+                    {delayReasonTarget.delayReasonUpdatedAt}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="modal-footer-box shrink-0 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isSavingDelayReason}
+                onClick={() => {
+                  setDelayReasonTarget(null);
+                  setDelayReasonText("");
+                }}
+                className={FIORI_BTN_SECONDARY}
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                disabled={isSavingDelayReason}
+                className={FIORI_BTN_PRIMARY}
+              >
+                <CheckCircle2 size={14} className="shrink-0" />
+                <span>{isSavingDelayReason ? "กำลังบันทึก..." : "บันทึกหมายเหตุ"}</span>
               </button>
             </div>
           </form>

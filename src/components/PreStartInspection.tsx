@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -25,6 +25,7 @@ import {
   Link2,
   Box,
   History,
+  Clock,
 } from "lucide-react";
 import { Vehicle } from "../types/officer";
 import {
@@ -871,6 +872,12 @@ function InspectionThumb({
   );
 }
 
+function formatMorningShiftWithTime(date: Date = new Date()): string {
+  const hh = String(date.getHours()).padStart(2, "0");
+  const mm = String(date.getMinutes()).padStart(2, "0");
+  return `กะเช้า (${hh}:${mm} น.)`;
+}
+
 export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const [inspections, setInspections] = useState<InspectionRecord[]>(INITIAL_INSPECTIONS);
   const [activePageTab, setActivePageTab] = useState<"all" | PreStartVehicleCategoryKey>("all");
@@ -938,13 +945,67 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     () => vehiclesByCategory.diesel_tractor[0]?.vehicleId || vehicles[0]?.vehicleId || ""
   );
   const [operatorName, setOperatorName] = useState(() => getActiveRecorderDisplay("").employeeName);
-  const [shift, setShift] = useState("Shift 1 (08:00 - 16:00)");
+  const [shift, setShift] = useState(() => formatMorningShiftWithTime());
   const [mileageKm, setMileageKm] = useState<string>("");
+  const [mileageError, setMileageError] = useState<string>("");
+  const mileageInputRef = useRef<HTMLInputElement | null>(null);
   const [operatingHours, setOperatingHours] = useState<string>("");
   const [inspectionDate, setInspectionDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [formItems, setFormItems] = useState<ChecklistItem[]>(() =>
     buildChecklistFormItems(loadCustomChecklistTemplate(), "diesel_tractor")
   );
+
+  // Latest recorded odometer reading for the currently selected vehicle
+  const previousMileageInfo = useMemo(() => {
+    const targetId = vehicleId.trim().toUpperCase();
+    if (!targetId) return null;
+
+    const matching = inspections
+      .filter((ins) => ins.vehicleId.trim().toUpperCase() === targetId)
+      .map((ins) => {
+        const rawVal =
+          typeof ins.mileageKm === "number" && !Number.isNaN(ins.mileageKm)
+            ? ins.mileageKm
+            : typeof ins.operatingHours === "number" && !Number.isNaN(ins.operatingHours)
+            ? ins.operatingHours
+            : 0;
+        return {
+          mileageKm: Math.max(0, Math.round(rawVal)),
+          inspectionDate: ins.inspectionDate || (ins.createdAt ? ins.createdAt.slice(0, 10) : ""),
+          createdAt: ins.createdAt || "",
+        };
+      })
+      .filter((item) => item.mileageKm > 0)
+      .sort((a, b) => {
+        const dtA = a.inspectionDate || a.createdAt || "";
+        const dtB = b.inspectionDate || b.createdAt || "";
+        if (dtA !== dtB) return dtB.localeCompare(dtA);
+        if (a.createdAt !== b.createdAt) return b.createdAt.localeCompare(a.createdAt);
+        return b.mileageKm - a.mileageKm;
+      });
+
+    return matching[0] ?? null;
+  }, [inspections, vehicleId]);
+
+  const trimmedMileageInput = mileageKm.trim();
+  const hasEnteredMileage = trimmedMileageInput !== "";
+  const parsedMileageInput = hasEnteredMileage ? Number(trimmedMileageInput) : NaN;
+  const isMileageInvalidNumber =
+    hasEnteredMileage && (Number.isNaN(parsedMileageInput) || parsedMileageInput < 0);
+  const isMileageBelowPrevious =
+    previousMileageInfo !== null &&
+    hasEnteredMileage &&
+    !Number.isNaN(parsedMileageInput) &&
+    (parsedMileageInput < previousMileageInfo.mileageKm ||
+      Math.round(parsedMileageInput) < previousMileageInfo.mileageKm);
+  const effectiveMileageError =
+    isMileageBelowPrevious && previousMileageInfo
+      ? `ห้ามระบุเลขไมล์ต่ำกว่าครั้งก่อน (${previousMileageInfo.mileageKm.toLocaleString()} กม.${
+          previousMileageInfo.inspectionDate ? ` · ${previousMileageInfo.inspectionDate}` : ""
+        })`
+      : isMileageInvalidNumber
+      ? "กรุณาระบุเลขไมล์เป็นตัวเลขที่ถูกต้อง (0 ขึ้นไป)"
+      : mileageError;
 
   // Add New Inspection Item UI State
   const [showAddItemForm, setShowAddItemForm] = useState(false);
@@ -972,12 +1033,22 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     return () => clearTimeout(t);
   }, [pmMileageNotice]);
 
+  useEffect(() => {
+    if (!isModalOpen) return;
+    setShift(formatMorningShiftWithTime());
+    const timer = window.setInterval(() => {
+      setShift(formatMorningShiftWithTime());
+    }, 10000);
+    return () => window.clearInterval(timer);
+  }, [isModalOpen]);
+
   const handleSelectModalCategoryTab = (tab: PreStartVehicleCategoryKey) => {
     setModalCategoryTab(tab);
     const nextList = vehiclesByCategory[tab];
     setVehicleId(nextList[0]?.vehicleId || "");
     setFormItems(buildChecklistFormItems(customTemplateItems, tab));
     setAddItemError("");
+    setMileageError("");
     if (tab === "trailer") {
       setMileageKm("");
     }
@@ -992,8 +1063,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     setModalCategoryTab(targetCategory);
     setVehicleId(vehiclesByCategory[targetCategory][0]?.vehicleId || "");
     setFormItems(buildChecklistFormItems(savedCustoms, targetCategory));
+    setShift(formatMorningShiftWithTime());
     setInspectionDate(new Date().toISOString().slice(0, 10));
     setMileageKm("");
+    setMileageError("");
     setOperatingHours("");
     setShowAddItemForm(false);
     setNewItemThai("");
@@ -1116,6 +1189,34 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     e.preventDefault();
     if (!vehicleId) return;
 
+    if (modalCategoryTab !== "trailer" && !trimmedMileageInput) {
+      setMileageError("กรุณาระบุเลขไมล์ปัจจุบัน");
+      mileageInputRef.current?.focus();
+      return;
+    }
+
+    if (isMileageInvalidNumber) {
+      setMileageError("กรุณาระบุเลขไมล์เป็นตัวเลขที่ถูกต้อง (0 ขึ้นไป)");
+      mileageInputRef.current?.focus();
+      return;
+    }
+
+    if (
+      previousMileageInfo &&
+      (modalCategoryTab !== "trailer" || hasEnteredMileage) &&
+      isMileageBelowPrevious
+    ) {
+      setMileageError(
+        `ห้ามระบุเลขไมล์ต่ำกว่าครั้งก่อน (${previousMileageInfo.mileageKm.toLocaleString()} กม.${
+          previousMileageInfo.inspectionDate ? ` · ${previousMileageInfo.inspectionDate}` : ""
+        })`
+      );
+      mileageInputRef.current?.focus();
+      return;
+    }
+
+    setMileageError("");
+
     const targetVehicle =
       modalTabVehicles.find((v) => v.vehicleId === vehicleId) ||
       vehicles.find((v) => v.vehicleId === vehicleId);
@@ -1124,7 +1225,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       : `${vehicleId} - ${activeModalTabMeta.label}`;
 
     const resolvedOperator = operatorName.trim() || getActiveRecorderDisplay("WMS Operator").label;
-    const parsedMileage = Math.max(0, Math.round(Number(mileageKm) || 0));
+    const currentShiftValue = formatMorningShiftWithTime(new Date());
+    const parsedMileage = hasEnteredMileage ? Math.max(0, Math.round(parsedMileageInput)) : 0;
     const parsedHours = operatingHours.trim()
       ? Math.max(0, Math.round(Number(operatingHours) || 0))
       : parsedMileage;
@@ -1134,7 +1236,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       vehicleId,
       vehicleDescription,
       operatorName: resolvedOperator,
-      shift,
+      shift: currentShiftValue,
       operatingHours: parsedHours,
       mileageKm: parsedMileage,
       items: formItems.map((item) => ({ ...item })),
@@ -1910,7 +2012,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   </label>
                   <select
                     value={vehicleId}
-                    onChange={(e) => setVehicleId(e.target.value)}
+                    onChange={(e) => {
+                      setVehicleId(e.target.value);
+                      setMileageError("");
+                    }}
                     required
                     className="prestart-form-select h-[36px] w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-100"
                   >
@@ -1947,15 +2052,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   <label className="prestart-modal-label mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-200">
                     กะการทำงาน (Operation Shift) *
                   </label>
-                  <select
-                    value={shift}
-                    onChange={(e) => setShift(e.target.value)}
-                    className="prestart-form-select h-[36px] w-full rounded-md border border-slate-300 bg-white px-2.5 text-xs dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-100"
+                  <div
+                    aria-readonly="true"
+                    className="prestart-form-input flex h-[36px] w-full items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-800 dark:border-[#1e3a5f] dark:bg-[#0d1f3a] dark:text-slate-100"
                   >
-                    <option value="Shift 1 (08:00 - 16:00)">Shift 1 (08:00 - 16:00)</option>
-                    <option value="Shift 2 (16:00 - 00:00)">Shift 2 (16:00 - 00:00)</option>
-                    <option value="Shift 3 (00:00 - 08:00)">Shift 3 (00:00 - 08:00)</option>
-                  </select>
+                    <Clock size={14} className="shrink-0 text-[#087eaf]" />
+                    <span className="font-mono tabular-nums">{shift}</span>
+                  </div>
                 </div>
 
                 <div>
@@ -1979,18 +2082,57 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       : "เลขไมล์ปัจจุบัน (กม. / Odometer) *"}
                   </label>
                   <input
+                    ref={mileageInputRef}
                     type="number"
-                    min={0}
+                    step={1}
+                    min={
+                      modalCategoryTab === "trailer" && !hasEnteredMileage
+                        ? 0
+                        : previousMileageInfo?.mileageKm ?? 0
+                    }
                     placeholder={
                       modalCategoryTab === "trailer"
                         ? "ไม่บังคับสำหรับหางลาก (ใส่ 0 หากไม่มี)"
+                        : previousMileageInfo
+                        ? `ต้องไม่ต่ำกว่า ${previousMileageInfo.mileageKm.toLocaleString()} กม.`
                         : "เช่น 300 (คำนวณรอบ PM อัตโนมัติ)"
                     }
                     value={mileageKm}
-                    onChange={(e) => setMileageKm(e.target.value)}
+                    onChange={(e) => {
+                      setMileageKm(e.target.value);
+                      if (mileageError) setMileageError("");
+                    }}
                     required={modalCategoryTab !== "trailer"}
-                    className="prestart-form-input h-[36px] w-full rounded-md border border-slate-300 bg-white px-2.5 font-mono text-xs dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-100"
+                    aria-invalid={Boolean(effectiveMileageError)}
+                    className={`prestart-form-input h-[36px] w-full rounded-md border bg-white px-2.5 font-mono text-xs dark:bg-[#091529] dark:text-slate-100 ${
+                      effectiveMileageError
+                        ? "border-rose-500 text-rose-700 ring-1 ring-rose-500/25 focus:border-rose-500 focus:outline-none dark:border-rose-500 dark:text-rose-200"
+                        : "border-slate-300 dark:border-[#1e3a5f]"
+                    }`}
                   />
+                  {effectiveMileageError ? (
+                    <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                      <span>{effectiveMileageError}</span>
+                    </p>
+                  ) : previousMileageInfo ? (
+                    <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span>
+                        เลขไมล์ครั้งก่อน:{" "}
+                        <span className="font-mono font-semibold tabular-nums text-slate-700 dark:text-slate-200">
+                          {previousMileageInfo.mileageKm.toLocaleString()} กม.
+                        </span>
+                        {previousMileageInfo.inspectionDate
+                          ? ` (${previousMileageInfo.inspectionDate})`
+                          : ""}
+                      </span>
+                      {hasEnteredMileage && !isMileageInvalidNumber && (
+                        <span className="font-mono font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                          (+{(Math.round(parsedMileageInput) - previousMileageInfo.mileageKm).toLocaleString()} กม.)
+                        </span>
+                      )}
+                    </p>
+                  ) : null}
                 </div>
 
                 <div>
@@ -2329,7 +2471,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 </div>
               </div>
 
-              <div className="mt-4 flex items-center justify-end gap-2.5">
+              <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
+                {effectiveMileageError && (
+                  <span className="mr-auto flex items-center gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400">
+                    <AlertTriangle size={14} className="shrink-0" />
+                    <span>{effectiveMileageError}</span>
+                  </span>
+                )}
                 <button
                   type="button"
                   className="button secondary whitespace-nowrap shrink-0"
@@ -2339,7 +2487,9 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 </button>
                 <button
                   type="submit"
-                  className="button primary whitespace-nowrap shrink-0"
+                  disabled={isMileageBelowPrevious || isMileageInvalidNumber}
+                  title={effectiveMileageError || undefined}
+                  className="button primary whitespace-nowrap shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Check size={14} /> บันทึกผลตรวจเช็ครถประจำวัน
                 </button>

@@ -7,6 +7,7 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownLeft,
+  ArrowLeft,
   ArrowUpRight,
   CalendarClock,
   CheckCircle2,
@@ -107,7 +108,7 @@ export function TireStockInventoryView({
   const [inServiceFilter, setInServiceFilter] = useState<"all" | "warning_overdue" | "normal">(
     "all"
   );
-  const [expandedSkuKeys, setExpandedSkuKeys] = useState<string[]>([]);
+  const [expandedSkuKey, setExpandedSkuKey] = useState<string | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<{
     tone: "success" | "info" | "warning";
     text: string;
@@ -162,9 +163,7 @@ export function TireStockInventoryView({
   };
 
   const toggleExpandSku = (skuKey: string) => {
-    setExpandedSkuKeys((prev) =>
-      prev.includes(skuKey) ? prev.filter((k) => k !== skuKey) : [...prev, skuKey]
-    );
+    setExpandedSkuKey((prev) => (prev === skuKey ? null : skuKey));
   };
 
   // KPI Metrics
@@ -246,6 +245,17 @@ export function TireStockInventoryView({
       );
     });
   }, [skuSummaries, searchQuery, statusFilter]);
+
+  // Focused SKU when expanded: show only the selected SKU and hide all others
+  const focusedSku = useMemo(
+    () => (expandedSkuKey ? filteredSkus.find((item) => item.skuKey === expandedSkuKey) ?? null : null),
+    [expandedSkuKey, filteredSkus]
+  );
+
+  const visibleSkus = useMemo(
+    () => (focusedSku ? [focusedSku] : filteredSkus),
+    [focusedSku, filteredSkus]
+  );
 
   // Filtered In-Service rows
   const filteredInService = useMemo(() => {
@@ -752,6 +762,7 @@ export function TireStockInventoryView({
             onClick={() => {
               setSubView("stock_master");
               setStatusFilter("all");
+              setExpandedSkuKey(null);
             }}
             className="px-4 py-3.5 text-left hover:bg-[#f7f9fb] dark:hover:bg-[#142442] transition-colors"
           >
@@ -793,6 +804,7 @@ export function TireStockInventoryView({
             onClick={() => {
               setSubView("stock_master");
               setStatusFilter("needs_order");
+              setExpandedSkuKey(null);
             }}
             className={`px-4 py-3.5 text-left transition-colors ${
               statusFilter === "needs_order" && subView === "stock_master"
@@ -827,6 +839,7 @@ export function TireStockInventoryView({
             onClick={() => {
               setSubView("stock_master");
               setStatusFilter("on_order");
+              setExpandedSkuKey(null);
             }}
             className={`px-4 py-3.5 text-left transition-colors ${
               statusFilter === "on_order" && subView === "stock_master"
@@ -853,6 +866,7 @@ export function TireStockInventoryView({
           <button
             type="button"
             onClick={() => {
+              setExpandedSkuKey(null);
               if (kpi.shelfAgingCount > 0) {
                 setSubView("stock_master");
                 setStatusFilter("aging");
@@ -910,6 +924,7 @@ export function TireStockInventoryView({
                     onClick={() => {
                       setSubView("stock_master");
                       setStatusFilter("needs_order");
+                      setExpandedSkuKey(null);
                     }}
                     className={`${FIORI_BTN_COMPACT} bg-amber-600 hover:bg-amber-700 text-white border-transparent`}
                   >
@@ -969,7 +984,10 @@ export function TireStockInventoryView({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  setExpandedSkuKey(null);
+                }}
                 placeholder={
                   subView === "stock_master"
                     ? "ค้นหาขนาดยาง, ยี่ห้อ, Bin, รถ, PR/PO..."
@@ -982,7 +1000,10 @@ export function TireStockInventoryView({
             {subView === "stock_master" ? (
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as StockStatusFilter)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as StockStatusFilter);
+                  setExpandedSkuKey(null);
+                }}
                 className={`${FIORI_CONTROL_SELECT} min-w-[175px]`}
                 aria-label="กรองตามสถานะสต๊อกยาง"
               >
@@ -1039,7 +1060,30 @@ export function TireStockInventoryView({
 
         {/* Sub-view A: Stock Master & FIFO Table */}
         {subView === "stock_master" ? (
-          <div className="overflow-x-auto">
+          <div>
+            {focusedSku && (
+              <div className="px-4 py-2 border-b border-[#d5dce0] dark:border-[#1e3a5f] bg-sky-50/80 dark:bg-[#132544] flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                <div className="flex items-center gap-2 text-slate-700 dark:text-slate-200 min-w-0">
+                  <span className="font-bold text-[#087eaf] dark:text-sky-300 truncate">
+                    กำลังแสดงรายละเอียด: {focusedSku.tireSize} ({focusedSku.brand})
+                  </span>
+                  {filteredSkus.length > 1 && (
+                    <span className="text-[11.5px] text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                      · ซ่อนรายการอื่นไว้ {(filteredSkus.length - 1).toLocaleString()} รายการ
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpandedSkuKey(null)}
+                  className={`${FIORI_BTN_COMPACT} bg-white dark:bg-[#0d1b33] text-[#087eaf] dark:text-sky-300 border-[#087eaf]/40 dark:border-sky-600/60 hover:bg-sky-100/70 dark:hover:bg-[#1a335c]`}
+                >
+                  <ArrowLeft size={12} />
+                  <span>แสดงรายการทั้งหมด ({filteredSkus.length.toLocaleString()})</span>
+                </button>
+              </div>
+            )}
+            <div className="overflow-x-auto">
             <table className="ts-stats-table w-full text-[12px] border-collapse">
               <thead>
                 <tr className="bg-[#f8fafc] dark:bg-[#0d1b33] border-b border-[#d5dce0] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
@@ -1053,7 +1097,7 @@ export function TireStockInventoryView({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#e4eaee] dark:divide-[#1e3a5f]">
-                {filteredSkus.length === 0 ? (
+                {visibleSkus.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="ts-center py-10 px-4 text-slate-500 dark:text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2.5">
@@ -1083,6 +1127,7 @@ export function TireStockInventoryView({
                             onClick={() => {
                               setSearchQuery("");
                               setStatusFilter("all");
+                              setExpandedSkuKey(null);
                             }}
                             className={`${FIORI_BTN_SECONDARY} mt-1`}
                           >
@@ -1093,8 +1138,8 @@ export function TireStockInventoryView({
                     </td>
                   </tr>
                 ) : (
-                  filteredSkus.map((item) => {
-                    const isExpanded = expandedSkuKeys.includes(item.skuKey);
+                  visibleSkus.map((item) => {
+                    const isExpanded = expandedSkuKey === item.skuKey;
                     const rowUrgentBg =
                       item.reorderCycleStatus === "overdue" ||
                       item.stockLevelStatus === "out_of_stock"
@@ -1457,6 +1502,7 @@ export function TireStockInventoryView({
                 )}
               </tbody>
             </table>
+            </div>
           </div>
         ) : (
           /* Sub-view B: In-Service Fleet Tire Age Table */

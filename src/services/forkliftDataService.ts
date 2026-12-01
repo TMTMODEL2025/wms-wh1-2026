@@ -86,6 +86,9 @@ export interface MhTransferRecord {
   team?: string; // ทีม A | ทีม B | ทีม C
   transportCost?: number;
   notes?: string;
+  delayReason?: string; // หมายเหตุสาเหตุเมื่อใช้เวลาส่งเกิน 20 นาที (SLA)
+  delayReasonUpdatedBy?: string; // ผู้บันทึกสาเหตุส่งล่าช้า
+  delayReasonUpdatedAt?: string; // วันเวลาที่บันทึกสาเหตุส่งล่าช้า
   createdAt: string;
   updatedAt?: string;
 }
@@ -1008,6 +1011,14 @@ function sanitizeMhTransferPayload(
         ? Math.max(0, r.transportCost)
         : 0,
     notes: r.notes ? String(r.notes).trim().slice(0, 500) : undefined,
+    delayReason:
+      typeof r.delayReason === "string" ? r.delayReason.trim().slice(0, 500) : undefined,
+    delayReasonUpdatedBy: r.delayReasonUpdatedBy
+      ? String(r.delayReasonUpdatedBy).trim().slice(0, 128)
+      : undefined,
+    delayReasonUpdatedAt: r.delayReasonUpdatedAt
+      ? String(r.delayReasonUpdatedAt).trim().slice(0, 64)
+      : undefined,
     createdAt: String(r.createdAt || timestamp.slice(0, 16)).slice(0, 64),
     updatedAt: String(r.updatedAt || timestamp).slice(0, 64),
   });

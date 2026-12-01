@@ -245,6 +245,9 @@
         "team": { "type": "string", "maxLength": 64 },
         "transportCost": { "type": "number" },
         "notes": { "type": "string", "maxLength": 500 },
+        "delayReason": { "type": "string", "maxLength": 500 },
+        "delayReasonUpdatedBy": { "type": "string", "maxLength": 128 },
+        "delayReasonUpdatedAt": { "type": "string", "maxLength": 64 },
         "createdAt": { "type": "string", "maxLength": 64 },
         "updatedAt": { "type": "string", "maxLength": 64 }
       },

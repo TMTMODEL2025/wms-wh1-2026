@@ -95,7 +95,10 @@ service cloud.firestore {
 
     function isValidMhTransfer(data) {
       return data.id is string && data.id.size() <= 128
-        && data.transferCode is string && data.transferCode.size() <= 64;
+        && data.transferCode is string && data.transferCode.size() <= 64
+        && (!('delayReason' in data) || (data.delayReason is string && data.delayReason.size() <= 500))
+        && (!('delayReasonUpdatedBy' in data) || (data.delayReasonUpdatedBy is string && data.delayReasonUpdatedBy.size() <= 128))
+        && (!('delayReasonUpdatedAt' in data) || (data.delayReasonUpdatedAt is string && data.delayReasonUpdatedAt.size() <= 64));
     }
 
     function isValidMhMaintenance(data) {

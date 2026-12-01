@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { toCanvas } from "html-to-image";
 import {
   Printer,
   X,
@@ -19,6 +20,13 @@ import {
   Edit3,
   RotateCcw,
   Sparkles,
+  Camera,
+  Share2,
+  Download,
+  Copy,
+  Check,
+  Loader2,
+  AlertCircle,
 } from "lucide-react";
 import { Employee, Vehicle } from "../types/officer";
 import { isElectricTractorVehicle, isForkliftVehicle } from "../utils/vehicleHelpers";
@@ -570,25 +578,6 @@ export const ForkliftTractorOperationReportModal: React.FC<
     return grouped;
   }, [isShowingReferenceTemplate, shiftDuties, vehicles]);
 
-  // Auto-derive team areas from assigned rows if present, otherwise use config
-  const resolvedTeamAreas = useMemo(() => {
-    const getAreas = (teamName: "ทีม A" | "ทีม B" | "ทีม C", fallback: string) => {
-      const areas = Array.from(
-        new Set(
-          teamDutyRows[teamName]
-            .map((r) => r.workArea)
-            .filter((a) => a && a !== "-")
-        )
-      );
-      return areas.length > 0 ? areas.join(", ") : fallback;
-    };
-    return {
-      "ทีม A": getAreas("ทีม A", config.teamAArea),
-      "ทีม B": getAreas("ทีม B", config.teamBArea),
-      "ทีม C": getAreas("ทีม C", config.teamCArea),
-    };
-  }, [teamDutyRows, config.teamAArea, config.teamBArea, config.teamCArea]);
-
   // Compute per-team summary badges: ปกติ, จอดซ่อม, ทั้งหมด, มาทำงาน, ลา, พนง.รวม
   const teamStats = useMemo(() => {
     const calc = (teamName: "ทีม A" | "ทีม B" | "ทีม C") => {
@@ -817,6 +806,293 @@ export const ForkliftTractorOperationReportModal: React.FC<
     };
   }, [teamStats, teamDutyRows, allEmployees.length, reportShift]);
 
+  // Screenshot Capture & LINE Group Share States
+  const reportSheetCaptureRef = useRef<HTMLDivElement | null>(null);
+  const [shareModalMode, setShareModalMode] = useState<"capture" | "line" | null>(null);
+  const [isCapturingSheet, setIsCapturingSheet] = useState(false);
+  const [capturedImage, setCapturedImage] = useState<{
+    dataUrl: string;
+    blob: Blob | null;
+    fileName: string;
+  } | null>(null);
+  const [captureError, setCaptureError] = useState<string | null>(null);
+  const [captureFeedback, setCaptureFeedback] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [customLineMessage, setCustomLineMessage] = useState("");
+  const [isLineMessageEdited, setIsLineMessageEdited] = useState(false);
+  const [copiedTextFlag, setCopiedTextFlag] = useState(false);
+  const [copiedImageFlag, setCopiedImageFlag] = useState(false);
+
+  const generatedLineSummaryMessage = useMemo(() => {
+    const shiftLabel = reportShift === "กะเช้า" ? "กะเช้า (08:00 - 20:00 น.)" : "กะดึก (20:00 - 08:00 น.)";
+    const { cards, totalNormal, totalBroken, grandTotal } = areaVehicleSummary;
+    const { totalStaff, workingStaff, leaveStaff, otWorkCount, earlyExitCount } = manpowerSummary;
+
+    const teamLines = (
+      [
+        { key: "ทีม A" as const, lead: config.teamALead },
+        { key: "ทีม B" as const, lead: config.teamBLead },
+        { key: "ทีม C" as const, lead: config.teamCLead },
+      ] as const
+    ).map(({ key, lead }) => {
+      const s = teamStats[key];
+      return `• ${key} (${lead}): รถปกติ ${s.normalVehiclesCount}/${s.totalVehiclesCount} คัน${
+        s.repairVehiclesCount > 0 ? ` (ซ่อม ${s.repairVehiclesCount})` : ""
+      } | พนง.มาทำงาน ${s.activeEmpCount}/${s.totalEmpCount} คน${
+        s.leaveEmpCount > 0 ? ` (ลา ${s.leaveEmpCount})` : ""
+      }`;
+    });
+
+    const repairVehiclesList: string[] = [];
+    (["ทีม A", "ทีม B", "ทีม C"] as const).forEach((t) => {
+      (config.teamExtraRows[t] || [])
+        .filter((r) => r.rowKind === "repair" && r.vehicleCode)
+        .forEach((r) => {
+          repairVehiclesList.push(
+            `${r.vehicleCode}${r.notes && r.notes !== "-" ? ` (${r.notes})` : ""}`
+          );
+        });
+    });
+
+    const lines = [
+      "📋 รายงานการปฏิบัติงานรถยกและรถลาก",
+      `📅 วันที่: ${formatReportShortDate(selectedDate)} (${selectedDate})`,
+      `🕒 กะทำงาน: ${shiftLabel}`,
+      "",
+      `🚜 สถานะรถรวม: ${grandTotal} คัน (ปกติ ${totalNormal} / จอดซ่อม ${totalBroken})`,
+      `• Forklift: ปกติ ${cards.fl.normal}/${cards.fl.total} | EV: ${cards.ev.normal}/${cards.ev.total} | Tractor: ${cards.tractor.normal}/${cards.tractor.total} | รถคีบ: ${cards.sc.normal}/${cards.sc.total}`,
+      "",
+      `👷 กำลังพลทั้งหมด: ${totalStaff} คน (มาทำงาน ${workingStaff} / ลา ${leaveStaff} | OT ${otWorkCount} / เลิกปกติ ${earlyExitCount})`,
+      ...teamLines,
+    ];
+
+    if (repairVehiclesList.length > 0) {
+      lines.push("", `🔧 รถจอดซ่อม: ${repairVehiclesList.join(", ")}`);
+    }
+
+    lines.push("", "📎 แนบภาพรายงานประจำวันเพื่อแจ้งหัวหน้าและทีมงานทราบครับ");
+    return lines.join("\n");
+  }, [
+    reportShift,
+    selectedDate,
+    areaVehicleSummary,
+    manpowerSummary,
+    teamStats,
+    config.teamALead,
+    config.teamBLead,
+    config.teamCLead,
+    config.teamExtraRows,
+  ]);
+
+  const activeLineMessage = isLineMessageEdited ? customLineMessage : generatedLineSummaryMessage;
+  const lineShareHref = `https://line.me/R/share?text=${encodeURIComponent(activeLineMessage)}`;
+
+  const showTransientFeedback = useCallback((type: "success" | "error", text: string) => {
+    setCaptureFeedback({ type, text });
+  }, []);
+
+  useEffect(() => {
+    if (!captureFeedback) return;
+    const t = window.setTimeout(() => setCaptureFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [captureFeedback]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setShareModalMode(null);
+      setCaptureFeedback(null);
+      setCaptureError(null);
+    }
+  }, [isOpen]);
+
+  const triggerPngDownload = useCallback((dataUrl: string, fileName: string) => {
+    const link = document.createElement("a");
+    link.href = dataUrl;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }, []);
+
+  const captureReportSheetImage = useCallback(async () => {
+    const targetEl = reportSheetCaptureRef.current;
+    if (!targetEl) {
+      setCaptureError("ไม่พบพื้นที่รายงานบนหน้าจอ กรุณาลองใหม่อีกครั้ง");
+      return null;
+    }
+
+    setIsCapturingSheet(true);
+    setCaptureError(null);
+
+    try {
+      const isDark =
+        typeof document !== "undefined" &&
+        document.documentElement.classList.contains("dark");
+      const bgColor = isDark ? "#040d21" : "#f4f6f8";
+      const pixelRatio = 2;
+
+      let rawCanvas: HTMLCanvasElement;
+      try {
+        rawCanvas = await toCanvas(targetEl, {
+          pixelRatio,
+          cacheBust: true,
+          backgroundColor: bgColor,
+        });
+      } catch {
+        rawCanvas = await toCanvas(targetEl, {
+          pixelRatio,
+          cacheBust: true,
+          backgroundColor: bgColor,
+          skipFonts: true,
+        });
+      }
+
+      const paddingPx = 14 * pixelRatio;
+      const paddedCanvas = document.createElement("canvas");
+      paddedCanvas.width = rawCanvas.width + paddingPx * 2;
+      paddedCanvas.height = rawCanvas.height + paddingPx * 2;
+      const ctx = paddedCanvas.getContext("2d");
+
+      let finalCanvas = rawCanvas;
+      if (ctx) {
+        ctx.fillStyle = bgColor;
+        ctx.fillRect(0, 0, paddedCanvas.width, paddedCanvas.height);
+        ctx.drawImage(rawCanvas, paddingPx, paddingPx);
+        finalCanvas = paddedCanvas;
+      }
+
+      const dataUrl = finalCanvas.toDataURL("image/png");
+      const blob = await new Promise<Blob | null>((resolve) =>
+        finalCanvas.toBlob((b) => resolve(b), "image/png")
+      );
+      const shiftTag = reportShift === "กะเช้า" ? "DayShift" : "NightShift";
+      const fileName = `รายงานรถยกและรถลาก_${selectedDate}_${shiftTag}.png`;
+
+      const result = { dataUrl, blob, fileName };
+      setCapturedImage(result);
+      return result;
+    } catch (err) {
+      console.error("Failed to capture forklift operation report:", err);
+      setCaptureError("ไม่สามารถสร้างภาพหน้าจอรายงานได้ กรุณาลองใหม่อีกครั้ง");
+      return null;
+    } finally {
+      setIsCapturingSheet(false);
+    }
+  }, [reportShift, selectedDate]);
+
+  const handleSaveScreenshotClick = useCallback(async () => {
+    setCaptureFeedback(null);
+    setCopiedImageFlag(false);
+    setCopiedTextFlag(false);
+    setShareModalMode("capture");
+    const result = await captureReportSheetImage();
+    if (result) {
+      triggerPngDownload(result.dataUrl, result.fileName);
+      showTransientFeedback(
+        "success",
+        `บันทึกรูปภาพ ${result.fileName} เรียบร้อยแล้ว — ส่งต่อใน LINE ให้หัวหน้าหรือคัดลอกรูปวางในแชทได้ทันที`
+      );
+    }
+  }, [captureReportSheetImage, triggerPngDownload, showTransientFeedback]);
+
+  const handleOpenLineShareModal = useCallback(async () => {
+    setCaptureFeedback(null);
+    setCopiedImageFlag(false);
+    setCopiedTextFlag(false);
+    setIsLineMessageEdited(false);
+    setCustomLineMessage(generatedLineSummaryMessage);
+    setShareModalMode("line");
+    await captureReportSheetImage();
+  }, [captureReportSheetImage, generatedLineSummaryMessage]);
+
+  const handleCopyCapturedImage = useCallback(async () => {
+    if (!capturedImage?.blob) return;
+    try {
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.clipboard &&
+        typeof ClipboardItem !== "undefined"
+      ) {
+        await navigator.clipboard.write([
+          new ClipboardItem({ "image/png": capturedImage.blob }),
+        ]);
+        setCopiedImageFlag(true);
+        window.setTimeout(() => setCopiedImageFlag(false), 3000);
+        showTransientFeedback(
+          "success",
+          "คัดลอกรูปภาพสำเร็จ! กดวาง (Ctrl+V หรือ Paste) ในกลุ่ม LINE หัวหน้าได้เลย"
+        );
+      } else {
+        showTransientFeedback(
+          "error",
+          "เบราว์เซอร์ไม่รองรับการคัดลอกรูปโดยตรง กรุณากด 'บันทึกรูปภาพ (.PNG)' แล้วส่งเข้า LINE"
+        );
+      }
+    } catch {
+      showTransientFeedback(
+        "error",
+        "เบราว์เซอร์จำกัดสิทธิ์การคัดลอกรูป กรุณากด 'บันทึกรูปภาพ (.PNG)' แล้วแนบส่งใน LINE"
+      );
+    }
+  }, [capturedImage, showTransientFeedback]);
+
+  const handleCopyLineText = useCallback(async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(activeLineMessage);
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = activeLineMessage;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+      }
+      setCopiedTextFlag(true);
+      window.setTimeout(() => setCopiedTextFlag(false), 3000);
+      showTransientFeedback(
+        "success",
+        "คัดลอกข้อความสรุปสำเร็จ! สามารถกดวาง (Paste) ในกลุ่ม LINE ได้เลย"
+      );
+    } catch {
+      showTransientFeedback("error", "ไม่สามารถคัดลอกข้อความอัตโนมัติได้ กรุณาคัดลอกจากช่องข้อความ");
+    }
+  }, [activeLineMessage, showTransientFeedback]);
+
+  const canNativeShareFile = useMemo(() => {
+    if (typeof navigator === "undefined" || typeof navigator.share !== "function") return false;
+    if (typeof navigator.canShare !== "function" || typeof File === "undefined") return false;
+    try {
+      const probe = new File([new Uint8Array([0])], "report.png", { type: "image/png" });
+      return navigator.canShare({ files: [probe] });
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const handleNativeShareImage = useCallback(async () => {
+    if (!capturedImage?.blob) return;
+    try {
+      const file = new File([capturedImage.blob], capturedImage.fileName, { type: "image/png" });
+      await navigator.share({
+        title: `รายงานการปฏิบัติงานรถยกและรถลาก (${selectedDate} ${reportShift})`,
+        text: activeLineMessage,
+        files: [file],
+      });
+    } catch (err) {
+      if ((err as { name?: string })?.name !== "AbortError") {
+        showTransientFeedback(
+          "error",
+          "ไม่สามารถแชร์ไฟล์โดยตรงบนอุปกรณ์นี้ได้ กรุณากด 'บันทึกรูปภาพ (.PNG)' หรือ 'เปิด LINE แชร์เข้ากลุ่ม'"
+        );
+      }
+    }
+  }, [capturedImage, selectedDate, reportShift, activeLineMessage, showTransientFeedback]);
+
   const handlePrintReport = () => {
     document.body.classList.add("printing-mh-daily-report");
     window.print();
@@ -833,6 +1109,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
 
   const renderReportSheetContent = (forPrint = false) => (
     <div
+      ref={!forPrint ? reportSheetCaptureRef : undefined}
       className={`min-h-full w-full flex flex-col justify-between bg-[#f4f6f8] dark:bg-[#040d21] text-slate-900 dark:text-slate-100 overflow-hidden font-sans ${
         forPrint ? "print-sheet-container border-0 shadow-none bg-white text-slate-900" : ""
       }`}
@@ -1296,19 +1573,16 @@ export const ForkliftTractorOperationReportModal: React.FC<
               teamKey: "ทีม A" as const,
               title: config.teamATitle,
               lead: config.teamALead,
-              area: resolvedTeamAreas["ทีม A"],
             },
             {
               teamKey: "ทีม B" as const,
               title: config.teamBTitle,
               lead: config.teamBLead,
-              area: resolvedTeamAreas["ทีม B"],
             },
             {
               teamKey: "ทีม C" as const,
               title: config.teamCTitle,
               lead: config.teamCLead,
-              area: resolvedTeamAreas["ทีม C"],
             },
           ] as const
         ).map((teamMeta) => {
@@ -1321,7 +1595,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
           return (
             <div
               key={teamMeta.teamKey}
-              className="flex flex-col justify-between overflow-hidden rounded-lg border border-slate-200 dark:border-sky-400/25 bg-white dark:bg-[#071739] shadow-2xs"
+              className="flex min-w-0 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 dark:border-sky-400/25 bg-white dark:bg-[#071739] shadow-2xs"
             >
               <div>
                 {/* Team Card Header */}
@@ -1334,16 +1608,12 @@ export const ForkliftTractorOperationReportModal: React.FC<
                   </span>
                 </div>
 
-                {/* Team Lead, Area & 6 Compact Single-Line KPI Cells */}
+                {/* Team Lead & 6 Compact Single-Line KPI Cells */}
                 <div className="border-b border-slate-200 dark:border-sky-400/20 bg-slate-50/80 dark:bg-[#09204f]/60 px-3.5 py-2.5 text-xs">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                     <div className="font-bold text-slate-900 dark:text-white">
                       <span className="text-slate-500 dark:text-slate-400 font-semibold">หัวหน้าทีม:</span>{" "}
                       {teamMeta.lead}
-                    </div>
-                    <div className="font-bold text-slate-700 dark:text-sky-200">
-                      <span className="text-slate-500 dark:text-slate-400 font-semibold">พื้นที่:</span>{" "}
-                      {teamMeta.area}
                     </div>
                   </div>
 
@@ -1400,17 +1670,25 @@ export const ForkliftTractorOperationReportModal: React.FC<
                   </div>
                 </div>
 
-                {/* Main Team Assignment Table */}
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-[11px]">
+                {/* Main Team Assignment Table (Full Width, No Horizontal Scrollbar, Auto Line-Wrap) */}
+                <div className="w-full">
+                  <table className="w-full table-fixed border-collapse text-[10.5px] leading-snug">
+                    <colgroup>
+                      <col className="w-[19%]" />
+                      <col className="w-[13%]" />
+                      <col className="w-[11%]" />
+                      <col className="w-[24%]" />
+                      <col className="w-[18%]" />
+                      <col className="w-[15%]" />
+                    </colgroup>
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-sky-400/20 bg-slate-100 dark:bg-[#041029] text-slate-700 dark:text-sky-100">
-                        <th className="px-2 py-1.5 text-left font-bold whitespace-nowrap">ทะเบียนรถ</th>
-                        <th className="px-1.5 py-1.5 text-left font-bold whitespace-nowrap">รุ่น</th>
-                        <th className="px-1.5 py-1.5 text-center font-bold whitespace-nowrap">พิกัด</th>
-                        <th className="px-2 py-1.5 text-left font-bold whitespace-nowrap">ชื่อพนักงานขับรถ</th>
-                        <th className="px-2 py-1.5 text-center font-bold whitespace-nowrap">สถานที่</th>
-                        <th className="px-2 py-1.5 text-left font-bold whitespace-nowrap">หมายเหตุ</th>
+                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">ทะเบียนรถ</th>
+                        <th className="px-1 py-1.5 text-left font-bold leading-tight break-words">รุ่น</th>
+                        <th className="px-1 py-1.5 text-center font-bold leading-tight break-words">พิกัด</th>
+                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">ชื่อพนักงานขับรถ</th>
+                        <th className="px-1 py-1.5 text-center font-bold leading-tight break-words">สถานที่</th>
+                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">หมายเหตุ</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/80 dark:divide-sky-400/15 font-medium">
@@ -1439,10 +1717,10 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                   : "hover:bg-slate-50 dark:hover:bg-sky-400/10"
                               }
                             >
-                              <td className="px-2 py-1.5 font-mono font-bold text-slate-900 dark:text-cyan-300 whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1.5">
+                              <td className="px-1.5 py-1.5 align-middle font-mono font-bold text-slate-900 dark:text-cyan-300 break-words [overflow-wrap:anywhere]">
+                                <div className="flex items-center gap-1 min-w-0">
                                   {rowVis ? (
-                                    <span className="flex h-5 w-7 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
+                                    <span className="flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
                                       <img
                                         src={rowVis.src}
                                         alt={rowVis.alt}
@@ -1451,21 +1729,21 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                       />
                                     </span>
                                   ) : (
-                                    <span className="inline-block w-7 shrink-0 text-center text-slate-400">
+                                    <span className="inline-block w-5 shrink-0 text-center text-slate-400">
                                       -
                                     </span>
                                   )}
-                                  <span>{row.vehicleCode}</span>
+                                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{row.vehicleCode}</span>
                                 </div>
                               </td>
-                              <td className="px-1.5 py-1.5 text-left text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              <td className="px-1 py-1.5 align-middle text-left text-slate-600 dark:text-slate-300 break-words [overflow-wrap:anywhere]">
                                 {row.brand}
                               </td>
-                              <td className="px-1.5 py-1.5 text-center font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">
+                              <td className="px-1 py-1.5 align-middle text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums break-words">
                                 {row.capacity}
                               </td>
                               <td
-                                className={`px-2 py-1.5 font-bold ${
+                                className={`px-1.5 py-1.5 align-middle font-bold break-words [overflow-wrap:anywhere] ${
                                   row.isLeave
                                     ? "text-rose-600 dark:text-rose-400"
                                     : "text-slate-900 dark:text-white"
@@ -1473,11 +1751,11 @@ export const ForkliftTractorOperationReportModal: React.FC<
                               >
                                 {row.driverName}
                               </td>
-                              <td className="px-2 py-1.5 text-center text-slate-800 dark:text-sky-200">
+                              <td className="px-1 py-1.5 align-middle text-center text-slate-800 dark:text-sky-200 break-words [overflow-wrap:anywhere]">
                                 {row.workArea}
                               </td>
                               <td
-                                className={`px-2 py-1.5 text-left font-semibold ${
+                                className={`px-1.5 py-1.5 align-middle text-left font-semibold break-words [overflow-wrap:anywhere] ${
                                   row.notes && row.notes !== "-"
                                     ? "text-rose-600 dark:text-amber-300"
                                     : "text-slate-400"
@@ -1502,7 +1780,15 @@ export const ForkliftTractorOperationReportModal: React.FC<
                       <span>รถทดแทน / ใช้รถสำรอง</span>
                       <span className="font-mono tabular-nums">{replacementRows.length} คัน</span>
                     </div>
-                    <table className="w-full border-collapse text-[11px]">
+                    <table className="w-full table-fixed border-collapse text-[10.5px] leading-snug">
+                      <colgroup>
+                        <col className="w-[19%]" />
+                        <col className="w-[13%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[24%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[15%]" />
+                      </colgroup>
                       <tbody className="divide-y divide-amber-200/70 dark:divide-amber-500/20 bg-amber-50/50 dark:bg-amber-950/20 font-medium">
                         {replacementRows.map((r) => {
                           const repVis = getReportVehicleVisualByCode(
@@ -1512,10 +1798,10 @@ export const ForkliftTractorOperationReportModal: React.FC<
                           );
                           return (
                             <tr key={r.id}>
-                              <td className="px-2 py-1.5 font-mono font-bold text-slate-900 dark:text-amber-300 whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1.5">
+                              <td className="px-1.5 py-1.5 align-middle font-mono font-bold text-slate-900 dark:text-amber-300 break-words [overflow-wrap:anywhere]">
+                                <div className="flex items-center gap-1 min-w-0">
                                   {repVis && (
-                                    <span className="flex h-5 w-7 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
+                                    <span className="flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
                                       <img
                                         src={repVis.src}
                                         alt={repVis.alt}
@@ -1524,22 +1810,22 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                       />
                                     </span>
                                   )}
-                                  <span>{r.vehicleCode}</span>
+                                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{r.vehicleCode}</span>
                                 </div>
                               </td>
-                              <td className="px-1.5 py-1.5 text-left text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              <td className="px-1 py-1.5 align-middle text-left text-slate-600 dark:text-slate-300 break-words [overflow-wrap:anywhere]">
                                 {r.brand}
                               </td>
-                              <td className="px-1.5 py-1.5 text-center font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">
+                              <td className="px-1 py-1.5 align-middle text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums break-words">
                                 {r.capacity}
                               </td>
-                              <td className="px-2 py-1.5 font-bold text-slate-900 dark:text-white">
+                              <td className="px-1.5 py-1.5 align-middle font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere]">
                                 {r.driverName}
                               </td>
-                              <td className="px-2 py-1.5 text-center font-semibold text-slate-800 dark:text-amber-200">
+                              <td className="px-1 py-1.5 align-middle text-center font-semibold text-slate-800 dark:text-amber-200 break-words [overflow-wrap:anywhere]">
                                 {r.workArea}
                               </td>
-                              <td className="px-2 py-1.5 text-left font-semibold text-rose-600 dark:text-amber-300">
+                              <td className="px-1.5 py-1.5 align-middle text-left font-semibold text-rose-600 dark:text-amber-300 break-words [overflow-wrap:anywhere]">
                                 {r.notes}
                               </td>
                             </tr>
@@ -1556,7 +1842,15 @@ export const ForkliftTractorOperationReportModal: React.FC<
                       <span>จอดซ่อม</span>
                       <span className="font-mono tabular-nums">{repairRows.length} คัน</span>
                     </div>
-                    <table className="w-full border-collapse text-[11px]">
+                    <table className="w-full table-fixed border-collapse text-[10.5px] leading-snug">
+                      <colgroup>
+                        <col className="w-[19%]" />
+                        <col className="w-[13%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[24%]" />
+                        <col className="w-[18%]" />
+                        <col className="w-[15%]" />
+                      </colgroup>
                       <tbody className="divide-y divide-rose-200/70 dark:divide-rose-500/20 bg-rose-50/40 dark:bg-rose-950/25 font-medium">
                         {repairRows.map((r) => {
                           const bVis = getReportVehicleVisualByCode(
@@ -1566,10 +1860,10 @@ export const ForkliftTractorOperationReportModal: React.FC<
                           );
                           return (
                             <tr key={r.id}>
-                              <td className="px-2 py-1.5 font-mono font-bold text-rose-700 dark:text-rose-300 whitespace-nowrap">
-                                <div className="inline-flex items-center gap-1.5">
+                              <td className="px-1.5 py-1.5 align-middle font-mono font-bold text-rose-700 dark:text-rose-300 break-words [overflow-wrap:anywhere]">
+                                <div className="flex items-center gap-1 min-w-0">
                                   {bVis && (
-                                    <span className="flex h-5 w-7 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
+                                    <span className="flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
                                       <img
                                         src={bVis.src}
                                         alt={bVis.alt}
@@ -1578,22 +1872,22 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                       />
                                     </span>
                                   )}
-                                  <span>{r.vehicleCode}</span>
+                                  <span className="min-w-0 break-words [overflow-wrap:anywhere]">{r.vehicleCode}</span>
                                 </div>
                               </td>
-                              <td className="px-1.5 py-1.5 text-left text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                              <td className="px-1 py-1.5 align-middle text-left text-slate-600 dark:text-slate-300 break-words [overflow-wrap:anywhere]">
                                 {r.brand}
                               </td>
-                              <td className="px-1.5 py-1.5 text-center font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">
+                              <td className="px-1 py-1.5 align-middle text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums break-words">
                                 {r.capacity}
                               </td>
-                              <td className="px-2 py-1.5 font-bold text-slate-900 dark:text-white">
+                              <td className="px-1.5 py-1.5 align-middle font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere]">
                                 {r.driverName}
                               </td>
-                              <td className="px-2 py-1.5 text-center font-semibold text-rose-600 dark:text-rose-300">
+                              <td className="px-1 py-1.5 align-middle text-center font-semibold text-rose-600 dark:text-rose-300 break-words [overflow-wrap:anywhere]">
                                 {r.workArea}
                               </td>
-                              <td className="px-2 py-1.5 text-left font-semibold text-rose-600 dark:text-rose-300">
+                              <td className="px-1.5 py-1.5 align-middle text-left font-semibold text-rose-600 dark:text-rose-300 break-words [overflow-wrap:anywhere]">
                                 {r.notes}
                               </td>
                             </tr>
@@ -1729,6 +2023,36 @@ export const ForkliftTractorOperationReportModal: React.FC<
               >
                 <Edit3 size={13} />
                 <span>{isEditingConfig ? "ซ่อนตั้งค่า" : "ตั้งค่ารายงาน"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSaveScreenshotClick}
+                disabled={isCapturingSheet}
+                title="บันทึกรูปหน้าจอรายงาน (.PNG) เพื่อส่งไลน์ให้หัวหน้าทราบ"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 dark:border-sky-400/35 bg-white dark:bg-[#0b214d] px-3 text-xs font-bold text-slate-700 dark:text-sky-100 hover:bg-slate-50 dark:hover:bg-[#11306b] whitespace-nowrap transition-colors disabled:opacity-60"
+              >
+                {isCapturingSheet && shareModalMode === "capture" ? (
+                  <Loader2 size={13} className="animate-spin text-[#0a6ed1]" />
+                ) : (
+                  <Camera size={13} className="text-[#0a6ed1] dark:text-sky-300" />
+                )}
+                <span>บันทึกรูปหน้าจอ</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenLineShareModal}
+                disabled={isCapturingSheet}
+                title="แชร์สรุปรายงานและรูปภาพเข้ากลุ่ม LINE"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#06C755] bg-[#06C755] hover:bg-[#05b34c] hover:border-[#05b34c] px-3 text-xs font-bold text-white whitespace-nowrap shadow-2xs transition-colors disabled:opacity-60"
+              >
+                {isCapturingSheet && shareModalMode === "line" ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <Share2 size={13} />
+                )}
+                <span>แชร์เข้ากลุ่ม LINE</span>
               </button>
 
               <button
@@ -1906,6 +2230,274 @@ export const ForkliftTractorOperationReportModal: React.FC<
           </div>
         </div>
       </div>
+
+      {/* Screenshot Preview & Share to LINE Group Dialog (SAP Fiori) */}
+      {shareModalMode && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/65 p-3 sm:p-5 backdrop-blur-[1px]"
+          onMouseDown={() => setShareModalMode(null)}
+        >
+          <div
+            className="flex max-h-[92vh] w-full max-w-[900px] flex-col overflow-hidden rounded-lg border border-slate-200 dark:border-sky-400/30 bg-white dark:bg-[#071739] shadow-2xl"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            {/* Dialog Header */}
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-sky-400/20 bg-slate-50 dark:bg-[#041029] px-4 py-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-white ${
+                    shareModalMode === "line" ? "bg-[#06C755]" : "bg-[#0a6ed1]"
+                  }`}
+                >
+                  {shareModalMode === "line" ? <Share2 size={16} /> : <Camera size={16} />}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white truncate">
+                    {shareModalMode === "line"
+                      ? "แชร์รายงานการปฏิบัติงานรถยกและรถลากเข้ากลุ่ม LINE"
+                      : "บันทึกรูปหน้าจอรายงานเพื่อส่ง LINE ให้หัวหน้า"}
+                  </h3>
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-sky-200/80 truncate">
+                    วันที่ {formatReportShortDate(selectedDate)} · {shiftTitle}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {/* Quick Mode Tabs */}
+                <div className="hidden sm:inline-flex h-8 items-center rounded-md border border-slate-300 dark:border-sky-400/30 bg-white dark:bg-[#071739] p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setShareModalMode("capture")}
+                    className={`inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-bold transition-colors ${
+                      shareModalMode === "capture"
+                        ? "bg-[#0a6ed1] text-white"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    <Camera size={12} />
+                    <span>รูปหน้าจอ</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isLineMessageEdited) setCustomLineMessage(generatedLineSummaryMessage);
+                      setShareModalMode("line");
+                    }}
+                    className={`inline-flex h-7 items-center gap-1.5 rounded px-2.5 text-xs font-bold transition-colors ${
+                      shareModalMode === "line"
+                        ? "bg-[#06C755] text-white"
+                        : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    <Share2 size={12} />
+                    <span>แชร์เข้ากลุ่ม LINE</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShareModalMode(null)}
+                  aria-label="ปิดหน้าต่าง"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+
+            {/* Dialog Body */}
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {captureFeedback && (
+                <div
+                  className={`flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold ${
+                    captureFeedback.type === "success"
+                      ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-600/40 dark:bg-emerald-950/50 dark:text-emerald-200"
+                      : "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-600/40 dark:bg-rose-950/50 dark:text-rose-200"
+                  }`}
+                >
+                  {captureFeedback.type === "success" ? (
+                    <Check size={14} className="shrink-0" />
+                  ) : (
+                    <AlertCircle size={14} className="shrink-0" />
+                  )}
+                  <span>{captureFeedback.text}</span>
+                </div>
+              )}
+
+              {/* Captured Image Preview Box */}
+              <div className="rounded-md border border-slate-200 dark:border-sky-400/25 bg-slate-50 dark:bg-[#041029] p-3">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-white">
+                    ตัวอย่างภาพรายงานที่บันทึก (.PNG ความละเอียดสูง)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void captureReportSheetImage()}
+                      disabled={isCapturingSheet}
+                      className="inline-flex h-7 items-center gap-1 rounded border border-slate-300 dark:border-sky-400/30 bg-white dark:bg-[#0b214d] px-2.5 text-[11px] font-bold text-slate-700 dark:text-sky-100 hover:bg-slate-100 dark:hover:bg-[#11306b] disabled:opacity-50"
+                    >
+                      <RotateCcw size={11} />
+                      <span>จับภาพใหม่</span>
+                    </button>
+                    {capturedImage && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            triggerPngDownload(capturedImage.dataUrl, capturedImage.fileName);
+                            showTransientFeedback(
+                              "success",
+                              `บันทึกรูปภาพ ${capturedImage.fileName} เรียบร้อยแล้ว`
+                            );
+                          }}
+                          className="inline-flex h-7 items-center gap-1 rounded bg-[#0a6ed1] hover:bg-[#0854a0] px-2.5 text-[11px] font-bold text-white"
+                        >
+                          <Download size={12} />
+                          <span>บันทึกรูปภาพ (.PNG)</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyCapturedImage()}
+                          className="inline-flex h-7 items-center gap-1 rounded border border-slate-300 dark:border-sky-400/30 bg-white dark:bg-[#0b214d] px-2.5 text-[11px] font-bold text-slate-700 dark:text-sky-100 hover:bg-slate-100 dark:hover:bg-[#11306b]"
+                        >
+                          {copiedImageFlag ? (
+                            <Check size={12} className="text-emerald-600" />
+                          ) : (
+                            <Copy size={12} />
+                          )}
+                          <span>{copiedImageFlag ? "คัดลอกรูปแล้ว" : "คัดลอกรูป (วางใน LINE)"}</span>
+                        </button>
+                        {canNativeShareFile && (
+                          <button
+                            type="button"
+                            onClick={() => void handleNativeShareImage()}
+                            className="inline-flex h-7 items-center gap-1 rounded bg-[#06C755] hover:bg-[#05b34c] px-2.5 text-[11px] font-bold text-white"
+                          >
+                            <Share2 size={12} />
+                            <span>แชร์รูปเข้า LINE / แอป</span>
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {isCapturingSheet ? (
+                  <div className="flex h-48 flex-col items-center justify-center gap-2 rounded border border-dashed border-slate-300 dark:border-sky-400/30 bg-white/80 dark:bg-[#071739]/60 text-xs font-semibold text-slate-500 dark:text-sky-200">
+                    <Loader2 size={22} className="animate-spin text-[#0a6ed1]" />
+                    <span>กำลังสร้างภาพหน้ารายงานความละเอียดสูง...</span>
+                  </div>
+                ) : captureError ? (
+                  <div className="flex h-36 flex-col items-center justify-center gap-2 rounded border border-rose-200 dark:border-rose-500/30 bg-rose-50/70 dark:bg-rose-950/30 px-4 text-center text-xs font-semibold text-rose-700 dark:text-rose-300">
+                    <AlertCircle size={20} />
+                    <span>{captureError}</span>
+                  </div>
+                ) : capturedImage ? (
+                  <div className="max-h-[360px] overflow-auto rounded border border-slate-200 dark:border-sky-400/20 bg-white dark:bg-[#040d21] p-2">
+                    <img
+                      src={capturedImage.dataUrl}
+                      alt="ตัวอย่างภาพรายงานการปฏิบัติงานรถยกและรถลาก"
+                      className="mx-auto w-full rounded object-contain shadow-xs"
+                    />
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Editable LINE Group Summary Text */}
+              {shareModalMode === "line" && (
+                <div className="rounded-md border border-slate-200 dark:border-sky-400/25 bg-white dark:bg-[#041029] p-3">
+                  <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="mh-report-line-summary"
+                      className="text-xs font-bold text-slate-800 dark:text-white"
+                    >
+                      ข้อความสรุปสำหรับส่งเข้ากลุ่ม LINE (แก้ไขเพิ่มเติมได้)
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {isLineMessageEdited && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsLineMessageEdited(false);
+                            setCustomLineMessage(generatedLineSummaryMessage);
+                          }}
+                          className="inline-flex h-7 items-center gap-1 rounded border border-slate-300 dark:border-sky-400/30 bg-white dark:bg-[#0b214d] px-2 text-[11px] font-bold text-slate-600 dark:text-sky-200 hover:bg-slate-50"
+                        >
+                          <RotateCcw size={11} />
+                          <span>คืนค่าอัตโนมัติ</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyLineText()}
+                        className="inline-flex h-7 items-center gap-1 rounded border border-slate-300 dark:border-sky-400/30 bg-white dark:bg-[#0b214d] px-2.5 text-[11px] font-bold text-slate-700 dark:text-sky-100 hover:bg-slate-50 dark:hover:bg-[#11306b]"
+                      >
+                        {copiedTextFlag ? (
+                          <Check size={12} className="text-emerald-600" />
+                        ) : (
+                          <Copy size={12} />
+                        )}
+                        <span>{copiedTextFlag ? "คัดลอกข้อความแล้ว" : "คัดลอกข้อความ"}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    id="mh-report-line-summary"
+                    rows={8}
+                    value={activeLineMessage}
+                    onChange={(e) => {
+                      setIsLineMessageEdited(true);
+                      setCustomLineMessage(e.target.value);
+                    }}
+                    className="w-full rounded-md border border-slate-300 dark:border-sky-400/30 bg-slate-50/70 dark:bg-[#071739] p-2.5 font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-100 focus:border-[#06C755] focus:outline-none"
+                  />
+                  <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    เคล็ดลับ: กด <strong className="text-slate-700 dark:text-slate-200">คัดลอกรูป (วางใน LINE)</strong> หรือ <strong className="text-slate-700 dark:text-slate-200">บันทึกรูปภาพ (.PNG)</strong> แล้วกด <strong className="text-[#06C755]">เปิด LINE แชร์เข้ากลุ่ม</strong> เพื่อส่งทั้งข้อความสรุปและภาพรายงานให้หัวหน้าทราบพร้อมกัน
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* Dialog Footer */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 dark:border-sky-400/20 bg-slate-50 dark:bg-[#041029] px-4 py-2.5">
+              <button
+                type="button"
+                onClick={() => setShareModalMode(null)}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+              >
+                ปิดหน้าต่าง
+              </button>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {shareModalMode === "capture" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!isLineMessageEdited) setCustomLineMessage(generatedLineSummaryMessage);
+                      setShareModalMode("line");
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#06C755] bg-white dark:bg-[#071739] px-3 text-xs font-bold text-[#059e43] dark:text-[#22e06e] hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+                  >
+                    <Share2 size={13} />
+                    <span>ดูข้อความแชร์เข้ากลุ่ม LINE</span>
+                  </button>
+                )}
+                <a
+                  href={lineShareHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#06C755] hover:bg-[#05b34c] px-3.5 text-xs font-bold text-white shadow-2xs transition-colors"
+                >
+                  <Share2 size={13} />
+                  <span>เปิด LINE แชร์เข้ากลุ่ม</span>
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Dedicated Print Portal for A4/A3 Landscape PDF & Printing */}
       {typeof document !== "undefined" &&
