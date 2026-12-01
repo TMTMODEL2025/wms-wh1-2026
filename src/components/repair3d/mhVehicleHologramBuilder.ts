@@ -7,14 +7,12 @@ import * as THREE from "three";
 import { buildClampTruckRoot } from "../fleet3d/VehicleParkingYard3D";
 import {
   buildFlatbedTrailer,
-  buildForklift,
   createPm3dTexturePack,
   createVehicleNumberDecalTexture,
 } from "../pm3d/pm3dVehicleBuilders";
 import {
   CLAMP_TRUCK_INTERACTIVE_ZONE_LIST,
   EvRepairZoneId,
-  FORKLIFT_INTERACTIVE_ZONE_LIST,
   RepairVehicleModelKind,
   TRAILER_INTERACTIVE_ZONE_LIST,
 } from "./evRepairZones";
@@ -24,6 +22,7 @@ import {
   buildBydEvTractorModel,
   createHotspotBeacon,
 } from "./evTractorHologramBuilder";
+import { buildHoloForkliftModel } from "./forkliftHologramBuilder";
 
 const _tmpColor = new THREE.Color();
 const _cyanGlowColor = new THREE.Color("#00e5ff");
@@ -312,231 +311,6 @@ function createStandardHologramUpdater(params: {
         subGroup.visible = false;
       }
     }
-  };
-}
-
-/**
- * 3D Hologram Forklift (FL-*) — wraps the existing photorealistic `buildForklift` model
- * with smooth Solid <-> X-Ray Hologram morph, cyan edge lines, and Blue Glow + Expanding Ring hotspots.
- */
-function buildForkliftHologramModel(
-  maxAnisotropy: number,
-  initialVehicleId = "FL-01"
-): BuiltEvHologramModel {
-  const root = new THREE.Group();
-  root.name = "FL_Forklift_Hologram";
-
-  const initialCleanCode = (initialVehicleId || "FL-01").trim();
-  const textures = createPm3dTexturePack(maxAnisotropy);
-  const built = buildForklift(textures, initialCleanCode);
-  root.add(built.root);
-
-  const geometries: THREE.BufferGeometry[] = [];
-  const materials: THREE.Material[] = [];
-
-  addCleanStudioFloor(root, 7.6, geometries, materials);
-
-  const holoWireMat = new THREE.LineBasicMaterial({
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.36,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  materials.push(holoWireMat);
-
-  const shellMaterials: BuiltEvHologramModel["shellMaterials"] = [];
-  const holoEdgeLines: THREE.LineSegments[] = [];
-  const { zoneMeshes, meshBaseVisuals, zoneMaterials, registerRepairZoneMesh } =
-    createZoneMeshRegistrar(materials);
-
-  // Track dynamic registration decal meshes for live vehicle ID switching
-  const decalMeshes: THREE.Mesh[] = [];
-  const seenShellMats = new Set<THREE.Material>();
-
-  built.root.updateMatrixWorld(true);
-  built.root.traverse((obj) => {
-    if (!(obj instanceof THREE.Mesh)) return;
-
-    // Collect dynamic vehicle number decals
-    if (obj.userData?.decalStyle) {
-      decalMeshes.push(obj);
-      return;
-    }
-
-    const srcZone = String(obj.userData?.zoneId || "");
-    const mat = obj.material as THREE.MeshStandardMaterial | THREE.MeshPhysicalMaterial;
-
-    // Identify outer painted yellow panels/counterweight -> smooth X-Ray Hologram morph
-    if (mat && "color" in mat && mat.color) {
-      const hex = mat.color.getHex();
-      const isYellowShell = hex === 0xf4b400 && srcZone !== "fl_wheels";
-      if (isYellowShell) {
-        if (!seenShellMats.has(mat)) {
-          seenShellMats.add(mat);
-          mat.transparent = true;
-          shellMaterials.push({
-            material: mat,
-            solidOpacity: 0.99,
-            xrayOpacity: 0.28,
-            solidColor: mat.color.clone(),
-            xrayColor: new THREE.Color(0x1674b8),
-            solidEmissive: new THREE.Color(0x1c1404),
-            xrayEmissive: new THREE.Color(0x06578c),
-            solidEmissiveIntensity: 0.08,
-            xrayEmissiveIntensity: 0.52,
-          });
-        }
-        attachHoloEdges(obj, holoWireMat, geometries, holoEdgeLines, 26);
-        return;
-      }
-    }
-
-    // Map PM3D Forklift zones to our 3D Repair Zones
-    if (srcZone === "fl_hydraulics") {
-      registerRepairZoneMesh("hydraulics", obj);
-      attachHoloEdges(obj, holoWireMat, geometries, holoEdgeLines, 28);
-    } else if (srcZone === "fl_mast_forks") {
-      registerRepairZoneMesh("structure", obj);
-      attachHoloEdges(obj, holoWireMat, geometries, holoEdgeLines, 28);
-    } else if (srcZone === "fl_powertrain") {
-      _tmpBox.setFromObject(obj);
-      _tmpBox.getCenter(_tmpCenter);
-      if (_tmpCenter.z < -0.72) {
-        registerRepairZoneMesh("cooling", obj);
-      } else {
-        registerRepairZoneMesh("motor", obj);
-      }
-    } else if (srcZone === "fl_counterweight") {
-      registerRepairZoneMesh("cooling", obj);
-    } else if (srcZone === "fl_cabin") {
-      registerRepairZoneMesh("sensors", obj);
-    } else if (srcZone === "fl_rops_lights") {
-      registerRepairZoneMesh("lighting", obj);
-    } else if (srcZone === "fl_wheels") {
-      registerRepairZoneMesh("tires", obj);
-    }
-  });
-
-  // Add subtle internal battery & fuel modules inside the Forklift body so X-Ray mode reveals rich systems
-  const internalBatteryMat = new THREE.MeshStandardMaterial({
-    color: 0x0ea5e9,
-    roughness: 0.36,
-    metalness: 0.55,
-    emissive: 0x052540,
-    emissiveIntensity: 0.25,
-    transparent: true,
-    opacity: 1,
-  });
-  materials.push(internalBatteryMat);
-  const battGeo = new THREE.BoxGeometry(0.24, 0.22, 0.28);
-  geometries.push(battGeo);
-  const battMesh = new THREE.Mesh(battGeo, internalBatteryMat);
-  battMesh.position.set(0.36, 0.68, -0.45);
-  built.root.add(battMesh);
-  registerRepairZoneMesh("battery", battMesh);
-
-  const internalFuelMat = new THREE.MeshStandardMaterial({
-    color: 0x475569,
-    roughness: 0.42,
-    metalness: 0.68,
-    emissive: 0x052540,
-    emissiveIntensity: 0.2,
-    transparent: true,
-    opacity: 1,
-  });
-  materials.push(internalFuelMat);
-  const fuelGeo = new THREE.BoxGeometry(0.22, 0.24, 0.42);
-  geometries.push(fuelGeo);
-  const fuelMesh = new THREE.Mesh(fuelGeo, internalFuelMat);
-  fuelMesh.position.set(-0.38, 0.68, -0.42);
-  built.root.add(fuelMesh);
-  registerRepairZoneMesh("charging", fuelMesh);
-
-  // Clickable proxies for all Forklift repair zones
-  const clickableProxies = buildClickableZoneProxies(
-    root,
-    FORKLIFT_INTERACTIVE_ZONE_LIST,
-    geometries,
-    materials,
-    0.26
-  );
-
-  // 3D Pulsing Repair Hotspot Beacons (Primary + 4 Secondary)
-  const beaconGroup = createHotspotBeacon(1.0, { geometries, materials });
-  root.add(beaconGroup);
-
-  const secondaryBeaconGroups: THREE.Group[] = [];
-  for (let i = 0; i < 4; i++) {
-    const sub = createHotspotBeacon(0.68, { geometries, materials });
-    sub.visible = false;
-    root.add(sub);
-    secondaryBeaconGroups.push(sub);
-  }
-
-  const updateFrame = createStandardHologramUpdater({
-    shellMaterials,
-    holoWireMat,
-    zoneMaterials,
-    beaconGroup,
-    secondaryBeaconGroups,
-    initialFocusPos: [0, 1.38, 1.12],
-    isZoneActive: (zoneId, activeZoneId) =>
-      zoneId === activeZoneId ||
-      (activeZoneId === "brakes" && zoneId === "tires") ||
-      (activeZoneId === "suspension" && zoneId === "tires") ||
-      (activeZoneId === "drivetrain" && zoneId === "motor") ||
-      (activeZoneId === "overview" && (zoneId === "hydraulics" || zoneId === "motor")),
-  });
-
-  // Leak-free dynamic registration label updater (disposes previous replaced textures immediately)
-  let lastAppliedLabel = initialCleanCode;
-  let activeSideTex: THREE.Texture | null = null;
-  let activeRoofTex: THREE.Texture | null = null;
-
-  const setVehicleLabel = (vehicleId: string) => {
-    const cleanCode = (vehicleId || "FL-01").trim();
-    if (cleanCode === lastAppliedLabel) return;
-    lastAppliedLabel = cleanCode;
-
-    const nextSideTex = createVehicleNumberDecalTexture(cleanCode, "yellow_body", maxAnisotropy);
-    const nextRoofTex = createVehicleNumberDecalTexture(cleanCode, "forklift_roof", maxAnisotropy);
-
-    decalMeshes.forEach((dm) => {
-      const mat = dm.material as THREE.MeshStandardMaterial;
-      if (!mat) return;
-      mat.map = dm.userData.decalStyle === "forklift_roof" ? nextRoofTex : nextSideTex;
-      mat.needsUpdate = true;
-    });
-
-    activeSideTex?.dispose();
-    activeRoofTex?.dispose();
-    activeSideTex = nextSideTex;
-    activeRoofTex = nextRoofTex;
-  };
-
-  const dispose = () => {
-    activeSideTex?.dispose();
-    activeRoofTex?.dispose();
-    built.dispose();
-    textures.dispose();
-    geometries.forEach((g) => g.dispose());
-    materials.forEach((m) => m.dispose());
-  };
-
-  return {
-    root,
-    shellMaterials,
-    holoEdgeLines,
-    zoneMeshes,
-    meshBaseVisuals,
-    clickableProxies,
-    floorShaderMaterial: null,
-    beaconGroup,
-    secondaryBeaconGroups,
-    updateFrame,
-    setVehicleLabel,
-    dispose,
   };
 }
 
@@ -1050,7 +824,7 @@ function buildTrailerHologramModel(
  * Unified 3D Repair Hologram Factory for all Material Handling vehicle classes:
  * - ev_tractor: BYD Electric Tow Tractor (TTEV-*)
  * - diesel_tractor: Diesel Tow Tractor (TT-*) reusing the exact BYD EV Tow Tractor 3D model
- * - forklift: Industrial Forklift (FL-*) reusing pm3dVehicleBuilders.buildForklift
+ * - forklift: Bespoke 3-Stage Hologram X-Ray Counterbalance Forklift (FL-*)
  * - clamp_truck: Steel Clamp Truck (SC-01 / หแ-01) reusing VehicleParkingYard3D.buildClampTruckRoot
  * - trailer: Flatbed Trailer (TTL-*) reusing pm3dVehicleBuilders.buildFlatbedTrailer
  */
@@ -1065,7 +839,7 @@ export function buildRepairHologramModel(
     case "diesel_tractor":
       return buildBydEvTractorModel(maxAnisotropy, initialVehicleId || "TT-01", "diesel");
     case "forklift":
-      return buildForkliftHologramModel(maxAnisotropy, initialVehicleId || "FL-01");
+      return buildHoloForkliftModel(maxAnisotropy, initialVehicleId || "FL-01");
     case "clamp_truck":
       return buildClampTruckHologramModel(maxAnisotropy, initialVehicleId || "SC-01");
     case "trailer":
