@@ -33,6 +33,7 @@ import { isElectricTractorVehicle, isForkliftVehicle } from "../utils/vehicleHel
 import {
   MhDailyDutyRecord,
   MhMaintenanceRecord,
+  saveMhDailyDutyToCloud,
   subscribeToMhMaintenance,
 } from "../services/forkliftDataService";
 import reportTractorEvImg from "../assets/images/report_tractor_ev_blue_1795748618171.jpg";
@@ -82,6 +83,7 @@ export interface ForkliftTractorOperationReportModalProps {
   dutiesForDate: MhDailyDutyRecord[];
   allEmployees: Employee[];
   vehicles: Vehicle[];
+  onUpdateDutyNote?: (dutyId: string, notes: string) => void;
 }
 
 interface VehicleCatalogSpec {
@@ -163,6 +165,7 @@ export interface ReportCustomConfig {
   spareVehicles: SpareOrRepairRowItem[];
   repairVehicles: SpareOrRepairRowItem[];
   teamExtraRows: Record<"ทีม A" | "ทีม B" | "ทีม C", TeamReportRowItem[]>;
+  rowNoteOverrides?: Record<string, string>;
 }
 
 const REPORT_CONFIG_STORAGE_PREFIX = "tmt_wms_mh_forklift_report_cfg_v1_";
@@ -472,12 +475,19 @@ export const ForkliftTractorOperationReportModal: React.FC<
   dutiesForDate,
   allEmployees,
   vehicles,
+  onUpdateDutyNote,
 }) => {
   const [reportShift, setReportShift] = useState<string>(() =>
     initialShift === "กะดึก" ? "กะดึก" : "กะเช้า"
   );
   const [isEditingConfig, setIsEditingConfig] = useState<boolean>(false);
   const [useReferencePreview, setUseReferencePreview] = useState<boolean>(false);
+  const [editingNoteTarget, setEditingNoteTarget] = useState<{
+    scope: "main" | "extra";
+    teamKey: "ทีม A" | "ทีม B" | "ทีม C";
+    rowId: string;
+  } | null>(null);
+  const [editingNoteDraft, setEditingNoteDraft] = useState<string>("");
 
   // Sync shift when opened
   useEffect(() => {
@@ -543,8 +553,26 @@ export const ForkliftTractorOperationReportModal: React.FC<
 
   // Build Team A, Team B, Team C rows from live dutiesForDate (or Reference Template if toggled/empty)
   const teamDutyRows = useMemo(() => {
+    const overrides = config.rowNoteOverrides || {};
     if (isShowingReferenceTemplate) {
-      return REFERENCE_TEMPLATE_TEAM_ROWS;
+      const mapped: Record<"ทีม A" | "ทีม B" | "ทีม C", TeamReportRowItem[]> = {
+        "ทีม A": [],
+        "ทีม B": [],
+        "ทีม C": [],
+      };
+      (["ทีม A", "ทีม B", "ทีม C"] as const).forEach((teamName) => {
+        mapped[teamName] = REFERENCE_TEMPLATE_TEAM_ROWS[teamName].map((row) => {
+          const hasOverride = Object.prototype.hasOwnProperty.call(overrides, row.id);
+          const rawNote = hasOverride ? overrides[row.id] : row.notes || "";
+          const cleanNote = rawNote.trim();
+          const finalNote = cleanNote === "-" ? "" : cleanNote;
+          return {
+            ...row,
+            notes: finalNote,
+          };
+        });
+      });
+      return mapped;
     }
 
     const grouped: Record<"ทีม A" | "ทีม B" | "ทีม C", TeamReportRowItem[]> = {
@@ -557,7 +585,11 @@ export const ForkliftTractorOperationReportModal: React.FC<
       const rowsForTeam = shiftDuties.filter((d) => d.team === teamName);
       grouped[teamName] = rowsForTeam.map((d) => {
         const spec = resolveVehicleSpecFromFleet(d.vehicleNumber, vehicles);
-        const onLeave = isLeaveIndication(d.employeeName, d.notes || "", d.workArea || "");
+        const hasOverride = Object.prototype.hasOwnProperty.call(overrides, d.id);
+        const rawNote = hasOverride ? overrides[d.id] : d.notes || "";
+        const cleanNote = rawNote.trim();
+        const finalNote = cleanNote === "-" ? "" : cleanNote;
+        const onLeave = isLeaveIndication(d.employeeName, finalNote, d.workArea || "");
         const displayBrand =
           spec.brand === "BYD (EV)" ? "BYD" : spec.brand === "CURTIS" ? "Curtis" : spec.brand;
         return {
@@ -567,7 +599,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
           capacity: d.vehicleNumber && d.vehicleNumber !== "-" ? spec.capacity : "-",
           driverName: d.employeeName,
           workArea: d.workArea || "-",
-          notes: d.notes?.trim() || (d.endTime ? `เลิกงาน ${d.endTime} น.` : "-"),
+          notes: finalNote,
           endTime: d.endTime,
           isLeave: onLeave,
           rowKind: "normal",
@@ -576,7 +608,74 @@ export const ForkliftTractorOperationReportModal: React.FC<
     });
 
     return grouped;
-  }, [isShowingReferenceTemplate, shiftDuties, vehicles]);
+  }, [isShowingReferenceTemplate, shiftDuties, vehicles, config.rowNoteOverrides]);
+
+  const startEditingNoteCell = useCallback(
+    (
+      scope: "main" | "extra",
+      teamKey: "ทีม A" | "ทีม B" | "ทีม C",
+      rowId: string,
+      currentNote: string
+    ) => {
+      setEditingNoteTarget({ scope, teamKey, rowId });
+      const normalized = (currentNote || "").trim();
+      setEditingNoteDraft(normalized === "-" ? "" : normalized);
+    },
+    []
+  );
+
+  const commitEditingNoteCell = useCallback(() => {
+    if (!editingNoteTarget) return;
+    const { scope, teamKey, rowId } = editingNoteTarget;
+    const cleaned = editingNoteDraft.trim().slice(0, 500);
+    const finalNote = cleaned === "-" ? "" : cleaned;
+
+    if (scope === "main") {
+      updateAndSaveConfig((prev) => ({
+        ...prev,
+        rowNoteOverrides: {
+          ...(prev.rowNoteOverrides || {}),
+          [rowId]: finalNote,
+        },
+      }));
+
+      if (!isShowingReferenceTemplate) {
+        const matchedDuty = shiftDuties.find((d) => d.id === rowId);
+        if (matchedDuty) {
+          onUpdateDutyNote?.(matchedDuty.id, finalNote);
+          void saveMhDailyDutyToCloud({
+            ...matchedDuty,
+            notes: finalNote,
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+    } else {
+      updateAndSaveConfig((prev) => ({
+        ...prev,
+        teamExtraRows: {
+          ...prev.teamExtraRows,
+          [teamKey]: (prev.teamExtraRows[teamKey] || []).map((item) =>
+            item.id === rowId ? { ...item, notes: finalNote } : item
+          ),
+        },
+      }));
+    }
+
+    setEditingNoteTarget(null);
+    setEditingNoteDraft("");
+  }, [
+    editingNoteTarget,
+    editingNoteDraft,
+    isShowingReferenceTemplate,
+    shiftDuties,
+    onUpdateDutyNote,
+  ]);
+
+  const cancelEditingNoteCell = useCallback(() => {
+    setEditingNoteTarget(null);
+    setEditingNoteDraft("");
+  }, []);
 
   // Compute per-team summary badges: ปกติ, จอดซ่อม, ทั้งหมด, มาทำงาน, ลา, พนง.รวม
   const teamStats = useMemo(() => {
@@ -917,6 +1016,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
   }, []);
 
   const captureReportSheetImage = useCallback(async () => {
+    setEditingNoteTarget(null);
     const targetEl = reportSheetCaptureRef.current;
     if (!targetEl) {
       setCaptureError("ไม่พบพื้นที่รายงานบนหน้าจอ กรุณาลองใหม่อีกครั้ง");
@@ -1106,6 +1206,89 @@ export const ForkliftTractorOperationReportModal: React.FC<
   const isMorning = reportShift === "กะเช้า";
   const shiftTitle = isMorning ? "กะเช้า (Day Shift)" : "กะดึก (Night Shift)";
   const shiftTimeText = isMorning ? "เวลา 08.00 - 20.00 น." : "เวลา 20.00 - 08.00 น.";
+
+  const renderEditableNoteCell = (
+    scope: "main" | "extra",
+    teamKey: "ทีม A" | "ทีม B" | "ทีม C",
+    rowId: string,
+    rawNote: string,
+    forPrint: boolean,
+    colorClass: string
+  ) => {
+    const cleanText = rawNote && rawNote.trim() !== "-" ? rawNote.trim() : "";
+    const isEditingThis =
+      !forPrint &&
+      !isCapturingSheet &&
+      editingNoteTarget?.scope === scope &&
+      editingNoteTarget?.teamKey === teamKey &&
+      editingNoteTarget?.rowId === rowId;
+
+    if (forPrint || isCapturingSheet) {
+      return (
+        <td
+          className={`px-1.5 py-1.5 align-middle text-left font-semibold break-words [overflow-wrap:anywhere] ${
+            cleanText ? colorClass : ""
+          }`}
+        >
+          {cleanText}
+        </td>
+      );
+    }
+
+    if (isEditingThis) {
+      return (
+        <td className="px-1 py-1 align-middle text-left">
+          <textarea
+            autoFocus
+            rows={2}
+            maxLength={500}
+            value={editingNoteDraft}
+            placeholder="ระบุหมายเหตุ..."
+            onChange={(e) => setEditingNoteDraft(e.target.value)}
+            onBlur={commitEditingNoteCell}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                commitEditingNoteCell();
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                cancelEditingNoteCell();
+              }
+            }}
+            className="w-full resize-none rounded border border-[#0a6ed1] bg-white px-1.5 py-1 text-[10.5px] font-semibold leading-snug text-slate-900 shadow-2xs focus:outline-none focus:ring-1 focus:ring-[#0a6ed1] dark:border-sky-400 dark:bg-[#041029] dark:text-white"
+          />
+        </td>
+      );
+    }
+
+    return (
+      <td
+        role="button"
+        tabIndex={0}
+        title="คลิกเพื่อแก้ไขหมายเหตุ"
+        onClick={() => startEditingNoteCell(scope, teamKey, rowId, cleanText)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            startEditingNoteCell(scope, teamKey, rowId, cleanText);
+          }
+        }}
+        className={`group/note cursor-text px-1.5 py-1.5 align-middle text-left font-semibold break-words [overflow-wrap:anywhere] transition-colors hover:bg-sky-50/90 dark:hover:bg-sky-500/15 ${
+          cleanText ? colorClass : "text-slate-400"
+        }`}
+      >
+        <div className="flex min-h-[16px] items-start justify-between gap-1">
+          <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
+            {cleanText}
+          </span>
+          <Edit3
+            size={10}
+            className="mt-0.5 shrink-0 text-[#0a6ed1] dark:text-sky-300 opacity-0 transition-opacity group-hover/note:opacity-80"
+          />
+        </div>
+      </td>
+    );
+  };
 
   const renderReportSheetContent = (forPrint = false) => (
     <div
@@ -1688,7 +1871,14 @@ export const ForkliftTractorOperationReportModal: React.FC<
                         <th className="px-1 py-1.5 text-center font-bold leading-tight break-words">พิกัด</th>
                         <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">ชื่อพนักงานขับรถ</th>
                         <th className="px-1 py-1.5 text-center font-bold leading-tight break-words">สถานที่</th>
-                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">หมายเหตุ</th>
+                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">
+                          <span className="inline-flex items-center gap-0.5">
+                            <span>หมายเหตุ</span>
+                            {!forPrint && !isCapturingSheet && (
+                              <Edit3 size={10} className="shrink-0 text-[#0a6ed1] dark:text-sky-300 opacity-75" />
+                            )}
+                          </span>
+                        </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/80 dark:divide-sky-400/15 font-medium">
@@ -1754,15 +1944,14 @@ export const ForkliftTractorOperationReportModal: React.FC<
                               <td className="px-1 py-1.5 align-middle text-center text-slate-800 dark:text-sky-200 break-words [overflow-wrap:anywhere]">
                                 {row.workArea}
                               </td>
-                              <td
-                                className={`px-1.5 py-1.5 align-middle text-left font-semibold break-words [overflow-wrap:anywhere] ${
-                                  row.notes && row.notes !== "-"
-                                    ? "text-rose-600 dark:text-amber-300"
-                                    : "text-slate-400"
-                                }`}
-                              >
-                                {row.notes || "-"}
-                              </td>
+                              {renderEditableNoteCell(
+                                "main",
+                                teamMeta.teamKey,
+                                row.id,
+                                row.notes,
+                                forPrint,
+                                "text-rose-600 dark:text-amber-300"
+                              )}
                             </tr>
                           );
                         })
@@ -1825,9 +2014,14 @@ export const ForkliftTractorOperationReportModal: React.FC<
                               <td className="px-1 py-1.5 align-middle text-center font-semibold text-slate-800 dark:text-amber-200 break-words [overflow-wrap:anywhere]">
                                 {r.workArea}
                               </td>
-                              <td className="px-1.5 py-1.5 align-middle text-left font-semibold text-rose-600 dark:text-amber-300 break-words [overflow-wrap:anywhere]">
-                                {r.notes}
-                              </td>
+                              {renderEditableNoteCell(
+                                "extra",
+                                teamMeta.teamKey,
+                                r.id,
+                                r.notes,
+                                forPrint,
+                                "text-rose-600 dark:text-amber-300"
+                              )}
                             </tr>
                           );
                         })}
@@ -1887,9 +2081,14 @@ export const ForkliftTractorOperationReportModal: React.FC<
                               <td className="px-1 py-1.5 align-middle text-center font-semibold text-rose-600 dark:text-rose-300 break-words [overflow-wrap:anywhere]">
                                 {r.workArea}
                               </td>
-                              <td className="px-1.5 py-1.5 align-middle text-left font-semibold text-rose-600 dark:text-rose-300 break-words [overflow-wrap:anywhere]">
-                                {r.notes}
-                              </td>
+                              {renderEditableNoteCell(
+                                "extra",
+                                teamMeta.teamKey,
+                                r.id,
+                                r.notes,
+                                forPrint,
+                                "text-rose-600 dark:text-rose-300"
+                              )}
                             </tr>
                           );
                         })}

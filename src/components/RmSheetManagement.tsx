@@ -723,9 +723,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         ? resolveRmRowWeightKg(sapMatch.weightKg, certThickness, width, length)
         : 0;
 
+    const isExternalRec = existingRec?.inboundType === "external";
     const scannedResolvedWeight =
       existingRec && existingRec.weightKg > 0
-        ? resolveRmRowWeightKg(existingRec.weightKg, certThickness, width, length)
+        ? isExternalRec
+          ? Number(existingRec.weightKg.toFixed(3))
+          : resolveRmRowWeightKg(existingRec.weightKg, certThickness, width, length)
         : existingRec && existingRec.inboundQty > 0
         ? calculateRmFormulaWeightKg(
             existingRec.inboundQty,
@@ -736,9 +739,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         : 0;
 
     const existingWeightKg =
-      existingRec &&
-      existingRec.inboundType === "internal" &&
-      scannedResolvedWeight > 0
+      existingRec && (scannedResolvedWeight > 0 || (isExternalRec && existingRec.inboundQty > 0))
         ? scannedResolvedWeight
         : sapResolvedWeight > 0
         ? sapResolvedWeight
@@ -751,11 +752,11 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       length
     );
     const existingQty =
-      formulaExistingQty > 0
+      isExternalRec && existingRec && existingRec.inboundQty > 0
+        ? existingRec.inboundQty
+        : formulaExistingQty > 0
         ? formulaExistingQty
-        : existingRec &&
-          existingRec.inboundType === "internal" &&
-          existingRec.inboundQty > 0
+        : existingRec && existingRec.inboundQty > 0
         ? existingRec.inboundQty
         : sapMatch?.inboundQty || existingRec?.inboundQty || sapUnrestrNum || 0;
 
@@ -781,12 +782,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     };
   };
 
-  // Resolve active SAP/Stock spec & existing stock in หน้าสต๊อก for current typed/scanned barcode in รับภายใน form
+  // Resolve active SAP/Stock spec & existing stock in หน้าสต๊อก for current typed/scanned barcode
   const activeInboundSpec = useMemo(() => {
     const code = inboundBarcodeInput.trim().toUpperCase();
     const bundleBatch = bundleBatchInput.trim().toUpperCase();
     const lookupCode =
-      internalSubMode === "bundle" && bundleBatch ? bundleBatch : code;
+      inboundCategory === "internal" && internalSubMode === "bundle" && bundleBatch
+        ? bundleBatch
+        : code;
     const stockInfo = getBatchCurrentStockInfo(lookupCode);
     return {
       sapMatch: stockInfo.sapMatch,
@@ -798,7 +801,43 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       existingQty: stockInfo.existingQty,
       existingWeightKg: stockInfo.existingWeightKg,
     };
-  }, [inboundBarcodeInput, bundleBatchInput, internalSubMode, sapByBatch, sapByHu, rmStock]);
+  }, [inboundBarcodeInput, bundleBatchInput, inboundCategory, internalSubMode, sapByBatch, sapByHu, rmStock]);
+
+  const computeExternalAddition = (
+    rawQtyStr: string,
+    rawWeightStr: string,
+    certThickness: string | number | undefined,
+    width: string | number | undefined,
+    length: string | number | undefined
+  ) => {
+    const parsedExtQty =
+      rawQtyStr.trim() !== ""
+        ? Math.max(0, parseFloat(rawQtyStr.replace(/,/g, "")) || 0)
+        : 0;
+    const parsedExtWeight =
+      rawWeightStr.trim() !== ""
+        ? Math.max(0, parseFloat(rawWeightStr.replace(/,/g, "")) || 0)
+        : 0;
+
+    let addedQty = parsedExtQty;
+    let addedWeightKg = parsedExtWeight;
+
+    if (parsedExtQty > 0 && parsedExtWeight > 0) {
+      addedQty = Number(parsedExtQty.toFixed(2));
+      addedWeightKg = Number(parsedExtWeight.toFixed(3));
+    } else if (parsedExtQty > 0) {
+      addedQty = Number(parsedExtQty.toFixed(2));
+      addedWeightKg = calculateRmFormulaWeightKg(parsedExtQty, certThickness, width, length);
+    } else if (parsedExtWeight > 0) {
+      addedWeightKg = Number(parsedExtWeight.toFixed(3));
+      addedQty = calculateRmQtyFromWeightKg(addedWeightKg, certThickness, width, length);
+    } else {
+      addedQty = 1;
+      addedWeightKg = calculateRmFormulaWeightKg(1, certThickness, width, length);
+    }
+
+    return { addedQty, addedWeightKg };
+  };
 
   const autoCalculatedInboundWeight = useMemo(() => {
     const qty = parseFloat(inboundQtyInput.replace(/,/g, "")) || 0;
@@ -1129,41 +1168,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           "Completed"
         );
       } else {
-        // โหมดรับภายนอก (รองรับระบุ Vendor, จำนวน, น้ำหนัก จากฟอร์ม)
+        // โหมดรับภายนอก: บวกเพิ่ม (+) จำนวน (แผ่น) และน้ำหนัก (KG) จากสต็อกเดิมที่มีอยู่
         const cleanVendor = externalVendorInput.trim();
-        const parsedExtQty =
-          externalQtyInput.trim() !== ""
-            ? parseFloat(externalQtyInput.replace(/,/g, "")) || 0
-            : 0;
-        const parsedExtWeight =
-          externalWeightInput.trim() !== ""
-            ? parseFloat(externalWeightInput.replace(/,/g, "")) || 0
-            : 0;
+        const { addedQty, addedWeightKg } = computeExternalAddition(
+          externalQtyInput,
+          externalWeightInput,
+          certThickness,
+          width,
+          length
+        );
 
-        const formulaWeightFromExtQty =
-          parsedExtQty > 0
-            ? calculateRmFormulaWeightKg(parsedExtQty, certThickness, width, length)
-            : 0;
-
-        const resolvedWeight =
-          parsedExtWeight > 0
-            ? Number(parsedExtWeight.toFixed(3))
-            : formulaWeightFromExtQty > 0
-            ? formulaWeightFromExtQty
-            : existingWeightKg > 0
-            ? existingWeightKg
-            : calculateRmFormulaWeightKg(1, certThickness, width, length);
-
-        const resolvedQty =
-          parsedExtQty > 0
-            ? parsedExtQty
-            : resolvedWeight > 0
-            ? calculateRmQtyFromWeightKg(resolvedWeight, certThickness, width, length) ||
-              existingQty ||
-              1
-            : existingQty > 0
-            ? existingQty
-            : 1;
+        const accumulatedQty = Number((existingQty + addedQty).toFixed(2));
+        const accumulatedWeightKg = Number((existingWeightKg + addedWeightKg).toFixed(3));
 
         const resolvedVendor =
           cleanVendor || sapMatch?.manufacturer || existingRec?.manufacturer || "";
@@ -1186,18 +1202,23 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           length,
           grade: sapMatch?.grade || existingRec?.grade || "-",
           unrestricted:
-            resolvedWeight > 0
-              ? resolvedWeight.toFixed(3)
-              : sapMatch?.unrestricted || existingRec?.unrestricted || "1.000",
-          weightKg: resolvedWeight,
-          initialWeightKg: resolvedWeight,
-          inboundQty: resolvedQty,
+            accumulatedWeightKg > 0
+              ? accumulatedWeightKg.toFixed(3)
+              : accumulatedQty.toFixed(3),
+          weightKg: accumulatedWeightKg,
+          initialWeightKg:
+            existingRec && existingRec.initialWeightKg > 0
+              ? existingRec.initialWeightKg
+              : existingWeightKg > 0
+              ? existingWeightKg
+              : accumulatedWeightKg,
+          inboundQty: accumulatedQty,
           manufacturer: resolvedVendor,
           salesDocument: sapMatch?.salesDocument ?? existingRec?.salesDocument ?? "",
           salesItem: sapMatch?.salesItem ?? existingRec?.salesItem ?? "0",
           conditionText: sapMatch?.conditionText ?? existingRec?.conditionText ?? "",
           status: "available",
-          hasSapData: Boolean(sapMatch),
+          hasSapData: Boolean(sapMatch || existingRec?.hasSapData),
           scanTimestamp: timestamp,
           updatedAt: new Date().toISOString(),
         });
@@ -1212,17 +1233,17 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             ? `รับภายนอกสำเร็จ! • Batch: [${saved.batch}] -> Location: ${saved.location}`
             : `External Inbound Batch [${saved.batch}] saved to ${saved.location}`,
           detail: isThai
-            ? `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}จำนวน: ${saved.inboundQty.toLocaleString()} แผ่น • น้ำหนัก: ${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG`
-            : `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}Qty: ${saved.inboundQty} • Weight: ${saved.weightKg} KG`,
+            ? `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}สต๊อกเดิม: ${existingQty.toLocaleString()} แผ่น (${existingWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG) + รับเพิ่ม: ${addedQty.toLocaleString()} แผ่น (${addedWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG) = รวมในสต๊อก: ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`
+            : `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}Prev: ${existingQty} (${existingWeightKg} KG) + Added: ${addedQty} (${addedWeightKg} KG) = Total: ${saved.inboundQty} (${saved.weightKg} KG)`,
         });
         showToast(
           isThai
-            ? `รับภายนอก Batch ${saved.batch}${saved.manufacturer ? ` (${saved.manufacturer})` : ""} -> ${saved.location} สำเร็จ`
-            : `External Batch ${saved.batch} -> ${saved.location}`,
+            ? `รับภายนอก Batch ${saved.batch}: เดิม ${existingQty.toLocaleString()} + เพิ่ม ${addedQty.toLocaleString()} = รวม ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`
+            : `External Batch ${saved.batch}: ${existingQty} + ${addedQty} = ${saved.inboundQty} (${saved.weightKg} KG)`,
           "success"
         );
         onLogTransaction?.(
-          `RM External Batch Inbound ${saved.batch}${saved.manufacturer ? ` [Vendor: ${saved.manufacturer}]` : ""} (Qty: ${saved.inboundQty}, Weight: ${saved.weightKg} KG) -> ${saved.location}`,
+          `RM External Batch Inbound ${saved.batch}${saved.manufacturer ? ` [Vendor: ${saved.manufacturer}]` : ""} (+${addedQty} pcs / +${addedWeightKg} KG -> Total ${saved.inboundQty} pcs / ${saved.weightKg} KG) -> ${saved.location}`,
           saved.batch,
           "Completed"
         );
@@ -1416,18 +1437,22 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           : sap.weightKg > 0
           ? resolveRmRowWeightKg(sap.weightKg, certThickness, width, length)
           : 0;
+      const isScannedExternal = scanned?.inboundType === "external";
       const scannedResolvedWeight =
         scanned && scanned.weightKg > 0
-          ? resolveRmRowWeightKg(scanned.weightKg, certThickness, width, length)
+          ? isScannedExternal
+            ? Number(scanned.weightKg.toFixed(3))
+            : resolveRmRowWeightKg(scanned.weightKg, certThickness, width, length)
           : 0;
       const weightKg =
-        scanned && scanned.inboundType === "internal" && scannedResolvedWeight > 0
+        scanned && (scannedResolvedWeight > 0 || (isScannedExternal && scanned.inboundQty > 0))
           ? scannedResolvedWeight
           : sapResolvedWeight > 0
           ? sapResolvedWeight
           : scannedResolvedWeight;
 
       // 2) หาจำนวน = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785
+      //    (สำหรับรับภายนอกให้ยึดจำนวนแผ่นสะสมที่บันทึกจริง)
       const formulaQty = calculateRmQtyFromWeightKg(
         weightKg,
         certThickness,
@@ -1435,11 +1460,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         length
       );
       const qtyNum =
-        formulaQty > 0
-          ? formulaQty
-          : scanned && scanned.inboundType === "internal" && scanned.inboundQty > 0
+        isScannedExternal && scanned && scanned.inboundQty > 0
           ? scanned.inboundQty
-          : scanned?.inboundQty || sap.inboundQty || sapUnrestrNum || 0;
+          : formulaQty > 0
+          ? formulaQty
+          : scanned && scanned.inboundQty > 0
+          ? scanned.inboundQty
+          : sap.inboundQty || sapUnrestrNum || 0;
       const qtyDisplay =
         qtyNum > 0
           ? qtyNum.toLocaleString(undefined, {
@@ -1491,25 +1518,34 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         parseFloat(String(r.unrestricted || "").replace(/,/g, "")) || 0;
 
       // 1) หาน้ำหนัก (weightKg)
+      const isExternalRec = r.inboundType === "external";
       const weightFromQty =
         r.inboundQty > 0
           ? calculateRmFormulaWeightKg(r.inboundQty, certThickness, width, length)
           : 0;
       const weightKg =
         r.weightKg > 0
-          ? resolveRmRowWeightKg(r.weightKg, certThickness, width, length)
+          ? isExternalRec
+            ? Number(r.weightKg.toFixed(3))
+            : resolveRmRowWeightKg(r.weightKg, certThickness, width, length)
           : weightFromQty > 0
           ? weightFromQty
           : resolveRmRowWeightKg(unrestrNum, certThickness, width, length);
 
       // 2) หาจำนวน = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785
+      //    (สำหรับรับภายนอกให้ยึดจำนวนแผ่นสะสมที่บันทึกจริง)
       const formulaQty = calculateRmQtyFromWeightKg(
         weightKg,
         certThickness,
         width,
         length
       );
-      const qtyNum = formulaQty > 0 ? formulaQty : r.inboundQty || unrestrNum || 0;
+      const qtyNum =
+        isExternalRec && r.inboundQty > 0
+          ? r.inboundQty
+          : formulaQty > 0
+          ? formulaQty
+          : r.inboundQty || unrestrNum || 0;
       const qtyDisplay =
         qtyNum > 0
           ? qtyNum.toLocaleString(undefined, {
@@ -2239,7 +2275,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     </div>
                   </div>
 
-                  {/* จำนวน (แผ่น) */}
+                  {/* จำนวนรับเพิ่ม (แผ่น) */}
                   <div className="col-span-1 sm:col-span-3 lg:col-span-1 space-y-1.5 min-w-0">
                     <label className={`${FIORI_LABEL} truncate`}>
                       <span>{isThai ? "จำนวน (แผ่น)" : "Quantity"}</span>
@@ -2250,16 +2286,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       step="any"
                       value={externalQtyInput}
                       onChange={(e) => setExternalQtyInput(e.target.value)}
-                      placeholder={
-                        activeInboundSpec.existingQty > 0
-                          ? String(activeInboundSpec.existingQty)
-                          : "1"
-                      }
+                      placeholder={isThai ? "+1" : "+1"}
                       className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right`}
                     />
                   </div>
 
-                  {/* น้ำหนัก (KG) */}
+                  {/* น้ำหนักรับเพิ่ม (KG) */}
                   <div className="col-span-1 sm:col-span-3 lg:col-span-1 space-y-1.5 min-w-0">
                     <label className={`${FIORI_LABEL} truncate`}>
                       <span>{isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}</span>
@@ -2280,13 +2312,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                                 activeInboundSpec.width,
                                 activeInboundSpec.length
                               )
-                            : activeInboundSpec.existingWeightKg;
+                            : 0;
                         return calc > 0
-                          ? calc.toLocaleString(undefined, {
+                          ? `+${calc.toLocaleString(undefined, {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 3,
-                            })
-                          : "0.00";
+                            })}`
+                          : "+0.00";
                       })()}
                       className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right`}
                     />
@@ -2652,6 +2684,86 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       </div>
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* แสดงการเช็คยอดในหน้าสต๊อก + ยอดบวกเพิ่ม (+) สำหรับโหมด รับภายนอก */}
+              {inboundCategory === "external" && inboundBarcodeInput.trim() !== "" && (
+                <div className="pt-0.5">
+                  {(() => {
+                    const { addedQty, addedWeightKg } = computeExternalAddition(
+                      externalQtyInput,
+                      externalWeightInput,
+                      activeInboundSpec.certThickness,
+                      activeInboundSpec.width,
+                      activeInboundSpec.length
+                    );
+                    const sumQ = Number((activeInboundSpec.existingQty + addedQty).toFixed(2));
+                    const sumW = Number((activeInboundSpec.existingWeightKg + addedWeightKg).toFixed(3));
+                    return (
+                      <div className="p-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f8fa] dark:bg-[#0b172c]">
+                        <div className="grid grid-cols-3 gap-2.5 text-center font-mono tabular-nums">
+                          <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                              {isThai ? "สต๊อกเดิม" : "In Stock"}
+                            </div>
+                            <div className="text-[14px] font-bold text-[#075985] dark:text-[#38bdf8] mt-0.5">
+                              {activeInboundSpec.existingQty.toLocaleString()}{" "}
+                              <span className="text-[11px] font-normal">
+                                {isThai ? "แผ่น" : "pcs"}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#556b82] dark:text-slate-400 truncate">
+                              {activeInboundSpec.existingWeightKg.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 3,
+                              })}{" "}
+                              KG
+                            </div>
+                          </div>
+
+                          <div className="px-3 py-2 rounded-[4px] bg-[#f1faf4] dark:bg-emerald-950/25 border border-[#b7dfc6] dark:border-emerald-800/60">
+                            <div className="text-[11px] font-semibold text-[#107e3e] dark:text-emerald-400">
+                              {isThai ? "+ รับเพิ่ม" : "+ Add"}
+                            </div>
+                            <div className="text-[14px] font-bold text-[#107e3e] dark:text-emerald-300 mt-0.5">
+                              +{addedQty.toLocaleString()}{" "}
+                              <span className="text-[11px] font-normal">
+                                {isThai ? "แผ่น" : "pcs"}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#107e3e]/80 dark:text-emerald-400/80 truncate">
+                              +
+                              {addedWeightKg.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 3,
+                              })}{" "}
+                              KG
+                            </div>
+                          </div>
+
+                          <div className="px-3 py-2 rounded-[4px] bg-[#fef7ec] dark:bg-amber-950/25 border border-[#f5cfa0] dark:border-amber-700/60">
+                            <div className="text-[11px] font-semibold text-[#b45309] dark:text-amber-300">
+                              {isThai ? "รวมในสต๊อกใหม่" : "New Total"}
+                            </div>
+                            <div className="text-[14px] font-bold text-[#b45309] dark:text-amber-300 mt-0.5">
+                              {sumQ.toLocaleString()}{" "}
+                              <span className="text-[11px] font-normal">
+                                {isThai ? "แผ่น" : "pcs"}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-[#b45309]/80 dark:text-amber-300/80 truncate">
+                              {sumW.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 3,
+                              })}{" "}
+                              KG
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </form>

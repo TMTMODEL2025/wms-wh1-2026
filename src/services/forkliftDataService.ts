@@ -2312,7 +2312,7 @@ function sanitizeMhDailyDutyPayload(
     supervisorName: r.supervisorName
       ? String(r.supervisorName).trim().slice(0, 128)
       : undefined,
-    notes: r.notes ? String(r.notes).trim().slice(0, 500) : undefined,
+    notes: typeof r.notes === "string" ? r.notes.trim().slice(0, 500) : undefined,
     createdAt: String(r.createdAt || timestamp).slice(0, 64),
     updatedAt: String(r.updatedAt || timestamp).slice(0, 64),
   });

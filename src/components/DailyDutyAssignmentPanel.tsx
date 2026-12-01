@@ -1848,6 +1848,11 @@ export function DailyDutyAssignmentPanel({
         dutiesForDate={dutiesForDate}
         allEmployees={activeEmployees}
         vehicles={vehicles}
+        onUpdateDutyNote={(dutyId, notes) => {
+          setAllDuties((prev) =>
+            prev.map((d) => (d.id === dutyId ? { ...d, notes } : d))
+          );
+        }}
       />
     </div>
   );
