@@ -135,7 +135,7 @@ export type PreStartVehicleCategoryKey =
  * - ev_tractor: หัวลากไฟฟ้า EV (TTEV- / ElectricTractor)
  * - trailer: หางลาก (TTL- / Trailer)
  * - forklift: โฟล์คลิฟท์ (FL- / Forklift)
- * - clamp_truck: หแ-01 (รถคีบ)
+ * - clamp_truck: รถคีบ (SC- / หแ-)
  */
 export function classifyPreStartVehicleCategory(
   v: VehicleTypeCandidate
@@ -209,7 +209,7 @@ export function getVehicleTypeDisplayLabel(
   };
 
   if (isClampTruckVehicle(candidate)) {
-    return "รถคีบ (หแ-01)";
+    return "รถคีบ (SC)";
   }
 
   if (isElectricTractorVehicle(candidate)) {

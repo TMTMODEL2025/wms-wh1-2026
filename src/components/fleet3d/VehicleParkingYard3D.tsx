@@ -123,7 +123,7 @@ const BUILTIN_SC01_CLAMP_VEHICLE: Vehicle = {
   vehicleType: "Other",
   type: "รถคีบ",
   description: "Xinyuan 500 Kg · รถคีบเหล็ก (Clamp Truck)",
-  registrationNumber: "หแ-01",
+  registrationNumber: "SC-01",
   activeStatus: "Active",
   operationalStatus: "Available",
   department: "Material Handling - Fleet",

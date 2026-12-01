@@ -324,8 +324,17 @@ export function VehicleManagement({
       description: form.description.trim(),
       registrationNumber: form.registrationNumber.trim(),
     });
-    const resolvedLabel =
-      resolvedVehicleType === "ElectricTractor" ? "หัวลากไฟฟ้า" : resolvedVehicleType;
+    const isClamp = isClampTruckVehicle({
+      vehicleId: trimmedId,
+      vehicleType: form.vehicleType,
+      description: form.description.trim(),
+      registrationNumber: form.registrationNumber.trim(),
+    });
+    const resolvedLabel = isClamp
+      ? "รถคีบ (SC)"
+      : resolvedVehicleType === "ElectricTractor"
+      ? "หัวลากไฟฟ้า"
+      : resolvedVehicleType;
     const cleanEngineType = form.engineType?.trim().slice(0, 128) || undefined;
 
     const newVehicle: Vehicle = {
@@ -385,8 +394,18 @@ export function VehicleManagement({
       description: form.description.trim(),
       registrationNumber: form.registrationNumber.trim(),
     });
-    const resolvedLabel =
-      resolvedVehicleType === "ElectricTractor" ? "หัวลากไฟฟ้า" : resolvedVehicleType;
+    const isClamp = isClampTruckVehicle({
+      vehicleId: editingVehicle.vehicleId,
+      number: editingVehicle.number,
+      vehicleType: form.vehicleType,
+      description: form.description.trim(),
+      registrationNumber: form.registrationNumber.trim(),
+    });
+    const resolvedLabel = isClamp
+      ? "รถคีบ (SC)"
+      : resolvedVehicleType === "ElectricTractor"
+      ? "หัวลากไฟฟ้า"
+      : resolvedVehicleType;
     const cleanEngineType = form.engineType?.trim().slice(0, 128) || undefined;
 
     const updatedVehicle: Vehicle = {
@@ -686,7 +705,7 @@ export function VehicleManagement({
             { id: "ev_tractor" as const, label: `หัวลากไฟฟ้า TTEV- (${metrics.evTractorCount})` },
             { id: "forklift" as const, label: `รถโฟล์คลิฟท์ FL- (${metrics.forkliftCount})` },
             { id: "trailer" as const, label: `หางลาก TTL- (${metrics.trailerCount})` },
-            { id: "clamp_truck" as const, label: `รถคีบ SC-01 (${metrics.clampTruckCount})` },
+            { id: "clamp_truck" as const, label: `รถคีบ SC- (${metrics.clampTruckCount})` },
           ].map((tab) => {
             const isTabActive = activeTab === tab.id;
             return (
@@ -734,7 +753,7 @@ export function VehicleManagement({
             <option value="Tugger">Tugger (รถลากจูง · TT-)</option>
             <option value="Forklift">Forklift (รถโฟล์คลิฟท์ · FL-)</option>
             <option value="Trailer">Trailer (หางลาก · TTL-)</option>
-            <option value="Other">Other</option>
+            <option value="Other">Other (อื่นๆ / รถคีบ · SC-)</option>
           </select>
 
           {/* Active status filter */}
@@ -1284,11 +1303,18 @@ function AddVehicleModal({
     setErrorMessage(null);
 
     const trimmedId = vehicleId.trim().toUpperCase();
-    if (!trimmedId || trimmedId === "TTL-" || trimmedId === "TT-" || trimmedId === "TTEV-" || trimmedId === "FL-") {
+    if (
+      !trimmedId ||
+      trimmedId === "TTL-" ||
+      trimmedId === "TT-" ||
+      trimmedId === "TTEV-" ||
+      trimmedId === "FL-" ||
+      trimmedId === "SC-"
+    ) {
       setErrorMessage(
         vehicleType === "Trailer"
           ? "กรุณาระบุรหัสหางลากให้ครบถ้วน (เช่น TTL-01)"
-          : "Please specify a unique Vehicle ID (e.g. TT-06, TTEV-19, FL-003, TTL-01)."
+          : "Please specify a unique Vehicle ID (e.g. TT-06, TTEV-19, FL-003, TTL-01, SC-01)."
       );
       return;
     }
@@ -1360,7 +1386,13 @@ function AddVehicleModal({
                 className="field"
                 value={vehicleId}
                 onChange={(e) => handleVehicleIdChange(e.target.value)}
-                placeholder={vehicleType === "Trailer" ? "e.g. TTL-01, TTL-02" : "e.g. TT-06, TTEV-19, FL-003, TTL-01"}
+                placeholder={
+                  vehicleType === "Trailer"
+                    ? "e.g. TTL-01, TTL-02"
+                    : vehicleType === "Other"
+                    ? "e.g. SC-01, SC-02"
+                    : "e.g. TT-06, TTEV-19, FL-003, TTL-01, SC-01"
+                }
                 required
                 autoFocus
               />
@@ -1379,7 +1411,7 @@ function AddVehicleModal({
                 <option value="Tugger">Tugger (รถลากจูง · TT-)</option>
                 <option value="Forklift">Forklift (รถโฟล์คลิฟท์ · FL-)</option>
                 <option value="Trailer">Trailer (หางลาก · TTL-)</option>
-                <option value="Other">Other</option>
+                <option value="Other">Other (อื่นๆ / รถคีบ · SC-)</option>
               </select>
             </label>
           </div>
@@ -1393,6 +1425,8 @@ function AddVehicleModal({
               placeholder={
                 vehicleType === "Trailer"
                   ? "เช่น หางลากพื้นเรียบ 5 ตัน / รถพ่วงลากจูง"
+                  : vehicleType === "Other"
+                  ? "เช่น SC-01 รถคีบ / รถคีบเหล็ก Xinyuan 500 Kg"
                   : "e.g. Electric Tow Tugger 5.0T - Heavy Duty Battery"
               }
               required
@@ -1619,7 +1653,7 @@ function EditVehicleModal({
                 <option value="Tugger">Tugger (รถลากจูง · TT-)</option>
                 <option value="Forklift">Forklift (รถโฟล์คลิฟท์ · FL-)</option>
                 <option value="Trailer">Trailer (หางลาก · TTL-)</option>
-                <option value="Other">Other</option>
+                <option value="Other">Other (อื่นๆ / รถคีบ · SC-)</option>
               </select>
             </label>
 

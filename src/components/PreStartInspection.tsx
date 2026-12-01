@@ -754,8 +754,8 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
   },
   {
     key: "clamp_truck",
-    label: "หแ-01 (รถคีบ)",
-    shortCode: "หแ-01",
+    label: "รถคีบ (SC-01)",
+    shortCode: "SC-01",
     helperNote: "ตรวจสอบครบทั้ง 12 จุดมาตรฐาน รวมการรั่วซึมระบบไฮดรอลิกและชุดคีบ/ข้อต่อ",
     defaultNaItemIds: [],
     activeTabClass:
@@ -775,12 +775,12 @@ const VEHICLE_CATEGORY_MAP: Record<PreStartVehicleCategoryKey, VehicleCategoryTa
 
 const BUILTIN_CLAMP_VEHICLE: Vehicle = {
   id: "BUILTIN-CLAMP-01",
-  vehicleId: "หแ-01",
-  number: "หแ-01",
+  vehicleId: "SC-01",
+  number: "SC-01",
   vehicleType: "Other",
-  type: "รถคีบ",
+  type: "รถคีบ (SC)",
   description: "รถคีบเหล็ก (Clamp Truck)",
-  registrationNumber: "หแ-01",
+  registrationNumber: "SC-01",
   activeStatus: "Active",
   operationalStatus: "Available",
   department: "Material Handling - Fleet",
@@ -1848,7 +1848,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       : "text-sky-200"
                   }`}
                 >
-                  เลือกแท็บประเภทรถด้านล่าง เพื่อแยกตรวจระหว่างรถหัวลากดีเซล หัวลากไฟฟ้า EV (9 ข้อ) หางลาก (11 ข้อ) โฟล์คลิฟท์ (12 ข้อ) และรถ หแ-01 (รถคีบ)
+                  เลือกแท็บประเภทรถด้านล่าง เพื่อแยกตรวจระหว่างรถหัวลากดีเซล หัวลากไฟฟ้า EV (9 ข้อ) หางลาก (11 ข้อ) โฟล์คลิฟท์ (12 ข้อ) และรถคีบ (SC-01)
                 </div>
               </div>
               <button
