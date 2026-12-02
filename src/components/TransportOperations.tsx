@@ -460,14 +460,31 @@ export function TransportOperations({
     return () => unsubMode();
   }, []);
 
-  // Subscribe to mh_transfers, mh_daily_duty & mh_delivery_points ONLY while mounted
+  const operationalStartDate = useMemo(() => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - 60);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
+      dt.getDate()
+    ).padStart(2, "0")}`;
+  }, []);
+
+  // Subscribe to mh_transfers, mh_daily_duty & mh_delivery_points ONLY while mounted (rolling 60-day window)
   useEffect(() => {
-    const unsubTransfers = subscribeToMhTransfers((cloudRecords) => {
-      setTransfers(cloudRecords);
-    });
-    const unsubDuties = subscribeToMhDailyDuties((cloudDuties) => {
-      setDailyDuties(cloudDuties);
-    });
+    const rangeOpts = { startDate: operationalStartDate };
+    const unsubTransfers = subscribeToMhTransfers(
+      (cloudRecords) => {
+        setTransfers(cloudRecords);
+      },
+      undefined,
+      rangeOpts
+    );
+    const unsubDuties = subscribeToMhDailyDuties(
+      (cloudDuties) => {
+        setDailyDuties(cloudDuties);
+      },
+      undefined,
+      rangeOpts
+    );
     const unsubDeliveryPoints = subscribeToMhDeliveryPoints((cloudPoints) => {
       setDeliveryPoints(cloudPoints);
     });
@@ -476,7 +493,7 @@ export function TransportOperations({
       unsubDuties();
       unsubDeliveryPoints();
     };
-  }, [cloudRealtime]);
+  }, [cloudRealtime, operationalStartDate]);
 
   const configuredDeliveryPointNames = useMemo(
     () => extractUniqueDeliveryPointNames(deliveryPoints),
@@ -719,9 +736,10 @@ export function TransportOperations({
   const handleManualReload = async () => {
     setIsRefreshing(true);
     try {
+      const rangeOpts = { startDate: operationalStartDate, forceRefresh: true };
       const [latestTransfers, latestDuties, latestDeliveryPoints] = await Promise.all([
-        fetchMhTransfersOnce(true),
-        fetchMhDailyDutiesOnce(true),
+        fetchMhTransfersOnce(rangeOpts),
+        fetchMhDailyDutiesOnce(rangeOpts),
         fetchMhDeliveryPointsOnce(true),
       ]);
       setTransfers(latestTransfers);

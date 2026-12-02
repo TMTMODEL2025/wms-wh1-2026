@@ -280,63 +280,75 @@ export function MaterialHandlingReportView({
     setHeadingActionsEl(document.getElementById("page-heading-actions"));
   }, []);
 
-  const loadAllDatasets = useCallback(async (forceRefresh = false) => {
-    if (forceRefresh) {
-      setIsRefreshing(true);
-    } else {
-      setIsLoading(true);
-    }
-    setLoadWarning(null);
-
-    try {
-      const results = await Promise.allSettled([
-        fetchMhTransfersOnce(forceRefresh),
-        fetchMhMaintenanceOnce(forceRefresh),
-        fetchMhFuelStockOnce(forceRefresh),
-        fetchMhTireStockOnce(forceRefresh),
-        fetchMhDailyDutiesOnce(forceRefresh),
-        fetchMhPmSchedulesOnce(forceRefresh),
-        fetchMhPreStartInspectionsOnce(forceRefresh),
-      ]);
-
-      let failedCount = 0;
-
-      if (results[0].status === "fulfilled") setTransfers(results[0].value);
-      else failedCount++;
-
-      if (results[1].status === "fulfilled") setMaintenanceRecords(results[1].value);
-      else failedCount++;
-
-      if (results[2].status === "fulfilled") setFuelRecords(results[2].value);
-      else failedCount++;
-
-      if (results[3].status === "fulfilled") setTireRecords(results[3].value);
-      else failedCount++;
-
-      if (results[4].status === "fulfilled") setDailyDuties(results[4].value);
-      else failedCount++;
-
-      if (results[5].status === "fulfilled") setPmSchedules(results[5].value);
-      else failedCount++;
-
-      if (results[6].status === "fulfilled") setPreStartRecords(results[6].value);
-      else failedCount++;
-
-      if (failedCount > 0) {
-        setLoadWarning(
-          isEn
-            ? `Some cloud datasets (${failedCount}/7) could not be refreshed. Showing available cached records.`
-            : `ไม่สามารถดึงข้อมูลบางส่วนจากระบบได้ (${failedCount}/7 รายการ) กำลังแสดงข้อมูลล่าสุดที่มีอยู่`
-        );
+  const loadAllDatasets = useCallback(
+    async (forceRefresh = false) => {
+      if (forceRefresh) {
+        setIsRefreshing(true);
+      } else {
+        setIsLoading(true);
       }
+      setLoadWarning(null);
 
-      const now = new Date();
-      setLastSyncedAt(now.toTimeString().slice(0, 8));
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [isEn]);
+      const scopedRangeOptions =
+        datePreset === "all"
+          ? { forceRefresh }
+          : {
+              startDate: startDate || undefined,
+              endDate: endDate || undefined,
+              forceRefresh,
+            };
+
+      try {
+        const results = await Promise.allSettled([
+          fetchMhTransfersOnce(scopedRangeOptions),
+          fetchMhMaintenanceOnce(forceRefresh),
+          fetchMhFuelStockOnce(forceRefresh),
+          fetchMhTireStockOnce(forceRefresh),
+          fetchMhDailyDutiesOnce(scopedRangeOptions),
+          fetchMhPmSchedulesOnce(forceRefresh),
+          fetchMhPreStartInspectionsOnce(scopedRangeOptions),
+        ]);
+
+        let failedCount = 0;
+
+        if (results[0].status === "fulfilled") setTransfers(results[0].value);
+        else failedCount++;
+
+        if (results[1].status === "fulfilled") setMaintenanceRecords(results[1].value);
+        else failedCount++;
+
+        if (results[2].status === "fulfilled") setFuelRecords(results[2].value);
+        else failedCount++;
+
+        if (results[3].status === "fulfilled") setTireRecords(results[3].value);
+        else failedCount++;
+
+        if (results[4].status === "fulfilled") setDailyDuties(results[4].value);
+        else failedCount++;
+
+        if (results[5].status === "fulfilled") setPmSchedules(results[5].value);
+        else failedCount++;
+
+        if (results[6].status === "fulfilled") setPreStartRecords(results[6].value);
+        else failedCount++;
+
+        if (failedCount > 0) {
+          setLoadWarning(
+            isEn
+              ? `Some cloud datasets (${failedCount}/7) could not be refreshed. Showing available cached records.`
+              : `ไม่สามารถดึงข้อมูลบางส่วนจากระบบได้ (${failedCount}/7 รายการ) กำลังแสดงข้อมูลล่าสุดที่มีอยู่`
+          );
+        }
+
+        const now = new Date();
+        setLastSyncedAt(now.toTimeString().slice(0, 8));
+      } finally {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
+    },
+    [isEn, datePreset, startDate, endDate]
+  );
 
   useEffect(() => {
     void loadAllDatasets(false);

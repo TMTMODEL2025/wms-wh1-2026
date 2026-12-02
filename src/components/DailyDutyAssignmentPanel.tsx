@@ -163,18 +163,34 @@ export function DailyDutyAssignmentPanel({
     onDutiesChange?.(next);
   };
 
-  // Subscribe only if parent is not already managing duties externally
+  const [selectedDate, setSelectedDate] = useState<string>(() => defaultDate || getTodayYmd());
+
+  const dutyWindowOptions = useMemo(() => {
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(selectedDate) ? selectedDate : getTodayYmd();
+    const [y, m, d] = base.split("-").map(Number);
+    const startDt = new Date(y, (m || 1) - 1, (d || 1) - 30);
+    const endDt = new Date(y, (m || 1) - 1, (d || 1) + 7);
+    const fmt = (dt: Date) =>
+      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
+        dt.getDate()
+      ).padStart(2, "0")}`;
+    return { startDate: fmt(startDt), endDate: fmt(endDt) };
+  }, [selectedDate]);
+
+  // Subscribe only if parent is not already managing duties externally (scoped around selectedDate)
   useEffect(() => {
     if (externalDuties) return;
-    const unsub = subscribeToMhDailyDuties((cloudRecords) => {
-      setInternalDuties(cloudRecords);
-      onDutiesChange?.(cloudRecords);
-    });
+    const unsub = subscribeToMhDailyDuties(
+      (cloudRecords) => {
+        setInternalDuties(cloudRecords);
+        onDutiesChange?.(cloudRecords);
+      },
+      undefined,
+      dutyWindowOptions
+    );
     return () => unsub();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Boolean(externalDuties)]);
-
-  const [selectedDate, setSelectedDate] = useState<string>(() => defaultDate || getTodayYmd());
+  }, [Boolean(externalDuties), dutyWindowOptions]);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [filterTeam, setFilterTeam] = useState<string>("All");
   const [filterShift, setFilterShift] = useState<string>("All");
@@ -654,7 +670,10 @@ export function DailyDutyAssignmentPanel({
   const handleRefreshCloud = async () => {
     setIsRefreshing(true);
     try {
-      const latest = await fetchMhDailyDutiesOnce(true);
+      const latest = await fetchMhDailyDutiesOnce({
+        ...dutyWindowOptions,
+        forceRefresh: true,
+      });
       setAllDuties(latest);
       setFeedback({ type: "success", text: "ซิงค์ข้อมูลมอบหมายงานล่าสุดแล้ว" });
     } finally {

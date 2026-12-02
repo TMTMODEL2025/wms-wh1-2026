@@ -199,6 +199,17 @@ export function TransportStatisticsView({
   const [activeTab, setActiveTab] = useState<StatsTab>("overview");
   const [tripsPage, setTripsPage] = useState<number>(1);
 
+  const transferQueryOptions = useMemo(
+    () =>
+      datePreset === "all"
+        ? undefined
+        : {
+            startDate: startDate || undefined,
+            endDate: endDate || undefined,
+          },
+    [datePreset, startDate, endDate]
+  );
+
   useEffect(() => {
     let cancelled = false;
     let resolved = false;
@@ -214,7 +225,8 @@ export function TransportStatisticsView({
         if (cancelled) return;
         resolved = true;
         setIsLoading(false);
-      }
+      },
+      transferQueryOptions
     );
 
     if (!resolved) {
@@ -233,12 +245,15 @@ export function TransportStatisticsView({
       window.clearTimeout(safetyTimer);
       unsub();
     };
-  }, []);
+  }, [transferQueryOptions]);
 
   const handleManualRefresh = async () => {
     setIsRefreshing(true);
     try {
-      const latest = await fetchMhTransfersOnce(true);
+      const latest = await fetchMhTransfersOnce({
+        ...(transferQueryOptions || {}),
+        forceRefresh: true,
+      });
       setTransfers(latest);
     } finally {
       setIsRefreshing(false);

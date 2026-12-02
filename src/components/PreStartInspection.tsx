@@ -1014,12 +1014,24 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const [saveAsTemplateItem, setSaveAsTemplateItem] = useState(true);
   const [addItemError, setAddItemError] = useState("");
 
-  useEffect(() => {
-    const unsub = subscribeToMhPreStartInspections((records) => {
-      setInspections(records);
-    });
-    return () => unsub();
+  const preStartWindowStart = useMemo(() => {
+    const dt = new Date();
+    dt.setDate(dt.getDate() - 90);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(
+      dt.getDate()
+    ).padStart(2, "0")}`;
   }, []);
+
+  useEffect(() => {
+    const unsub = subscribeToMhPreStartInspections(
+      (records) => {
+        setInspections(records);
+      },
+      undefined,
+      { startDate: preStartWindowStart }
+    );
+    return () => unsub();
+  }, [preStartWindowStart]);
 
   useEffect(() => {
     if (!modalTabVehicles.some((v) => v.vehicleId === vehicleId)) {

@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { Suspense, lazy, useMemo, useState, useEffect } from "react";
 import {
   LayoutDashboard,
   Truck,
@@ -46,23 +46,58 @@ import {
   BarChart3,
   CalendarClock,
 } from "lucide-react";
-import { VehicleManagement } from "./components/VehicleManagement";
-import { EmployeeManagement } from "./components/EmployeeManagement";
-import { AdminWorkforcePortal, AdminWorkforceTab } from "./components/AdminWorkforcePortal";
+import type { AdminWorkforceTab } from "./components/AdminWorkforcePortal";
 import { LoginGateModal } from "./components/LoginGateModal";
-import { TransportOperations } from "./components/TransportOperations";
-import { TransportStatisticsView } from "./components/TransportStatisticsView";
-import { MaterialHandlingReportView } from "./components/MaterialHandlingReportView";
-import { DeliveryPointsManagement } from "./components/DeliveryPointsManagement";
-import { FixFlushManagement } from "./components/FixFlushManagement";
-import { PmScheduleManagement } from "./components/PmScheduleManagement";
-import { TireStockManagement } from "./components/TireStockManagement";
-import { FuelManagement } from "./components/FuelManagement";
-import { PreStartInspection } from "./components/PreStartInspection";
-import { DailyDutyAssignmentPanel } from "./components/DailyDutyAssignmentPanel";
-import { SlitFilmManagement } from "./components/SlitFilmManagement";
-import { CoilManagement } from "./components/CoilManagement";
-import { RmSheetManagement } from "./components/RmSheetManagement";
+
+// Lazy-loaded feature modules (loaded on demand per menu to keep initial bundle lean)
+const VehicleManagement = lazy(() =>
+  import("./components/VehicleManagement").then((m) => ({ default: m.VehicleManagement }))
+);
+const EmployeeManagement = lazy(() =>
+  import("./components/EmployeeManagement").then((m) => ({ default: m.EmployeeManagement }))
+);
+const AdminWorkforcePortal = lazy(() =>
+  import("./components/AdminWorkforcePortal").then((m) => ({ default: m.AdminWorkforcePortal }))
+);
+const TransportOperations = lazy(() =>
+  import("./components/TransportOperations").then((m) => ({ default: m.TransportOperations }))
+);
+const TransportStatisticsView = lazy(() =>
+  import("./components/TransportStatisticsView").then((m) => ({ default: m.TransportStatisticsView }))
+);
+const MaterialHandlingReportView = lazy(() =>
+  import("./components/MaterialHandlingReportView").then((m) => ({ default: m.MaterialHandlingReportView }))
+);
+const DeliveryPointsManagement = lazy(() =>
+  import("./components/DeliveryPointsManagement").then((m) => ({ default: m.DeliveryPointsManagement }))
+);
+const FixFlushManagement = lazy(() =>
+  import("./components/FixFlushManagement").then((m) => ({ default: m.FixFlushManagement }))
+);
+const PmScheduleManagement = lazy(() =>
+  import("./components/PmScheduleManagement").then((m) => ({ default: m.PmScheduleManagement }))
+);
+const TireStockManagement = lazy(() =>
+  import("./components/TireStockManagement").then((m) => ({ default: m.TireStockManagement }))
+);
+const FuelManagement = lazy(() =>
+  import("./components/FuelManagement").then((m) => ({ default: m.FuelManagement }))
+);
+const PreStartInspection = lazy(() =>
+  import("./components/PreStartInspection").then((m) => ({ default: m.PreStartInspection }))
+);
+const DailyDutyAssignmentPanel = lazy(() =>
+  import("./components/DailyDutyAssignmentPanel").then((m) => ({ default: m.DailyDutyAssignmentPanel }))
+);
+const SlitFilmManagement = lazy(() =>
+  import("./components/SlitFilmManagement").then((m) => ({ default: m.SlitFilmManagement }))
+);
+const CoilManagement = lazy(() =>
+  import("./components/CoilManagement").then((m) => ({ default: m.CoilManagement }))
+);
+const RmSheetManagement = lazy(() =>
+  import("./components/RmSheetManagement").then((m) => ({ default: m.RmSheetManagement }))
+);
 import {
   unsubscribeAllCoilFirestoreListeners,
   CoilModeTab,
@@ -6710,6 +6745,16 @@ function WmsApp({
               </div>
             )}
 
+            <Suspense
+              fallback={
+                <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 rounded-[8px] border border-[#DCE2E8] bg-white p-8 dark:border-[#1E3A5F] dark:bg-[#111E38]">
+                  <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#0A6ED1] border-t-transparent dark:border-[#4DB1FF] dark:border-t-transparent" />
+                  <p className="text-[13px] font-medium text-[#475E75] dark:text-[#A3B8D0]">
+                    {language === "en" ? "Loading module..." : "กำลังโหลดหน้างาน..."}
+                  </p>
+                </div>
+              }
+            >
             {active === "dashboard" ? (
               <DashboardView
                 inventory={inventory}
@@ -6921,6 +6966,7 @@ function WmsApp({
                 }}
               />
             )}
+            </Suspense>
 
             {selectedRecord && (
               <section className="panel" style={{ marginTop: 20 }}>
