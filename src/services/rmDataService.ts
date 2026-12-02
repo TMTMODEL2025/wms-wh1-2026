@@ -1450,8 +1450,9 @@ export async function saveRmSapChunksToCloud(
 ): Promise<number> {
   writeLocalCache(RM_SAP_CACHE_KEY, items);
 
-  // Enrich any existing scanned rmStock records that match Batch, Material No., or BAHCH HU
+  // Enrich any existing scanned rmStock records that match (Material No. + Batch), Batch, Material No., or BAHCH HU
   // Separate Batch vs Bundle lookup maps so Batch and Bundle records match accurately
+  const byMatBatch = new Map<string, RmSapMasterItem>();
   const byBatch = new Map<string, RmSapMasterItem>();
   const byBundleBatch = new Map<string, RmSapMasterItem>();
   const byHu = new Map<string, RmSapMasterItem>();
@@ -1467,6 +1468,10 @@ export async function saveRmSapChunksToCloud(
         if (!byBundleBatch.has(normBatch)) byBundleBatch.set(normBatch, it);
       } else {
         if (!byBatch.has(normBatch)) byBatch.set(normBatch, it);
+        if (normMat && normMat !== "-") {
+          const mbKey = `${normMat}::${normBatch}`;
+          if (!byMatBatch.has(mbKey)) byMatBatch.set(mbKey, it);
+        }
       }
     }
     if (!isBundleSap && normMat && normMat !== "-") {
@@ -1483,11 +1488,13 @@ export async function saveRmSapChunksToCloud(
     const normRecHu = (rec.batchHu || "").trim().toUpperCase().replace(/^0+(?=10\d{6,14}$)/, "");
     const normRecBatch = (rec.batch || "").trim().toUpperCase();
     const normRecMat = (rec.materialNo || "").trim().toUpperCase();
+    const hasRecMat = Boolean(normRecMat && normRecMat !== "-");
     const match = isBundleRec
       ? (normRecHu ? byHu.get(normRecHu) : undefined) ||
         (normRecBatch ? byBundleBatch.get(normRecBatch) : undefined)
-      : (normRecBatch ? byBatch.get(normRecBatch) : undefined) ||
-        (normRecMat && normRecMat !== "-" ? byMaterialNo.get(normRecMat) : undefined) ||
+      : (hasRecMat && normRecBatch ? byMatBatch.get(`${normRecMat}::${normRecBatch}`) : undefined) ||
+        (hasRecMat ? byMaterialNo.get(normRecMat) : undefined) ||
+        (!hasRecMat && normRecBatch ? byBatch.get(normRecBatch) : undefined) ||
         (normRecBatch ? byMaterialNo.get(normRecBatch) : undefined) ||
         (normRecHu ? byHu.get(normRecHu) : undefined);
 

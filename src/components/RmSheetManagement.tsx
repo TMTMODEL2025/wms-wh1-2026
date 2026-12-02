@@ -837,19 +837,26 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
   // Build fast O(1) lookup maps by Batch, BATCH HU, and Material No.
   const { sapByBatch, sapByHu, sapByMaterialNo, knownSapMaterialNos } = useMemo(() => {
+    const cleanKey = (val: string | undefined | null) =>
+      String(val || "")
+        .replace(/[\x00-\x1F\x7F\u00A0\u200B-\u200D\uFEFF]/g, "")
+        .trim()
+        .toUpperCase();
     const byBatch = new Map<string, RmSapMasterItem>();
     const byHu = new Map<string, RmSapMasterItem>();
     const byMaterialNo = new Map<string, RmSapMasterItem[]>();
     const matSet = new Set<string>();
     rmSapItems.forEach((item) => {
-      if (item.batch) {
-        byBatch.set(item.batch.trim().toUpperCase(), item);
+      const normBatch = cleanKey(item.batch);
+      const normHu = cleanKey(item.batchHu);
+      if (normBatch) {
+        byBatch.set(normBatch, item);
       }
-      if (item.batchHu) {
-        byHu.set(item.batchHu.trim().toUpperCase(), item);
+      if (normHu) {
+        byHu.set(normHu, item);
       }
       const isBatchSap = (item.sapType || (item.batchHu ? "bundle" : "batch")) === "batch";
-      const normMat = (item.materialNo || "").trim().toUpperCase();
+      const normMat = cleanKey(item.materialNo);
       if (isBatchSap && normMat && normMat !== "-") {
         const list = byMaterialNo.get(normMat) || [];
         list.push(item);
@@ -1132,7 +1139,11 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
     const issuedBatchSet = new Set(
       rmStock
-        .filter((r) => r.internalSubMode !== "bundle" && r.status === "issued")
+        .filter((r) => {
+          if (r.internalSubMode === "bundle" || r.status !== "issued") return false;
+          const rMat = (r.materialNo || "").trim().toUpperCase();
+          return !rMat || rMat === "-" || rMat === resolvedMaterialNo;
+        })
         .map((r) => (r.batch || "").trim().toUpperCase())
     );
     const defaultSapItem =
@@ -1869,17 +1880,21 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       const width = sapMatch?.width || refRec?.width || "-";
       const length = sapMatch?.length || refRec?.length || "-";
 
-      const candidateLocDocId = buildRmBatchLocationDocId(resolvedBatch, cleanLoc);
-      const hasConflictingActiveId = rmStock.some(
-        (r) =>
-          r.id === candidateLocDocId &&
-          r.status !== "issued" &&
-          r.location.trim().toUpperCase() !== cleanLoc
-      );
+      const docIdentityKey =
+        useMaterialLookup &&
+        resolvedMaterialNo &&
+        resolvedMaterialNo !== "-" &&
+        resolvedMaterialNo !== resolvedBatch
+          ? `${resolvedMaterialNo}__${resolvedBatch}`
+          : resolvedBatch;
+      const candidateLocDocId = buildRmBatchLocationDocId(docIdentityKey, cleanLoc);
+      const hasConflictingActiveId =
+        !existingRec &&
+        rmStock.some((r) => r.id === candidateLocDocId && r.status !== "issued");
       const targetDocId =
         existingRec?.id ||
         (hasConflictingActiveId
-          ? buildRmBatchLocationDocId(resolvedBatch, `${cleanLoc}_${Date.now()}`)
+          ? buildRmBatchLocationDocId(docIdentityKey, `${cleanLoc}_${Date.now()}`)
           : candidateLocDocId);
 
       if (effectiveCategory === "internal") {
@@ -2206,20 +2221,48 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   // SAP vs Scanned Comparison Datasets for หน้า "สต๊อก" (Batch vs Bundle)
   // ============================================================================
   const batchStockComparison = useMemo(() => {
+    const normKey = (val: string | undefined | null) =>
+      String(val || "")
+        .replace(/[\x00-\x1F\x7F\u00A0\u200B-\u200D\uFEFF]/g, "")
+        .trim()
+        .toUpperCase();
+
     const sapBatchItems = rmSapItems.filter(
       (i) => (i.sapType || (i.batchHu ? "bundle" : "batch")) === "batch"
     );
-    const scannedBatchMap = new Map<string, RmStockRecord[]>();
-    const issuedBatchSet = new Set<string>();
+    const scannedByMatBatchMap = new Map<string, RmStockRecord[]>();
+    const scannedLegacyBatchMap = new Map<string, RmStockRecord[]>();
+    const scannedByMatOnlyMap = new Map<string, RmStockRecord[]>();
+    const issuedMatBatchSet = new Set<string>();
+    const issuedLegacyBatchSet = new Set<string>();
     rmStock.forEach((r) => {
       if (r.internalSubMode !== "bundle" && r.batch) {
-        const key = r.batch.trim().toUpperCase();
+        const rBatch = normKey(r.batch);
+        const rMat = normKey(r.materialNo);
+        const hasRealMat = Boolean(rMat && rMat !== "-");
         if (r.status !== "issued") {
-          const list = scannedBatchMap.get(key) || [];
-          list.push(r);
-          scannedBatchMap.set(key, list);
+          if (hasRealMat) {
+            const mbKey = `${rMat}::${rBatch}`;
+            const mbList = scannedByMatBatchMap.get(mbKey) || [];
+            mbList.push(r);
+            scannedByMatBatchMap.set(mbKey, mbList);
+
+            if (rBatch === rMat) {
+              const moList = scannedByMatOnlyMap.get(rMat) || [];
+              moList.push(r);
+              scannedByMatOnlyMap.set(rMat, moList);
+            }
+          } else {
+            const legList = scannedLegacyBatchMap.get(rBatch) || [];
+            legList.push(r);
+            scannedLegacyBatchMap.set(rBatch, legList);
+          }
         } else {
-          issuedBatchSet.add(key);
+          if (hasRealMat) {
+            issuedMatBatchSet.add(`${rMat}::${rBatch}`);
+          } else {
+            issuedLegacyBatchSet.add(rBatch);
+          }
         }
       }
     });
@@ -2316,15 +2359,36 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const isExternalOrZeroWeight = (isExt: boolean, rawWeight: number) =>
       isExt || !(Number(rawWeight) > 0);
 
-    // 1. All SAP Batch rows (Batch, VM, AB, STL, ฝาก) — emit one row per scanned Location so split stacks stay separate
+    // 1. All SAP Batch rows (Batch, VM, AB, STL, ฝาก) — match by (Material No. + Batch) first so distinct Materials sharing a Batch never collide
     sapBatchItems.forEach((sap, idx) => {
-      const normBatch = (sap.batch || "").trim().toUpperCase();
+      const normBatch = normKey(sap.batch);
       if (!normBatch) return;
-      const scannedList = (scannedBatchMap.get(normBatch) || []).filter(
-        (r) => !consumedScanIds.has(r.id)
+      const normMat = normKey(sap.materialNo);
+      const hasSapMat = Boolean(normMat && normMat !== "-");
+
+      const exactMatches = hasSapMat
+        ? scannedByMatBatchMap.get(`${normMat}::${normBatch}`) || []
+        : [];
+      const legacyBatchMatches = scannedLegacyBatchMap.get(normBatch) || [];
+      const preSapMatMatches =
+        exactMatches.length === 0 && hasSapMat
+          ? scannedByMatOnlyMap.get(normMat) || []
+          : [];
+
+      const seenCandidateIds = new Set<string>();
+      const scannedList = [...exactMatches, ...legacyBatchMatches, ...preSapMatMatches].filter(
+        (r) => {
+          if (consumedScanIds.has(r.id) || seenCandidateIds.has(r.id)) return false;
+          seenCandidateIds.add(r.id);
+          return true;
+        }
       );
+
       // ถ้าตัดสต๊อกจ่ายออกหมดแล้ว (status === "issued") และไม่มีรายการ active ใหม่ ให้ซ่อนออกจากหน้าสต๊อก
-      if (scannedList.length === 0 && issuedBatchSet.has(normBatch)) return;
+      const isIssuedForRow =
+        (hasSapMat && issuedMatBatchSet.has(`${normMat}::${normBatch}`)) ||
+        issuedLegacyBatchSet.has(normBatch);
+      if (scannedList.length === 0 && isIssuedForRow) return;
 
       const cat =
         sap.sapCategory && sap.sapCategory !== "Bundle" ? sap.sapCategory : "Batch";
