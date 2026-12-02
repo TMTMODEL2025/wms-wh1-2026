@@ -1593,7 +1593,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     e?: React.FormEvent,
     overrideBarcode?: string,
     overrideLocation?: string,
-    options?: { forceBatchMode?: boolean }
+    options?: { forceBatchMode?: boolean; isReturn?: boolean }
   ) => {
     e?.preventDefault();
 
@@ -1621,16 +1621,26 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       .trim()
       .toUpperCase();
 
+    const isReturnMode = Boolean(options?.isReturn);
+    const effectiveCategory: RmInboundCategory =
+      options?.forceBatchMode || isReturnMode ? "internal" : inboundCategory;
+    const effectiveSubMode: RmInternalSubMode =
+      options?.forceBatchMode || isReturnMode
+        ? "batch"
+        : effectiveCategory === "internal"
+        ? internalSubMode
+        : "batch";
     const isInternalMaterialScan =
-      inboundCategory === "internal" &&
-      internalSubMode === "batch" &&
-      !options?.forceBatchMode;
+      effectiveCategory === "internal" &&
+      effectiveSubMode === "batch" &&
+      !options?.forceBatchMode &&
+      !isReturnMode;
 
     if (!rawScanned) {
       playBeep("warning");
       showToast(
         isThai
-          ? internalSubMode === "bundle" && inboundCategory === "internal"
+          ? effectiveSubMode === "bundle" && effectiveCategory === "internal"
             ? "กรุณาสแกนบาร์โค้ด BAHCH HU"
             : isInternalMaterialScan
             ? "กรุณาสแกนบาร์โค้ด Material No."
@@ -1645,11 +1655,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     }
 
     const { timestamp } = formatNowTimestamp();
-    const activeMachine = inboundCategory === "internal" ? inboundMachine : "EXTERNAL";
-    const effectiveSubMode: RmInternalSubMode =
-      inboundCategory === "internal" ? internalSubMode : "batch";
+    const activeMachine = effectiveCategory === "internal" ? inboundMachine : "EXTERNAL";
 
-    const rawQtyStr = inboundQtyInput.trim();
+    const rawQtyStr = isReturnMode ? "" : inboundQtyInput.trim();
     const parsedStrictQty = rawQtyStr !== "" ? parseFloat(rawQtyStr.replace(/,/g, "")) : NaN;
 
     if (
@@ -1788,7 +1796,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         pendingPreSapWeightKg: nextPendingPreSapWeightKg,
         scanTimestamp: timestamp,
         updatedAt: new Date().toISOString(),
-      });
+      }, { addedQty, addedWeightKg });
       setStockTableType("bundle");
 
       setInboundLocation("");
@@ -1874,7 +1882,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           ? buildRmBatchLocationDocId(resolvedBatch, `${cleanLoc}_${Date.now()}`)
           : candidateLocDocId);
 
-      if (inboundCategory === "internal") {
+      if (effectiveCategory === "internal") {
         // จำนวนที่สแกนรับเพิ่มใน Location นี้
         const addedQty = parsedInputQty > 0 ? parsedInputQty : 1;
         const addedWeightKg = calculateRmFormulaWeightKg(
@@ -1890,43 +1898,47 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         );
         const hasSapNow = Boolean(sapMatch || refRec?.hasSapData);
 
-        const saved = await saveRmInboundToCloud({
-          id: targetDocId,
-          inboundType: "internal",
-          internalSubMode: "batch",
-          sapCategory: sapMatch?.sapCategory || refRec?.sapCategory || "Batch",
-          machine: activeMachine,
-          location: cleanLoc,
-          storageLocation:
-            sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
-          materialNo: resolvedMaterialNo,
-          description: sapMatch?.description || refRec?.description || "-",
-          batch: resolvedBatch,
-          batchHu: sapMatch?.batchHu || refRec?.batchHu || "",
-          certThickness,
-          width,
-          length,
-          grade: sapMatch?.grade || refRec?.grade || "-",
-          unrestricted: accumulatedWeightKg > 0 ? accumulatedWeightKg.toFixed(3) : "0",
-          weightKg: accumulatedWeightKg,
-          initialWeightKg:
-            existingRec && existingRec.initialWeightKg > 0
-              ? existingRec.initialWeightKg
-              : existingWeightKg > 0
-              ? existingWeightKg
-              : accumulatedWeightKg,
-          inboundQty: accumulatedQty,
-          manufacturer: sapMatch?.manufacturer ?? refRec?.manufacturer ?? "",
-          salesDocument: sapMatch?.salesDocument ?? refRec?.salesDocument ?? "",
-          salesItem: sapMatch?.salesItem ?? refRec?.salesItem ?? "0",
-          conditionText: sapMatch?.conditionText ?? refRec?.conditionText ?? "",
-          status: "available",
-          hasSapData: hasSapNow,
-          pendingPreSapQty: 0,
-          pendingPreSapWeightKg: 0,
-          scanTimestamp: timestamp,
-          updatedAt: new Date().toISOString(),
-        });
+        const saved = await saveRmInboundToCloud(
+          {
+            id: targetDocId,
+            inboundType: "internal",
+            internalSubMode: "batch",
+            sapCategory: sapMatch?.sapCategory || refRec?.sapCategory || "Batch",
+            machine: activeMachine,
+            location: cleanLoc,
+            storageLocation:
+              sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
+            materialNo: resolvedMaterialNo,
+            description: sapMatch?.description || refRec?.description || "-",
+            batch: resolvedBatch,
+            batchHu: sapMatch?.batchHu || refRec?.batchHu || "",
+            certThickness,
+            width,
+            length,
+            grade: sapMatch?.grade || refRec?.grade || "-",
+            unrestricted: accumulatedWeightKg > 0 ? accumulatedWeightKg.toFixed(3) : "0",
+            weightKg: accumulatedWeightKg,
+            initialWeightKg:
+              existingRec && existingRec.initialWeightKg > 0
+                ? existingRec.initialWeightKg
+                : existingWeightKg > 0
+                ? existingWeightKg
+                : accumulatedWeightKg,
+            inboundQty: accumulatedQty,
+            manufacturer: sapMatch?.manufacturer ?? refRec?.manufacturer ?? "",
+            salesDocument: sapMatch?.salesDocument ?? refRec?.salesDocument ?? "",
+            salesItem: sapMatch?.salesItem ?? refRec?.salesItem ?? "0",
+            conditionText: sapMatch?.conditionText ?? refRec?.conditionText ?? "",
+            status: "available",
+            hasSapData: hasSapNow,
+            pendingPreSapQty: 0,
+            pendingPreSapWeightKg: 0,
+            scanTimestamp: timestamp,
+            updatedAt: new Date().toISOString(),
+          },
+          { addedQty, addedWeightKg, isReturn: isReturnMode }
+        );
+        setInboundQtyInput("");
         setSelectedMaterialBatch("");
         setStockTableType("batch");
 
@@ -2011,7 +2023,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           pendingPreSapWeightKg: 0,
           scanTimestamp: timestamp,
           updatedAt: new Date().toISOString(),
-        });
+        }, { addedQty, addedWeightKg });
         setStockTableType("batch");
 
         setExternalQtyInput("");
@@ -5716,6 +5728,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 setInboundLocation(targetLoc);
                 await handleInboundSubmit(undefined, targetCode, targetLoc, {
                   forceBatchMode: true,
+                  isReturn: true,
                 });
                 setReturnScanInput("");
               }}

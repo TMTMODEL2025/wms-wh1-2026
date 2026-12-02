@@ -884,27 +884,52 @@ export async function refreshRmStockAndSapFromCloud(): Promise<{
 // ============================================================================
 // Mutations: Inbound (รับภายใน Batch, รับภายใน Bundle / BATCH HU, รับภายนอก)
 // ============================================================================
-export async function saveRmInboundToCloud(record: RmStockRecord): Promise<RmStockRecord> {
+export async function saveRmInboundToCloud(
+  record: RmStockRecord,
+  txMeta?: { addedQty?: number; addedWeightKg?: number; isReturn?: boolean }
+): Promise<RmStockRecord> {
   const cleanRecord = sanitizeRmStockPayload(record);
   const { dateYmd, timestamp } = formatNowTimestamp();
 
+  const txQty =
+    txMeta?.addedQty !== undefined && txMeta.addedQty > 0
+      ? Number(txMeta.addedQty)
+      : cleanRecord.inboundQty;
+  const txWeightKg =
+    txMeta?.addedWeightKg !== undefined && txMeta.addedWeightKg >= 0
+      ? Number(txMeta.addedWeightKg)
+      : cleanRecord.weightKg;
+  const isReturnTx = Boolean(txMeta?.isReturn);
+
   const txId = sanitizeRmDocId(
-    `RMTX-IN-${cleanRecord.batchHu || cleanRecord.batch}-${Date.now()}`,
+    `RMTX-${isReturnTx ? "RET" : "IN"}-${cleanRecord.batchHu || cleanRecord.batch}-${Date.now()}`,
     "RMTX"
   );
+  const matBatchLabel =
+    cleanRecord.materialNo &&
+    cleanRecord.materialNo !== "-" &&
+    cleanRecord.materialNo !== cleanRecord.batch
+      ? `Material: ${cleanRecord.materialNo} / Batch: ${cleanRecord.batch}`
+      : cleanRecord.materialNo && cleanRecord.materialNo !== "-"
+      ? `Material: ${cleanRecord.materialNo}`
+      : `Batch: ${cleanRecord.batch}`;
+
   const txRecord: RmTransactionRecord = {
     id: txId,
-    txType: "inbound",
+    txType: isReturnTx ? "return" : "inbound",
     inboundType: cleanRecord.inboundType,
     internalSubMode: cleanRecord.internalSubMode,
     batch: cleanRecord.batch,
     batchHu: cleanRecord.batchHu || "",
     materialNo: cleanRecord.materialNo,
     description: cleanRecord.description,
-    weightKg: cleanRecord.weightKg,
-    inboundQty: cleanRecord.inboundQty,
-    fromLocation:
-      cleanRecord.inboundType === "internal" ? cleanRecord.machine : "EXTERNAL",
+    weightKg: txWeightKg,
+    inboundQty: txQty,
+    fromLocation: isReturnTx
+      ? "PRODUCTION"
+      : cleanRecord.inboundType === "internal"
+      ? cleanRecord.machine
+      : "EXTERNAL",
     toLocation: cleanRecord.location,
     machineId: cleanRecord.machine,
     grade: cleanRecord.grade,
@@ -913,12 +938,13 @@ export async function saveRmInboundToCloud(record: RmStockRecord): Promise<RmSto
     length: cleanRecord.length,
     manufacturer: cleanRecord.manufacturer,
     operator: getActiveRecorderDisplay().label,
-    remark:
-      cleanRecord.inboundType === "internal"
-        ? cleanRecord.internalSubMode === "bundle"
-          ? `รับภายใน Bundle (BATCH HU: ${cleanRecord.batchHu}) จากเครื่อง ${cleanRecord.machine} -> ${cleanRecord.location}`
-          : `รับภายใน Batch (${cleanRecord.batch}) จากเครื่อง ${cleanRecord.machine} -> ${cleanRecord.location}`
-        : `รับภายนอก (${cleanRecord.batch}) -> ${cleanRecord.location}`,
+    remark: isReturnTx
+      ? `คืนคลัง (${matBatchLabel}) +${txQty.toLocaleString()} แผ่น -> ${cleanRecord.location} (รวม ${cleanRecord.inboundQty.toLocaleString()} แผ่น)`
+      : cleanRecord.inboundType === "internal"
+      ? cleanRecord.internalSubMode === "bundle"
+        ? `รับภายใน Bundle (BATCH HU: ${cleanRecord.batchHu}) +${txQty.toLocaleString()} แผ่น จากเครื่อง ${cleanRecord.machine} -> ${cleanRecord.location}`
+        : `รับภายใน (${matBatchLabel}) +${txQty.toLocaleString()} แผ่น จากเครื่อง ${cleanRecord.machine} -> ${cleanRecord.location} (รวมกอง ${cleanRecord.inboundQty.toLocaleString()} แผ่น)`
+      : `รับภายนอก (Batch: ${cleanRecord.batch}) +${txQty.toLocaleString()} แผ่น -> ${cleanRecord.location} (รวมกอง ${cleanRecord.inboundQty.toLocaleString()} แผ่น)`,
     timestamp: cleanRecord.scanTimestamp || timestamp,
     dateYmd,
     updatedAt: new Date().toISOString(),
@@ -1519,21 +1545,51 @@ export async function saveRmSapChunksToCloud(
     let finalUnrestricted = rec.unrestricted || "0";
 
     if (isActive) {
-      if (finalQty > 0 && finalWeightKg <= 0) {
-        const calcW = calcRmFormulaWeightKg(finalQty, effThickness, effWidth, effLength);
-        if (calcW > 0) {
-          finalWeightKg = calcW;
-          finalUnrestricted = calcW.toFixed(3);
-        } else if (sapBaseQty > 0 && sapBaseWeightKg > 0) {
-          finalWeightKg = Number(((sapBaseWeightKg / sapBaseQty) * finalQty).toFixed(3));
-          finalUnrestricted = finalWeightKg.toFixed(3);
+      if (
+        isBundleRec &&
+        (!rec.hasSapData ||
+          (Number(rec.pendingPreSapQty) || 0) > 0 ||
+          (Number(rec.pendingPreSapWeightKg) || 0) > 0) &&
+        sapBaseQty > 0
+      ) {
+        const preSapQty =
+          Number(rec.pendingPreSapQty) > 0
+            ? Number(rec.pendingPreSapQty)
+            : Number(rec.inboundQty) || 0;
+        let preSapWeight =
+          Number(rec.pendingPreSapWeightKg) > 0
+            ? Number(rec.pendingPreSapWeightKg)
+            : Number(rec.weightKg) || 0;
+        if (preSapWeight <= 0 && preSapQty > 0) {
+          const calcW = calcRmFormulaWeightKg(preSapQty, effThickness, effWidth, effLength);
+          preSapWeight =
+            calcW > 0
+              ? calcW
+              : sapBaseQty > 0 && sapBaseWeightKg > 0
+              ? Number(((sapBaseWeightKg / sapBaseQty) * preSapQty).toFixed(3))
+              : 0;
         }
-      }
-      if (finalQty <= 0 && !rec.issuedAt && sapBaseQty > 0) {
-        finalQty = sapBaseQty;
-        finalWeightKg = sapBaseWeightKg;
+        finalQty = Number((sapBaseQty + preSapQty).toFixed(2));
+        finalWeightKg = Number((sapBaseWeightKg + preSapWeight).toFixed(3));
         finalUnrestricted =
           finalWeightKg > 0 ? finalWeightKg.toFixed(3) : finalQty.toFixed(3);
+      } else {
+        if (finalQty > 0 && finalWeightKg <= 0) {
+          const calcW = calcRmFormulaWeightKg(finalQty, effThickness, effWidth, effLength);
+          if (calcW > 0) {
+            finalWeightKg = calcW;
+            finalUnrestricted = calcW.toFixed(3);
+          } else if (sapBaseQty > 0 && sapBaseWeightKg > 0) {
+            finalWeightKg = Number(((sapBaseWeightKg / sapBaseQty) * finalQty).toFixed(3));
+            finalUnrestricted = finalWeightKg.toFixed(3);
+          }
+        }
+        if (finalQty <= 0 && !rec.issuedAt && sapBaseQty > 0) {
+          finalQty = sapBaseQty;
+          finalWeightKg = sapBaseWeightKg;
+          finalUnrestricted =
+            finalWeightKg > 0 ? finalWeightKg.toFixed(3) : finalQty.toFixed(3);
+        }
       }
       if (finalInitialWeightKg <= 0) {
         finalInitialWeightKg = finalWeightKg > 0 ? finalWeightKg : sapBaseWeightKg;
