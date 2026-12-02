@@ -286,6 +286,21 @@ export function sanitizeRmDocId(rawId: string, prefix = "RM"): string {
   return cleaned.slice(0, 120);
 }
 
+export function buildRmBatchLocationDocId(batch: string, location: string): string {
+  const cleanBatch = String(batch || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "_");
+  const cleanLoc = String(location || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, "_");
+  if (!cleanLoc) {
+    return sanitizeRmDocId(`RM-BATCH-${cleanBatch}`, "RM");
+  }
+  return sanitizeRmDocId(`RM-BATCH-${cleanBatch}__LOC__${cleanLoc}`, "RM");
+}
+
 function sanitizeRmStockPayload(record: RmStockRecord): RmStockRecord {
   const safeId = sanitizeRmDocId(record.id || `RM-${record.batchHu || record.batch}`, "RM");
   const safeBatch = String(record.batch || record.batchHu || "UNKNOWN")
@@ -1430,52 +1445,22 @@ export async function saveRmSapChunksToCloud(
       ? Number(Number(match.weightKg).toFixed(3))
       : 0;
 
-    // Check if this record was received BEFORE SAP was uploaded -> MUST ADD (+) onto SAP stock!
+    // Enrich spec & compute weight while strictly preserving each Location's scanned sheet count
     const isActive = rec.status !== "issued";
-    const explicitPendingQty = Number(rec.pendingPreSapQty) || 0;
-    const explicitPendingWeightKg = Number(rec.pendingPreSapWeightKg) || 0;
-    const needsPreSapMerge =
-      isActive && (!rec.hasSapData || explicitPendingQty > 0 || explicitPendingWeightKg > 0);
-    const preSapQty =
-      explicitPendingQty > 0
-        ? explicitPendingQty
-        : !rec.hasSapData
-        ? Number(rec.inboundQty) || 0
-        : 0;
-    const preSapWeightKg =
-      explicitPendingWeightKg > 0
-        ? explicitPendingWeightKg
-        : !rec.hasSapData
-        ? Number(rec.weightKg) || 0
-        : 0;
-
     let finalQty = Number(rec.inboundQty) || 0;
     let finalWeightKg = Number(rec.weightKg) || 0;
     let finalInitialWeightKg = Number(rec.initialWeightKg) || 0;
     let finalUnrestricted = rec.unrestricted || "0";
 
-    if (needsPreSapMerge && (preSapQty > 0 || preSapWeightKg > 0)) {
-      let addedPreSapWeightKg = preSapWeightKg;
-      if (addedPreSapWeightKg <= 0 && preSapQty > 0) {
-        const formulaW = calcRmFormulaWeightKg(preSapQty, effThickness, effWidth, effLength);
-        if (formulaW > 0) {
-          addedPreSapWeightKg = formulaW;
-        } else if (sapBaseQty > 0 && sapBaseWeightKg > 0) {
-          addedPreSapWeightKg = Number(((sapBaseWeightKg / sapBaseQty) * preSapQty).toFixed(3));
-        }
-      }
-      finalQty = Number((sapBaseQty + preSapQty).toFixed(2));
-      finalWeightKg = Number((sapBaseWeightKg + addedPreSapWeightKg).toFixed(3));
-      finalInitialWeightKg = sapBaseWeightKg > 0 ? sapBaseWeightKg : finalWeightKg;
-      finalUnrestricted =
-        finalWeightKg > 0 ? finalWeightKg.toFixed(3) : finalQty.toFixed(3);
-    } else if (isActive) {
-      // Already merged with SAP or received after SAP: preserve accumulated/remaining stock!
-      if (finalWeightKg <= 0 && finalQty > 0) {
+    if (isActive) {
+      if (finalQty > 0 && finalWeightKg <= 0) {
         const calcW = calcRmFormulaWeightKg(finalQty, effThickness, effWidth, effLength);
         if (calcW > 0) {
           finalWeightKg = calcW;
           finalUnrestricted = calcW.toFixed(3);
+        } else if (sapBaseQty > 0 && sapBaseWeightKg > 0) {
+          finalWeightKg = Number(((sapBaseWeightKg / sapBaseQty) * finalQty).toFixed(3));
+          finalUnrestricted = finalWeightKg.toFixed(3);
         }
       }
       if (finalQty <= 0 && !rec.issuedAt && sapBaseQty > 0) {
@@ -1485,7 +1470,7 @@ export async function saveRmSapChunksToCloud(
           finalWeightKg > 0 ? finalWeightKg.toFixed(3) : finalQty.toFixed(3);
       }
       if (finalInitialWeightKg <= 0) {
-        finalInitialWeightKg = sapBaseWeightKg > 0 ? sapBaseWeightKg : finalWeightKg;
+        finalInitialWeightKg = finalWeightKg > 0 ? finalWeightKg : sapBaseWeightKg;
       }
     }
 

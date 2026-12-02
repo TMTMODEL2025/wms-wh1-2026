@@ -13,6 +13,8 @@ import {
   MapPin,
   Move,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RotateCcw,
   Ruler,
@@ -554,6 +556,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
   const [showBuildingShell, setShowBuildingShell] = useState<boolean>(true);
   const [slotFilter, setSlotFilter] = useState<"ALL" | "OCCUPIED" | "OVER">("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(false);
   const [dockCollapsed, setDockCollapsed] = useState<boolean>(false);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [relocateRecordId, setRelocateRecordId] = useState<string>("");
@@ -891,7 +894,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         return;
       }
       if (e.key === "h" || e.key === "H") {
-        setDockCollapsed((prev) => !prev);
+        setSidebarCollapsed((prev) => !prev);
       } else if (e.key === "Escape") {
         setSelectedSlotCode(null);
         setDeleteSelectMode(false);
@@ -2106,22 +2109,28 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     e.preventDefault();
     const q = searchQuery.trim().toUpperCase();
     if (!q) return;
-    const exactSlot =
-      slots.find((s) => s.code === q) ||
-      slots.find(
-        (s) =>
-          s.code.includes(q) ||
-          s.items.some(
-            (it) =>
-              it.batch.toUpperCase().includes(q) ||
-              (it.batchHu && it.batchHu.toUpperCase().includes(q))
-          )
-      );
-    if (exactSlot && sceneApiRef.current) {
-      setSelectedSlotCode(exactSlot.code);
+    const exactCodeMatch = slots.find((s) => s.code === q);
+    const matchingSlots = exactCodeMatch
+      ? [exactCodeMatch]
+      : slots.filter(
+          (s) =>
+            s.code.includes(q) ||
+            s.items.some(
+              (it) =>
+                it.batch.toUpperCase().includes(q) ||
+                (it.batchHu && it.batchHu.toUpperCase().includes(q))
+            )
+        );
+    if (matchingSlots.length > 0 && sceneApiRef.current) {
+      const currentIdx = matchingSlots.findIndex((s) => s.code === selectedSlotCode);
+      const nextSlot =
+        currentIdx >= 0
+          ? matchingSlots[(currentIdx + 1) % matchingSlots.length]
+          : matchingSlots[0];
+      setSelectedSlotCode(nextSlot.code);
       sceneApiRef.current.flyTo(
-        new THREE.Vector3(exactSlot.x + 5.2, 6.4, exactSlot.z + 8.6),
-        new THREE.Vector3(exactSlot.x, 0.9, exactSlot.z)
+        new THREE.Vector3(nextSlot.x + 5.2, 6.4, nextSlot.z + 8.6),
+        new THREE.Vector3(nextSlot.x, 0.9, nextSlot.z)
       );
     } else {
       showToast(
@@ -2285,22 +2294,99 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         </div>
       )}
 
-      {/* Top-Left Vertical Stack: Details Card + 4-Column 3D Control Box + Hover Readout */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col gap-1.5 w-[308px] max-h-[calc(100%-24px)] overflow-y-auto pr-0.5">
+      {/* Collapsed Left-Edge Sidebar Handle (when Details Card & 3D Controls are tucked away) */}
+      {sidebarCollapsed && (
+        <div className="pointer-events-none absolute top-3 left-0 z-20 flex flex-col items-start gap-2">
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(false)}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-r-[6px] border border-l-0 border-[#b9c9d2] dark:border-[#1e3a5f] bg-white/95 dark:bg-[#111e38]/95 px-2.5 py-2 text-[11px] font-bold text-[#075985] dark:text-[#38bdf8] shadow-[0_2px_8px_rgba(15,23,42,0.14)] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] hover:border-[#087eaf] cursor-pointer transition-colors"
+            title={
+              isThai
+                ? "แสดง Card รายละเอียดและแถบควบคุม 3D (H)"
+                : "Show Details & 3D Controls Sidebar (H)"
+            }
+          >
+            <PanelLeftOpen size={14} className="shrink-0" />
+            <span>{isThai ? "รายละเอียด / ควบคุม 3D" : "Details & 3D"}</span>
+            <span className="ml-0.5 font-mono text-[10px] text-[#556b82] dark:text-slate-300 tabular-nums">
+              {stats.occupiedSlots}/{stats.totalSlots}
+            </span>
+            {stats.overLimitSlots > 0 && (
+              <span className="ml-0.5 inline-block w-2 h-2 rounded-full bg-[#bb0000] shrink-0" />
+            )}
+          </button>
+
+          {hoveredSlot && hoveredSlot.code !== selectedSlotCode && (
+            <div className="ml-3 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#b9c9d2] dark:border-[#1e3a5f] px-3 py-1.5 text-[11px] text-[#1d2d3e] dark:text-slate-100 font-mono tabular-nums shadow-sm">
+              <span className="font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                {hoveredSlot.code}
+              </span>
+              <span className="mx-1.5 text-[#b9c9d2] dark:text-slate-500">|</span>
+              <span
+                className={
+                  hoveredSlot.isOverLimit
+                    ? "text-[#bb0000] dark:text-red-400 font-bold"
+                    : "text-[#1d2d3e] dark:text-white font-semibold"
+                }
+              >
+                {hoveredSlot.totalHeightMm.toLocaleString(undefined, {
+                  minimumFractionDigits: 1,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                {isThai ? "มม." : "mm"}
+              </span>
+              <span className="mx-1.5 text-[#b9c9d2] dark:text-slate-500">|</span>
+              <span className="text-[#556b82] dark:text-slate-300">
+                {hoveredSlot.items.length} {isThai ? "รายการ" : "items"}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Top-Left Collapsible Sidebar: Details Card + 4-Column 3D Control Box + Hover Readout */}
+      <div
+        aria-hidden={sidebarCollapsed}
+        className={`pointer-events-none absolute top-3 left-3 z-10 flex flex-col gap-1.5 w-[min(308px,calc(100%-24px))] max-h-[calc(100%-24px)] overflow-y-auto pr-0.5 transition-all duration-200 ease-out ${
+          sidebarCollapsed
+            ? "-translate-x-[calc(100%+20px)] opacity-0"
+            : "translate-x-0 opacity-100"
+        }`}
+      >
         {/* 1. Card รายละเอียด (Object Status Details Card) */}
-        <div className="pointer-events-auto rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden shrink-0">
+        <div
+          className={`${
+            sidebarCollapsed ? "pointer-events-none" : "pointer-events-auto"
+          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden shrink-0`}
+        >
           {/* Card Header */}
           <div className="px-3 py-2 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f]">
             <div className="flex items-center justify-between gap-2">
               <div className="text-[12px] font-bold tracking-tight text-[#1d2d3e] dark:text-white leading-snug">
                 {isThai ? "อาคาร 03 (FAC03)" : "Building 03 (FAC03)"}
               </div>
-              <div className="text-[10px] font-mono font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(true)}
+                className="inline-flex items-center gap-1 h-[22px] px-1.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[10px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:hover:bg-[#152b4f] cursor-pointer transition-colors shrink-0"
+                title={
+                  isThai
+                    ? "ยุบซ่อน Card รายละเอียดและแถบควบคุมเข้าด้านข้าง (H)"
+                    : "Collapse Details & 3D Controls to left side (H)"
+                }
+              >
+                <PanelLeftClose size={11} className="shrink-0" />
+                <span>{isThai ? "ยุบซ่อน" : "Hide"}</span>
+              </button>
+            </div>
+            <div className="flex items-center justify-between gap-2 mt-0.5">
+              <div className="text-[11px] text-[#556b82] dark:text-slate-300 leading-tight">
+                {isThai ? "Layout 3D เหล็กแผ่น RM" : "RM Sheet 3D Layout"}
+              </div>
+              <div className="text-[10px] font-mono font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums shrink-0">
                 {isThai ? "เกณฑ์ ≤ 1,200 มม." : "Max 1,200 mm"}
               </div>
-            </div>
-            <div className="text-[11px] text-[#556b82] dark:text-slate-300 leading-tight mt-0.5">
-              {isThai ? "Layout 3D เหล็กแผ่น RM" : "RM Sheet 3D Layout"}
             </div>
           </div>
 
@@ -2362,14 +2448,18 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         </div>
 
         {/* 2. Vertical 4-Column SAP Fiori 3D Control Box (Directly below Details Card) */}
-        <div className="pointer-events-auto rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden shrink-0">
+        <div
+          className={`${
+            sidebarCollapsed ? "pointer-events-none" : "pointer-events-auto"
+          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden shrink-0`}
+        >
           {/* Control Box Header with Collapse Toggle */}
           <button
             type="button"
             onClick={() => setDockCollapsed((v) => !v)}
             className="w-full px-3 py-1.5 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2 text-[11px] font-bold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer transition-colors"
           >
-            <span>{isThai ? "แถบควบคุม Layout 3D (H)" : "3D Layout Controls (H)"}</span>
+            <span>{isThai ? "แถบควบคุม Layout 3D" : "3D Layout Controls"}</span>
             {dockCollapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
           </button>
 
@@ -2805,7 +2895,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                       {rec.internalSubMode === "bundle" && rec.batchHu
                         ? `HU ${rec.batchHu}`
                         : rec.batch}{" "}
-                      ({rec.location || "-"})
+                      ({rec.location || "-"} · {Number(rec.inboundQty || 0).toLocaleString()}{" "}
+                      {isThai ? "แผ่น" : "pcs"})
                     </option>
                   ))}
                 </select>
@@ -2875,7 +2966,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
 
       {/* Floating Drag-to-Move Stack Banner */}
       {moveMode && onUpdateSlotCoord && (
-        <div className="absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] md:max-w-[calc(100%-336px)] rounded-[6px] bg-white dark:bg-[#111e38] border border-[#087eaf] dark:border-[#38bdf8] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(8,126,175,0.18)] flex flex-wrap items-center justify-between gap-2">
+        <div
+          className={`absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] ${
+            sidebarCollapsed ? "" : "md:max-w-[calc(100%-336px)]"
+          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#087eaf] dark:border-[#38bdf8] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(8,126,175,0.18)] flex flex-wrap items-center justify-between gap-2`}
+        >
           <div className="flex items-center gap-2 text-[12px] font-semibold text-[#075985] dark:text-[#38bdf8]">
             <Move size={15} className="shrink-0" />
             <span>
@@ -2916,7 +3011,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
 
       {/* Floating Multi-Select Delete Action Bar (When Delete Select Mode is active) */}
       {deleteSelectMode && onRemoveEmptySlots && (
-        <div className="absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] md:max-w-[calc(100%-336px)] rounded-[6px] bg-white dark:bg-[#111e38] border border-[#fca5a5] dark:border-[#7f1d1d] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(187,0,0,0.16)] flex flex-wrap items-center justify-between gap-2">
+        <div
+          className={`absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] ${
+            sidebarCollapsed ? "" : "md:max-w-[calc(100%-336px)]"
+          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#fca5a5] dark:border-[#7f1d1d] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(187,0,0,0.16)] flex flex-wrap items-center justify-between gap-2`}
+        >
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#bb0000] dark:text-red-400">
               <Trash2 size={14} />

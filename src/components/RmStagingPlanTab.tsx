@@ -372,15 +372,21 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Map active RM stock Location by Batch so staging table shows current warehouse location
+  // Map active RM stock Location(s) by Batch so staging table shows current warehouse location(s)
   const stockLocationByBatch = useMemo(() => {
-    const map = new Map<string, string>();
+    const locSetMap = new Map<string, Set<string>>();
     rmStock.forEach((rec) => {
       if (rec.status === "issued") return;
       const b = (rec.batch || "").trim().toUpperCase();
-      if (b && rec.location && rec.location !== "-" && !map.has(b)) {
-        map.set(b, rec.location.trim().toUpperCase());
+      if (b && rec.location && rec.location !== "-") {
+        const set = locSetMap.get(b) || new Set<string>();
+        set.add(rec.location.trim().toUpperCase());
+        locSetMap.set(b, set);
       }
+    });
+    const map = new Map<string, string>();
+    locSetMap.forEach((set, b) => {
+      map.set(b, Array.from(set).join(", "));
     });
     return map;
   }, [rmStock]);

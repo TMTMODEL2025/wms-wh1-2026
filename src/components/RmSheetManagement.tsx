@@ -68,6 +68,7 @@ import {
   clearRmSapChunksFromCloud,
   saveRmMachinesToCloud,
   saveRmFac03SlotsConfigToCloud,
+  buildRmBatchLocationDocId,
 } from "../services/rmDataService";
 
 interface RmSheetManagementProps {
@@ -878,9 +879,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     }, 60);
   };
 
-  // Helper: ตรวจสอบยอดคงเหลือปัจจุบันในหน้า "สต๊อก" สำหรับรหัส Batch ที่สแกน
-  const getBatchCurrentStockInfo = (rawCode: string) => {
+  // Helper: ตรวจสอบยอดคงเหลือปัจจุบันในหน้า "สต๊อก" สำหรับรหัส Batch ที่สแกน โดยแยกตาม Location (1 Batch มีหลายกองแยก Location ไม่รวมกัน)
+  const getBatchCurrentStockInfo = (rawCode: string, targetLocation?: string) => {
     const code = rawCode.trim().toUpperCase();
+    const cleanTargetLoc = (targetLocation || "").trim().toUpperCase();
     if (!code) {
       return {
         existsInStock: false,
@@ -895,147 +897,108 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         existingWeightKg: 0,
         sapMatch: undefined as RmSapMasterItem | undefined,
         existingRec: undefined as RmStockRecord | undefined,
+        otherLocationRecs: [] as RmStockRecord[],
       };
     }
 
     const sapMatch = sapByBatch.get(code) || sapByHu.get(code);
-    const existingRec = rmStock.find(
+    const activeBatchRecs = rmStock.filter(
       (r) =>
         r.internalSubMode !== "bundle" &&
         r.status !== "issued" &&
         r.batch.trim().toUpperCase() === code
     );
-    const issuedRec = !existingRec
-      ? rmStock.find(
-          (r) =>
-            r.internalSubMode !== "bundle" &&
-            r.status === "issued" &&
-            r.batch.trim().toUpperCase() === code
+    const existingRec = cleanTargetLoc
+      ? activeBatchRecs.find(
+          (r) => r.location.trim().toUpperCase() === cleanTargetLoc
         )
       : undefined;
+    const otherLocationRecs = cleanTargetLoc
+      ? activeBatchRecs.filter(
+          (r) => r.location.trim().toUpperCase() !== cleanTargetLoc
+        )
+      : activeBatchRecs;
+    const issuedRec =
+      activeBatchRecs.length === 0
+        ? rmStock.find(
+            (r) =>
+              r.internalSubMode !== "bundle" &&
+              r.status === "issued" &&
+              r.batch.trim().toUpperCase() === code
+          )
+        : undefined;
 
-    const certThickness =
-      sapMatch?.certThickness || existingRec?.certThickness || issuedRec?.certThickness || "";
-    const width = sapMatch?.width || existingRec?.width || issuedRec?.width || "";
-    const length = sapMatch?.length || existingRec?.length || issuedRec?.length || "";
+    const refRec = existingRec || otherLocationRecs[0] || issuedRec;
+    const certThickness = sapMatch?.certThickness || refRec?.certThickness || "";
+    const width = sapMatch?.width || refRec?.width || "";
+    const length = sapMatch?.length || refRec?.length || "";
 
-    // หาก Batch นี้ถูกตัดสต๊อกจ่ายออกหมดแล้ว ให้ถือว่าคงเหลือ 0 (ไม่ย้อนกลับไปดึงยอด SAP เดิม)
-    if (!existingRec && issuedRec) {
+    // หากยังไม่มีรายการ active ที่ Location นี้เลย ให้ถือว่าสต๊อกเดิมของ Location นี้เป็น 0 (แยกกองตาม Location ไม่ดึงยอดจากกองอื่นหรือ SAP มารวม)
+    if (!existingRec) {
       return {
-        existsInStock: false,
+        existsInStock: otherLocationRecs.length > 0,
         certThickness,
         width,
         length,
-        grade: sapMatch?.grade || issuedRec.grade || "-",
-        description: sapMatch?.description || issuedRec.description || "-",
-        materialNo: sapMatch?.materialNo || issuedRec.materialNo || "-",
-        storageLocation: sapMatch?.storageLocation || issuedRec.storageLocation || "2A06",
+        grade: sapMatch?.grade || refRec?.grade || "-",
+        description: sapMatch?.description || refRec?.description || "-",
+        materialNo: sapMatch?.materialNo || refRec?.materialNo || "-",
+        storageLocation:
+          sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
         existingQty: 0,
         existingWeightKg: 0,
         sapMatch,
         existingRec: undefined,
+        otherLocationRecs,
       };
     }
 
-    const { sapQty: sapBaseQty, sapWeightKg: sapResolvedWeight } =
-      resolveRmSapBatchQtyAndWeight(sapMatch, certThickness, width, length);
+    const isExternalRec = existingRec.inboundType === "external";
+    const isPartiallyIssued = Boolean(existingRec.issuedAt);
 
-    const isExternalRec = existingRec?.inboundType === "external";
-    const isPartiallyIssued = Boolean(existingRec?.issuedAt);
-    const needsLivePreSapMerge = Boolean(
-      existingRec &&
-        sapMatch &&
-        (!existingRec.hasSapData ||
-          (Number(existingRec.pendingPreSapQty) || 0) > 0 ||
-          (Number(existingRec.pendingPreSapWeightKg) || 0) > 0)
+    const existingWeightKg = isPartiallyIssued
+      ? Number((Number(existingRec.weightKg) || 0).toFixed(3))
+      : existingRec.weightKg > 0
+      ? isExternalRec
+        ? Number(existingRec.weightKg.toFixed(3))
+        : resolveRmRowWeightKg(existingRec.weightKg, certThickness, width, length)
+      : existingRec.inboundQty > 0
+      ? calculateRmFormulaWeightKg(
+          existingRec.inboundQty,
+          certThickness,
+          width,
+          length
+        )
+      : 0;
+
+    const formulaExistingQty = calculateRmQtyFromWeightKg(
+      existingWeightKg,
+      certThickness,
+      width,
+      length
     );
-
-    let existingWeightKg = 0;
-    let existingQty = 0;
-
-    if (needsLivePreSapMerge && existingRec) {
-      const preSapQty =
-        Number(existingRec.pendingPreSapQty) > 0
-          ? Number(existingRec.pendingPreSapQty)
-          : Number(existingRec.inboundQty) || 0;
-      let preSapWeight =
-        Number(existingRec.pendingPreSapWeightKg) > 0
-          ? Number(existingRec.pendingPreSapWeightKg)
-          : Number(existingRec.weightKg) || 0;
-      if (preSapWeight <= 0 && preSapQty > 0) {
-        const fw = calculateRmFormulaWeightKg(preSapQty, certThickness, width, length);
-        preSapWeight =
-          fw > 0
-            ? fw
-            : sapBaseQty > 0 && sapResolvedWeight > 0
-            ? Number(((sapResolvedWeight / sapBaseQty) * preSapQty).toFixed(3))
-            : 0;
-      }
-      existingWeightKg = Number((sapResolvedWeight + preSapWeight).toFixed(3));
-      existingQty = Number((sapBaseQty + preSapQty).toFixed(2));
-    } else {
-      const scannedResolvedWeight =
-        isPartiallyIssued && existingRec
-          ? Number((Number(existingRec.weightKg) || 0).toFixed(3))
-          : existingRec && existingRec.weightKg > 0
-          ? isExternalRec
-            ? Number(existingRec.weightKg.toFixed(3))
-            : resolveRmRowWeightKg(existingRec.weightKg, certThickness, width, length)
-          : existingRec && existingRec.inboundQty > 0
-          ? calculateRmFormulaWeightKg(
-              existingRec.inboundQty,
-              certThickness,
-              width,
-              length
-            )
-          : 0;
-
-      existingWeightKg =
-        isPartiallyIssued && existingRec
-          ? scannedResolvedWeight
-          : existingRec && (scannedResolvedWeight > 0 || (isExternalRec && existingRec.inboundQty > 0))
-          ? scannedResolvedWeight
-          : sapResolvedWeight > 0
-          ? sapResolvedWeight
-          : scannedResolvedWeight;
-
-      const formulaExistingQty = calculateRmQtyFromWeightKg(
-        existingWeightKg,
-        certThickness,
-        width,
-        length
-      );
-        existingQty =
-        isPartiallyIssued && existingRec
-          ? Number(existingRec.inboundQty) || 0
-          : isExternalRec && existingRec && existingRec.inboundQty > 0
-          ? existingRec.inboundQty
-          : formulaExistingQty > 0
-          ? formulaExistingQty
-          : existingRec && existingRec.inboundQty > 0
-          ? existingRec.inboundQty
-          : sapBaseQty || existingRec?.inboundQty || 0;
-    }
-
-    const existsInStock = Boolean(
-      (existingRec && (existingWeightKg > 0 || existingQty > 0)) ||
-        (sapMatch && (existingWeightKg > 0 || existingQty > 0))
-    );
+    const existingQty =
+      Number(existingRec.inboundQty) > 0
+        ? Number(existingRec.inboundQty)
+        : formulaExistingQty > 0
+        ? formulaExistingQty
+        : 0;
 
     return {
-      existsInStock,
+      existsInStock: existingWeightKg > 0 || existingQty > 0,
       certThickness,
       width,
       length,
-      grade: sapMatch?.grade || existingRec?.grade || "-",
-      description: sapMatch?.description || existingRec?.description || "-",
-      materialNo: sapMatch?.materialNo || existingRec?.materialNo || "-",
+      grade: sapMatch?.grade || existingRec.grade || "-",
+      description: sapMatch?.description || existingRec.description || "-",
+      materialNo: sapMatch?.materialNo || existingRec.materialNo || "-",
       storageLocation:
-        sapMatch?.storageLocation || existingRec?.storageLocation || "2A06",
+        sapMatch?.storageLocation || existingRec.storageLocation || "2A06",
       existingQty,
       existingWeightKg,
       sapMatch,
       existingRec,
+      otherLocationRecs,
     };
   };
 
@@ -1208,9 +1171,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     return 0;
   };
 
-  // Resolve active SAP/Stock spec & existing stock in หน้าสต๊อก for current typed/scanned barcode
+  // Resolve active SAP/Stock spec & existing stock in หน้าสต๊อก for current typed/scanned barcode & location
   const activeInboundSpec = useMemo(() => {
     const code = inboundBarcodeInput.trim().toUpperCase();
+    const loc = inboundLocation.trim().toUpperCase();
     const bundleBatch = bundleBatchInput.trim().toUpperCase();
     if (inboundCategory === "internal" && internalSubMode === "bundle") {
       const bundleInfo = getBundleCurrentStockInfo(code, bundleBatch);
@@ -1223,9 +1187,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         existsInStock: bundleInfo.existsInStock,
         existingQty: bundleInfo.existingQty,
         existingWeightKg: bundleInfo.existingWeightKg,
+        otherLocationRecs: [] as RmStockRecord[],
       };
     }
-    const stockInfo = getBatchCurrentStockInfo(code);
+    const stockInfo = getBatchCurrentStockInfo(code, loc);
     return {
       sapMatch: stockInfo.sapMatch,
       existingRec: stockInfo.existingRec,
@@ -1235,8 +1200,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       existsInStock: stockInfo.existsInStock,
       existingQty: stockInfo.existingQty,
       existingWeightKg: stockInfo.existingWeightKg,
+      otherLocationRecs: stockInfo.otherLocationRecs,
     };
-  }, [inboundBarcodeInput, bundleBatchInput, inboundCategory, internalSubMode, sapByBatch, sapByHu, rmStock]);
+  }, [inboundBarcodeInput, inboundLocation, bundleBatchInput, inboundCategory, internalSubMode, sapByBatch, sapByHu, rmStock]);
 
   const computeExternalAddition = (
     rawQtyStr: string,
@@ -1326,6 +1292,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   const [internalBatchPageSize, setInternalBatchPageSize] = useState<number>(20);
   const [relocateTargetLoc, setRelocateTargetLoc] = useState<string>("");
   const [relocateScanInput, setRelocateScanInput] = useState<string>("");
+  const [relocateSourceRecordId, setRelocateSourceRecordId] = useState<string>("");
   const [selectedRelocateIds, setSelectedRelocateIds] = useState<string[]>([]);
   const [returnScanInput, setReturnScanInput] = useState<string>("");
   const [returnLocationInput, setReturnLocationInput] = useState<string>("");
@@ -1349,11 +1316,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   // ============================================================================
   const handleInboundSubmit = async (
     e?: React.FormEvent,
-    overrideBarcode?: string
+    overrideBarcode?: string,
+    overrideLocation?: string
   ) => {
     e?.preventDefault();
 
-    const cleanLoc = inboundLocation.trim().toUpperCase();
+    const cleanLoc = String(overrideLocation ?? inboundLocation).trim().toUpperCase();
     if (!cleanLoc) {
       playBeep("warning");
       showToast(
@@ -1571,20 +1539,34 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     } else {
       // ----------------------------------------------------------------------
       // โหมดรับภายใน Batch (จากเครื่อง CL03, 04, 05, 06) หรือ รับภายนอก:
-      // เมื่อสแกน Batch ในโหมด "รับภายใน Batch" ให้เช็คก่อนว่าในหน้า "สต๊อก" มีของเท่าไร
-      // และนำจำนวน/น้ำหนักที่สแกนเพิ่มใหม่ไปบวกเพิ่ม (+) จากข้อมูลที่มีอยู่ในหน้า "สต๊อก"
+      // ยึด Location ตามที่รับเข้าเป็นหลัก (1 Batch วางแยกหลายกองได้ตาม Location ไม่นำมารวมกัน)
+      // บวกเพิ่มเฉพาะเมื่อรับซ้ำ Batch เดิมที่ Location เดิมเท่านั้น
       // ----------------------------------------------------------------------
       const scannedBatch = rawScanned;
-      const stockInfo = getBatchCurrentStockInfo(scannedBatch);
-      const { sapMatch, existingRec, existingQty, existingWeightKg } = stockInfo;
+      const stockInfo = getBatchCurrentStockInfo(scannedBatch, cleanLoc);
+      const { sapMatch, existingRec, otherLocationRecs, existingQty, existingWeightKg } = stockInfo;
+      const refRec = existingRec || otherLocationRecs[0];
 
       const certThickness =
-        sapMatch?.certThickness || existingRec?.certThickness || "-";
-      const width = sapMatch?.width || existingRec?.width || "-";
-      const length = sapMatch?.length || existingRec?.length || "-";
+        sapMatch?.certThickness || refRec?.certThickness || "-";
+      const width = sapMatch?.width || refRec?.width || "-";
+      const length = sapMatch?.length || refRec?.length || "-";
+
+      const candidateLocDocId = buildRmBatchLocationDocId(scannedBatch, cleanLoc);
+      const hasConflictingActiveId = rmStock.some(
+        (r) =>
+          r.id === candidateLocDocId &&
+          r.status !== "issued" &&
+          r.location.trim().toUpperCase() !== cleanLoc
+      );
+      const targetDocId =
+        existingRec?.id ||
+        (hasConflictingActiveId
+          ? buildRmBatchLocationDocId(scannedBatch, `${cleanLoc}_${Date.now()}`)
+          : candidateLocDocId);
 
       if (inboundCategory === "internal") {
-        // จำนวนที่สแกนรับเพิ่มในครั้งนี้
+        // จำนวนที่สแกนรับเพิ่มใน Location นี้
         const addedQty = parsedInputQty > 0 ? parsedInputQty : 1;
         const addedWeightKg = calculateRmFormulaWeightKg(
           addedQty,
@@ -1593,60 +1575,29 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           length
         );
 
-        // บวกเพิ่มจากข้อมูลที่มีอยู่ในหน้า "สต๊อก"
+        const accumulatedQty = Number((existingQty + addedQty).toFixed(2));
         const accumulatedWeightKg = Number(
           (existingWeightKg + addedWeightKg).toFixed(3)
         );
-        const formulaTotalQty = calculateRmQtyFromWeightKg(
-          accumulatedWeightKg,
-          certThickness,
-          width,
-          length
-        );
-        const accumulatedQty =
-          formulaTotalQty > 0
-            ? formulaTotalQty
-            : Number((existingQty + addedQty).toFixed(2));
-
-        const hasSapNow = Boolean(sapMatch || existingRec?.hasSapData);
-        const prevPendingPreSapQty = existingRec
-          ? Number(existingRec.pendingPreSapQty) > 0
-            ? Number(existingRec.pendingPreSapQty)
-            : !existingRec.hasSapData
-            ? Number(existingRec.inboundQty) || 0
-            : 0
-          : 0;
-        const prevPendingPreSapWeight = existingRec
-          ? Number(existingRec.pendingPreSapWeightKg) > 0
-            ? Number(existingRec.pendingPreSapWeightKg)
-            : !existingRec.hasSapData
-            ? Number(existingRec.weightKg) || 0
-            : 0
-          : 0;
-        const nextPendingPreSapQty = hasSapNow
-          ? 0
-          : Number((prevPendingPreSapQty + addedQty).toFixed(2));
-        const nextPendingPreSapWeightKg = hasSapNow
-          ? 0
-          : Number((prevPendingPreSapWeight + addedWeightKg).toFixed(3));
+        const hasSapNow = Boolean(sapMatch || refRec?.hasSapData);
 
         const saved = await saveRmInboundToCloud({
-          id: `RM-BATCH-${scannedBatch}`,
+          id: targetDocId,
           inboundType: "internal",
           internalSubMode: "batch",
-          sapCategory: sapMatch?.sapCategory || existingRec?.sapCategory || "Batch",
+          sapCategory: sapMatch?.sapCategory || refRec?.sapCategory || "Batch",
           machine: activeMachine,
           location: cleanLoc,
           storageLocation:
-            sapMatch?.storageLocation || existingRec?.storageLocation || "2A06",
-          materialNo: sapMatch?.materialNo || existingRec?.materialNo || "-",
-          description: sapMatch?.description || existingRec?.description || "-",
+            sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
+          materialNo: sapMatch?.materialNo || refRec?.materialNo || "-",
+          description: sapMatch?.description || refRec?.description || "-",
           batch: scannedBatch,
-          batchHu: sapMatch?.batchHu || existingRec?.batchHu || "",
+          batchHu: sapMatch?.batchHu || refRec?.batchHu || "",
           certThickness,
           width,
           length,
-          grade: sapMatch?.grade || existingRec?.grade || "-",
+          grade: sapMatch?.grade || refRec?.grade || "-",
           unrestricted: accumulatedWeightKg > 0 ? accumulatedWeightKg.toFixed(3) : "0",
           weightKg: accumulatedWeightKg,
           initialWeightKg:
@@ -1656,14 +1607,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               ? existingWeightKg
               : accumulatedWeightKg,
           inboundQty: accumulatedQty,
-          manufacturer: sapMatch?.manufacturer ?? existingRec?.manufacturer ?? "",
-          salesDocument: sapMatch?.salesDocument ?? existingRec?.salesDocument ?? "",
-          salesItem: sapMatch?.salesItem ?? existingRec?.salesItem ?? "0",
-          conditionText: sapMatch?.conditionText ?? existingRec?.conditionText ?? "",
+          manufacturer: sapMatch?.manufacturer ?? refRec?.manufacturer ?? "",
+          salesDocument: sapMatch?.salesDocument ?? refRec?.salesDocument ?? "",
+          salesItem: sapMatch?.salesItem ?? refRec?.salesItem ?? "0",
+          conditionText: sapMatch?.conditionText ?? refRec?.conditionText ?? "",
           status: "available",
           hasSapData: hasSapNow,
-          pendingPreSapQty: nextPendingPreSapQty,
-          pendingPreSapWeightKg: nextPendingPreSapWeightKg,
+          pendingPreSapQty: 0,
+          pendingPreSapWeightKg: 0,
           scanTimestamp: timestamp,
           updatedAt: new Date().toISOString(),
         });
@@ -1673,25 +1624,25 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         setLastScannedBanner({
           type: "success",
           message: isThai
-            ? `รับภายใน Batch (${activeMachine}) • Batch: [${saved.batch}] -> Location: ${saved.location}`
+            ? `รับภายใน Batch (${activeMachine}) • Batch: [${saved.batch}] -> กอง ${saved.location}`
             : `Internal Batch [${saved.batch}] saved to ${saved.location}`,
           detail: isThai
-            ? `สต๊อกเดิม: ${existingQty.toLocaleString()} แผ่น (${existingWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG) + รับเพิ่ม: ${addedQty.toLocaleString()} แผ่น (${addedWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG) = รวมในสต๊อก: ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`
-            : `Prev: ${existingQty} (${existingWeightKg} KG) + Added: ${addedQty} (${addedWeightKg} KG) = Total: ${saved.inboundQty} (${saved.weightKg} KG)`,
+            ? `กอง ${saved.location}: เดิม ${existingQty.toLocaleString()} + รับเข้า ${addedQty.toLocaleString()} = ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)${otherLocationRecs.length > 0 ? ` • แยกกองจาก ${otherLocationRecs.map((o) => o.location).join(", ")}` : ""}`
+            : `${saved.location}: Prev ${existingQty} + ${addedQty} = ${saved.inboundQty} pcs (${saved.weightKg} KG)`,
         });
         showToast(
           isThai
-            ? `Batch ${saved.batch}: สต๊อกเดิม ${existingQty.toLocaleString()} + รับเพิ่ม ${addedQty.toLocaleString()} = รวม ${saved.inboundQty.toLocaleString()} แผ่น`
-            : `Batch ${saved.batch}: ${existingQty} + ${addedQty} = ${saved.inboundQty}`,
+            ? `Batch ${saved.batch} (${saved.location}): ${saved.inboundQty.toLocaleString()} แผ่น`
+            : `Batch ${saved.batch} (${saved.location}): ${saved.inboundQty} pcs`,
           "success"
         );
         onLogTransaction?.(
-          `RM Internal (${activeMachine}) Batch Inbound ${saved.batch} (+${addedQty} -> Total ${saved.inboundQty}) -> ${saved.location}`,
+          `RM Internal (${activeMachine}) Batch Inbound ${saved.batch} (+${addedQty} -> Total ${saved.inboundQty} at ${saved.location})`,
           saved.batch,
           "Completed"
         );
       } else {
-        // โหมดรับภายนอก: บวกเพิ่ม (+) จำนวน (แผ่น) และน้ำหนัก (KG) จากสต็อกเดิมที่มีอยู่
+        // โหมดรับภายนอก: ยึด Location ตามที่รับเข้าเป็นหลัก (แยกกองตาม Location)
         const cleanVendor = externalVendorInput.trim();
         const { addedQty, addedWeightKg } = computeExternalAddition(
           externalQtyInput,
@@ -1705,47 +1656,26 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         const accumulatedWeightKg = Number((existingWeightKg + addedWeightKg).toFixed(3));
 
         const resolvedVendor =
-          cleanVendor || sapMatch?.manufacturer || existingRec?.manufacturer || "";
-
-        const hasSapNow = Boolean(sapMatch || existingRec?.hasSapData);
-        const prevPendingPreSapQty = existingRec
-          ? Number(existingRec.pendingPreSapQty) > 0
-            ? Number(existingRec.pendingPreSapQty)
-            : !existingRec.hasSapData
-            ? Number(existingRec.inboundQty) || 0
-            : 0
-          : 0;
-        const prevPendingPreSapWeight = existingRec
-          ? Number(existingRec.pendingPreSapWeightKg) > 0
-            ? Number(existingRec.pendingPreSapWeightKg)
-            : !existingRec.hasSapData
-            ? Number(existingRec.weightKg) || 0
-            : 0
-          : 0;
-        const nextPendingPreSapQty = hasSapNow
-          ? 0
-          : Number((prevPendingPreSapQty + addedQty).toFixed(2));
-        const nextPendingPreSapWeightKg = hasSapNow
-          ? 0
-          : Number((prevPendingPreSapWeight + addedWeightKg).toFixed(3));
+          cleanVendor || sapMatch?.manufacturer || refRec?.manufacturer || "";
+        const hasSapNow = Boolean(sapMatch || refRec?.hasSapData);
 
         const saved = await saveRmInboundToCloud({
-          id: `RM-BATCH-${scannedBatch}`,
+          id: targetDocId,
           inboundType: "external",
           internalSubMode: "batch",
-          sapCategory: sapMatch?.sapCategory || existingRec?.sapCategory || "Batch",
+          sapCategory: sapMatch?.sapCategory || refRec?.sapCategory || "Batch",
           machine: activeMachine,
           location: cleanLoc,
           storageLocation:
-            sapMatch?.storageLocation || existingRec?.storageLocation || "2A06",
-          materialNo: sapMatch?.materialNo || existingRec?.materialNo || "-",
-          description: sapMatch?.description || existingRec?.description || "-",
+            sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
+          materialNo: sapMatch?.materialNo || refRec?.materialNo || "-",
+          description: sapMatch?.description || refRec?.description || "-",
           batch: scannedBatch,
-          batchHu: sapMatch?.batchHu || existingRec?.batchHu || "",
+          batchHu: sapMatch?.batchHu || refRec?.batchHu || "",
           certThickness,
           width,
           length,
-          grade: sapMatch?.grade || existingRec?.grade || "-",
+          grade: sapMatch?.grade || refRec?.grade || "-",
           unrestricted: accumulatedWeightKg > 0 ? accumulatedWeightKg.toFixed(3) : "0",
           weightKg: accumulatedWeightKg,
           initialWeightKg:
@@ -1756,13 +1686,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               : accumulatedWeightKg,
           inboundQty: accumulatedQty,
           manufacturer: resolvedVendor,
-          salesDocument: sapMatch?.salesDocument ?? existingRec?.salesDocument ?? "",
-          salesItem: sapMatch?.salesItem ?? existingRec?.salesItem ?? "0",
-          conditionText: sapMatch?.conditionText ?? existingRec?.conditionText ?? "",
+          salesDocument: sapMatch?.salesDocument ?? refRec?.salesDocument ?? "",
+          salesItem: sapMatch?.salesItem ?? refRec?.salesItem ?? "0",
+          conditionText: sapMatch?.conditionText ?? refRec?.conditionText ?? "",
           status: "available",
           hasSapData: hasSapNow,
-          pendingPreSapQty: nextPendingPreSapQty,
-          pendingPreSapWeightKg: nextPendingPreSapWeightKg,
+          pendingPreSapQty: 0,
+          pendingPreSapWeightKg: 0,
           scanTimestamp: timestamp,
           updatedAt: new Date().toISOString(),
         });
@@ -1775,20 +1705,20 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         setLastScannedBanner({
           type: "success",
           message: isThai
-            ? `รับภายนอกสำเร็จ! • Batch: [${saved.batch}] -> Location: ${saved.location}`
+            ? `รับภายนอกสำเร็จ! • Batch: [${saved.batch}] -> กอง ${saved.location}`
             : `External Inbound Batch [${saved.batch}] saved to ${saved.location}`,
           detail: isThai
-            ? `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}สต๊อกเดิม: ${existingQty.toLocaleString()} แผ่น (${existingWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG) + รับเพิ่ม: ${addedQty.toLocaleString()} แผ่น (${addedWeightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG) = รวมในสต๊อก: ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`
-            : `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}Prev: ${existingQty} (${existingWeightKg} KG) + Added: ${addedQty} (${addedWeightKg} KG) = Total: ${saved.inboundQty} (${saved.weightKg} KG)`,
+            ? `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}กอง ${saved.location}: เดิม ${existingQty.toLocaleString()} + รับเข้า ${addedQty.toLocaleString()} = ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`
+            : `${saved.manufacturer ? `Vendor: ${saved.manufacturer} • ` : ""}${saved.location}: ${saved.inboundQty} pcs (${saved.weightKg} KG)`,
         });
         showToast(
           isThai
-            ? `รับภายนอก Batch ${saved.batch}: เดิม ${existingQty.toLocaleString()} + เพิ่ม ${addedQty.toLocaleString()} = รวม ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)`
-            : `External Batch ${saved.batch}: ${existingQty} + ${addedQty} = ${saved.inboundQty} (${saved.weightKg} KG)`,
+            ? `รับภายนอก Batch ${saved.batch} (${saved.location}): ${saved.inboundQty.toLocaleString()} แผ่น`
+            : `External Batch ${saved.batch} (${saved.location}): ${saved.inboundQty} pcs`,
           "success"
         );
         onLogTransaction?.(
-          `RM External Batch Inbound ${saved.batch}${saved.manufacturer ? ` [Vendor: ${saved.manufacturer}]` : ""} (+${addedQty} pcs / +${addedWeightKg} KG -> Total ${saved.inboundQty} pcs / ${saved.weightKg} KG) -> ${saved.location}`,
+          `RM External Batch Inbound ${saved.batch}${saved.manufacturer ? ` [Vendor: ${saved.manufacturer}]` : ""} (+${addedQty} pcs / +${addedWeightKg} KG -> ${saved.inboundQty} pcs at ${saved.location})`,
           saved.batch,
           "Completed"
         );
@@ -1951,22 +1881,25 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const sapBatchItems = rmSapItems.filter(
       (i) => (i.sapType || (i.batchHu ? "bundle" : "batch")) === "batch"
     );
-    const scannedBatchMap = new Map<string, RmStockRecord>();
+    const scannedBatchMap = new Map<string, RmStockRecord[]>();
     const issuedBatchSet = new Set<string>();
     rmStock.forEach((r) => {
       if (r.internalSubMode !== "bundle" && r.batch) {
         const key = r.batch.trim().toUpperCase();
         if (r.status !== "issued") {
-          scannedBatchMap.set(key, r);
+          const list = scannedBatchMap.get(key) || [];
+          list.push(r);
+          scannedBatchMap.set(key, list);
         } else {
           issuedBatchSet.add(key);
         }
       }
     });
 
-    const seenBatches = new Set<string>();
+    const consumedScanIds = new Set<string>();
     const rows: Array<{
       key: string;
+      recordId?: string;
       sapCategory: RmSapBatchCategory;
       compareStatus: "matched" | "unscanned" | "no_sap";
       scannedLocation: string;
@@ -1986,6 +1919,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       sapWeightKg: number | null;
       scannedQtyNum: number | null;
       scannedWeightKg: number | null;
+      batchTotalScannedQty?: number;
+      batchTotalScannedWeightKg?: number;
       stackHeight: number;
       manufacturer: string;
       salesDocument: string;
@@ -1993,141 +1928,223 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       conditionText: string;
     }> = [];
 
-    // 1. All SAP Batch rows (Batch, VM, AB, STL, ฝาก)
-    sapBatchItems.forEach((sap, idx) => {
-      const normBatch = (sap.batch || "").trim().toUpperCase();
-      if (!normBatch) return;
-      seenBatches.add(normBatch);
-      const scanned = scannedBatchMap.get(normBatch);
-      // ถ้าตัดสต๊อกจ่ายออกหมดแล้ว (status === "issued") และไม่มีรายการ active ใหม่ ให้ซ่อนออกจากหน้าสต๊อก
-      if (!scanned && issuedBatchSet.has(normBatch)) return;
-      const cat =
-        sap.sapCategory && sap.sapCategory !== "Bundle" ? sap.sapCategory : "Batch";
-      const certThickness = sap.certThickness || scanned?.certThickness || "-";
-      const width = sap.width || scanned?.width || "-";
-      const length = sap.length || scanned?.length || "-";
-
-      // 1) จำนวน (SAP) จากข้อมูลที่อัปโหลด และคำนวณ น้ำหนัก (SAP) อัตโนมัติจากสูตร จำนวน × หนา Certificated. × กว้าง × ยาว × 0.00000785
-      const { sapQty: sapBaseQty, sapWeightKg: sapResolvedWeight } =
-        resolveRmSapBatchQtyAndWeight(sap, certThickness, width, length);
-      const isScannedExternal = scanned?.inboundType === "external";
-      const isPartiallyIssued = Boolean(scanned?.issuedAt);
-      const needsPreSapLiveMerge = Boolean(
-        scanned &&
-          (!scanned.hasSapData ||
-            (Number(scanned.pendingPreSapQty) || 0) > 0 ||
-            (Number(scanned.pendingPreSapWeightKg) || 0) > 0)
-      );
+    const buildScannedMetrics = (
+      scanned: RmStockRecord,
+      certThickness: string,
+      width: string,
+      length: string,
+      sapBaseQty: number,
+      sapResolvedWeight: number,
+      singleUnissuedFallback: boolean
+    ) => {
+      const isScannedExternal = scanned.inboundType === "external";
+      const isPartiallyIssued = Boolean(scanned.issuedAt);
+      const scannedQtyRaw = Number(scanned.inboundQty) || 0;
 
       let weightKg = 0;
-      let qtyNum = 0;
-
-      if (needsPreSapLiveMerge && scanned) {
-        const preSapQty =
-          Number(scanned.pendingPreSapQty) > 0
-            ? Number(scanned.pendingPreSapQty)
-            : Number(scanned.inboundQty) || 0;
-        let preSapWeight =
-          Number(scanned.pendingPreSapWeightKg) > 0
-            ? Number(scanned.pendingPreSapWeightKg)
-            : Number(scanned.weightKg) || 0;
-        if (preSapWeight <= 0 && preSapQty > 0) {
-          const fw = calculateRmFormulaWeightKg(preSapQty, certThickness, width, length);
-          preSapWeight =
-            fw > 0
-              ? fw
-              : sapBaseQty > 0 && sapResolvedWeight > 0
-              ? Number(((sapResolvedWeight / sapBaseQty) * preSapQty).toFixed(3))
-              : 0;
-        }
-        weightKg = Number((sapResolvedWeight + preSapWeight).toFixed(3));
-        qtyNum = Number((sapBaseQty + preSapQty).toFixed(2));
-      } else {
-        const scannedResolvedWeight =
-          isPartiallyIssued && scanned
-            ? Number((Number(scanned.weightKg) || 0).toFixed(3))
-            : scanned && scanned.weightKg > 0
-            ? isScannedExternal
-              ? Number(scanned.weightKg.toFixed(3))
-              : resolveRmRowWeightKg(scanned.weightKg, certThickness, width, length)
-            : 0;
-        weightKg =
-          isPartiallyIssued && scanned
-            ? scannedResolvedWeight
-            : scanned && (scannedResolvedWeight > 0 || (isScannedExternal && scanned.inboundQty > 0))
-            ? scannedResolvedWeight
-            : sapResolvedWeight > 0
-            ? sapResolvedWeight
-            : scannedResolvedWeight;
-
-        // 2) หาจำนวน = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785
-        //    (สำหรับรับภายนอกหรือรายการที่จ่ายออกบางส่วนให้ยึดจำนวนแผ่นคงเหลือจริง)
-        const formulaQty = calculateRmQtyFromWeightKg(
-          weightKg,
+      if (isPartiallyIssued) {
+        weightKg = Number((Number(scanned.weightKg) || 0).toFixed(3));
+      } else if (scanned.weightKg > 0) {
+        weightKg = isScannedExternal
+          ? Number(scanned.weightKg.toFixed(3))
+          : resolveRmRowWeightKg(scanned.weightKg, certThickness, width, length);
+      } else if (scannedQtyRaw > 0) {
+        const calcW = calculateRmFormulaWeightKg(
+          scannedQtyRaw,
           certThickness,
           width,
           length
         );
-        qtyNum =
-          isPartiallyIssued && scanned
-            ? Number(scanned.inboundQty) || 0
-            : isScannedExternal && scanned && scanned.inboundQty > 0
-            ? scanned.inboundQty
-            : !scanned
-            ? sapBaseQty
-            : formulaQty > 0
-            ? formulaQty
-            : scanned && scanned.inboundQty > 0
-            ? scanned.inboundQty
-            : sapBaseQty;
+        weightKg =
+          calcW > 0
+            ? calcW
+            : sapBaseQty > 0 && sapResolvedWeight > 0
+            ? Number(((sapResolvedWeight / sapBaseQty) * scannedQtyRaw).toFixed(3))
+            : 0;
+      } else if (singleUnissuedFallback && sapResolvedWeight > 0) {
+        weightKg = sapResolvedWeight;
       }
-      const qtyDisplay =
-        qtyNum > 0
-          ? qtyNum.toLocaleString(undefined, {
-              minimumFractionDigits: 0,
-              maximumFractionDigits: 2,
-            })
-          : "0";
 
-      // 3) ความสูงของกอง = จำนวน × หนา Certificated.
-      const stackHeight = calculateRmStackHeight(qtyNum, certThickness);
-
-      rows.push({
-        key: `SAP-BATCH-${cat}-${normBatch}-${idx}`,
-        sapCategory: cat,
-        compareStatus: scanned ? "matched" : "unscanned",
-        scannedLocation: scanned?.location || "",
-        machine: scanned?.machine || "",
-        storageLocation: sap.storageLocation || scanned?.storageLocation || "2A06",
-        materialNo: sap.materialNo || scanned?.materialNo || "-",
-        description: sap.description || scanned?.description || "-",
-        batch: normBatch,
+      const formulaQty = calculateRmQtyFromWeightKg(
+        weightKg,
         certThickness,
         width,
-        length,
-        grade: sap.grade || scanned?.grade || "-",
-        qtyDisplay,
-        qtyNum,
-        weightKg,
-        sapQtyNum: sapBaseQty,
-        sapWeightKg: sapResolvedWeight,
-        scannedQtyNum: scanned ? qtyNum : null,
-        scannedWeightKg: scanned ? weightKg : null,
-        stackHeight,
-        manufacturer: sap.manufacturer || scanned?.manufacturer || "",
-        salesDocument: sap.salesDocument ?? scanned?.salesDocument ?? "",
-        salesItem: sap.salesItem ?? scanned?.salesItem ?? "0",
-        conditionText: sap.conditionText ?? scanned?.conditionText ?? "",
+        length
+      );
+      const qtyNum =
+        scannedQtyRaw > 0
+          ? isPartiallyIssued || isExternalOrZeroWeight(isScannedExternal, scanned.weightKg)
+            ? scannedQtyRaw
+            : formulaQty > 0
+            ? formulaQty
+            : scannedQtyRaw
+          : singleUnissuedFallback
+          ? sapBaseQty
+          : 0;
+
+      return { qtyNum, weightKg };
+    };
+
+    const isExternalOrZeroWeight = (isExt: boolean, rawWeight: number) =>
+      isExt || !(Number(rawWeight) > 0);
+
+    // 1. All SAP Batch rows (Batch, VM, AB, STL, ฝาก) — emit one row per scanned Location so split stacks stay separate
+    sapBatchItems.forEach((sap, idx) => {
+      const normBatch = (sap.batch || "").trim().toUpperCase();
+      if (!normBatch) return;
+      const scannedList = (scannedBatchMap.get(normBatch) || []).filter(
+        (r) => !consumedScanIds.has(r.id)
+      );
+      // ถ้าตัดสต๊อกจ่ายออกหมดแล้ว (status === "issued") และไม่มีรายการ active ใหม่ ให้ซ่อนออกจากหน้าสต๊อก
+      if (scannedList.length === 0 && issuedBatchSet.has(normBatch)) return;
+
+      const cat =
+        sap.sapCategory && sap.sapCategory !== "Bundle" ? sap.sapCategory : "Batch";
+
+      if (scannedList.length === 0) {
+        const certThickness = sap.certThickness || "-";
+        const width = sap.width || "-";
+        const length = sap.length || "-";
+        const { sapQty: sapBaseQty, sapWeightKg: sapResolvedWeight } =
+          resolveRmSapBatchQtyAndWeight(sap, certThickness, width, length);
+        const qtyNum = sapBaseQty;
+        const weightKg = sapResolvedWeight;
+        const qtyDisplay =
+          qtyNum > 0
+            ? qtyNum.toLocaleString(undefined, {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+              })
+            : "0";
+        const stackHeight = calculateRmStackHeight(qtyNum, certThickness);
+
+        rows.push({
+          key: `SAP-BATCH-${cat}-${normBatch}-${idx}`,
+          sapCategory: cat,
+          compareStatus: "unscanned",
+          scannedLocation: "",
+          machine: "",
+          storageLocation: sap.storageLocation || "2A06",
+          materialNo: sap.materialNo || "-",
+          description: sap.description || "-",
+          batch: normBatch,
+          certThickness,
+          width,
+          length,
+          grade: sap.grade || "-",
+          qtyDisplay,
+          qtyNum,
+          weightKg,
+          sapQtyNum: sapBaseQty,
+          sapWeightKg: sapResolvedWeight,
+          scannedQtyNum: null,
+          scannedWeightKg: null,
+          stackHeight,
+          manufacturer: sap.manufacturer || "",
+          salesDocument: sap.salesDocument ?? "",
+          salesItem: sap.salesItem ?? "0",
+          conditionText: sap.conditionText ?? "",
+        });
+        return;
+      }
+
+      const computedPerLocation = scannedList.map((scanned) => {
+        consumedScanIds.add(scanned.id);
+        const certThickness = sap.certThickness || scanned.certThickness || "-";
+        const width = sap.width || scanned.width || "-";
+        const length = sap.length || scanned.length || "-";
+        const { sapQty: sapBaseQty, sapWeightKg: sapResolvedWeight } =
+          resolveRmSapBatchQtyAndWeight(sap, certThickness, width, length);
+        const { qtyNum, weightKg } = buildScannedMetrics(
+          scanned,
+          certThickness,
+          width,
+          length,
+          sapBaseQty,
+          sapResolvedWeight,
+          scannedList.length === 1 && !scanned.issuedAt
+        );
+        return {
+          scanned,
+          certThickness,
+          width,
+          length,
+          sapBaseQty,
+          sapResolvedWeight,
+          qtyNum,
+          weightKg,
+        };
+      });
+
+      const batchTotalScannedQty = Number(
+        computedPerLocation.reduce((sum, x) => sum + x.qtyNum, 0).toFixed(2)
+      );
+      const batchTotalScannedWeightKg = Number(
+        computedPerLocation.reduce((sum, x) => sum + x.weightKg, 0).toFixed(3)
+      );
+
+      computedPerLocation.forEach((entry, locIdx) => {
+        const {
+          scanned,
+          certThickness,
+          width,
+          length,
+          sapBaseQty,
+          sapResolvedWeight,
+          qtyNum,
+          weightKg,
+        } = entry;
+        const qtyDisplay =
+          qtyNum > 0
+            ? qtyNum.toLocaleString(undefined, {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 2,
+              })
+            : "0";
+        const stackHeight = calculateRmStackHeight(qtyNum, certThickness);
+
+        rows.push({
+          key: `SAP-BATCH-${cat}-${normBatch}-${idx}-${scanned.id}`,
+          recordId: scanned.id,
+          sapCategory: cat,
+          compareStatus: "matched",
+          scannedLocation: scanned.location || "",
+          machine: scanned.machine || "",
+          storageLocation: sap.storageLocation || scanned.storageLocation || "2A06",
+          materialNo: sap.materialNo || scanned.materialNo || "-",
+          description: sap.description || scanned.description || "-",
+          batch: normBatch,
+          certThickness,
+          width,
+          length,
+          grade: sap.grade || scanned.grade || "-",
+          qtyDisplay,
+          qtyNum,
+          weightKg,
+          sapQtyNum: locIdx === 0 ? sapBaseQty : null,
+          sapWeightKg: locIdx === 0 ? sapResolvedWeight : null,
+          scannedQtyNum: qtyNum,
+          scannedWeightKg: weightKg,
+          batchTotalScannedQty,
+          batchTotalScannedWeightKg,
+          stackHeight,
+          manufacturer: sap.manufacturer || scanned.manufacturer || "",
+          salesDocument: sap.salesDocument ?? scanned.salesDocument ?? "",
+          salesItem: sap.salesItem ?? scanned.salesItem ?? "0",
+          conditionText: sap.conditionText ?? scanned.conditionText ?? "",
+        });
       });
     });
 
-    // 2. Scanned Batch rows that are NOT in SAP Batch table
+    // 2. Scanned Batch rows that are NOT in SAP Batch table (emit every active record/location)
     const noSapRows: typeof rows = [];
     rmStock.forEach((r) => {
       if (r.internalSubMode === "bundle" || r.status === "issued") return;
+      if (consumedScanIds.has(r.id)) return;
       const normBatch = (r.batch || "").trim().toUpperCase();
-      if (!normBatch || seenBatches.has(normBatch)) return;
-      seenBatches.add(normBatch);
+      if (!normBatch) return;
+      consumedScanIds.add(r.id);
+
       const cat =
         r.sapCategory && r.sapCategory !== "Bundle" ? r.sapCategory : "Batch";
       const certThickness = r.certThickness || "-";
@@ -2179,6 +2196,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
       noSapRows.push({
         key: `SCAN-BATCH-${r.id}`,
+        recordId: r.id,
         sapCategory: cat,
         compareStatus: r.hasSapData ? "matched" : "no_sap",
         scannedLocation: r.location || "-",
@@ -3395,11 +3413,42 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           ) || Number((activeInboundSpec.existingQty + addQ).toFixed(2));
 
                       return (
-                        <div className="p-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f8fa] dark:bg-[#0b172c]">
+                        <div className="p-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f8fa] dark:bg-[#0b172c] space-y-2">
+                          {activeInboundSpec.otherLocationRecs.length > 0 && (
+                            <div className="px-2.5 py-1.5 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/40 border border-[#b9c9d2] dark:border-sky-800/60 text-[11px] font-semibold text-[#075985] dark:text-sky-300 flex flex-wrap items-center justify-between gap-1.5">
+                              <span>
+                                {isThai
+                                  ? `Batch นี้มีวางแยกอยู่แล้วที่กองอื่น (${activeInboundSpec.otherLocationRecs
+                                      .map(
+                                        (o) =>
+                                          `${o.location}: ${Number(o.inboundQty || 0).toLocaleString()} แผ่น`
+                                      )
+                                      .join(" · ")})`
+                                  : `Batch also stored at: ${activeInboundSpec.otherLocationRecs
+                                      .map((o) => `${o.location} (${Number(o.inboundQty || 0)} pcs)`)
+                                      .join(", ")}`}
+                              </span>
+                              <span className="text-[#107e3e] dark:text-emerald-400">
+                                {inboundLocation.trim()
+                                  ? isThai
+                                    ? `แยกวางกอง ${inboundLocation.trim().toUpperCase()} (ไม่รวมยอด)`
+                                    : `Separate stack at ${inboundLocation.trim().toUpperCase()}`
+                                  : isThai
+                                  ? "แยกเก็บตาม Location"
+                                  : "Per-location stack"}
+                              </span>
+                            </div>
+                          )}
                           <div className="grid grid-cols-3 gap-2.5 text-center font-mono tabular-nums">
                             <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f]">
                               <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
-                                {isThai ? "สต๊อกเดิม" : "In Stock"}
+                                {inboundLocation.trim()
+                                  ? isThai
+                                    ? `เดิม (${inboundLocation.trim().toUpperCase()})`
+                                    : `At ${inboundLocation.trim().toUpperCase()}`
+                                  : isThai
+                                  ? "สต๊อกเดิม (กองนี้)"
+                                  : "In Stack"}
                               </div>
                               <div className="text-[14px] font-bold text-[#075985] dark:text-[#38bdf8] mt-0.5">
                                 {activeInboundSpec.existingQty.toLocaleString()}{" "}
@@ -3418,7 +3467,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
                             <div className="px-3 py-2 rounded-[4px] bg-[#f1faf4] dark:bg-emerald-950/25 border border-[#b7dfc6] dark:border-emerald-800/60">
                               <div className="text-[11px] font-semibold text-[#107e3e] dark:text-emerald-400">
-                                {isThai ? "+ รับเพิ่ม" : "+ Add"}
+                                {isThai ? "+ รับเข้ากองนี้" : "+ Add"}
                               </div>
                               <div className="text-[14px] font-bold text-[#107e3e] dark:text-emerald-300 mt-0.5">
                                 +{addQ.toLocaleString()}{" "}
@@ -3438,7 +3487,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
                             <div className="px-3 py-2 rounded-[4px] bg-[#fef7ec] dark:bg-amber-950/25 border border-[#f5cfa0] dark:border-amber-700/60">
                               <div className="text-[11px] font-semibold text-[#b45309] dark:text-amber-300">
-                                {isThai ? "รวมในสต๊อก" : "New Total"}
+                                {isThai ? "ยอดกองนี้หลังบันทึก" : "Stack Total"}
                               </div>
                               <div className="text-[14px] font-bold text-[#b45309] dark:text-amber-300 mt-0.5">
                                 {sumQ.toLocaleString()}{" "}
@@ -4188,7 +4237,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               <input
                 type="text"
                 value={relocateScanInput}
-                onChange={(e) => setRelocateScanInput(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  setRelocateScanInput(e.target.value.toUpperCase());
+                  setRelocateSourceRecordId("");
+                }}
                 placeholder="Batch / BAHCH HU"
                 className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold`}
               />
@@ -4206,23 +4258,31 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   );
                   return;
                 }
-                const match = rmStock.find(
+                const matches = rmStock.filter(
                   (r) =>
-                    r.batch.toUpperCase() === code ||
-                    (r.batchHu && r.batchHu.toUpperCase() === code)
+                    r.status !== "issued" &&
+                    (r.batch.toUpperCase() === code ||
+                      (r.batchHu && r.batchHu.toUpperCase() === code))
                 );
-                if (!match) {
+                if (matches.length === 0) {
                   showToast(isThai ? `ไม่พบรหัส ${code}` : `${code} not found`, "error");
                   return;
                 }
+                const match =
+                  (relocateSourceRecordId
+                    ? matches.find((m) => m.id === relocateSourceRecordId)
+                    : undefined) || matches[0];
                 await relocateRmStockInCloud({
                   recordIds: [match.id],
                   targetLocation: target,
                 });
                 setRelocateScanInput("");
+                setRelocateSourceRecordId("");
                 playBeep("success");
                 showToast(
-                  isThai ? `ย้าย ${code} -> ${target}` : `Relocated ${code} -> ${target}`,
+                  isThai
+                    ? `ย้าย ${code} (${match.location}) -> ${target}`
+                    : `Relocated ${code} (${match.location}) -> ${target}`,
                   "success"
                 );
               }}
@@ -4232,6 +4292,45 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               <span>{isThai ? "บันทึกการย้าย" : "Save"}</span>
             </button>
           </div>
+
+          {(() => {
+            const code = relocateScanInput.trim().toUpperCase();
+            if (!code) return null;
+            const matches = rmStock.filter(
+              (r) =>
+                r.status !== "issued" &&
+                (r.batch.toUpperCase() === code ||
+                  (r.batchHu && r.batchHu.toUpperCase() === code))
+            );
+            if (matches.length <= 1) return null;
+            const selectedId = relocateSourceRecordId || matches[0].id;
+            return (
+              <div className="px-4 pb-4 flex flex-wrap items-center gap-2">
+                <span className="text-[12px] font-semibold text-[#075985] dark:text-[#38bdf8]">
+                  {isThai
+                    ? `พบ ${code} อยู่หลายกอง — เลือกกองต้นทางที่ต้องการย้าย:`
+                    : `Multiple stacks for ${code} — choose source location:`}
+                </span>
+                {matches.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setRelocateSourceRecordId(m.id)}
+                    className={
+                      selectedId === m.id
+                        ? FIORI_BTN_COMPACT_PRIMARY
+                        : FIORI_BTN_COMPACT_SECONDARY
+                    }
+                  >
+                    <span className="font-mono">
+                      {m.location} ({Number(m.inboundQty || 0).toLocaleString()}{" "}
+                      {isThai ? "แผ่น" : "pcs"})
+                    </span>
+                  </button>
+                ))}
+              </div>
+            );
+          })()}
         </div>
       )}
 
@@ -4740,7 +4839,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               className={`rm-col-right font-mono font-bold tabular-nums bg-[#f4fafe] dark:bg-sky-950/20 border-l border-[#e5eaee] dark:border-[#1e3a5f] ${
                                 r.scannedQtyNum !== null &&
                                 r.sapQtyNum !== null &&
-                                Math.abs(r.scannedQtyNum - r.sapQtyNum) > 0.001
+                                Math.abs(
+                                  (r.batchTotalScannedQty ?? r.scannedQtyNum) - r.sapQtyNum
+                                ) > 0.001
                                   ? "text-[#b45309] dark:text-amber-300"
                                   : "text-[#075985] dark:text-sky-300"
                               }`}
@@ -4758,7 +4859,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               className={`rm-col-right font-mono font-bold tabular-nums bg-[#f4fafe] dark:bg-sky-950/20 border-r border-[#e5eaee] dark:border-[#1e3a5f] ${
                                 r.scannedWeightKg !== null &&
                                 r.sapWeightKg !== null &&
-                                Math.abs(r.scannedWeightKg - r.sapWeightKg) > 0.01
+                                Math.abs(
+                                  (r.batchTotalScannedWeightKg ?? r.scannedWeightKg) -
+                                    r.sapWeightKg
+                                ) > 0.01
                                   ? "text-[#b45309] dark:text-amber-300"
                                   : "text-[#107e3e] dark:text-emerald-400"
                               }`}
@@ -5175,12 +5279,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             <button
               type="button"
               onClick={async () => {
-                if (!returnLocationInput.trim() || !returnScanInput.trim()) {
+                const targetLoc = returnLocationInput.trim().toUpperCase();
+                const targetCode = returnScanInput.trim().toUpperCase();
+                if (!targetLoc || !targetCode) {
                   showToast(isThai ? "ระบุ Location และรหัส" : "Enter Location & Barcode", "warning");
                   return;
                 }
-                setInboundLocation(returnLocationInput.trim().toUpperCase());
-                await handleInboundSubmit(undefined, returnScanInput.trim().toUpperCase());
+                setInboundLocation(targetLoc);
+                await handleInboundSubmit(undefined, targetCode, targetLoc);
                 setReturnScanInput("");
               }}
               className={`${FIORI_BTN_CRITICAL} w-full md:w-auto !min-h-[36px] !px-5`}

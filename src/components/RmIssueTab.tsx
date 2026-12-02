@@ -52,6 +52,7 @@ const FIORI_SELECT_COMPACT =
 
 export interface RmBatchStockViewRow {
   key: string;
+  recordId?: string;
   sapCategory: RmSapBatchCategory;
   compareStatus: "matched" | "unscanned" | "no_sap";
   scannedLocation: string;
@@ -67,6 +68,8 @@ export interface RmBatchStockViewRow {
   qtyDisplay: string;
   qtyNum: number;
   weightKg: number;
+  batchTotalScannedQty?: number;
+  batchTotalScannedWeightKg?: number;
   stackHeight: number;
   manufacturer: string;
   salesDocument: string;
@@ -123,6 +126,7 @@ interface ResolvedIssueTarget {
   conditionText: string;
   availableQty: number;
   availableWeightKg: number;
+  recordId?: string;
   existingRec?: RmStockRecord;
   sapMatch?: RmSapMasterItem;
 }
@@ -220,6 +224,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
   onLogTransaction,
 }) => {
   const [scanInput, setScanInput] = useState<string>("");
+  const [selectedIssueRecordId, setSelectedIssueRecordId] = useState<string>("");
   const [issueQtyInput, setIssueQtyInput] = useState<string>("");
   const [orderNoInput, setOrderNoInput] = useState<string>("");
   const [machineInput, setMachineInput] = useState<string>("");
@@ -244,11 +249,14 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
   // ============================================================================
   // Lookup Indexes (Exact Sync with หน้าสต๊อก)
   // ============================================================================
-  const { batchRowMap, bundleByHuMap, bundleByBatchMap } = useMemo(() => {
-    const bMap = new Map<string, RmBatchStockViewRow>();
+  const { batchRowsByBatchMap, bundleByHuMap, bundleByBatchMap } = useMemo(() => {
+    const bMap = new Map<string, RmBatchStockViewRow[]>();
     batchStockRows.forEach((row) => {
       const key = row.batch.trim().toUpperCase();
-      if (key && !bMap.has(key)) bMap.set(key, row);
+      if (!key) return;
+      const list = bMap.get(key) || [];
+      list.push(row);
+      bMap.set(key, list);
     });
 
     const huMap = new Map<string, RmBundleStockViewRow>();
@@ -260,7 +268,11 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       if (b && b !== "-" && !bBundleMap.has(b)) bBundleMap.set(b, row);
     });
 
-    return { batchRowMap: bMap, bundleByHuMap: huMap, bundleByBatchMap: bBundleMap };
+    return {
+      batchRowsByBatchMap: bMap,
+      bundleByHuMap: huMap,
+      bundleByBatchMap: bBundleMap,
+    };
   }, [batchStockRows, bundleStockRows]);
 
   const { sapByBatch, sapByHu } = useMemo(() => {
@@ -288,12 +300,25 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       (order.items || []).forEach((item) => {
         if (item.status === "issued") return;
         const code = normalizeScanCode(item.batchHu || item.batch);
-        const bRow = batchRowMap.get(code);
+        const bRows = batchRowsByBatchMap.get(code) || [];
         const huRow = bundleByHuMap.get(code) || bundleByBatchMap.get(code);
-        const stockAvailableQty = bRow ? bRow.qtyNum : huRow ? huRow.inboundQty : 0;
-        const stockAvailableWeightKg = bRow ? bRow.weightKg : huRow ? huRow.weightKg : 0;
+        const stockAvailableQty =
+          bRows.length > 0
+            ? Number(bRows.reduce((sum, r) => sum + (Number(r.qtyNum) || 0), 0).toFixed(2))
+            : huRow
+            ? huRow.inboundQty
+            : 0;
+        const stockAvailableWeightKg =
+          bRows.length > 0
+            ? Number(bRows.reduce((sum, r) => sum + (Number(r.weightKg) || 0), 0).toFixed(3))
+            : huRow
+            ? huRow.weightKg
+            : 0;
+        const batchLocations = Array.from(
+          new Set(bRows.map((r) => r.scannedLocation).filter((loc) => loc && loc !== "-"))
+        );
         const stockLocation =
-          (bRow?.scannedLocation && bRow.scannedLocation !== "-" ? bRow.scannedLocation : "") ||
+          batchLocations.join(", ") ||
           (huRow?.scannedLocation && huRow.scannedLocation !== "-" ? huRow.scannedLocation : "") ||
           item.sourceLocation ||
           "-";
@@ -307,7 +332,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       });
     });
     return list;
-  }, [rmStagingOrders, batchRowMap, bundleByHuMap, bundleByBatchMap]);
+  }, [rmStagingOrders, batchRowsByBatchMap, bundleByHuMap, bundleByBatchMap]);
 
   const filteredPendingPlanRows = useMemo(() => {
     const q = planSearch.trim().toLowerCase();
@@ -368,14 +393,24 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       };
     }
 
-    // 2. Check Batch Stock
-    const batchRow = batchRowMap.get(normalizedCode);
-    if (batchRow) {
+    // 2. Check Batch Stock (supports multiple stacks/locations for same Batch)
+    const batchRows = batchRowsByBatchMap.get(normalizedCode) || [];
+    if (batchRows.length > 0) {
+      const batchRow =
+        (selectedIssueRecordId
+          ? batchRows.find(
+              (r) => r.recordId === selectedIssueRecordId || r.key === selectedIssueRecordId
+            )
+          : undefined) || batchRows[0];
       const existingRec = rmStock.find(
         (r) =>
           r.internalSubMode !== "bundle" &&
           r.status !== "issued" &&
-          r.batch.trim().toUpperCase() === normalizedCode
+          (batchRow.recordId
+            ? r.id === batchRow.recordId
+            : r.batch.trim().toUpperCase() === normalizedCode &&
+              (r.location || "-").trim().toUpperCase() ===
+                (batchRow.scannedLocation || "-").trim().toUpperCase())
       );
       const sapMatch = sapByBatch.get(normalizedCode);
       return {
@@ -399,6 +434,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
         conditionText: batchRow.conditionText || existingRec?.conditionText || sapMatch?.conditionText || "",
         availableQty: Number(batchRow.qtyNum) || 0,
         availableWeightKg: Number(batchRow.weightKg) || 0,
+        recordId: batchRow.recordId || existingRec?.id,
         existingRec,
         sapMatch,
       };
@@ -443,7 +479,23 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
     }
 
     return null;
-  }, [normalizedCode, batchRowMap, bundleByHuMap, bundleByBatchMap, rmStock, sapByBatch, sapByHu]);
+  }, [
+    normalizedCode,
+    selectedIssueRecordId,
+    batchRowsByBatchMap,
+    bundleByHuMap,
+    bundleByBatchMap,
+    rmStock,
+    sapByBatch,
+    sapByHu,
+  ]);
+
+  const matchingBatchRows = useMemo(() => {
+    if (!normalizedCode || bundleByHuMap.has(normalizedCode)) {
+      return [] as RmBatchStockViewRow[];
+    }
+    return batchRowsByBatchMap.get(normalizedCode) || [];
+  }, [normalizedCode, bundleByHuMap, batchRowsByBatchMap]);
 
   // Check if already fully issued previously
   const alreadyIssuedRecord = useMemo(() => {
@@ -541,6 +593,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
   const applyScannedCode = (rawCode: string, presetOrderNo?: string, presetMachine?: string, presetQty?: number) => {
     const cleaned = normalizeScanCode(rawCode);
     setScanInput(cleaned);
+    setSelectedIssueRecordId("");
     if (presetOrderNo !== undefined) setOrderNoInput(presetOrderNo);
     if (presetMachine !== undefined) setMachineInput(presetMachine);
     if (presetQty !== undefined && presetQty > 0) {
@@ -665,6 +718,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       const isBundle = resolvedTarget.kind === "bundle";
       const recordId =
         resolvedTarget.existingRec?.id ||
+        resolvedTarget.recordId ||
         sanitizeRmDocId(
           isBundle
             ? `RM-HU-${resolvedTarget.batchHu || resolvedTarget.batch}`
@@ -762,6 +816,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
 
       // Clear scan & quantity for next barcode scan immediately
       setScanInput("");
+      setSelectedIssueRecordId("");
       setIssueQtyInput("");
       setOrderNoInput("");
       setMachineInput("");
@@ -879,7 +934,10 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                     ref={scanInputRef}
                     type="text"
                     value={scanInput}
-                    onChange={(e) => setScanInput(e.target.value)}
+                    onChange={(e) => {
+                      setScanInput(e.target.value);
+                      setSelectedIssueRecordId("");
+                    }}
                     onKeyDown={handleBarcodeKeyDown}
                     placeholder={
                       isThai
@@ -894,6 +952,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       type="button"
                       onClick={() => {
                         setScanInput("");
+                        setSelectedIssueRecordId("");
                         setIssueQtyInput("");
                         scanInputRef.current?.focus();
                       }}
@@ -1077,6 +1136,46 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       {resolvedTarget.description}
                     </div>
                   </div>
+
+                  {/* Multi-location Batch selector (when Batch is split across multiple stacks) */}
+                  {resolvedTarget.kind === "batch" && matchingBatchRows.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2 px-3 py-2 rounded-[4px] bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/70 text-[12px]">
+                      <span className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1">
+                        <MapPin size={13} />
+                        {isThai
+                          ? `Batch นี้วางแยก ${matchingBatchRows.length} กอง กรุณาเลือกกองที่จะตัดสต๊อก:`
+                          : `Batch is stored across ${matchingBatchRows.length} locations — select stack to issue:`}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {matchingBatchRows.map((row) => {
+                          const rowIdentifier = row.recordId || row.key;
+                          const activeIdentifier =
+                            selectedIssueRecordId ||
+                            matchingBatchRows[0]?.recordId ||
+                            matchingBatchRows[0]?.key;
+                          const isSelected = rowIdentifier === activeIdentifier;
+                          return (
+                            <button
+                              key={row.key}
+                              type="button"
+                              onClick={() => {
+                                setSelectedIssueRecordId(rowIdentifier);
+                                qtyInputRef.current?.focus();
+                              }}
+                              className={`px-2.5 py-1 rounded-[4px] font-mono text-[11px] font-bold border transition-colors cursor-pointer ${
+                                isSelected
+                                  ? "border-[#087eaf] bg-[#087eaf] text-white"
+                                  : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-[#1d2d3e] dark:text-slate-200 hover:border-[#087eaf]"
+                              }`}
+                            >
+                              {row.scannedLocation || "-"} ({row.qtyNum.toLocaleString()}{" "}
+                              {isThai ? "แผ่น" : "pcs"})
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Matched Production Plan Banner (if exists in Step 1) */}
                   {matchedStagingMatch && (
