@@ -6094,6 +6094,13 @@ function WmsApp({
                                             color: "#c084fc",
                                           },
                                           {
+                                            id: "layout_3d" as RmModeTab,
+                                            labelTh: "Layout 3D (อาคาร 03)",
+                                            labelEn: "3D Layout (FAC03)",
+                                            icon: Box,
+                                            color: "#0ea5e9",
+                                          },
+                                          {
                                             id: "stock_balance" as RmModeTab,
                                             labelTh: "สต๊อก",
                                             labelEn: "Stock Balance",
@@ -6636,7 +6643,9 @@ function WmsApp({
             className={`main ${
               active === "slit" && (slitMode === "tmt_recheck" || slitMode === "tmt_recheck_report")
                 ? "main-flush"
-                : (active === "coil" && coilMode === "warehouse_3d") || (active === "slit" && slitMode === "location_3d")
+                : (active === "coil" && coilMode === "warehouse_3d") ||
+                  (active === "slit" && slitMode === "location_3d") ||
+                  (active === "rm" && rmMode === "layout_3d")
                 ? "main-3d-viewport"
                 : ""
             }`}

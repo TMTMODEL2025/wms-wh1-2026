@@ -27,6 +27,7 @@ export type RmModeTab =
   | "outbound"
   | "operator_receive"
   | "relocate_layout"
+  | "layout_3d"
   | "stock_balance"
   | "return_warehouse"
   | "daily_report";
@@ -239,6 +240,8 @@ const RM_LAYOUTS_CACHE_KEY = "tmt_wms_rm_layouts_cache_v1";
 const RM_SAP_CACHE_KEY = "tmt_wms_rm_sap_cache_v1";
 const RM_MACHINES_CACHE_KEY = "tmt_wms_rm_machines_cache_v1";
 const RM_MACHINES_DOC_ID = "RM-CONFIG-MACHINES";
+const RM_FAC03_SLOTS_CACHE_KEY = "tmt_wms_rm_fac03_slots_cache_v1";
+const RM_FAC03_SLOTS_DOC_ID = "RM-CONFIG-FAC03-SLOTS";
 
 type LocalCacheListener = () => void;
 const localRmListeners = new Set<LocalCacheListener>();
@@ -486,7 +489,7 @@ export function subscribeToRmLayouts(onData: (zones: RmLayoutZone[]) => void): (
       (snapshot) => {
         const docs: RmLayoutZone[] = [];
         snapshot.forEach((d) => {
-          if (d.id === RM_MACHINES_DOC_ID) return;
+          if (d.id === RM_MACHINES_DOC_ID || d.id === RM_FAC03_SLOTS_DOC_ID) return;
           const data = d.data() as RmLayoutZone;
           if (data && data.bayCode) {
             docs.push(data);
@@ -592,6 +595,96 @@ export async function saveRmMachinesToCloud(machines: string[]): Promise<string[
   }
 
   return finalList;
+}
+
+export function subscribeToRmFac03CustomSlots(
+  onData: (slotCodes: string[]) => void
+): () => void {
+  const cached = readLocalCache<string[]>(RM_FAC03_SLOTS_CACHE_KEY, []);
+  onData(cached);
+
+  const localHandler = () => {
+    const current = readLocalCache<string[]>(RM_FAC03_SLOTS_CACHE_KEY, []);
+    onData(current);
+  };
+  localRmListeners.add(localHandler);
+
+  let unsubFirestore: (() => void) | null = null;
+  try {
+    const docRef = doc(db, RM_LAYOUTS_COLLECTION, RM_FAC03_SLOTS_DOC_ID);
+    unsubFirestore = onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (!snapshot.exists()) return;
+        const data = snapshot.data();
+        if (Array.isArray(data?.customSlots)) {
+          const cleanList = Array.from(
+            new Set(
+              data.customSlots
+                .map((s: unknown) => String(s || "").trim().toUpperCase())
+                .filter(Boolean)
+            )
+          ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+          writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, cleanList);
+          onData(cleanList);
+        }
+      },
+      (error) => {
+        handleFirestoreError(
+          error,
+          OperationType.GET,
+          `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
+        );
+      }
+    );
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.GET,
+      `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
+    );
+  }
+
+  return () => {
+    localRmListeners.delete(localHandler);
+    if (unsubFirestore) unsubFirestore();
+  };
+}
+
+export async function saveRmFac03CustomSlotsToCloud(
+  slotCodes: string[]
+): Promise<string[]> {
+  const cleanList = Array.from(
+    new Set(
+      slotCodes
+        .map((s) => String(s || "").trim().toUpperCase())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+  writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, cleanList);
+  notifyLocalRmListeners();
+
+  try {
+    await setDoc(
+      doc(db, RM_LAYOUTS_COLLECTION, RM_FAC03_SLOTS_DOC_ID),
+      {
+        id: RM_FAC03_SLOTS_DOC_ID,
+        bayCode: "FAC03-SLOTS",
+        customSlots: cleanList,
+        updatedAt: new Date().toISOString(),
+      },
+      { merge: true }
+    );
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
+    );
+  }
+
+  return cleanList;
 }
 
 export function subscribeToRmSapChunks(

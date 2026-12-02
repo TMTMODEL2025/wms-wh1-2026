@@ -29,10 +29,12 @@ import {
   BarChart3,
   AlertTriangle,
   Plus,
+  Box,
 } from "lucide-react";
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 import { RmStagingPlanTab } from "./RmStagingPlanTab";
 import { RmIssueTab } from "./RmIssueTab";
+import { RmWarehouse3DView } from "./RmWarehouse3DView";
 import { cleanBarcode } from "../utils/barcodeUtils";
 import { showToast } from "../utils/swalUtils";
 import { useLanguage } from "../contexts/LanguageContext";
@@ -56,6 +58,7 @@ import {
   subscribeToRmStaging,
   subscribeToRmLayouts,
   subscribeToRmMachines,
+  subscribeToRmFac03CustomSlots,
   subscribeToRmSapChunks,
   saveRmInboundToCloud,
   deleteRmStockFromCloud,
@@ -63,6 +66,7 @@ import {
   saveRmSapChunksToCloud,
   clearRmSapChunksFromCloud,
   saveRmMachinesToCloud,
+  saveRmFac03CustomSlotsToCloud,
 } from "../services/rmDataService";
 
 interface RmSheetManagementProps {
@@ -693,6 +697,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   const [rmStagingOrders, setRmStagingOrders] = useState<RmStagingOrder[]>([]);
   const [rmLayouts, setRmLayouts] = useState<RmLayoutZone[]>([]);
   const [rmMachines, setRmMachines] = useState<string[]>([...RM_INTERNAL_MACHINES]);
+  const [rmFac03CustomSlots, setRmFac03CustomSlots] = useState<string[]>([]);
   const [isAddMachineOpen, setIsAddMachineOpen] = useState<boolean>(false);
   const [newMachineInput, setNewMachineInput] = useState<string>("");
   const [rmSapItems, setRmSapItems] = useState<RmSapMasterItem[]>([]);
@@ -709,6 +714,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const unsubMachines = subscribeToRmMachines((list) => {
       setRmMachines(list);
     });
+    const unsubFac03Slots = subscribeToRmFac03CustomSlots((list) => {
+      setRmFac03CustomSlots(list);
+    });
     const unsubSap = subscribeToRmSapChunks((items, chunkCount) => {
       setRmSapItems(items);
       setRmSapChunkCount(chunkCount);
@@ -719,6 +727,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       unsubStaging();
       unsubLayouts();
       unsubMachines();
+      unsubFac03Slots();
       unsubSap();
     };
   }, []);
@@ -2488,6 +2497,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       icon: ArrowRightLeft,
     },
     {
+      id: "layout_3d",
+      labelTh: "Layout 3D (อาคาร 03)",
+      labelEn: "3D Layout (FAC03)",
+      icon: Box,
+    },
+    {
       id: "stock_balance",
       labelTh: "สต๊อก",
       labelEn: "Stock Balance",
@@ -2512,9 +2527,15 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     RM_MODE_TABS.find((t) => t.id === activeMode) || RM_MODE_TABS[0];
 
   return (
-    <div className="space-y-3.5">
+    <div
+      className={
+        activeMode === "layout_3d"
+          ? "flex-1 min-h-0 flex flex-col gap-3 overflow-hidden"
+          : "space-y-3.5"
+      }
+    >
       {/* SAP Fiori Object Page Header Bar */}
-      <div className={`${FIORI_PANEL} px-4 py-3`}>
+      <div className={`${FIORI_PANEL} px-4 py-3 shrink-0`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d1b33] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#087eaf] dark:text-[#38bdf8] shrink-0">
@@ -4121,24 +4142,34 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
          ===================================================================== */}
       {activeMode === "relocate_layout" && (
         <div className={`${FIORI_PANEL} overflow-hidden`}>
-          <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center gap-2">
-            <ArrowRightLeft size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
-            <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
-              {isThai ? "ย้าย Layout" : "Relocate Layout"}
-            </span>
+          <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ArrowRightLeft size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                {isThai ? "ย้าย Layout" : "Relocate Layout"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveMode("layout_3d")}
+              className={FIORI_BTN_SECONDARY}
+            >
+              <Box size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span>{isThai ? "เปิด Layout 3D (อาคาร 03)" : "Open 3D Layout (FAC03)"}</span>
+            </button>
           </div>
 
           <div className="p-4 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end">
             <div className="space-y-1.5">
               <label className={FIORI_LABEL}>
                 <MapPin size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
-                <span>{isThai ? "Location ปลายทาง" : "Target Location"}</span>
+                <span>{isThai ? "Location ปลายทาง (อาคาร 03)" : "Target Location (FAC03)"}</span>
               </label>
               <input
                 type="text"
                 value={relocateTargetLoc}
                 onChange={(e) => setRelocateTargetLoc(e.target.value.toUpperCase())}
-                placeholder={isThai ? "ระบุ Location ปลายทาง..." : "Target Location"}
+                placeholder={isThai ? "เช่น FAC03/3-01" : "e.g. FAC03/3-01"}
                 className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold`}
               />
             </div>
@@ -4195,6 +4226,59 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               <span>{isThai ? "บันทึกการย้าย" : "Save"}</span>
             </button>
           </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          TAB 4B: Layout 3D เหล็กแผ่น RM (อาคาร 03 — ประตู FAC03/1, FAC03/2, FAC03/3)
+         ===================================================================== */}
+      {activeMode === "layout_3d" && (
+        <div className="flex-1 min-h-0 flex flex-col">
+          <RmWarehouse3DView
+            batchStockRows={batchStockComparison}
+            bundleStockRows={bundleStockComparison}
+            rmStock={rmStock}
+            customSlotCodes={rmFac03CustomSlots}
+            isThai={isThai}
+            onRelocateToSlot={async (recordId, targetLocation) => {
+              await relocateRmStockInCloud({
+                recordIds: [recordId],
+                targetLocation,
+              });
+              playBeep("success");
+              showToast(
+                isThai
+                  ? `ย้ายเหล็กแผ่นลงกอง ${targetLocation} สำเร็จ`
+                  : `Moved steel sheets to ${targetLocation}`,
+                "success"
+              );
+            }}
+            onAddEmptySlots={async (newCodes) => {
+              const merged = await saveRmFac03CustomSlotsToCloud([
+                ...rmFac03CustomSlots,
+                ...newCodes,
+              ]);
+              setRmFac03CustomSlots(merged);
+              playBeep("success");
+              showToast(
+                isThai
+                  ? `เพิ่มกองเหล็กเปล่า ${newCodes.join(", ")} สำเร็จ`
+                  : `Added empty stack(s): ${newCodes.join(", ")}`,
+                "success"
+              );
+            }}
+            onRemoveEmptySlot={async (slotCode) => {
+              const next = await saveRmFac03CustomSlotsToCloud(
+                rmFac03CustomSlots.filter((c) => c !== slotCode)
+              );
+              setRmFac03CustomSlots(next);
+              playBeep("success");
+              showToast(
+                isThai ? `ลบกองเปล่า ${slotCode} แล้ว` : `Removed empty stack ${slotCode}`,
+                "success"
+              );
+            }}
+          />
         </div>
       )}
 
