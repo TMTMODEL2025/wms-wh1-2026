@@ -209,6 +209,9 @@ service cloud.firestore {
         && data.status in ['draft', 'submitted']
         && data.updatedAt is string && data.updatedAt.size() <= 64
         && (!('vehicleId' in data) || (data.vehicleId is string && data.vehicleId.size() <= 64))
+        && (!('itemColumnTitle' in data) || (data.itemColumnTitle is string && data.itemColumnTitle.size() <= 128))
+        && (!('columns' in data) || (data.columns is list && data.columns.size() <= 20))
+        && (!('rows' in data) || (data.rows is list && data.rows.size() <= 100))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128))
         && (!('submittedAt' in data) || (data.submittedAt is string && data.submittedAt.size() <= 64))

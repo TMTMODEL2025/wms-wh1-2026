@@ -584,12 +584,27 @@ export interface MhPmScheduleRecord {
 
 export type MhPmMatrixCategory = "forklift" | "ev_tractor" | "diesel_tractor" | "sc_clamp";
 
+export interface MhPmMatrixColumnDef {
+  key: string;
+  titleLine1: string;
+  titleLine2: string;
+}
+
+export interface MhPmMatrixRowDef {
+  id: string;
+  label: string;
+  section?: string;
+}
+
 export interface MhPmMatrixRecord {
   id: string;
   vehicleCategory: MhPmMatrixCategory;
   targetKey: string; // "TEMPLATE" or specific vehicleId e.g. "FL-01"
   vehicleId?: string;
-  checks: Record<string, string[]>; // itemId -> checked column keys (e.g. ["D", "250H"])
+  itemColumnTitle?: string;
+  columns?: MhPmMatrixColumnDef[];
+  rows?: MhPmMatrixRowDef[];
+  checks: Record<string, string[]>; // itemId -> checked column keys (e.g. ["REPLACE", "INSPECT", "D", "250H"])
   status: "draft" | "submitted";
   notes?: string;
   updatedBy?: string;
@@ -607,6 +622,7 @@ export interface MhPreStartChecklistItem {
   categoryEnglish: string;
   status: "Pass" | "Fail" | "NA";
   remark?: string;
+  imageUrl?: string;
   isCustom?: boolean;
 }
 
@@ -3481,17 +3497,40 @@ function sanitizeMhPreStartInspectionPayload(
       ? Math.max(0, Math.round(r.mileageKm))
       : safeHours;
 
+  let totalImageChars = 0;
+  const MAX_ITEM_IMAGE_CHARS = 120_000;
+  const MAX_TOTAL_IMAGE_CHARS = 600_000;
+
   const safeItems: MhPreStartChecklistItem[] = Array.isArray(r.items)
-    ? r.items.slice(0, 60).map((it, idx) =>
-        stripUndefinedDeep({
+    ? r.items.slice(0, 60).map((it, idx) => {
+        let safeImageUrl: string | undefined;
+        if (typeof it.imageUrl === "string") {
+          const trimmedImg = it.imageUrl.trim();
+          const isSafeSrc =
+            trimmedImg.startsWith("data:image/") ||
+            trimmedImg.startsWith("https://") ||
+            trimmedImg.startsWith("http://") ||
+            trimmedImg.startsWith("/");
+          if (
+            isSafeSrc &&
+            trimmedImg.length > 0 &&
+            trimmedImg.length <= MAX_ITEM_IMAGE_CHARS &&
+            totalImageChars + trimmedImg.length <= MAX_TOTAL_IMAGE_CHARS
+          ) {
+            safeImageUrl = trimmedImg;
+            totalImageChars += trimmedImg.length;
+          }
+        }
+        return stripUndefinedDeep({
           id: String(it.id || `item-${idx}`).slice(0, 64),
           categoryThai: String(it.categoryThai || "-").trim().slice(0, 200),
           categoryEnglish: String(it.categoryEnglish || "").trim().slice(0, 200),
           status: it.status === "Fail" || it.status === "NA" ? it.status : "Pass",
           remark: it.remark ? String(it.remark).trim().slice(0, 300) : undefined,
+          imageUrl: safeImageUrl,
           isCustom: typeof it.isCustom === "boolean" ? it.isCustom : undefined,
-        })
-      )
+        });
+      })
     : [];
 
   return stripUndefinedDeep({
@@ -3787,7 +3826,7 @@ function sanitizeMhPmMatrixPayload(
               .map((c) => String(c || "").trim().slice(0, 24))
               .filter(Boolean)
           )
-        ).slice(0, 12);
+        ).slice(0, 20);
         cleanChecks[k] = uniqueCols;
       }
     });
@@ -3801,6 +3840,44 @@ function sanitizeMhPmMatrixPayload(
     status: r.status === "submitted" ? "submitted" : "draft",
     updatedAt: String(r.updatedAt || nowIso).slice(0, 64),
   };
+
+  if (r.itemColumnTitle && String(r.itemColumnTitle).trim()) {
+    payload.itemColumnTitle = String(r.itemColumnTitle).trim().slice(0, 128);
+  }
+  if (Array.isArray(r.columns) && r.columns.length > 0) {
+    const cleanCols: MhPmMatrixColumnDef[] = r.columns
+      .slice(0, 20)
+      .map((col) => ({
+        key: String(col?.key || "").trim().slice(0, 24),
+        titleLine1: String(col?.titleLine1 || "").trim().slice(0, 64),
+        titleLine2: String(col?.titleLine2 || "").trim().slice(0, 64),
+      }))
+      .filter((col) => col.key.length > 0);
+    if (cleanCols.length > 0) {
+      payload.columns = cleanCols;
+    }
+  }
+  if (Array.isArray(r.rows) && r.rows.length > 0) {
+    const cleanRows: MhPmMatrixRowDef[] = r.rows
+      .slice(0, 100)
+      .map((row) => {
+        const cleanSection = row?.section ? String(row.section).trim().slice(0, 128) : "";
+        return cleanSection
+          ? {
+              id: String(row?.id || "").trim().slice(0, 64),
+              label: String(row?.label || "").trim().slice(0, 200),
+              section: cleanSection,
+            }
+          : {
+              id: String(row?.id || "").trim().slice(0, 64),
+              label: String(row?.label || "").trim().slice(0, 200),
+            };
+      })
+      .filter((row) => row.id.length > 0 && row.label.length > 0);
+    if (cleanRows.length > 0) {
+      payload.rows = cleanRows;
+    }
+  }
 
   if (r.vehicleId && String(r.vehicleId).trim()) {
     payload.vehicleId = String(r.vehicleId).trim().slice(0, 64);

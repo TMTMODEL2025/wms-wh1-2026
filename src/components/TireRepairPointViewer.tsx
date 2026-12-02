@@ -23,6 +23,8 @@ import {
   WheelCalloutCode,
   getWheelProfileForVehicle,
   isCalloutHighlighted,
+  selectWheelGroupInProfile,
+  toggleWheelPositionInSelection,
 } from "./ForkliftWheelPositionDiagram";
 
 export interface SelectedOutboundTirePreviewItem {
@@ -244,15 +246,29 @@ export function TireRepairPointViewer({
   };
 
   const handleHotspotClick = (callout: ForkliftWheelCallout, isActive: boolean) => {
+    const nextPosition = toggleWheelPositionInSelection(
+      selectedPosition,
+      callout.code,
+      profile
+    );
+    onSelectPosition(nextPosition);
     if (isActive) {
-      // Toggle detail popover for the clicked active repair hotspot
-      setInspectedCode((prev) => (prev === callout.code ? null : callout.code));
+      // Removed this wheel from multi-selection
+      if (inspectedCode === callout.code) {
+        setInspectedCode(null);
+      }
     } else {
-      // Switch active wheel position AND open its repair details immediately
-      onSelectPosition(callout.label);
-      setInspectedCode(callout.code);
+      // Added this wheel to multi-selection; focus detail card only if inspector is already open
+      if (inspectedCode !== null) {
+        setInspectedCode(callout.code);
+      }
     }
   };
+
+  const totalWheels = profile.callouts.length;
+  const frontWheelCount = profile.callouts.filter((c) => c.code.startsWith("F")).length;
+  const rearWheelCount = profile.callouts.filter((c) => c.code.startsWith("R")).length;
+  const isAllSelected = totalWheels > 0 && activeCallouts.length === totalWheels;
 
   const historyRefRecord = latestWheelRecord || latestVehicleRecord || null;
 
@@ -263,7 +279,7 @@ export function TireRepairPointViewer({
         <div className="flex items-center gap-1.5 min-w-0">
           <Crosshair size={13} className="text-orange-500 shrink-0" />
           <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
-            จุดเปลี่ยนล้อที่เลือก ({activeCallouts.length > 0 ? `${activeCallouts.length} จุด` : "ยังไม่ระบุ"})
+            จุดเปลี่ยนล้อที่เลือก ({activeCallouts.length > 0 ? `${activeCallouts.length}/${totalWheels} จุด` : "ยังไม่ระบุ"})
           </span>
         </div>
 
@@ -337,6 +353,54 @@ export function TireRepairPointViewer({
         </div>
       </div>
 
+      {/* Multi-Select Quick Action Strip */}
+      <div className="px-3 py-1.5 border-b border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onSelectPosition(selectWheelGroupInProfile("all", profile))}
+            className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-colors cursor-pointer ${
+              isAllSelected
+                ? "bg-[#087eaf] text-white border-[#087eaf]"
+                : "bg-slate-50 dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf]"
+            }`}
+          >
+            เลือกทั้งหมด ({totalWheels} จุด)
+          </button>
+          {frontWheelCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectPosition(selectWheelGroupInProfile("front", profile))}
+              className="px-2 py-0.5 rounded text-[10px] font-semibold border bg-slate-50 dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf] transition-colors cursor-pointer"
+            >
+              คู่หน้า ({frontWheelCount})
+            </button>
+          )}
+          {rearWheelCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectPosition(selectWheelGroupInProfile("rear", profile))}
+              className="px-2 py-0.5 rounded text-[10px] font-semibold border bg-slate-50 dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf] transition-colors cursor-pointer"
+            >
+              คู่หลัง ({rearWheelCount})
+            </button>
+          )}
+        </div>
+
+        {activeCallouts.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              onSelectPosition("");
+              setInspectedCode(null);
+            }}
+            className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+          >
+            ล้างทั้งหมด
+          </button>
+        )}
+      </div>
+
       {/* Interactive 3D-Perspective + Zoomable Vehicle Stage (Hotspots Locked to Exact Coordinates) */}
       <div
         onPointerDown={handlePointerDown}
@@ -404,13 +468,14 @@ export function TireRepairPointViewer({
                     <button
                       type="button"
                       data-hotspot-button="true"
-                      key={`active-${callout.code}-${selectedPosition}`}
+                      key={`active-${callout.code}`}
                       onClick={(e) => {
                         e.stopPropagation();
                         handleHotspotClick(callout, true);
                       }}
-                      title={`คลิกดูรายละเอียดจุดเปลี่ยนล้อ: ${callout.label}`}
-                      aria-label={`ดูรายละเอียดจุดเปลี่ยนล้อ ${callout.label}`}
+                      title={`คลิกเพื่อยกเลิกตำแหน่ง ${callout.label}`}
+                      aria-label={`ยกเลิกตำแหน่งล้อ ${callout.label}`}
+                      aria-pressed={true}
                       className="repair-hotspot-enter relative w-11 h-11 flex items-center justify-center cursor-pointer focus:outline-none group"
                     >
                       {/* Expanding Radar Glow Ring Wave 1 */}
@@ -472,8 +537,9 @@ export function TireRepairPointViewer({
                         e.stopPropagation();
                         handleHotspotClick(callout, false);
                       }}
-                      title={`สลับไปตำแหน่ง ${callout.label}`}
-                      aria-label={`สลับตำแหน่งล้อเป็น ${callout.label}`}
+                      title={`คลิกเพิ่มตำแหน่ง ${callout.label}`}
+                      aria-label={`เพิ่มตำแหน่งล้อ ${callout.label}`}
+                      aria-pressed={false}
                       className="w-6 h-6 flex items-center justify-center rounded-full cursor-pointer group focus:outline-none"
                     >
                       <span className="w-2.5 h-2.5 rounded-full bg-white/90 border-[1.5px] border-slate-600 group-hover:scale-125 group-hover:border-[#087eaf] group-hover:bg-sky-200 transition-transform shadow-xs" />
@@ -488,15 +554,65 @@ export function TireRepairPointViewer({
         {/* Bottom-left helper hint */}
         <div className="pointer-events-none absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 text-[10px]">
           <span className="px-2 py-0.5 rounded-[4px] bg-slate-900/75 text-slate-100 backdrop-blur-[2px] truncate">
-            {activeCallouts.length > 0
-              ? "คลิกที่จุดกระพริบเพื่อดูรายละเอียดจุดเปลี่ยนล้อ · ลากเพื่อเลื่อนภาพ"
-              : "เลือกตำแหน่งล้อด้านบน หรือคลิกจุดบนรถเพื่อระบุตำแหน่งเปลี่ยนยาง"}
+            คลิกจุดล้อบนรถเพื่อเลือก/ยกเลิกได้หลายตำแหน่งพร้อมกัน · ลากเพื่อเลื่อนภาพ
           </span>
           <span className="hidden sm:inline-block px-2 py-0.5 rounded-[4px] bg-slate-900/75 text-sky-200 font-mono tabular-nums backdrop-blur-[2px] shrink-0">
             {vehicleId || profile.specBadge}
           </span>
         </div>
       </div>
+
+      {/* Selected Positions Interactive Strip (Click chip to inspect 3D crop, × to remove) */}
+      {activeCallouts.length > 0 && (
+        <div className="px-3 py-2 border-t border-slate-200 dark:border-[#1e3a5f] bg-slate-50/90 dark:bg-[#0c1930] space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              ตำแหน่งที่เลือกไว้ ({activeCallouts.length} จุด)
+            </span>
+            <span>คลิกที่ป้ายตำแหน่งเพื่อดูภาพขยาย 3D</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {activeCallouts.map((c) => {
+              const isInspected = inspectedCode === c.code;
+              return (
+                <div
+                  key={c.code}
+                  className={`inline-flex items-center rounded-[4px] border text-[10.5px] font-semibold transition-colors ${
+                    isInspected
+                      ? "bg-[#087eaf] text-white border-[#087eaf]"
+                      : "bg-white dark:bg-[#111e38] text-slate-800 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setInspectedCode((prev) => (prev === c.code ? null : c.code))}
+                    className="px-2 py-0.5 cursor-pointer hover:underline"
+                    title={`ดูรายละเอียดและภาพขยาย ${c.label}`}
+                  >
+                    {c.label}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = toggleWheelPositionInSelection(selectedPosition, c.code, profile);
+                      onSelectPosition(next);
+                      if (inspectedCode === c.code) setInspectedCode(null);
+                    }}
+                    aria-label={`ลบ ${c.label}`}
+                    className={`px-1.5 py-0.5 border-l cursor-pointer transition-colors ${
+                      isInspected
+                        ? "border-sky-400/50 hover:bg-sky-700"
+                        : "border-slate-200 dark:border-[#1e3a5f] text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                    }`}
+                  >
+                    <X size={10} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Requirement 5: Interactive Repair Point Detail Inspector (shown when clicking a Hotspot Marker) */}
       {inspectedCallout && (() => {

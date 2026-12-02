@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   Image as ImageIcon,
+  Upload,
   Wrench,
   Truck,
   Zap,
@@ -650,17 +651,88 @@ function getChecklistTemplateForCategory(
   return DEFAULT_CHECKLIST_TEMPLATE;
 }
 
-function resolveTemplateMetaForItem(item: ChecklistItem): ChecklistTemplateItem | undefined {
+function resolveTemplateMetaForItem(
+  item: ChecklistItem,
+  customTemplates: ChecklistTemplateItem[] = []
+): ChecklistTemplateItem | undefined {
+  const allSources = [...ALL_CHECKLIST_TEMPLATES, ...customTemplates];
   if (item.id) {
-    const byId = ALL_CHECKLIST_TEMPLATES.find((t) => t.id === item.id);
+    const byId = allSources.find((t) => t.id === item.id);
     if (byId) return byId;
   }
   const cleanTitle = (item.categoryThai || "").trim();
-  const exactTitle = ALL_CHECKLIST_TEMPLATES.find((t) => t.categoryThai === cleanTitle);
+  const exactTitle = allSources.find((t) => t.categoryThai === cleanTitle);
   if (exactTitle) return exactTitle;
-  return ALL_CHECKLIST_TEMPLATES.find((t) =>
+  return allSources.find((t) =>
     cleanTitle.includes(t.categoryThai.replace(/^\d+\.\s*/, ""))
   );
+}
+
+function isSafeImageSrc(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return (
+    trimmed.startsWith("data:image/") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("/")
+  );
+}
+
+async function compressChecklistImageFile(file: File): Promise<string> {
+  if (!file.type.startsWith("image/")) {
+    throw new Error("กรุณาเลือกไฟล์รูปภาพเท่านั้น (JPG, PNG, WebP)");
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error("ไฟล์รูปภาพมีขนาดใหญ่เกิน 15 MB กรุณาเลือกรูปที่เล็กลง");
+  }
+
+  const rawDataUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        resolve(reader.result);
+      } else {
+        reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
+      }
+    };
+    reader.onerror = () => reject(new Error("ไม่สามารถอ่านไฟล์รูปภาพได้"));
+    reader.readAsDataURL(file);
+  });
+
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("ไม่สามารถประมวลผลรูปภาพนี้ได้"));
+    el.src = rawDataUrl;
+  });
+
+  const encodeAt = (maxW: number, maxH: number, quality: number): string => {
+    const scale = Math.min(1, maxW / img.width, maxH / img.height);
+    const targetW = Math.max(1, Math.round(img.width * scale));
+    const targetH = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = targetW;
+    canvas.height = targetH;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("เบราว์เซอร์ไม่รองรับการย่อขนาดรูปภาพ");
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, targetW, targetH);
+    ctx.drawImage(img, 0, 0, targetW, targetH);
+    return canvas.toDataURL("image/jpeg", quality);
+  };
+
+  let compressed = encodeAt(640, 480, 0.72);
+  if (compressed.length > 105_000) {
+    compressed = encodeAt(480, 360, 0.62);
+  }
+  if (compressed.length > 115_000) {
+    compressed = encodeAt(400, 300, 0.52);
+  }
+  return compressed;
 }
 
 function loadCustomChecklistTemplate(): ChecklistTemplateItem[] {
@@ -680,6 +752,7 @@ function loadCustomChecklistTemplate(): ChecklistTemplateItem[] {
         id: typeof item.id === "string" && item.id ? item.id : `custom-saved-${idx}`,
         categoryThai: item.categoryThai.trim(),
         categoryEnglish: typeof item.categoryEnglish === "string" ? item.categoryEnglish.trim() : "",
+        imageUrl: isSafeImageSrc(item.imageUrl) ? item.imageUrl.trim() : undefined,
         isCustom: true,
       }));
   } catch {
@@ -691,7 +764,13 @@ function saveCustomChecklistTemplate(items: ChecklistTemplateItem[]): void {
   try {
     window.localStorage.setItem(CUSTOM_CHECKLIST_STORAGE_KEY, JSON.stringify(items));
   } catch {
-    // Ignore storage quota or private browsing errors
+    // Fallback without embedded images if localStorage quota is exceeded
+    try {
+      const stripped = items.map(({ imageUrl: _img, ...rest }) => rest);
+      window.localStorage.setItem(CUSTOM_CHECKLIST_STORAGE_KEY, JSON.stringify(stripped));
+    } catch {
+      // Ignore private browsing or storage restrictions
+    }
   }
 }
 
@@ -834,6 +913,7 @@ function buildChecklistFormItems(
     categoryThai: t.categoryThai,
     categoryEnglish: t.categoryEnglish,
     status: "Pass",
+    imageUrl: t.imageUrl,
     isCustom: true,
   }));
   return [...defaults, ...customs];
@@ -1011,8 +1091,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const [showAddItemForm, setShowAddItemForm] = useState(false);
   const [newItemThai, setNewItemThai] = useState("");
   const [newItemEnglish, setNewItemEnglish] = useState("");
+  const [newItemImageUrl, setNewItemImageUrl] = useState("");
+  const [newItemImageName, setNewItemImageName] = useState("");
+  const [isCompressingImage, setIsCompressingImage] = useState(false);
   const [saveAsTemplateItem, setSaveAsTemplateItem] = useState(true);
   const [addItemError, setAddItemError] = useState("");
+  const addItemPhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   const preStartWindowStart = useMemo(() => {
     const dt = new Date();
@@ -1083,9 +1167,59 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     setShowAddItemForm(false);
     setNewItemThai("");
     setNewItemEnglish("");
+    setNewItemImageUrl("");
+    setNewItemImageName("");
+    setIsCompressingImage(false);
+    if (addItemPhotoInputRef.current) {
+      addItemPhotoInputRef.current.value = "";
+    }
     setSaveAsTemplateItem(true);
     setAddItemError("");
     setIsModalOpen(true);
+  };
+
+  const resetAddItemForm = (closeForm = false) => {
+    setNewItemThai("");
+    setNewItemEnglish("");
+    setNewItemImageUrl("");
+    setNewItemImageName("");
+    setIsCompressingImage(false);
+    setAddItemError("");
+    if (addItemPhotoInputRef.current) {
+      addItemPhotoInputRef.current.value = "";
+    }
+    if (closeForm) {
+      setShowAddItemForm(false);
+    }
+  };
+
+  const handleNewItemImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAddItemError("");
+    setIsCompressingImage(true);
+    try {
+      const compressedDataUrl = await compressChecklistImageFile(file);
+      setNewItemImageUrl(compressedDataUrl);
+      setNewItemImageName(file.name);
+    } catch (err) {
+      setAddItemError(
+        err instanceof Error ? err.message : "ไม่สามารถอัพโหลดรูปภาพได้ กรุณาลองใหม่อีกครั้ง"
+      );
+      if (addItemPhotoInputRef.current) {
+        addItemPhotoInputRef.current.value = "";
+      }
+    } finally {
+      setIsCompressingImage(false);
+    }
+  };
+
+  const handleClearNewItemImage = () => {
+    setNewItemImageUrl("");
+    setNewItemImageName("");
+    if (addItemPhotoInputRef.current) {
+      addItemPhotoInputRef.current.value = "";
+    }
   };
 
   const updateItemStatus = (index: number, status: "Pass" | "Fail" | "NA") => {
@@ -1101,6 +1235,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   };
 
   const handleAddChecklistItem = () => {
+    if (isCompressingImage) return;
     const thai = newItemThai.trim();
     const eng = newItemEnglish.trim();
     if (!thai) {
@@ -1117,11 +1252,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
 
     const newId = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const safePhoto = newItemImageUrl || undefined;
     const newChecklistItem: ChecklistItem = {
       id: newId,
       categoryThai: thai,
       categoryEnglish: eng || "เกณฑ์ตรวจสอบเพิ่มเติม",
       status: "Pass",
+      imageUrl: safePhoto,
       isCustom: true,
     };
 
@@ -1138,6 +1275,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
             id: newId,
             categoryThai: thai,
             categoryEnglish: eng || "เกณฑ์ตรวจสอบเพิ่มเติม",
+            imageUrl: safePhoto,
             isCustom: true,
           },
         ];
@@ -1146,10 +1284,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       }
     }
 
-    setNewItemThai("");
-    setNewItemEnglish("");
-    setAddItemError("");
-    setShowAddItemForm(false);
+    resetAddItemForm(true);
   };
 
   const handleRemoveChecklistItem = (itemId: string) => {
@@ -2218,10 +2353,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       </span>
                       <button
                         type="button"
-                        onClick={() => {
-                          setShowAddItemForm(false);
-                          setAddItemError("");
-                        }}
+                        onClick={() => resetAddItemForm(true)}
                         className="text-slate-400 hover:text-slate-600 cursor-pointer"
                         aria-label="ปิดฟอร์มเพิ่มรายการ"
                       >
@@ -2279,6 +2411,89 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           className="prestart-form-input w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-100"
                         />
                       </div>
+
+                      <div className="sm:col-span-2">
+                        <label className="prestart-modal-label mb-1 block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                          รูปภาพประกอบจุดตรวจสอบ (ถ้ามี)
+                        </label>
+                        <input
+                          ref={addItemPhotoInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleNewItemImageChange}
+                          className="hidden"
+                        />
+
+                        {newItemImageUrl ? (
+                          <div className="flex flex-wrap items-center gap-3 rounded-md border border-slate-200 bg-slate-50/80 p-2 dark:border-[#1e3a5f] dark:bg-[#091529]">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewItem({
+                                  categoryThai: newItemThai.trim() || "ตัวอย่างรูปภาพประกอบ",
+                                  categoryEnglish:
+                                    newItemEnglish.trim() || "เกณฑ์ตรวจสอบเพิ่มเติม",
+                                  imageUrl: newItemImageUrl,
+                                  isCustom: true,
+                                })
+                              }
+                              className="h-16 w-24 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-100 cursor-zoom-in dark:border-[#1e3a5f] dark:bg-[#0d1d35]"
+                              title="คลิกเพื่อดูภาพขนาดเต็ม"
+                            >
+                              <img
+                                src={newItemImageUrl}
+                                alt="ตัวอย่างรูปภาพประกอบ"
+                                className="h-full w-full object-cover"
+                              />
+                            </button>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                {newItemImageName || "รูปภาพประกอบที่อัพโหลด"}
+                              </div>
+                              <div className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
+                                อัพโหลดและปรับขนาดภาพเรียบร้อยแล้ว (คลิกที่ภาพเพื่อขยาย)
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => addItemPhotoInputRef.current?.click()}
+                                disabled={isCompressingImage}
+                                className="button secondary whitespace-nowrap shrink-0 !px-2.5 !py-1 !text-[11px]"
+                              >
+                                <Upload size={12} /> เปลี่ยนรูป
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleClearNewItemImage}
+                                disabled={isCompressingImage}
+                                className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-800 dark:bg-[#0d1d35] dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
+                              >
+                                <Trash2 size={12} /> ลบรูป
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => addItemPhotoInputRef.current?.click()}
+                            disabled={isCompressingImage}
+                            className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50/70 px-3 py-2.5 text-xs text-slate-600 transition hover:border-sky-400 hover:bg-sky-50/50 hover:text-sky-700 disabled:cursor-wait disabled:opacity-60 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-300 dark:hover:border-sky-500 dark:hover:bg-sky-950/30 dark:hover:text-sky-300 cursor-pointer"
+                          >
+                            <Upload size={15} className="shrink-0 text-sky-600 dark:text-sky-400" />
+                            <span className="font-semibold">
+                              {isCompressingImage
+                                ? "กำลังประมวลผลและปรับขนาดรูปภาพ..."
+                                : "คลิกเพื่ออัพโหลดรูปภาพประกอบ (JPG, PNG, WebP)"}
+                            </span>
+                            <span className="hidden text-[11px] text-slate-400 sm:inline dark:text-slate-400">
+                              · ย่อขนาดอัตโนมัติ
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     </div>
 
                     {addItemError && (
@@ -2301,12 +2516,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => {
-                            setShowAddItemForm(false);
-                            setNewItemThai("");
-                            setNewItemEnglish("");
-                            setAddItemError("");
-                          }}
+                          onClick={() => resetAddItemForm(true)}
                           className="button secondary whitespace-nowrap shrink-0 !px-2.5 !py-1 !text-[11px]"
                         >
                           ยกเลิก
@@ -2314,7 +2524,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                         <button
                           type="button"
                           onClick={handleAddChecklistItem}
-                          className="button primary whitespace-nowrap shrink-0 !px-3 !py-1 !text-[11px]"
+                          disabled={isCompressingImage}
+                          className="button primary whitespace-nowrap shrink-0 !px-3 !py-1 !text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           <Check size={12} /> เพิ่มลงรายการ
                         </button>
@@ -2330,7 +2541,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 {/* Visual Photo-Illustrated 12-Item Checklist Grid */}
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {formItems.map((item, idx) => {
-                    const meta = resolveTemplateMetaForItem(item);
+                    const meta = resolveTemplateMetaForItem(item, customTemplateItems);
+                    const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
                     const isFail = item.status === "Fail";
                     const isNa = item.status === "NA";
                     const criteriaList = meta?.criteriaLines || [item.categoryEnglish];
@@ -2371,15 +2583,24 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                         </div>
 
                         {/* Reference Inspection Photo (click to enlarge) */}
-                        {meta?.imageUrl ? (
+                        {resolvedImageUrl ? (
                           <button
                             type="button"
-                            onClick={() => setPreviewItem(meta)}
+                            onClick={() =>
+                              setPreviewItem({
+                                id: item.id,
+                                categoryThai: item.categoryThai,
+                                categoryEnglish: item.categoryEnglish,
+                                criteriaLines: meta?.criteriaLines || [item.categoryEnglish],
+                                imageUrl: resolvedImageUrl,
+                                isCustom: item.isCustom,
+                              })
+                            }
                             className="mb-2 block w-full overflow-hidden rounded-md border border-slate-200 dark:border-[#1e3a5f] cursor-zoom-in group"
                             title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
                           >
                             <InspectionThumb
-                              src={meta.imageUrl}
+                              src={resolvedImageUrl}
                               alt={item.categoryThai}
                               className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
                             />
@@ -2387,7 +2608,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                         ) : (
                           <div className="mb-2 overflow-hidden rounded-md border border-slate-200 dark:border-[#1e3a5f]">
                             <InspectionThumb
-                              src={meta?.imageUrl}
+                              src={undefined}
                               alt={item.categoryThai}
                               className="aspect-[4/3] w-full"
                             />
@@ -2597,7 +2818,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     </thead>
                     <tbody>
                       {selectedInspection.items.map((item, idx) => {
-                        const meta = resolveTemplateMetaForItem(item);
+                        const meta = resolveTemplateMetaForItem(item, customTemplateItems);
+                        const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
                         return (
                           <tr
                             key={idx}
@@ -2605,13 +2827,29 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           >
                             <td className="px-3 py-2">
                               <div className="flex items-center gap-2.5">
-                                {meta?.imageUrl && (
-                                  <img
-                                    src={meta.imageUrl}
-                                    alt={item.categoryThai}
-                                    referrerPolicy="no-referrer"
-                                    className="h-10 w-14 shrink-0 rounded border border-slate-200 object-cover dark:border-[#1e3a5f]"
-                                  />
+                                {resolvedImageUrl && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewItem({
+                                        id: item.id,
+                                        categoryThai: item.categoryThai,
+                                        categoryEnglish: item.categoryEnglish,
+                                        criteriaLines: meta?.criteriaLines || [item.categoryEnglish],
+                                        imageUrl: resolvedImageUrl,
+                                        isCustom: item.isCustom,
+                                      })
+                                    }
+                                    className="h-10 w-14 shrink-0 overflow-hidden rounded border border-slate-200 cursor-zoom-in dark:border-[#1e3a5f]"
+                                    title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
+                                  >
+                                    <img
+                                      src={resolvedImageUrl}
+                                      alt={item.categoryThai}
+                                      referrerPolicy="no-referrer"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  </button>
                                 )}
                                 <div>
                                   <div className="prestart-item-title font-bold text-[#1e3648] dark:text-slate-100">

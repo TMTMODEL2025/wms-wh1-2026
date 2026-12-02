@@ -465,13 +465,16 @@
     },
     "MhPmMatrixRecord": {
       "title": "Material Handling Interactive PM Matrix Record",
-      "description": "Interactive PM checklist matrix (D/W/250H/500H/1000H/2000H) per vehicle category (Forklift, Electric Tractor, Diesel Tractor) or individual vehicle",
+      "description": "Interactive PM checklist matrix (Replace/Inspect/D/W/250H/500H/1000H/2000H) with editable headers and items per vehicle category or individual vehicle",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "vehicleCategory": { "type": "string", "enum": ["forklift", "ev_tractor", "diesel_tractor", "sc_clamp"], "maxLength": 32 },
         "targetKey": { "type": "string", "maxLength": 64 },
         "vehicleId": { "type": "string", "maxLength": 64 },
+        "itemColumnTitle": { "type": "string", "maxLength": 128 },
+        "columns": { "type": "array", "items": { "type": "object" } },
+        "rows": { "type": "array", "items": { "type": "object" } },
         "checks": { "type": "object" },
         "status": { "type": "string", "enum": ["draft", "submitted"], "maxLength": 32 },
         "notes": { "type": "string", "maxLength": 500 },

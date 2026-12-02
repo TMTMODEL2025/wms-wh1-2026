@@ -59,6 +59,9 @@ import { useAuth } from "../contexts/AuthContext";
 import {
   ForkliftWheelPositionDiagram,
   getWheelPositionOptionsForVehicle,
+  getWheelProfileForVehicle,
+  parseSelectedWheelCodes,
+  toggleWheelPositionInSelection,
 } from "./ForkliftWheelPositionDiagram";
 import {
   TireRepairPointViewer,
@@ -722,17 +725,22 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     }
     setOutboundVehiclePromptError(false);
     setTireWheelPosition(position);
-    if (collapseTimerRef.current) {
-      window.clearTimeout(collapseTimerRef.current);
-      collapseTimerRef.current = null;
-    }
-    setIsOutboundCollapsing(false);
-    setIsOutboundExpanded(true);
+    setOutboundSelectionError("");
   };
 
   const selectedOutboundVehicle = useMemo(
     () => (tireVehicleId ? vehicleById.get(tireVehicleId) : undefined),
     [tireVehicleId, vehicleById]
+  );
+
+  const selectedWheelProfile = useMemo(
+    () => getWheelProfileForVehicle(tireVehicleId, selectedOutboundVehicle),
+    [tireVehicleId, selectedOutboundVehicle]
+  );
+
+  const selectedWheelCodes = useMemo(
+    () => parseSelectedWheelCodes(tireWheelPosition, selectedWheelProfile),
+    [tireWheelPosition, selectedWheelProfile]
   );
 
   const activeWheelPositionOptions = useMemo(
@@ -741,13 +749,14 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   );
 
   const toggleOutboundTireItem = (item: StockTireCatalogItem) => {
+    const defaultWheelQty = String(Math.max(1, selectedWheelCodes.length));
     setOutboundSelections((prev) => {
       if (prev[item.key]) {
         const next = { ...prev };
         delete next[item.key];
         return next;
       }
-      // Smart default: pick the single known/stocked tire component type, or default to ยางนอก with qty 1
+      // Smart default: pick the single known/stocked tire component type, with qty matching selected wheels
       let defaultType: MhTireComponentType = "ยางนอก";
       if (item.knownTireTypes.length === 1) {
         defaultType = item.knownTireTypes[0];
@@ -762,7 +771,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
       const defaultField = TIRE_TYPE_QTY_FIELDS.find((f) => f.type === defaultType);
       const nextQty: Record<keyof MhTireQtyByType, string> = { ...EMPTY_QTY_BY_TYPE };
       if (defaultField) {
-        nextQty[defaultField.key] = "1";
+        nextQty[defaultField.key] = defaultWheelQty;
       }
       return {
         ...prev,
@@ -777,6 +786,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
 
   const toggleOutboundItemComponentType = (itemKey: string, type: MhTireComponentType) => {
     const field = TIRE_TYPE_QTY_FIELDS.find((f) => f.type === type);
+    const defaultWheelQty = String(Math.max(1, selectedWheelCodes.length));
     setOutboundSelections((prev) => {
       const current = prev[itemKey];
       if (!current) return prev;
@@ -789,7 +799,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         if (exists) {
           nextQty[field.key] = "";
         } else if (!nextQty[field.key] || Number(nextQty[field.key]) <= 0) {
-          nextQty[field.key] = "1";
+          nextQty[field.key] = defaultWheelQty;
         }
       }
       return {
@@ -948,13 +958,15 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     if (!tireVehicleId || !tireWheelPosition) return null;
     const normalizedTarget = tireWheelPosition.trim().toLowerCase();
     return (
-      outboundHistoryRecords.find(
-        (tr) =>
-          tr.vehicleId === tireVehicleId &&
-          (tr.wheelPosition || "").trim().toLowerCase() === normalizedTarget
-      ) || null
+      outboundHistoryRecords.find((tr) => {
+        if (tr.vehicleId !== tireVehicleId) return false;
+        const recPos = (tr.wheelPosition || "").trim();
+        if (!recPos) return false;
+        if (recPos.toLowerCase() === normalizedTarget) return true;
+        return selectedWheelCodes.some((code) => recPos.includes(`(${code})`));
+      }) || null
     );
-  }, [outboundHistoryRecords, tireVehicleId, tireWheelPosition]);
+  }, [outboundHistoryRecords, tireVehicleId, tireWheelPosition, selectedWheelCodes]);
 
   const selectedOutboundTirePreviewItems = useMemo<SelectedOutboundTirePreviewItem[]>(() => {
     const catalogMap = new Map<string, StockTireCatalogItem>(
@@ -1271,7 +1283,11 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     }
 
     // Outbound: Vehicle-first -> bound tires ticked + per-type quantities
-    if (!tireVehicleId || !tireWheelPosition) return;
+    if (!tireVehicleId) return;
+    if (!tireWheelPosition.trim()) {
+      setOutboundSelectionError("กรุณาเลือกตำแหน่งล้อที่ต้องการเปลี่ยนอย่างน้อย 1 ตำแหน่งบนผัง 3D");
+      return;
+    }
 
     const catalogMap = new Map<string, StockTireCatalogItem>(
       stockTireCatalog.map((item) => [item.key, item])
@@ -2032,23 +2048,32 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                     vehicle={selectedOutboundVehicle}
                     selectedPosition={tireWheelPosition}
                     onSelectPosition={handleDiagramWheelPositionSelect}
+                    multiSelect={true}
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                     <span>
                       {tireVehicleId
-                        ? `คลิกเลือกตำแหน่งล้อของรถ ${tireVehicleId} บนภาพด้านบน เพื่อเปิดหน้ากรอกข้อมูลเบิกเปลี่ยนยางแบบเต็มหน้าจอ`
-                        : "เลือกเบอร์รถด้านบนก่อน จากนั้นคลิกเลือกตำแหน่งล้อบนภาพเพื่อเปิดฟอร์มกรอกข้อมูล"}
+                        ? `คลิกเลือกตำแหน่งล้อของรถ ${tireVehicleId} ได้หลายจุดพร้อมกัน (เช่น 1 จุด, คู่หน้า หรือครบทุกจุด) แล้วกดปุ่มถัดไป`
+                        : "เลือกเบอร์รถด้านบนก่อน จากนั้นคลิกเลือกตำแหน่งล้อบนภาพได้มากกว่า 1 ตำแหน่ง"}
                     </span>
                     {tireVehicleId && tireWheelPosition && (
                       <button
                         type="button"
                         onClick={() => {
+                          if (collapseTimerRef.current) {
+                            window.clearTimeout(collapseTimerRef.current);
+                            collapseTimerRef.current = null;
+                          }
                           setIsOutboundCollapsing(false);
                           setIsOutboundExpanded(true);
                         }}
-                        className="px-3 py-1.5 rounded-md bg-[#087eaf] hover:bg-[#075985] text-white text-[11px] font-bold transition-colors whitespace-nowrap"
+                        className="px-3.5 py-1.5 rounded-md bg-[#087eaf] hover:bg-[#075985] text-white text-[11.5px] font-bold transition-colors whitespace-nowrap cursor-pointer shadow-xs"
                       >
-                        เปิดหน้ากรอกข้อมูล ({tireWheelPosition}) →
+                        เปิดหน้ากรอกข้อมูล (
+                        {selectedWheelCodes.length > 1
+                          ? `เลือก ${selectedWheelCodes.length} จุด: ${selectedWheelCodes.join(", ")}`
+                          : tireWheelPosition}
+                        ) →
                       </button>
                     )}
                   </div>
@@ -2976,7 +3001,9 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="font-semibold text-slate-700 dark:text-slate-200 truncate">
-                        {tireWheelPosition}
+                        {selectedWheelCodes.length > 1
+                          ? `${selectedWheelCodes.length} ตำแหน่ง (${selectedWheelCodes.join(", ")})`
+                          : tireWheelPosition || "ยังไม่ระบุตำแหน่งล้อ"}
                       </span>
                       {selectedOutboundVehicle?.description && (
                         <>
@@ -3461,23 +3488,75 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                           </button>
                         </div>
 
-                        <div>
-                          <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                            ตำแหน่งล้อที่เปลี่ยน *
-                          </label>
-                          <select
-                            value={tireWheelPosition}
-                            onChange={(e) => setTireWheelPosition(e.target.value)}
-                            required
-                            className="w-full px-3 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 font-semibold"
-                          >
-                            <option value="">— เลือกตำแหน่งล้อ —</option>
-                            {activeWheelPositionOptions.map((pos) => (
-                              <option key={pos} value={pos}>
-                                {pos}
-                              </option>
-                            ))}
-                          </select>
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                              ตำแหน่งล้อที่เปลี่ยน *{" "}
+                              <span className="font-normal text-[11px] text-[#087eaf] dark:text-sky-400">
+                                ({selectedWheelCodes.length}/{selectedWheelProfile.callouts.length} จุด)
+                              </span>
+                            </label>
+                            {selectedWheelProfile.extraGroupOptions.length > 0 && (
+                              <select
+                                value={
+                                  activeWheelPositionOptions.includes(tireWheelPosition)
+                                    ? tireWheelPosition
+                                    : ""
+                                }
+                                onChange={(e) => {
+                                  if (e.target.value) {
+                                    setTireWheelPosition(e.target.value);
+                                    setOutboundSelectionError("");
+                                  }
+                                }}
+                                aria-label="เลือกชุดตำแหน่งล้อด่วน"
+                                className="max-w-[180px] px-2 py-1 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                              >
+                                <option value="">เลือกชุดตำแหน่งด่วน...</option>
+                                {selectedWheelProfile.extraGroupOptions.map((opt) => (
+                                  <option key={opt} value={opt}>
+                                    {opt}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap gap-1.5">
+                            {selectedWheelProfile.callouts.map((c) => {
+                              const isSelected = selectedWheelCodes.includes(c.code);
+                              return (
+                                <button
+                                  key={c.code}
+                                  type="button"
+                                  onClick={() => {
+                                    setTireWheelPosition(
+                                      toggleWheelPositionInSelection(
+                                        tireWheelPosition,
+                                        c.code,
+                                        selectedWheelProfile
+                                      )
+                                    );
+                                    setOutboundSelectionError("");
+                                  }}
+                                  aria-pressed={isSelected}
+                                  className={`px-2 py-1 rounded border text-[11px] font-semibold transition-colors cursor-pointer ${
+                                    isSelected
+                                      ? "bg-[#087eaf] text-white border-[#087eaf]"
+                                      : "bg-white dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf]"
+                                  }`}
+                                >
+                                  {c.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          {!tireWheelPosition.trim() && (
+                            <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                              กรุณาเลือกตำแหน่งล้ออย่างน้อย 1 จุด (คลิกเลือกได้หลายจุดบนปุ่มด้านบนหรือบนผัง 3D ด้านล่าง)
+                            </p>
+                          )}
                         </div>
 
                         <TireRepairPointViewer

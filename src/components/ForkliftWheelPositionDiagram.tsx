@@ -1073,11 +1073,61 @@ export function isCalloutHighlighted(
   return false;
 }
 
+export function parseSelectedWheelCodes(
+  selectedPosition: string,
+  profile: WheelDiagramProfile
+): WheelCalloutCode[] {
+  if (!selectedPosition) return [];
+  return profile.callouts
+    .filter((c) => isCalloutHighlighted(c.code, selectedPosition))
+    .map((c) => c.code);
+}
+
+export function formatWheelPositionsFromCodes(
+  codes: WheelCalloutCode[],
+  profile: WheelDiagramProfile
+): string {
+  if (codes.length === 0) return "";
+  const codeSet = new Set<WheelCalloutCode>(codes);
+  return profile.callouts
+    .filter((c) => codeSet.has(c.code))
+    .map((c) => c.label)
+    .join(", ");
+}
+
+export function toggleWheelPositionInSelection(
+  currentPosition: string,
+  targetCode: WheelCalloutCode,
+  profile: WheelDiagramProfile
+): string {
+  const currentCodes = parseSelectedWheelCodes(currentPosition, profile);
+  const exists = currentCodes.includes(targetCode);
+  const nextCodes = exists
+    ? currentCodes.filter((c) => c !== targetCode)
+    : [...currentCodes, targetCode];
+  return formatWheelPositionsFromCodes(nextCodes, profile);
+}
+
+export function selectWheelGroupInProfile(
+  group: "all" | "front" | "rear",
+  profile: WheelDiagramProfile
+): string {
+  const matchedCodes = profile.callouts
+    .filter((c) => {
+      if (group === "all") return true;
+      if (group === "front") return c.code.startsWith("F");
+      return c.code.startsWith("R");
+    })
+    .map((c) => c.code);
+  return formatWheelPositionsFromCodes(matchedCodes, profile);
+}
+
 interface ForkliftWheelPositionDiagramProps {
   vehicleId?: string;
   vehicle?: VehicleTypeCandidate;
   selectedPosition: string;
   onSelectPosition: (position: string) => void;
+  multiSelect?: boolean;
 }
 
 export function ForkliftWheelPositionDiagram({
@@ -1085,9 +1135,23 @@ export function ForkliftWheelPositionDiagram({
   vehicle,
   selectedPosition,
   onSelectPosition,
+  multiSelect = false,
 }: ForkliftWheelPositionDiagramProps) {
   const profileKey = resolveWheelProfileForVehicle(vehicleId, vehicle);
   const profile = WHEEL_DIAGRAM_PROFILES[profileKey];
+  const selectedCodes = parseSelectedWheelCodes(selectedPosition, profile);
+  const totalWheels = profile.callouts.length;
+  const frontCount = profile.callouts.filter((c) => c.code.startsWith("F")).length;
+  const rearCount = profile.callouts.filter((c) => c.code.startsWith("R")).length;
+  const isAllSelected = totalWheels > 0 && selectedCodes.length === totalWheels;
+
+  const handleCalloutClick = (item: ForkliftWheelCallout) => {
+    if (multiSelect) {
+      onSelectPosition(toggleWheelPositionInSelection(selectedPosition, item.code, profile));
+    } else {
+      onSelectPosition(item.label);
+    }
+  };
 
   return (
     <div className="rounded-lg border border-slate-200 dark:border-[#1e3a5f] bg-slate-50/80 dark:bg-[#0d1b33]/80 overflow-hidden">
@@ -1100,17 +1164,71 @@ export function ForkliftWheelPositionDiagram({
             {vehicleId ? `${vehicleId} · ${profile.specBadge}` : profile.specBadge}
           </span>
         </div>
-        {selectedPosition ? (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-[#087eaf] border border-sky-300 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-700">
-            <Check size={11} strokeWidth={3} />
-            {selectedPosition}
+        {selectedCodes.length > 0 ? (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-[#087eaf] border border-sky-300 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-700 max-w-full">
+            <Check size={11} strokeWidth={3} className="shrink-0" />
+            <span className="truncate">
+              {selectedCodes.length === 1
+                ? selectedPosition
+                : `เลือกแล้ว ${selectedCodes.length}/${totalWheels} จุด (${selectedCodes.join(", ")})`}
+            </span>
           </span>
         ) : (
           <span className="text-[10px] text-slate-500 dark:text-slate-400">
-            คลิกเลือกตำแหน่งล้อบนภาพ
+            {multiSelect
+              ? "คลิกเลือกได้หลายตำแหน่งบนภาพ (เช่น 1, 2 หรือครบทุกจุด)"
+              : "คลิกเลือกตำแหน่งล้อบนภาพ"}
           </span>
         )}
       </div>
+
+      {multiSelect && (
+        <div className="px-3 py-1.5 border-b border-slate-200 dark:border-[#1e3a5f] bg-white/80 dark:bg-[#0c1930] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+              เลือกด่วน:
+            </span>
+            <button
+              type="button"
+              onClick={() => onSelectPosition(selectWheelGroupInProfile("all", profile))}
+              className={`px-2 py-0.5 rounded text-[10.5px] font-semibold border transition-colors cursor-pointer ${
+                isAllSelected
+                  ? "bg-[#087eaf] text-white border-[#087eaf]"
+                  : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf]"
+              }`}
+            >
+              เลือกทั้งหมด ({totalWheels} จุด)
+            </button>
+            {frontCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onSelectPosition(selectWheelGroupInProfile("front", profile))}
+                className="px-2 py-0.5 rounded text-[10.5px] font-semibold border bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf] transition-colors cursor-pointer"
+              >
+                ล้อหน้าทั้งหมด ({frontCount})
+              </button>
+            )}
+            {rearCount > 0 && (
+              <button
+                type="button"
+                onClick={() => onSelectPosition(selectWheelGroupInProfile("rear", profile))}
+                className="px-2 py-0.5 rounded text-[10.5px] font-semibold border bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf] transition-colors cursor-pointer"
+              >
+                ล้อหลังทั้งหมด ({rearCount})
+              </button>
+            )}
+          </div>
+          {selectedCodes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectPosition("")}
+              className="text-[10.5px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+            >
+              ล้างที่เลือก
+            </button>
+          )}
+        </div>
+      )}
 
       <div className="relative w-full aspect-[16/9] bg-[#f8fafc] select-none overflow-hidden">
         <img
@@ -1138,15 +1256,16 @@ export function ForkliftWheelPositionDiagram({
             return (
               <g
                 key={item.code}
-                onClick={() => onSelectPosition(item.label)}
+                onClick={() => handleCalloutClick(item)}
                 className="cursor-pointer group"
                 role="button"
                 tabIndex={0}
-                aria-label={`เลือก ${item.label}`}
+                aria-pressed={active}
+                aria-label={`${active && multiSelect ? "ยกเลิกเลือก" : "เลือก"} ${item.label}`}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    onSelectPosition(item.label);
+                    handleCalloutClick(item);
                   }
                 }}
               >
@@ -1172,7 +1291,7 @@ export function ForkliftWheelPositionDiagram({
 
                 {/* Pulsing Repair Hotspot with Expanding Glow Ring on active tire */}
                 {active ? (
-                  <g key={`${item.code}-${selectedPosition}`} className="repair-hotspot-enter">
+                  <g key={`${item.code}-active`} className="repair-hotspot-enter">
                     {/* 3 staggered expanding radar rings */}
                     <circle
                       cx={item.dotX}
