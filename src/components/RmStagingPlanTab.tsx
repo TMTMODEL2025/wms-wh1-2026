@@ -15,10 +15,13 @@ import {
 } from "lucide-react";
 import {
   RmStagingItem,
+  RmStagingItemProgress,
   RmStagingOrder,
   RmStockRecord,
+  RmTransactionRecord,
   clearRmStagingOrdersFromCloud,
   deleteRmStagingOrderFromCloud,
+  resolveRmStagingItemProgress,
   saveRmStagingOrderToCloud,
   saveRmStagingOrdersBatchToCloud,
 } from "../services/rmDataService";
@@ -28,6 +31,7 @@ import { showToast } from "../utils/swalUtils";
 interface RmStagingPlanTabProps {
   rmStagingOrders: RmStagingOrder[];
   rmStock: RmStockRecord[];
+  rmTransactions?: RmTransactionRecord[];
   isThai: boolean;
   playBeep: (type: "success" | "warning" | "error") => void;
   onLogTransaction?: (activity: string, reference: string, status: string) => void;
@@ -350,6 +354,7 @@ function parseRmProductionPlanRows(rawText: string): ParsedRmPlanRow[] {
 export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
   rmStagingOrders,
   rmStock,
+  rmTransactions,
   isThai,
   playBeep,
   onLogTransaction,
@@ -396,6 +401,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
     const list: Array<{
       order: RmStagingOrder;
       item: RmStagingItem;
+      progress: RmStagingItemProgress;
       rowKey: string;
       warehouseLocation: string;
     }> = [];
@@ -408,9 +414,11 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
           stockLocationByBatch.get(cleanBatch) ||
           (primaryBatchToken ? stockLocationByBatch.get(primaryBatchToken) : undefined) ||
           (item.sourceLocation && item.sourceLocation !== "-" ? item.sourceLocation : "");
+        const progress = resolveRmStagingItemProgress(order, item, rmTransactions);
         list.push({
           order,
           item,
+          progress,
           rowKey: `${order.id}-${item.id}-${idx}`,
           warehouseLocation,
         });
@@ -418,7 +426,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
     });
 
     return list;
-  }, [rmStagingOrders, stockLocationByBatch]);
+  }, [rmStagingOrders, stockLocationByBatch, rmTransactions]);
 
   const availableMachines = useMemo(() => {
     const set = new Set<string>();
@@ -432,11 +440,11 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
 
   const filteredPlanRows = useMemo(() => {
     const q = planSearch.trim().toLowerCase();
-    return flattenedPlanRows.filter(({ order, item, warehouseLocation }) => {
+    return flattenedPlanRows.filter(({ order, item, progress, warehouseLocation }) => {
       if (machineFilter !== "ALL" && (order.machineId || "").toUpperCase() !== machineFilter) {
         return false;
       }
-      if (statusFilter !== "ALL" && item.status !== statusFilter) {
+      if (statusFilter !== "ALL" && progress.effectiveStatus !== statusFilter) {
         return false;
       }
       if (!q) return true;
@@ -746,15 +754,24 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
   const startIdx = (currentPage - 1) * planPageSize;
   const paginatedRows = filteredPlanRows.slice(startIdx, startIdx + planPageSize);
 
-  const renderStatusBadge = (item: RmStagingItem) => {
-    if (item.status === "issued") {
+  const renderStatusBadge = (item: RmStagingItem, progress: RmStagingItemProgress) => {
+    if (progress.isFullyIssued) {
       return (
         <span className="inline-block px-2 py-0.5 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/60 text-[#075985] dark:text-sky-300 font-bold text-[11px] whitespace-nowrap">
           {isThai ? "จ่ายออกแล้ว" : "Issued"}
         </span>
       );
     }
-    if (item.status === "staged") {
+    if (progress.isPartiallyIssued) {
+      return (
+        <span className="inline-block px-2 py-0.5 rounded-[4px] bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-700/60 text-amber-800 dark:text-amber-300 font-bold text-[11px] whitespace-nowrap">
+          {isThai
+            ? `จ่ายบางส่วน (${progress.issuedQty.toLocaleString()}/${progress.plannedQty.toLocaleString()})`
+            : `Partial (${progress.issuedQty.toLocaleString()}/${progress.plannedQty.toLocaleString()})`}
+        </span>
+      );
+    }
+    if (progress.effectiveStatus === "staged") {
       return (
         <span className="inline-block px-2 py-0.5 rounded-[4px] bg-[#f1faf4] dark:bg-emerald-950/50 text-[#107e3e] dark:text-emerald-300 font-bold text-[11px] whitespace-nowrap">
           {isThai ? "เตรียมเบิกแล้ว" : "Staged"}
@@ -1021,12 +1038,12 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {paginatedRows.map(({ order, item, rowKey, warehouseLocation }) => {
+                  {paginatedRows.map(({ order, item, progress, rowKey, warehouseLocation }) => {
                     const isEditingBatch = editingBatchRowKey === rowKey;
                     const isSavingBatch = savingBatchRowKey === rowKey;
                     return (
                     <tr key={rowKey}>
-                      <td className="rm-col-left">{renderStatusBadge(item)}</td>
+                      <td className="rm-col-left">{renderStatusBadge(item, progress)}</td>
                       <td className="rm-col-left font-mono font-bold text-[#075985] dark:text-[#38bdf8]">
                         {order.orderNo}
                       </td>
@@ -1129,7 +1146,14 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                         )}
                       </td>
                       <td className="rm-col-right font-mono font-bold tabular-nums text-[#075985] dark:text-sky-300">
-                        {Number(item.inboundQty || 0).toLocaleString()}
+                        <div>{Number(item.inboundQty || 0).toLocaleString()}</div>
+                        {progress.isPartiallyIssued && (
+                          <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                            {isThai
+                              ? `จ่าย ${progress.issuedQty.toLocaleString()} • เหลือ ${progress.remainingQty.toLocaleString()}`
+                              : `Iss ${progress.issuedQty.toLocaleString()} • Rem ${progress.remainingQty.toLocaleString()}`}
+                          </div>
+                        )}
                       </td>
                       <td className="rm-col-right font-mono font-bold tabular-nums text-[#107e3e] dark:text-emerald-400">
                         {Number(item.weightKg || 0).toLocaleString(undefined, {

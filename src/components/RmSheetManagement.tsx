@@ -4642,6 +4642,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         <RmStagingPlanTab
           rmStagingOrders={rmStagingOrders}
           rmStock={rmStock}
+          rmTransactions={rmTransactions}
           isThai={isThai}
           playBeep={playBeep}
           onLogTransaction={onLogTransaction}

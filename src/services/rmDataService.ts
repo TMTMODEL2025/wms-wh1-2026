@@ -130,6 +130,8 @@ export interface RmStagingItem {
   length: string;
   weightKg: number;
   inboundQty?: number;
+  issuedQty?: number;
+  issuedWeightKg?: number;
   sourceLocation: string;
   storageLocation?: string;
   salesOrder?: string;
@@ -143,6 +145,89 @@ export interface RmStagingItem {
   unit?: string;
   isTemporary?: boolean;
   tempOrderRef?: string;
+}
+
+export interface RmStagingItemProgress {
+  plannedQty: number;
+  issuedQty: number;
+  remainingQty: number;
+  isFullyIssued: boolean;
+  isPartiallyIssued: boolean;
+  effectiveStatus: "pending" | "staged" | "issued";
+}
+
+export function resolveRmStagingItemProgress(
+  order: RmStagingOrder,
+  item: RmStagingItem,
+  rmTransactions?: RmTransactionRecord[]
+): RmStagingItemProgress {
+  const plannedQty = Math.max(0, Number(item.inboundQty) || 0);
+  const hasExplicitIssuedQty =
+    typeof item.issuedQty === "number" && Number.isFinite(item.issuedQty);
+
+  let issuedQty = hasExplicitIssuedQty ? Math.max(0, Number(item.issuedQty)) : 0;
+
+  // Backward-compatibility recovery for legacy staging items that were marked
+  // "issued" on a partial issue before issuedQty tracking existed.
+  if (!hasExplicitIssuedQty && item.status === "issued") {
+    if (plannedQty > 0 && rmTransactions && rmTransactions.length > 0) {
+      const targetOrderNo = (order.orderNo || "").trim().toUpperCase();
+      const targetBatch = (item.batch || "").trim().toUpperCase();
+      const targetHu = (item.batchHu || "").trim().toUpperCase();
+      let txSum = 0;
+      for (const tx of rmTransactions) {
+        if (tx.txType !== "issue") continue;
+        const txOrderNo = (tx.orderNo || "").trim().toUpperCase();
+        if (!targetOrderNo || txOrderNo !== targetOrderNo) continue;
+        const txBatch = (tx.batch || "").trim().toUpperCase();
+        const txHu = (tx.batchHu || "").trim().toUpperCase();
+        const batchMatched =
+          (targetBatch && (txBatch === targetBatch || txHu === targetBatch)) ||
+          (targetHu && (txHu === targetHu || txBatch === targetHu));
+        if (batchMatched) {
+          txSum += Math.max(0, Number(tx.inboundQty) || 0);
+        }
+      }
+      const roundedTxSum = Number(txSum.toFixed(2));
+      if (roundedTxSum > 0 && roundedTxSum < plannedQty - 0.0001) {
+        issuedQty = roundedTxSum;
+      } else {
+        issuedQty = plannedQty;
+      }
+    } else {
+      issuedQty = plannedQty;
+    }
+  }
+
+  const normalizedIssuedQty = Number(issuedQty.toFixed(2));
+  const remainingQty =
+    plannedQty > 0
+      ? Math.max(0, Number((plannedQty - normalizedIssuedQty).toFixed(2)))
+      : 0;
+
+  const isFullyIssued =
+    plannedQty > 0
+      ? normalizedIssuedQty >= plannedQty - 0.0001
+      : item.status === "issued";
+  const isPartiallyIssued =
+    !isFullyIssued && plannedQty > 0 && normalizedIssuedQty > 0.0001;
+
+  const effectiveStatus: "pending" | "staged" | "issued" = isFullyIssued
+    ? "issued"
+    : isPartiallyIssued
+    ? "staged"
+    : item.status === "issued"
+    ? "staged"
+    : item.status || "pending";
+
+  return {
+    plannedQty,
+    issuedQty: normalizedIssuedQty,
+    remainingQty,
+    isFullyIssued,
+    isPartiallyIssued,
+    effectiveStatus,
+  };
 }
 
 export interface RmStagingOrder {
@@ -999,6 +1084,7 @@ export interface IssueRmStockParams {
   remark?: string;
   matchedStagingOrder?: RmStagingOrder;
   matchedStagingItemId?: string;
+  baseStagingIssuedQty?: number;
 }
 
 export async function issueRmStockToCloud(
@@ -1013,6 +1099,7 @@ export async function issueRmStockToCloud(
     remark = "",
     matchedStagingOrder,
     matchedStagingItemId,
+    baseStagingIssuedQty,
   } = params;
 
   const { dateYmd, timestamp } = formatNowTimestamp();
@@ -1073,15 +1160,33 @@ export async function issueRmStockToCloud(
 
   let updatedStagingOrder: RmStagingOrder | null = null;
   if (matchedStagingOrder && matchedStagingItemId) {
-    const nextItems = matchedStagingOrder.items.map((item) =>
-      item.id === matchedStagingItemId
-        ? {
-            ...item,
-            status: "issued" as const,
-            issuedAt: timestamp,
-          }
-        : item
-    );
+    const nextItems = matchedStagingOrder.items.map((item) => {
+      if (item.id !== matchedStagingItemId) return item;
+      const plannedQty = Math.max(0, Number(item.inboundQty) || 0);
+      const prevIssuedQty =
+        typeof item.issuedQty === "number" && Number.isFinite(item.issuedQty)
+          ? Math.max(0, item.issuedQty)
+          : typeof baseStagingIssuedQty === "number" && Number.isFinite(baseStagingIssuedQty)
+          ? Math.max(0, baseStagingIssuedQty)
+          : 0;
+      const nextIssuedQty = Number(
+        (prevIssuedQty + Math.max(0, Number(issuedQty) || 0)).toFixed(2)
+      );
+      const prevIssuedWeightKg = Math.max(0, Number(item.issuedWeightKg) || 0);
+      const nextIssuedWeightKg = Number(
+        (prevIssuedWeightKg + Math.max(0, Number(issuedWeightKg) || 0)).toFixed(3)
+      );
+      const isItemFullyIssued =
+        plannedQty <= 0 || nextIssuedQty >= plannedQty - 0.0001;
+
+      return {
+        ...item,
+        issuedQty: nextIssuedQty,
+        issuedWeightKg: nextIssuedWeightKg,
+        status: isItemFullyIssued ? ("issued" as const) : ("staged" as const),
+        issuedAt: timestamp,
+      };
+    });
     const allIssued = nextItems.length > 0 && nextItems.every((i) => i.status === "issued");
     updatedStagingOrder = sanitizeRmStagingOrderPayload({
       ...matchedStagingOrder,
@@ -1197,6 +1302,12 @@ function sanitizeRmStagingOrderPayload(order: RmStagingOrder): RmStagingOrder {
       sourceLocation: String(item.sourceLocation || "").trim(),
       status: item.status || "pending",
     };
+    if (typeof item.issuedQty === "number" && Number.isFinite(item.issuedQty)) {
+      cleanItem.issuedQty = Math.max(0, Number(item.issuedQty.toFixed(2)));
+    }
+    if (typeof item.issuedWeightKg === "number" && Number.isFinite(item.issuedWeightKg)) {
+      cleanItem.issuedWeightKg = Math.max(0, Number(item.issuedWeightKg.toFixed(3)));
+    }
     if (item.batchHu) cleanItem.batchHu = String(item.batchHu).trim();
     if (item.materialNo) cleanItem.materialNo = String(item.materialNo).trim();
     if (item.rawMaterial) cleanItem.rawMaterial = String(item.rawMaterial).trim();
