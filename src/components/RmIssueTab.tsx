@@ -239,6 +239,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
 
   const scanInputRef = useRef<HTMLInputElement>(null);
   const qtyInputRef = useRef<HTMLInputElement>(null);
+  const machineInputRef = useRef<HTMLInputElement>(null);
 
   // ============================================================================
   // Lookup Indexes (Exact Sync with หน้าสต๊อก)
@@ -648,6 +649,16 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       return;
     }
 
+    if (!machineInput.trim()) {
+      playBeep("warning");
+      showToast(
+        isThai ? "กรุณาระบุเครื่องจักร (เช่น SL01)" : "Please enter Machine (e.g. SL01)",
+        "warning"
+      );
+      machineInputRef.current?.focus();
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const { timestamp } = formatNowTimestamp();
@@ -810,10 +821,13 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
     return filteredIssueHistory.slice(start, start + historyPageSize);
   }, [filteredIssueHistory, safeHistoryPage, historyPageSize]);
 
+  const hasMachineInput = Boolean(machineInput.trim());
+
   const canSubmit =
     Boolean(resolvedTarget) &&
     parsedIssueQty > 0 &&
     !deductionPreview.exceedsStock &&
+    hasMachineInput &&
     !isSubmitting;
 
   return (
@@ -964,28 +978,25 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
               </div>
             </div>
 
-            {/* 4. Machine / Production Order (Optional) */}
+            {/* 4. Machine (Required) */}
             <div className="space-y-1.5">
               <label className={FIORI_LABEL}>
                 <Cpu size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
-                <span>{isThai ? "เครื่องจักร / ใบสั่งผลิต" : "Machine / Prod. Order"}</span>
+                <span>{isThai ? "เครื่องจักร *" : "Machine *"}</span>
               </label>
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="text"
-                  value={machineInput}
-                  onChange={(e) => setMachineInput(e.target.value)}
-                  placeholder={isThai ? "เครื่อง (SL01)" : "Machine"}
-                  className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono uppercase`}
-                />
-                <input
-                  type="text"
-                  value={orderNoInput}
-                  onChange={(e) => setOrderNoInput(e.target.value)}
-                  placeholder={isThai ? "Order No." : "Order No."}
-                  className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono uppercase`}
-                />
-              </div>
+              <input
+                ref={machineInputRef}
+                type="text"
+                required
+                value={machineInput}
+                onChange={(e) => setMachineInput(e.target.value)}
+                placeholder={isThai ? "ระบุเครื่องจักร * (เช่น SL01)" : "Enter Machine * (e.g. SL01)"}
+                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono uppercase ${
+                  resolvedTarget && parsedIssueQty > 0 && !hasMachineInput
+                    ? "!border-amber-500 dark:!border-amber-400"
+                    : ""
+                }`}
+              />
             </div>
 
             {/* 5. Confirm Button */}
