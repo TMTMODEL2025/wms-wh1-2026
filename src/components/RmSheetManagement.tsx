@@ -30,6 +30,7 @@ import {
   AlertTriangle,
   Plus,
   Box,
+  RefreshCw,
 } from "lucide-react";
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 import { RmStagingPlanTab } from "./RmStagingPlanTab";
@@ -73,6 +74,7 @@ import {
   clearRmSapChunksFromCloud,
   saveRmMachinesToCloud,
   saveRmFac03SlotsConfigToCloud,
+  refreshRmStockAndSapFromCloud,
   buildRmBatchLocationDocId,
 } from "../services/rmDataService";
 
@@ -714,6 +716,37 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   const [newMachineInput, setNewMachineInput] = useState<string>("");
   const [rmSapItems, setRmSapItems] = useState<RmSapMasterItem[]>([]);
   const [rmSapChunkCount, setRmSapChunkCount] = useState<number>(0);
+  const [isRefreshingStock, setIsRefreshingStock] = useState<boolean>(false);
+
+  const handleRefreshStockData = async () => {
+    if (isRefreshingStock) return;
+    setIsRefreshingStock(true);
+    try {
+      const { stockRecords, sapItems, sapChunkCount } =
+        await refreshRmStockAndSapFromCloud();
+      setRmStock(stockRecords);
+      onStockSummaryChange?.(stockRecords);
+      setRmSapItems(sapItems);
+      setRmSapChunkCount(sapChunkCount);
+      playBeep("success");
+      showToast(
+        isThai
+          ? "รีเฟรชข้อมูลสต๊อกเหล็กแผ่น RM เรียบร้อยแล้ว"
+          : "Refreshed RM sheet stock data",
+        "success"
+      );
+    } catch {
+      playBeep("error");
+      showToast(
+        isThai
+          ? "รีเฟรชข้อมูลไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"
+          : "Failed to refresh stock data",
+        "error"
+      );
+    } finally {
+      setIsRefreshingStock(false);
+    }
+  };
 
   useEffect(() => {
     const unsubStock = subscribeToRmStock((records) => {
@@ -4561,9 +4594,35 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 </button>
               </div>
 
-              {/* SAP Upload Button (Bundle only; Batch categories use main top-right SAP upload button) */}
-              {stockTableType === "bundle" && (
-                <div className="flex flex-wrap items-center gap-2">
+              {/* Right Action Buttons: Refresh Stock Data + Bundle SAP Upload */}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleRefreshStockData}
+                  disabled={isRefreshingStock}
+                  className={FIORI_BTN_SECONDARY}
+                  title={
+                    isThai
+                      ? "ดึงข้อมูลสต๊อกและ SAP ล่าสุดจากฐานข้อมูล"
+                      : "Fetch latest stock and SAP data"
+                  }
+                >
+                  <RefreshCw
+                    size={15}
+                    className={isRefreshingStock ? "animate-spin" : ""}
+                  />
+                  <span>
+                    {isRefreshingStock
+                      ? isThai
+                        ? "กำลังรีเฟรช..."
+                        : "Refreshing..."
+                      : isThai
+                      ? "รีเฟรชข้อมูล"
+                      : "Refresh Data"}
+                  </span>
+                </button>
+
+                {stockTableType === "bundle" && (
                   <button
                     type="button"
                     onClick={() => openSapUploadModal("Bundle")}
@@ -4584,8 +4643,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           }`}
                     </span>
                   </button>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
             {/* Row 2: Product Group Filter (for Batch) + Comparison Status Filter + Search */}

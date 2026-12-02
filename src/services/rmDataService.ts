@@ -6,6 +6,7 @@ import {
   onSnapshot,
   writeBatch,
   getDocs,
+  getDocsFromServer,
   query,
   where,
 } from "firebase/firestore";
@@ -821,6 +822,63 @@ export function subscribeToRmSapChunks(
     localRmListeners.delete(localHandler);
     if (unsubFirestore) unsubFirestore();
   };
+}
+
+export async function refreshRmStockAndSapFromCloud(): Promise<{
+  stockRecords: RmStockRecord[];
+  sapItems: RmSapMasterItem[];
+  sapChunkCount: number;
+}> {
+  const fetchCollectionFresh = async (colName: string) => {
+    const colRef = collection(db, colName);
+    try {
+      return await getDocsFromServer(colRef);
+    } catch {
+      return await getDocs(colRef);
+    }
+  };
+
+  let stockRecords = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
+  try {
+    const stockSnap = await fetchCollectionFresh(RM_STOCK_COLLECTION);
+    const docs: RmStockRecord[] = [];
+    stockSnap.forEach((d) => {
+      docs.push(d.data() as RmStockRecord);
+    });
+    docs.sort((a, b) => (b.scanTimestamp || "").localeCompare(a.scanTimestamp || ""));
+    stockRecords = docs;
+    writeLocalCache(RM_STOCK_CACHE_KEY, docs);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
+  }
+
+  let sapItems = readLocalCache<RmSapMasterItem[]>(RM_SAP_CACHE_KEY, []);
+  let sapChunkCount = Math.ceil(sapItems.length / RM_SAP_CHUNK_SIZE);
+  try {
+    const sapSnap = await fetchCollectionFresh(RM_SAP_CHUNKS_COLLECTION);
+    const chunks: Array<{ chunkIndex: number; items: RmSapMasterItem[] }> = [];
+    sapSnap.forEach((d) => {
+      const data = d.data();
+      if (Array.isArray(data.items)) {
+        chunks.push({
+          chunkIndex: Number(data.chunkIndex) || 0,
+          items: data.items as RmSapMasterItem[],
+        });
+      }
+    });
+    chunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+    const flat = chunks.flatMap((c) => c.items);
+    if (flat.length > 0 || sapSnap.size === 0) {
+      sapItems = flat;
+      sapChunkCount = chunks.length;
+      writeLocalCache(RM_SAP_CACHE_KEY, flat);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
+  }
+
+  notifyLocalRmListeners();
+  return { stockRecords, sapItems, sapChunkCount };
 }
 
 // ============================================================================
