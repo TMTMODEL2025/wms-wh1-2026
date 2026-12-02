@@ -1,10 +1,11 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
   Barcode,
   Camera,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Clock,
   Cpu,
@@ -241,10 +242,26 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
   const [historyPage, setHistoryPage] = useState<number>(1);
   const [historyPageSize, setHistoryPageSize] = useState<number>(20);
   const [planSearch, setPlanSearch] = useState<string>("");
+  const [showScanDropdown, setShowScanDropdown] = useState<boolean>(false);
+  const [activeDropdownIdx, setActiveDropdownIdx] = useState<number>(0);
 
+  const scanComboRef = useRef<HTMLDivElement>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
   const qtyInputRef = useRef<HTMLInputElement>(null);
   const machineInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (
+        scanComboRef.current &&
+        !scanComboRef.current.contains(event.target as Node)
+      ) {
+        setShowScanDropdown(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
 
   // ============================================================================
   // Lookup Indexes (Exact Sync with หน้าสต๊อก)
@@ -588,12 +605,97 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
   }, [resolvedTarget, parsedIssueQty]);
 
   // ============================================================================
+  // Searchable Stock Batch / Bundle Options Dropdown (Synced with สต๊อก Batch)
+  // ============================================================================
+  interface ScanStockOption {
+    id: string;
+    kind: "batch" | "bundle";
+    code: string;
+    batch: string;
+    recordId: string;
+    category: string;
+    compareStatus: "matched" | "unscanned" | "no_sap";
+    location: string;
+    materialNo: string;
+    description: string;
+    dimensions: string;
+    grade: string;
+    qty: number;
+  }
+
+  const allScanStockOptions = useMemo<ScanStockOption[]>(() => {
+    const list: ScanStockOption[] = [];
+    batchStockRows.forEach((row) => {
+      if (!row.batch || row.batch === "-") return;
+      list.push({
+        id: row.key,
+        kind: "batch",
+        code: row.batch,
+        batch: row.batch,
+        recordId: row.recordId || row.key,
+        category: row.sapCategory || "Batch",
+        compareStatus: row.compareStatus,
+        location:
+          row.scannedLocation && row.scannedLocation !== "-"
+            ? row.scannedLocation
+            : "-",
+        materialNo: row.materialNo || "-",
+        description: row.description || "-",
+        dimensions: `${row.certThickness || "-"} × ${row.width || "-"} × ${row.length || "-"}`,
+        grade: row.grade || "-",
+        qty: Number(row.qtyNum) || 0,
+      });
+    });
+
+    bundleStockRows.forEach((row) => {
+      const code = row.batchHu || row.batch;
+      if (!code || code === "-") return;
+      list.push({
+        id: row.key,
+        kind: "bundle",
+        code,
+        batch: row.batch || "-",
+        recordId: "",
+        category: "Bundle",
+        compareStatus: row.compareStatus,
+        location:
+          row.scannedLocation && row.scannedLocation !== "-"
+            ? row.scannedLocation
+            : "-",
+        materialNo: "-",
+        description: row.description || "-",
+        dimensions: `${row.thickness || "-"} × ${row.width || "-"} × ${row.length || "-"}`,
+        grade: "-",
+        qty: Number(row.inboundQty) || 0,
+      });
+    });
+
+    return list;
+  }, [batchStockRows, bundleStockRows]);
+
+  const filteredScanOptions = useMemo(() => {
+    const q = scanInput.trim().toLowerCase();
+    if (!q) return allScanStockOptions;
+    const normQ = normalizeScanCode(scanInput).toLowerCase();
+    return allScanStockOptions.filter((opt) => {
+      const haystack =
+        `${opt.code} ${opt.batch} ${opt.location} ${opt.materialNo} ${opt.grade} ${opt.description} ${opt.category}`.toLowerCase();
+      return haystack.includes(q) || (normQ && haystack.includes(normQ));
+    });
+  }, [allScanStockOptions, scanInput]);
+
+  useEffect(() => {
+    setActiveDropdownIdx(0);
+  }, [scanInput, showScanDropdown]);
+
+  // ============================================================================
   // Handlers
   // ============================================================================
   const applyScannedCode = (rawCode: string, presetOrderNo?: string, presetMachine?: string, presetQty?: number) => {
     const cleaned = normalizeScanCode(rawCode);
     setScanInput(cleaned);
     setSelectedIssueRecordId("");
+    setShowScanDropdown(false);
     if (presetOrderNo !== undefined) setOrderNoInput(presetOrderNo);
     if (presetMachine !== undefined) setMachineInput(presetMachine);
     if (presetQty !== undefined && presetQty > 0) {
@@ -607,13 +709,88 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
     }, 60);
   };
 
+  const handleSelectDropdownOption = (opt: ScanStockOption) => {
+    const cleaned = normalizeScanCode(opt.code);
+    setScanInput(cleaned);
+    setSelectedIssueRecordId(opt.kind === "batch" ? opt.recordId : "");
+    setShowScanDropdown(false);
+
+    // Auto-fill order & machine from matched pending staging plan if empty
+    const matchPlan = pendingPlanRows.find(({ item }) => {
+      const itemBatch = (item.batch || "").trim().toUpperCase();
+      const itemHu = normalizeScanCode(item.batchHu || "");
+      return (
+        itemBatch === cleaned ||
+        (itemHu && itemHu === cleaned) ||
+        (opt.batch && opt.batch !== "-" && itemBatch === opt.batch.trim().toUpperCase())
+      );
+    });
+    if (matchPlan) {
+      if (!orderNoInput.trim()) setOrderNoInput(matchPlan.order.orderNo);
+      if (!machineInput.trim()) setMachineInput(matchPlan.order.machineId);
+    }
+
+    playBeep("success");
+    setTimeout(() => {
+      qtyInputRef.current?.focus();
+      qtyInputRef.current?.select();
+    }, 40);
+  };
+
   const handleBarcodeKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (!showScanDropdown) {
+        setShowScanDropdown(true);
+        setActiveDropdownIdx(0);
+      } else if (filteredScanOptions.length > 0) {
+        setActiveDropdownIdx((prev) =>
+          Math.min(prev + 1, Math.min(filteredScanOptions.length, 80) - 1)
+        );
+      }
+      return;
+    }
+
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (showScanDropdown && filteredScanOptions.length > 0) {
+        setActiveDropdownIdx((prev) => Math.max(prev - 1, 0));
+      }
+      return;
+    }
+
+    if (e.key === "Escape") {
+      if (showScanDropdown) {
+        e.preventDefault();
+        setShowScanDropdown(false);
+      }
+      return;
+    }
+
     if (e.key !== "Enter") return;
     e.preventDefault();
+
     if (!normalizedCode) {
+      if (showScanDropdown && filteredScanOptions.length > 0) {
+        handleSelectDropdownOption(
+          filteredScanOptions[activeDropdownIdx] || filteredScanOptions[0]
+        );
+        return;
+      }
       playBeep("warning");
       return;
     }
+
+    // If user typed partial Batch text and dropdown has a highlighted match, select it directly
+    if (!resolvedTarget && showScanDropdown && filteredScanOptions.length > 0) {
+      handleSelectDropdownOption(
+        filteredScanOptions[activeDropdownIdx] || filteredScanOptions[0]
+      );
+      return;
+    }
+
+    setShowScanDropdown(false);
+
     if (!resolvedTarget) {
       playBeep("error");
       showToast(
@@ -890,8 +1067,8 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       {/* =====================================================================
           SECTION 1: Scan & Issue Deduction Form
          ===================================================================== */}
-      <div className={`${FIORI_PANEL} overflow-hidden`}>
-        <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
+      <div className={`${FIORI_PANEL} overflow-visible`}>
+        <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 rounded-t-[6px]">
           <div className="flex items-center gap-2">
             <ArrowUpRight size={17} className="text-[#b45309] dark:text-amber-400" />
             <div>
@@ -920,8 +1097,8 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
         <form onSubmit={handleConfirmIssue} className="p-4 space-y-4">
           {/* Primary Single-Row Scan & Issue Inputs */}
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_0.9fr_1fr_auto] gap-3 items-end">
-            {/* 1. Scan Barcode (Batch / BAHCH HU) */}
-            <div className="space-y-1.5">
+            {/* 1. Scan Barcode (Batch / BAHCH HU) with Live Stock Batch Dropdown */}
+            <div className="space-y-1.5" ref={scanComboRef}>
               <label className={FIORI_LABEL}>
                 <Barcode size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <span>
@@ -934,33 +1111,194 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                     ref={scanInputRef}
                     type="text"
                     value={scanInput}
+                    onClick={() => setShowScanDropdown(true)}
                     onChange={(e) => {
                       setScanInput(e.target.value);
                       setSelectedIssueRecordId("");
+                      setShowScanDropdown(true);
                     }}
                     onKeyDown={handleBarcodeKeyDown}
                     placeholder={
                       isThai
-                        ? "ยิงสแกนหรือพิมพ์ Batch / BAHCH HU..."
-                        : "Scan or type Batch / BAHCH HU..."
+                        ? "ยิงสแกน พิมพ์ หรือคลิกเลือก Batch ที่มีในระบบ..."
+                        : "Scan, type, or select Batch / BAHCH HU..."
                     }
-                    className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-8 font-mono font-bold uppercase`}
+                    className={`${FIORI_CONTROL_INPUT} w-full pl-3 ${
+                      scanInput ? "pr-14" : "pr-8"
+                    } font-mono font-bold uppercase`}
+                    autoComplete="off"
                     autoFocus
                   />
-                  {scanInput && (
+                  <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center gap-0.5">
+                    {scanInput && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setScanInput("");
+                          setSelectedIssueRecordId("");
+                          setIssueQtyInput("");
+                          setShowScanDropdown(true);
+                          scanInputRef.current?.focus();
+                        }}
+                        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                        title={isThai ? "ล้างช่องสแกน" : "Clear"}
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {
-                        setScanInput("");
-                        setSelectedIssueRecordId("");
-                        setIssueQtyInput("");
+                        setShowScanDropdown((prev) => !prev);
                         scanInputRef.current?.focus();
                       }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                      title={isThai ? "ล้างช่องสแกน" : "Clear"}
+                      className="p-1 text-[#556b82] dark:text-slate-400 hover:text-[#087eaf] dark:hover:text-[#38bdf8] cursor-pointer"
+                      title={
+                        isThai
+                          ? "แสดงรายการสต๊อก Batch ในระบบ"
+                          : "Show available Batch stock list"
+                      }
                     >
-                      <X size={14} />
+                      <ChevronDown
+                        size={14}
+                        className={`transition-transform duration-150 ${
+                          showScanDropdown ? "rotate-180" : ""
+                        }`}
+                      />
                     </button>
+                  </div>
+
+                  {/* Searchable Stock Batch Dropdown Menu */}
+                  {showScanDropdown && (
+                    <div className="absolute left-0 top-[calc(100%+4px)] z-40 w-[min(600px,calc(100vw-32px))] rounded-[6px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] shadow-[0_8px_24px_rgba(15,23,42,0.18)] overflow-hidden">
+                      <div className="px-3 py-1.5 bg-[#f5f7f9] dark:bg-[#081326] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2 text-[11px] font-semibold text-[#556b82] dark:text-slate-300">
+                        <span>
+                          {isThai
+                            ? `ตัวเลือกสต๊อก Batch ในระบบ (${filteredScanOptions.length.toLocaleString()} รายการ)`
+                            : `Available Stock Batches (${filteredScanOptions.length.toLocaleString()})`}
+                        </span>
+                        <span className="text-[10px] font-normal text-[#6a6d70] dark:text-slate-400">
+                          {isThai ? "คลิกเลือก หรือกด ↑↓ + Enter" : "Click or ↑↓ + Enter"}
+                        </span>
+                      </div>
+
+                      {filteredScanOptions.length === 0 ? (
+                        <div className="px-3 py-4 text-center text-[12px] text-[#556b82] dark:text-slate-400">
+                          {isThai
+                            ? `ไม่พบ Batch ที่ตรงกับ "${scanInput}" ในสต๊อก`
+                            : `No matching Batch found for "${scanInput}"`}
+                        </div>
+                      ) : (
+                        <div className="max-h-[290px] overflow-y-auto">
+                          <table className="w-full text-[11px] border-collapse">
+                            <thead className="sticky top-0 z-10 bg-[#f8fafc] dark:bg-[#0b1528] text-[#556b82] dark:text-slate-300 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
+                              <tr>
+                                <th className="text-left px-2.5 py-1.5 font-semibold whitespace-nowrap">
+                                  Batch
+                                </th>
+                                <th className="text-left px-2 py-1.5 font-semibold whitespace-nowrap">
+                                  {isThai ? "สถานะ / Location" : "Status / Loc"}
+                                </th>
+                                <th className="text-left px-2 py-1.5 font-semibold whitespace-nowrap">
+                                  {isThai ? "ขนาด / Grade" : "Spec / Grade"}
+                                </th>
+                                <th className="text-right px-2.5 py-1.5 font-semibold whitespace-nowrap">
+                                  {isThai ? "คงเหลือ (แผ่น)" : "Qty"}
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]">
+                              {filteredScanOptions.slice(0, 80).map((opt, idx) => {
+                                const isActive = idx === activeDropdownIdx;
+                                const statusLabel =
+                                  opt.compareStatus === "matched"
+                                    ? isThai
+                                      ? "สแกนแล้ว"
+                                      : "Scanned"
+                                    : opt.compareStatus === "unscanned"
+                                    ? isThai
+                                      ? "รอสแกน"
+                                      : "Pending"
+                                    : isThai
+                                    ? "ไม่มีใน SAP"
+                                    : "No SAP";
+                                return (
+                                  <tr
+                                    key={opt.id}
+                                    onMouseEnter={() => setActiveDropdownIdx(idx)}
+                                    onMouseDown={(e) => {
+                                      e.preventDefault();
+                                      handleSelectDropdownOption(opt);
+                                    }}
+                                    className={`cursor-pointer transition-colors ${
+                                      isActive
+                                        ? "bg-[#edf7fb] dark:bg-[#152b4f]"
+                                        : "hover:bg-[#f5f9fc] dark:hover:bg-[#132544]"
+                                    }`}
+                                  >
+                                    <td className="px-2.5 py-1.5 whitespace-nowrap">
+                                      <div className="flex items-center gap-1.5">
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded-[3px] text-[10px] font-bold ${
+                                            opt.kind === "bundle"
+                                              ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300"
+                                              : "bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300"
+                                          }`}
+                                        >
+                                          {opt.category}
+                                        </span>
+                                        <span className="font-mono font-bold text-[#1d2d3e] dark:text-white text-[12px]">
+                                          {opt.code}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td className="px-2 py-1.5 whitespace-nowrap">
+                                      <div className="flex items-center gap-1.5">
+                                        <span
+                                          className={`px-1.5 py-0.5 rounded-[3px] text-[10px] font-semibold ${
+                                            opt.compareStatus === "matched"
+                                              ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                              : opt.compareStatus === "unscanned"
+                                              ? "bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                          }`}
+                                        >
+                                          {statusLabel}
+                                        </span>
+                                        <span className="font-mono font-semibold text-[#075985] dark:text-[#38bdf8]">
+                                          {opt.location}
+                                        </span>
+                                      </div>
+                                    </td>
+                                    <td
+                                      className="px-2 py-1.5 text-[#556b82] dark:text-slate-300 whitespace-nowrap"
+                                      title={opt.description}
+                                    >
+                                      <span className="font-mono">{opt.dimensions}</span>
+                                      {opt.grade && opt.grade !== "-" && (
+                                        <span className="ml-1.5 font-semibold text-[#1d2d3e] dark:text-slate-200">
+                                          {opt.grade}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="px-2.5 py-1.5 text-right font-mono font-bold text-[#1d2d3e] dark:text-white whitespace-nowrap tabular-nums">
+                                      {opt.qty.toLocaleString()}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                          {filteredScanOptions.length > 80 && (
+                            <div className="px-3 py-1.5 text-center text-[10px] text-[#556b82] dark:text-slate-400 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#0b1528]">
+                              {isThai
+                                ? `แสดง 80 จาก ${filteredScanOptions.length.toLocaleString()} รายการ — พิมพ์รหัส Batch เพิ่มเติมเพื่อกรอง`
+                                : `Showing 80 of ${filteredScanOptions.length.toLocaleString()} — type to narrow results`}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
                 </div>
                 <button
