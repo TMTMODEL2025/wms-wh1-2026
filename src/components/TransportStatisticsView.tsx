@@ -41,26 +41,36 @@ const SLA_LIMIT_SECONDS = 20 * 60;
 const TRIPS_PAGE_SIZE = 20;
 
 // ============================================================================
-// SAP Fiori Horizon / Quartz Enterprise Design Tokens
+// SAP Fiori Horizon Enterprise Design Tokens (Unified App Light / Dark Palette)
 // ============================================================================
 const FIORI_PANEL =
-  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38]";
+  "overflow-hidden rounded-[8px] border border-[#DCE2E8] bg-white shadow-[0_1px_2px_rgba(29,45,62,0.05)] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none";
 const FIORI_PANEL_HEADER =
-  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+  "flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-3 dark:border-[#1E3A5F] dark:bg-[#0D1B33]";
+const FIORI_KPI_TILE =
+  "flex min-h-[122px] flex-col justify-between rounded-[8px] border border-[#DCE2E8] bg-white p-4 shadow-[0_1px_2px_rgba(29,45,62,0.05)] transition-colors hover:border-[#BCC6D0] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none dark:hover:border-[#2B4F7D]";
 const FIORI_LABEL =
-  "mb-1 block text-[11.5px] font-semibold leading-tight text-[#4a5568] dark:text-slate-300";
+  "mb-1.5 block text-[12px] font-semibold leading-tight text-[#475E75] dark:text-[#A3B8D0]";
 const FIORI_CONTROL_INPUT =
-  "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 text-[12.5px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+  "h-[34px] w-full rounded-[6px] border border-[#BCC6D0] bg-white px-2.5 text-[12.5px] font-medium text-[#1D2D3E] placeholder:text-[#788FA6] transition-colors hover:border-[#0A6ED1] focus:border-[#0A6ED1] focus:outline-none dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:placeholder:text-[#6E86A3] dark:hover:border-[#4DB1FF] dark:focus:border-[#1B90FF]";
 const FIORI_CONTROL_SELECT = `${FIORI_CONTROL_INPUT} cursor-pointer`;
 const FIORI_BTN_BASE =
-  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border px-3 text-[12.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
-const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[6px] border px-3 text-[12.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A6ED1] dark:focus-visible:outline-[#4DB1FF] disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_EMPHASIZED = `${FIORI_BTN_BASE} border-[#0A6ED1] bg-[#0A6ED1] px-3.5 text-white hover:border-[#085CAF] hover:bg-[#085CAF] active:bg-[#074D93] dark:border-[#1B90FF] dark:bg-[#1B90FF] dark:text-white dark:hover:border-[#339CFF] dark:hover:bg-[#339CFF] dark:active:bg-[#0A6ED1]`;
+const FIORI_BTN_GHOST = `${FIORI_BTN_BASE} border-transparent bg-transparent text-[#0A6ED1] hover:border-[#0A6ED1]/25 hover:bg-[#EBF5FE] active:bg-[#DDEEFD] dark:text-[#4DB1FF] dark:hover:border-[#1E3A5F] dark:hover:bg-[#152646] dark:active:bg-[#1A2F52]`;
+const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#BCC6D0] bg-white text-[#0A6ED1] hover:border-[#0A6ED1] hover:bg-[#EEF4FA] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:border-[#4DB1FF] dark:hover:bg-[#152646]`;
 const FIORI_BTN_COMPACT_SECONDARY =
-  "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 text-[12px] font-semibold leading-none text-[#075985] whitespace-nowrap shrink-0 transition-colors cursor-pointer hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+  "inline-flex h-[30px] items-center justify-center gap-1 rounded-[5px] border border-[#BCC6D0] bg-white px-2.5 text-[12px] font-semibold leading-none text-[#0A6ED1] whitespace-nowrap shrink-0 transition-colors cursor-pointer hover:border-[#0A6ED1] hover:bg-[#EEF4FA] disabled:cursor-not-allowed disabled:opacity-45 dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:border-[#4DB1FF] dark:hover:bg-[#152646]";
 const FIORI_SEGMENT_GROUP =
-  "inline-flex h-[34px] items-center gap-[2px] rounded-[4px] border border-[#b9c9d2] bg-[#f2f5f7] p-[2px] dark:border-[#1e3a5f] dark:bg-[#091529]";
+  "inline-flex h-[34px] items-stretch overflow-hidden rounded-[6px] border border-[#BCC6D0] bg-white divide-x divide-[#BCC6D0] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:divide-[#1E3A5F]";
+const FIORI_SEGMENT_ITEM_BASE =
+  "inline-flex items-center justify-center px-3 text-[12.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A6ED1] dark:focus-visible:ring-[#4DB1FF]";
+const FIORI_SEGMENT_ITEM_ACTIVE =
+  "bg-[#0A6ED1] text-white dark:bg-[#1B90FF] dark:text-white";
+const FIORI_SEGMENT_ITEM_INACTIVE =
+  "bg-white text-[#1D2D3E] hover:bg-[#EEF4FA] dark:bg-[#0C1930] dark:text-[#D1D9E2] dark:hover:bg-[#152646]";
 const FIORI_TABLE_HEAD_ROW =
-  "border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300";
+  "border-b border-[#DCE2E8] bg-[#F7F8FA] text-[12px] font-semibold text-[#354A5F] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#93C5FD]";
 
 function getLocalDateYmd(date = new Date()): string {
   const y = date.getFullYear();
@@ -877,15 +887,15 @@ export function TransportStatisticsView({
       type="button"
       onClick={handleManualRefresh}
       disabled={isRefreshing}
-      className={FIORI_BTN_SECONDARY}
+      className={FIORI_BTN_EMPHASIZED}
     >
-      <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
+      <RefreshCw size={14} className={isRefreshing ? "animate-spin shrink-0" : "shrink-0"} />
       <span>ดึงข้อมูลล่าสุด</span>
     </button>
   );
 
   return (
-    <div className="space-y-4">
+    <div className="ts-fiori-page space-y-4">
       {headingActionsEl ? createPortal(refreshButtonNode, headingActionsEl) : null}
 
       {/* ===================================================================== */}
@@ -894,25 +904,25 @@ export function TransportStatisticsView({
       <section className={FIORI_PANEL}>
         {/* Panel Title & Search Row */}
         <div className={FIORI_PANEL_HEADER}>
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white">
-              <BarChart3 size={15} />
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-[#0A6ED1] text-white dark:bg-[#1B90FF]">
+              <BarChart3 size={16} />
             </div>
             <div className="min-w-0">
-              <h2 className="truncate text-[13.5px] font-bold text-[#1d2d3e] dark:text-white">
+              <h2 className="truncate text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                 สถิติการย้ายงาน (Transport Statistics)
               </h2>
-              <p className="text-[11.5px] text-[#6a6d70] tabular-nums dark:text-slate-400">
+              <p className="text-[12px] text-[#5B738B] tabular-nums dark:text-[#8D99A6]">
                 ช่วงข้อมูล: {activeDateRangeLabel} · {formatNumber(scopedTransfers.length)} รายการ
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <div className="relative flex-1 sm:w-72">
               <Search
                 size={14}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#788FA6] dark:text-[#707F8F]"
               />
               <input
                 type="text"
@@ -926,7 +936,7 @@ export function TransportStatisticsView({
               <button
                 type="button"
                 onClick={handleResetFilters}
-                className={FIORI_BTN_SECONDARY}
+                className={FIORI_BTN_GHOST}
               >
                 <RotateCcw size={13} className="shrink-0" />
                 <span>ล้างตัวกรอง</span>
@@ -937,36 +947,37 @@ export function TransportStatisticsView({
         </div>
 
         {/* Organized 2-Row Filter Grid */}
-        <div className="p-3.5 space-y-3">
+        <div className="space-y-3.5 p-4">
           {/* Row 1: Date Presets + Custom Range + FG/RM Scope */}
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div className="flex flex-wrap items-end gap-2.5">
-              <div>
+          <div className="flex flex-wrap items-end justify-between gap-3.5">
+            <div className="flex flex-wrap items-end gap-3.5">
+              <div className="max-w-full">
                 <span className={FIORI_LABEL}>ช่วงเวลา</span>
-                <div className={`${FIORI_SEGMENT_GROUP} flex-wrap h-auto min-h-[34px]`}>
-                  {[
-                    { id: "today" as DatePreset, label: "วันนี้" },
-                    { id: "yesterday" as DatePreset, label: "เมื่อวาน" },
-                    { id: "last7" as DatePreset, label: "7 วันล่าสุด" },
-                    { id: "thisMonth" as DatePreset, label: "เดือนนี้" },
-                    { id: "all" as DatePreset, label: "ทั้งหมด" },
-                  ].map((preset) => {
-                    const isActive = datePreset === preset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => applyDatePreset(preset.id)}
-                        className={`h-[28px] rounded-[3px] px-2.5 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                          isActive
-                            ? "bg-white text-[#087eaf] shadow-2xs dark:bg-[#162744] dark:text-[#38bdf8]"
-                            : "text-[#4a5568] hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:text-white"
-                        }`}
-                      >
-                        {preset.label}
-                      </button>
-                    );
-                  })}
+                <div className="max-w-full overflow-x-auto">
+                  <div className={FIORI_SEGMENT_GROUP} role="group" aria-label="ช่วงเวลา">
+                    {[
+                      { id: "today" as DatePreset, label: "วันนี้" },
+                      { id: "yesterday" as DatePreset, label: "เมื่อวาน" },
+                      { id: "last7" as DatePreset, label: "7 วันล่าสุด" },
+                      { id: "thisMonth" as DatePreset, label: "เดือนนี้" },
+                      { id: "all" as DatePreset, label: "ทั้งหมด" },
+                    ].map((preset) => {
+                      const isActive = datePreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          aria-pressed={isActive}
+                          onClick={() => applyDatePreset(preset.id)}
+                          className={`${FIORI_SEGMENT_ITEM_BASE} ${
+                            isActive ? FIORI_SEGMENT_ITEM_ACTIVE : FIORI_SEGMENT_ITEM_INACTIVE
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
@@ -979,57 +990,54 @@ export function TransportStatisticsView({
                     onChange={(e) => handleStartDateChange(e.target.value)}
                     aria-label="ตั้งแต่วันที่"
                     title="ตั้งแต่วันที่"
-                    className={`${FIORI_CONTROL_INPUT} w-[136px] font-mono dark:[color-scheme:dark]`}
+                    className={`${FIORI_CONTROL_INPUT} w-[140px] font-mono dark:[color-scheme:dark]`}
                   />
-                  <span className="text-xs font-semibold text-slate-400">–</span>
+                  <span className="text-xs font-semibold text-[#788FA6] dark:text-[#707F8F]">–</span>
                   <input
                     type="date"
                     value={endDate}
                     onChange={(e) => handleEndDateChange(e.target.value)}
                     aria-label="ถึงวันที่"
                     title="ถึงวันที่"
-                    className={`${FIORI_CONTROL_INPUT} w-[136px] font-mono dark:[color-scheme:dark]`}
+                    className={`${FIORI_CONTROL_INPUT} w-[140px] font-mono dark:[color-scheme:dark]`}
                   />
                 </div>
               </div>
             </div>
 
-            <div>
+            <div className="max-w-full">
               <span className={FIORI_LABEL}>ขอบเขตงาน</span>
-              <div className={FIORI_SEGMENT_GROUP}>
-                {(
-                  [
-                    { id: "all" as TransferScopeFilter, label: "งานทั้งหมด" },
-                    { id: "FG" as TransferScopeFilter, label: "ย้ายงาน FG" },
-                    { id: "RM" as TransferScopeFilter, label: "ย้ายงาน RM" },
-                  ] as const
-                ).map((opt) => {
-                  const isActive = transferScopeFilter === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setTransferScopeFilter(opt.id)}
-                      className={`h-[28px] rounded-[3px] px-3 text-[12px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                        isActive
-                          ? opt.id === "RM"
-                            ? "bg-[#b45309] text-white"
-                            : opt.id === "FG"
-                            ? "bg-[#087eaf] text-white"
-                            : "bg-white text-[#087eaf] shadow-2xs dark:bg-[#162744] dark:text-[#38bdf8]"
-                          : "text-[#4a5568] hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:text-white"
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+              <div className="max-w-full overflow-x-auto">
+                <div className={FIORI_SEGMENT_GROUP} role="group" aria-label="ขอบเขตงาน">
+                  {(
+                    [
+                      { id: "all" as TransferScopeFilter, label: "งานทั้งหมด" },
+                      { id: "FG" as TransferScopeFilter, label: "ย้ายงาน FG" },
+                      { id: "RM" as TransferScopeFilter, label: "ย้ายงาน RM" },
+                    ] as const
+                  ).map((opt) => {
+                    const isActive = transferScopeFilter === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        aria-pressed={isActive}
+                        onClick={() => setTransferScopeFilter(opt.id)}
+                        className={`${FIORI_SEGMENT_ITEM_BASE} ${
+                          isActive ? FIORI_SEGMENT_ITEM_ACTIVE : FIORI_SEGMENT_ITEM_INACTIVE
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
 
           {/* Row 2: Structured 3-Column Dropdown Filters */}
-          <div className="grid grid-cols-1 gap-2.5 border-t border-[#e5eaee] pt-3 sm:grid-cols-3 dark:border-[#1e3a5f]">
+          <div className="grid grid-cols-1 gap-3 border-t border-[#E5E9EE] pt-3.5 sm:grid-cols-3 dark:border-[#1E3A5F]">
             <div className="min-w-0">
               <label htmlFor="ts-status-scope" className={FIORI_LABEL}>
                 สถานะงาน
@@ -1094,23 +1102,27 @@ export function TransportStatisticsView({
       </section>
 
       {/* ===================================================================== */}
-      {/* 2. SAP FIORI 5-COLUMN KPI OBJECT HEADER STRIP                         */}
+      {/* 2. SAP FIORI 5-CARD NUMERIC CONTENT / KPI TILES                       */}
       {/* ===================================================================== */}
-      <section className={FIORI_PANEL}>
-        <div className="grid grid-cols-2 divide-y divide-[#e5eaee] lg:grid-cols-5 lg:divide-x lg:divide-y-0 dark:divide-[#1e3a5f]">
+      <section aria-label="ตัวชี้วัดสรุปสถิติการย้ายงาน">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {/* KPI 1: Vehicles */}
-          <div className="px-4 py-3.5">
-            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-              รถโฟล์คลิฟท์ที่ย้ายงาน
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-mono text-[22px] font-bold leading-none text-[#1d2d3e] dark:text-white">
-                {formatNumber(stats.activeVehicleCount)}
-              </span>
-              <span className="text-[12px] font-medium text-[#6a6d70] dark:text-slate-400">คัน</span>
+          <div className={FIORI_KPI_TILE}>
+            <div>
+              <div className="text-[12.5px] font-semibold text-[#5B738B] dark:text-[#A3B1BF]">
+                รถโฟล์คลิฟท์ที่ย้ายงาน
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="font-mono text-[26px] font-bold leading-none tracking-tight text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  {formatNumber(stats.activeVehicleCount)}
+                </span>
+                <span className="text-[13px] font-medium text-[#5B738B] dark:text-[#8D99A6]">
+                  คัน
+                </span>
+              </div>
             </div>
             <p
-              className="mt-1.5 truncate text-[11px] text-[#556b82] dark:text-slate-400"
+              className="mt-3 truncate border-t border-[#EDF0F3] pt-2.5 text-[11.5px] text-[#5B738B] dark:border-[#172B4D] dark:text-[#8D99A6]"
               title={activeVehicleNamesList.join(", ")}
             >
               {activeVehicleNamesList.length > 0
@@ -1121,18 +1133,22 @@ export function TransportStatisticsView({
           </div>
 
           {/* KPI 2: Drivers */}
-          <div className="px-4 py-3.5">
-            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-              พนักงานขับรถ
-            </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-mono text-[22px] font-bold leading-none text-[#1d2d3e] dark:text-white">
-                {formatNumber(stats.activeDriverCount)}
-              </span>
-              <span className="text-[12px] font-medium text-[#6a6d70] dark:text-slate-400">คน</span>
+          <div className={FIORI_KPI_TILE}>
+            <div>
+              <div className="text-[12.5px] font-semibold text-[#5B738B] dark:text-[#A3B1BF]">
+                พนักงานขับรถ
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="font-mono text-[26px] font-bold leading-none tracking-tight text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  {formatNumber(stats.activeDriverCount)}
+                </span>
+                <span className="text-[13px] font-medium text-[#5B738B] dark:text-[#8D99A6]">
+                  คน
+                </span>
+              </div>
             </div>
             <p
-              className="mt-1.5 truncate text-[11px] text-[#556b82] tabular-nums dark:text-slate-400"
+              className="mt-3 truncate border-t border-[#EDF0F3] pt-2.5 text-[11.5px] text-[#5B738B] tabular-nums dark:border-[#172B4D] dark:text-[#8D99A6]"
               title={activeDriverNamesList.join(", ")}
             >
               {activeDriverNamesList.length > 0
@@ -1145,66 +1161,74 @@ export function TransportStatisticsView({
           </div>
 
           {/* KPI 3: Trips & Bundles */}
-          <div className="px-4 py-3.5">
-            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-              เที่ยวงาน &amp; จำนวนมัด
+          <div className={FIORI_KPI_TILE}>
+            <div>
+              <div className="text-[12.5px] font-semibold text-[#5B738B] dark:text-[#A3B1BF]">
+                เที่ยวงาน &amp; จำนวนมัด
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+                <span className="font-mono text-[26px] font-bold leading-none tracking-tight text-[#0A6ED1] dark:text-[#4DB1FF]">
+                  {formatNumber(stats.totalTrips)}
+                </span>
+                <span className="text-[12.5px] font-medium text-[#5B738B] dark:text-[#8D99A6]">
+                  เที่ยว · {formatNumber(stats.totalBundles)} มัด
+                </span>
+              </div>
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-mono text-[22px] font-bold leading-none text-[#087eaf] dark:text-[#38bdf8]">
-                {formatNumber(stats.totalTrips)}
-              </span>
-              <span className="text-[12px] font-medium text-[#6a6d70] dark:text-slate-400">
-                เที่ยว · {formatNumber(stats.totalBundles)} มัด
-              </span>
-            </div>
-            <p className="mt-1.5 font-mono text-[11px] text-[#556b82] tabular-nums dark:text-slate-400">
+            <p className="mt-3 truncate border-t border-[#EDF0F3] pt-2.5 font-mono text-[11.5px] text-[#5B738B] tabular-nums dark:border-[#172B4D] dark:text-[#8D99A6]">
               เสร็จสิ้น {statusSummary.completed} · กำลังส่ง {statusSummary.inTransit} · ยกเลิก {statusSummary.cancelled}
             </p>
           </div>
 
           {/* KPI 4: Total Weight */}
-          <div className="px-4 py-3.5">
-            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-              น้ำหนักขนย้ายรวม
+          <div className={FIORI_KPI_TILE}>
+            <div>
+              <div className="text-[12.5px] font-semibold text-[#5B738B] dark:text-[#A3B1BF]">
+                น้ำหนักขนย้ายรวม
+              </div>
+              <div className="mt-2.5 flex items-baseline gap-1.5 tabular-nums">
+                <span className="font-mono text-[26px] font-bold leading-none tracking-tight text-[#107E3E] dark:text-[#5DC122]">
+                  {formatNumber(stats.totalWeightTon, 2)}
+                </span>
+                <span className="text-[13px] font-medium text-[#5B738B] dark:text-[#8D99A6]">
+                  ตัน
+                </span>
+              </div>
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span className="font-mono text-[22px] font-bold leading-none text-[#107e3e] dark:text-emerald-400">
-                {formatNumber(stats.totalWeightTon, 2)}
-              </span>
-              <span className="text-[12px] font-medium text-[#6a6d70] dark:text-slate-400">ตัน</span>
-            </div>
-            <p className="mt-1.5 font-mono text-[11px] text-[#556b82] tabular-nums dark:text-slate-400">
+            <p className="mt-3 truncate border-t border-[#EDF0F3] pt-2.5 font-mono text-[11.5px] text-[#5B738B] tabular-nums dark:border-[#172B4D] dark:text-[#8D99A6]">
               {formatNumber(stats.totalWeightKg)} กก. · เฉลี่ย{" "}
               {stats.totalTrips > 0 ? formatNumber(Math.round(stats.totalWeightKg / stats.totalTrips)) : 0} กก./เที่ยว
             </p>
           </div>
 
           {/* KPI 5: SLA & Cycle Time */}
-          <div className="col-span-2 px-4 py-3.5 lg:col-span-1">
-            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
-              ตรงเวลา SLA ≤ 20 นาที
+          <div className={`${FIORI_KPI_TILE} sm:col-span-2 lg:col-span-1`}>
+            <div>
+              <div className="text-[12.5px] font-semibold text-[#5B738B] dark:text-[#A3B1BF]">
+                ตรงเวลา SLA ≤ 20 นาที
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 tabular-nums">
+                <span
+                  className={`font-mono text-[26px] font-bold leading-none tracking-tight ${
+                    stats.slaOnTimeRate === null
+                      ? "text-[#1D2D3E] dark:text-[#F5F6F7]"
+                      : stats.slaOnTimeRate >= 90
+                      ? "text-[#107E3E] dark:text-[#5DC122]"
+                      : stats.slaOnTimeRate >= 75
+                      ? "text-[#C35500] dark:text-[#F5B04D]"
+                      : "text-[#BB0000] dark:text-[#FF6E6E]"
+                  }`}
+                >
+                  {stats.slaOnTimeRate !== null ? `${formatNumber(stats.slaOnTimeRate, 1)}%` : "-"}
+                </span>
+                <span className="text-[12px] font-medium text-[#5B738B] dark:text-[#8D99A6]">
+                  (เกิน {stats.overdueCount} เที่ยว)
+                </span>
+              </div>
             </div>
-            <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
-              <span
-                className={`font-mono text-[22px] font-bold leading-none ${
-                  stats.slaOnTimeRate === null
-                    ? "text-[#1d2d3e] dark:text-white"
-                    : stats.slaOnTimeRate >= 90
-                    ? "text-[#107e3e] dark:text-emerald-400"
-                    : stats.slaOnTimeRate >= 75
-                    ? "text-[#b45309] dark:text-amber-400"
-                    : "text-[#bb0000] dark:text-red-400"
-                }`}
-              >
-                {stats.slaOnTimeRate !== null ? `${formatNumber(stats.slaOnTimeRate, 1)}%` : "-"}
-              </span>
-              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
-                (เกิน {stats.overdueCount} เที่ยว)
-              </span>
-            </div>
-            <p className="mt-1.5 text-[11px] text-[#556b82] tabular-nums dark:text-slate-400">
+            <p className="mt-3 truncate border-t border-[#EDF0F3] pt-2.5 text-[11.5px] text-[#5B738B] tabular-nums dark:border-[#172B4D] dark:text-[#8D99A6]">
               เวลาเฉลี่ย/เที่ยว:{" "}
-              <span className="font-mono font-semibold text-[#1d2d3e] dark:text-slate-200">
+              <span className="font-mono font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                 {formatDurationMinutesText(stats.avgDurationSec)}
               </span>
             </p>
@@ -1216,7 +1240,7 @@ export function TransportStatisticsView({
       {/* 3. SAP FIORI ICON TAB BAR (VIEW SWITCHER)                             */}
       {/* ===================================================================== */}
       <div className={`${FIORI_PANEL} flex flex-wrap items-center justify-between gap-2 px-3`}>
-        <div className="flex items-center gap-1 overflow-x-auto">
+        <div className="flex items-center gap-0.5 overflow-x-auto" role="tablist">
           {[
             { id: "overview" as StatsTab, label: "ภาพรวมทั้งหมด" },
             { id: "vehicles" as StatsTab, label: `รายรถโฟล์คลิฟท์ (${stats.vehicleRows.length})` },
@@ -1229,20 +1253,28 @@ export function TransportStatisticsView({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
-                className={`relative h-[40px] px-3 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums border-b-2 ${
+                className={`relative h-[44px] px-3.5 text-[12.5px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 tabular-nums ${
                   active
-                    ? "border-[#087eaf] text-[#087eaf] dark:border-[#38bdf8] dark:text-[#38bdf8]"
-                    : "border-transparent text-[#556b82] hover:text-[#1d2d3e] dark:text-slate-400 dark:hover:text-white"
+                    ? "text-[#0A6ED1] dark:text-[#4DB1FF]"
+                    : "text-[#5B738B] hover:bg-[#F4F6F8] hover:text-[#1D2D3E] dark:text-[#8D99A6] dark:hover:bg-[#152646] dark:hover:text-[#F5F6F7]"
                 }`}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-x-2.5 bottom-0 h-[3px] rounded-t-[2px] bg-[#0A6ED1] dark:bg-[#1B90FF]"
+                  />
+                )}
               </button>
             );
           })}
         </div>
 
-        <span className="py-2 text-[11.5px] font-mono tabular-nums text-[#6a6d70] whitespace-nowrap dark:text-slate-400">
+        <span className="py-2 pr-1 text-[12px] font-mono tabular-nums text-[#5B738B] whitespace-nowrap dark:text-[#8D99A6]">
           แสดงผลจาก {formatNumber(scopedTransfers.length)} รายการ
           {statusScope === "active" && statusSummary.cancelled > 0
             ? ` (ไม่รวมยกเลิก ${statusSummary.cancelled})`
@@ -1254,15 +1286,15 @@ export function TransportStatisticsView({
       {/* 4. CONTENT BODY                                                       */}
       {/* ===================================================================== */}
       {isLoading ? (
-        <div className={`${FIORI_PANEL} p-12 text-center text-[13px] text-[#6a6d70] dark:text-slate-400`}>
+        <div className={`${FIORI_PANEL} p-12 text-center text-[13px] text-[#5B738B] dark:text-[#8D99A6]`}>
           กำลังโหลดข้อมูลสถิติการขนย้าย...
         </div>
       ) : scopedTransfers.length === 0 ? (
         <div className={`${FIORI_PANEL} p-12 text-center`}>
-          <p className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+          <p className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
             ไม่พบข้อมูลการย้ายงานในช่วงวันที่และเงื่อนไขที่เลือก
           </p>
-          <p className="mt-1 text-[12px] text-[#6a6d70] dark:text-slate-400">
+          <p className="mt-1.5 text-[12.5px] text-[#5B738B] dark:text-[#8D99A6]">
             ลองเปลี่ยนช่วงเวลาเป็น &quot;7 วันล่าสุด&quot;, &quot;เดือนนี้&quot; หรือ &quot;ทั้งหมด&quot; เพื่อดูสถิติย้อนหลัง
           </p>
           <div className="mt-4 flex justify-center">
@@ -1300,87 +1332,84 @@ export function TransportStatisticsView({
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div>
-                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                     1. สถิติแยกตามรถโฟล์คลิฟท์ ({stats.activeVehicleCount} คันที่ระบุรหัสรถ)
                   </h3>
-                  <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                  <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
                     แสดงปริมาณงาน น้ำหนักที่ขนย้าย และผู้ขับขี่ที่ใช้รถแต่ละคัน
                   </p>
                 </div>
-                <span className="font-mono text-[12px] font-semibold tabular-nums text-[#556b82] dark:text-slate-300">
+                <span className="font-mono text-[12px] font-semibold tabular-nums text-[#354A5F] dark:text-[#A3B1BF]">
                   รวม {formatNumber(stats.totalTrips)} เที่ยว · {formatNumber(stats.totalWeightTon, 2)} ตัน
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table w-full border-collapse text-left text-[12px]">
+                <table className="ts-stats-table w-full border-collapse text-left text-[12.5px]">
                   <thead>
                     <tr className={FIORI_TABLE_HEAD_ROW}>
-                      <th className="ts-center w-12 px-3.5 py-2.5 font-bold whitespace-nowrap">#</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">รหัสรถ / ประเภท</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">ทะเบียน</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">พนักงานขับรถที่ใช้รถคันนี้</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เที่ยว</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">มัดรวม</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (กก.)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (ตัน)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เวลาเฉลี่ย</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เกิน SLA</th>
+                      <th className="ts-center w-12 font-semibold whitespace-nowrap">#</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">รหัสรถ / ประเภท</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">ทะเบียน</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">พนักงานขับรถที่ใช้รถคันนี้</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">เที่ยว</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">มัดรวม</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (กก.)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (ตัน)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">เวลาเฉลี่ย</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">เกิน SLA</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  <tbody>
                     {stats.vehicleRows.map((v, idx) => {
                       const sharePct =
                         stats.totalWeightKg > 0 ? (v.weightKg / stats.totalWeightKg) * 100 : 0;
                       return (
-                        <tr
-                          key={v.vehicleNumber}
-                          className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
-                        >
-                          <td className="ts-center w-12 px-3.5 py-2.5 font-mono tabular-nums text-slate-400 whitespace-nowrap">
+                        <tr key={v.vehicleNumber} className="transition-colors">
+                          <td className="ts-center w-12 font-mono tabular-nums text-[#788FA6] whitespace-nowrap dark:text-[#707F8F]">
                             {idx + 1}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 whitespace-nowrap">
-                            <div className="font-bold text-[#1d2d3e] dark:text-slate-100">
+                          <td className="ts-left whitespace-nowrap">
+                            <div className="font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                               {v.vehicleNumber}
                             </div>
-                            <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                            <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                               {v.vehicleType !== "-" ? v.vehicleType : "ไม่ระบุประเภท"}
                             </div>
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 font-mono text-[#556b82] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-left font-mono text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
                             {v.registrationNumber}
                           </td>
-                          <td className="ts-left ts-wrap min-w-[180px] max-w-[260px] px-3.5 py-2.5 text-[#32363a] dark:text-slate-200">
+                          <td className="ts-left ts-wrap min-w-[180px] max-w-[260px] text-[#1D2D3E] dark:text-[#D1D9E2]">
                             {v.drivers.size > 0 ? Array.from(v.drivers).join(", ") : "-"}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono font-semibold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                          <td className="ts-right font-mono font-semibold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                             {formatNumber(v.trips)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                             {formatNumber(v.bundles)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                             {formatNumber(v.weightKg)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums whitespace-nowrap">
-                            <span className="font-bold text-[#1d2d3e] dark:text-slate-100">
+                          <td className="ts-right font-mono tabular-nums whitespace-nowrap">
+                            <span className="font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                               {formatNumber(v.weightKg / 1000, 2)}
                             </span>
-                            <span className="ml-1 text-[11px] text-slate-400">
+                            <span className="ml-1 text-[11px] text-[#788FA6] dark:text-[#8D99A6]">
                               ({formatNumber(sharePct, 0)}%)
                             </span>
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#556b82] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
                             {v.durationCount > 0
                               ? formatDurationMinutesText(v.durationSumSec / v.durationCount)
                               : "-"}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums whitespace-nowrap">
+                          <td className="ts-right font-mono tabular-nums whitespace-nowrap">
                             <span
                               className={
                                 v.overdueCount > 0
-                                  ? "font-bold text-[#bb0000] dark:text-red-400"
-                                  : "text-slate-400"
+                                  ? "font-bold text-[#BB0000] dark:text-[#FF6E6E]"
+                                  : "text-[#788FA6] dark:text-[#707F8F]"
                               }
                             >
                               {v.overdueCount}
@@ -1400,34 +1429,37 @@ export function TransportStatisticsView({
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div>
-                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                     2. สถิติรายพนักงานขับรถ ({stats.activeDriverCount} คน)
                   </h3>
-                  <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                  <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
                     รายชื่อผู้ขับขี่ จำนวนเที่ยวขนย้าย ปริมาณมัด น้ำหนักรวม และความตรงต่อเวลา (SLA)
                   </p>
                 </div>
-                <span className="max-w-md truncate text-[11.5px] text-[#556b82] dark:text-slate-400" title={activeDriverNamesList.join(", ")}>
+                <span
+                  className="max-w-md truncate text-[12px] text-[#475E75] dark:text-[#8D99A6]"
+                  title={activeDriverNamesList.join(", ")}
+                >
                   รายชื่อ: {activeDriverNamesList.join(", ") || "-"}
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table w-full border-collapse text-left text-[12px]">
+                <table className="ts-stats-table w-full border-collapse text-left text-[12.5px]">
                   <thead>
                     <tr className={FIORI_TABLE_HEAD_ROW}>
-                      <th className="ts-center w-12 px-3.5 py-2.5 font-bold whitespace-nowrap">#</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">ชื่อพนักงานขับรถ</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">รถที่ใช้งาน</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">ทีม / กะ</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เที่ยว</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">มัดรวม</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (กก.)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (ตัน)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เวลาเฉลี่ย</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">SLA ตรงเวลา</th>
+                      <th className="ts-center w-12 font-semibold whitespace-nowrap">#</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">ชื่อพนักงานขับรถ</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">รถที่ใช้งาน</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">ทีม / กะ</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">เที่ยว</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">มัดรวม</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (กก.)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (ตัน)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">เวลาเฉลี่ย</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">SLA ตรงเวลา</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  <tbody>
                     {stats.driverRows.map((d, idx) => {
                       const onTimePct =
                         d.completedTrips > 0
@@ -1437,64 +1469,61 @@ export function TransportStatisticsView({
                             )
                           : null;
                       return (
-                        <tr
-                          key={d.driverName}
-                          className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
-                        >
-                          <td className="ts-center w-12 px-3.5 py-2.5 font-mono tabular-nums text-slate-400 whitespace-nowrap">
+                        <tr key={d.driverName} className="transition-colors">
+                          <td className="ts-center w-12 font-mono tabular-nums text-[#788FA6] whitespace-nowrap dark:text-[#707F8F]">
                             {idx + 1}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 whitespace-nowrap">
-                            <div className="font-bold text-[#1d2d3e] dark:text-slate-100">
+                          <td className="ts-left whitespace-nowrap">
+                            <div className="font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                               {d.driverName}
                             </div>
                             {d.employeeId && (
-                              <div className="font-mono text-[11px] text-[#6a6d70] dark:text-slate-400">
+                              <div className="font-mono text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                                 รหัส {d.employeeId}
                               </div>
                             )}
                           </td>
-                          <td className="ts-left ts-wrap min-w-[120px] max-w-[220px] px-3.5 py-2.5 font-mono text-[#32363a] dark:text-slate-200">
+                          <td className="ts-left ts-wrap min-w-[120px] max-w-[220px] font-mono text-[#1D2D3E] dark:text-[#D1D9E2]">
                             {d.vehicles.size > 0 ? Array.from(d.vehicles).join(", ") : "-"}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 text-[#556b82] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-left text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
                             {[
                               d.teams.size > 0 ? Array.from(d.teams).join(", ") : "-",
                               d.shifts.size > 0 ? Array.from(d.shifts).join(", ") : "-",
                             ].join(" · ")}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono font-semibold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                          <td className="ts-right font-mono font-semibold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                             {formatNumber(d.trips)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                             {formatNumber(d.bundles)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                             {formatNumber(d.weightKg)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono font-bold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                          <td className="ts-right font-mono font-bold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                             {formatNumber(d.weightKg / 1000, 2)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#556b82] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
                             {d.durationCount > 0
                               ? formatDurationMinutesText(d.durationSumSec / d.durationCount)
                               : "-"}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums whitespace-nowrap">
+                          <td className="ts-right font-mono tabular-nums whitespace-nowrap">
                             {onTimePct !== null ? (
                               <span
                                 className={
                                   onTimePct >= 90
-                                    ? "font-bold text-[#107e3e] dark:text-emerald-400"
+                                    ? "font-bold text-[#107E3E] dark:text-[#5DC122]"
                                     : onTimePct >= 75
-                                    ? "font-bold text-[#b45309] dark:text-amber-400"
-                                    : "font-bold text-[#bb0000] dark:text-red-400"
+                                    ? "font-bold text-[#C35500] dark:text-[#F5B04D]"
+                                    : "font-bold text-[#BB0000] dark:text-[#FF6E6E]"
                                 }
                               >
                                 {formatNumber(onTimePct, 0)}%
                               </span>
                             ) : (
-                              <span className="text-slate-400">-</span>
+                              <span className="text-[#788FA6] dark:text-[#707F8F]">-</span>
                             )}
                           </td>
                         </tr>
@@ -1509,72 +1538,69 @@ export function TransportStatisticsView({
           {/* SECTION 3 & 4: Products, Transfer Types, Routes & Team/Shift */}
           {(activeTab === "overview" || activeTab === "products") && (
             <>
-              <div className="grid grid-cols-1 gap-4 xl:grid-cols-3 items-stretch">
+              <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-3">
                 {/* Products Breakdown (2 cols) */}
                 <section className={`xl:col-span-2 ${FIORI_PANEL}`}>
                   <div className={FIORI_PANEL_HEADER}>
                     <div>
-                      <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                      <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                         3. สถิติแยกตามรายการสินค้าที่ขนย้าย ({stats.productRows.length} รายการ)
                       </h3>
-                      <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                      <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
                         สรุปชนิดสินค้า จำนวนเที่ยว จำนวนมัด และน้ำหนักรวมสุทธิ
                       </p>
                     </div>
                   </div>
                   <div className="overflow-x-auto">
-                    <table className="ts-stats-table w-full border-collapse text-left text-[12px]">
+                    <table className="ts-stats-table w-full border-collapse text-left text-[12.5px]">
                       <thead>
                         <tr className={FIORI_TABLE_HEAD_ROW}>
-                          <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">สินค้า</th>
-                          <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">ประเภทงาน</th>
-                          <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เที่ยว</th>
-                          <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">มัด</th>
-                          <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (กก.)</th>
-                          <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">ตัน</th>
-                          <th className="ts-left w-36 min-w-[144px] px-3.5 py-2.5 font-bold whitespace-nowrap">
+                          <th className="ts-left font-semibold whitespace-nowrap">สินค้า</th>
+                          <th className="ts-left font-semibold whitespace-nowrap">ประเภทงาน</th>
+                          <th className="ts-right font-semibold whitespace-nowrap">เที่ยว</th>
+                          <th className="ts-right font-semibold whitespace-nowrap">มัด</th>
+                          <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (กก.)</th>
+                          <th className="ts-right font-semibold whitespace-nowrap">ตัน</th>
+                          <th className="ts-left w-36 min-w-[144px] font-semibold whitespace-nowrap">
                             สัดส่วนน้ำหนัก
                           </th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                      <tbody>
                         {stats.productRows.map((p) => {
                           const pct =
                             stats.totalWeightKg > 0
                               ? (p.weightKg / stats.totalWeightKg) * 100
                               : 0;
                           return (
-                            <tr
-                              key={p.itemName}
-                              className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
-                            >
-                              <td className="ts-left px-3.5 py-2.5 font-bold text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                            <tr key={p.itemName} className="transition-colors">
+                              <td className="ts-left font-semibold text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                                 {p.itemName}
                               </td>
-                              <td className="ts-left px-3.5 py-2.5 text-[#556b82] whitespace-nowrap dark:text-slate-300">
+                              <td className="ts-left text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
                                 {Array.from(p.transferTypes).join(", ")}
                               </td>
-                              <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                              <td className="ts-right font-mono tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                                 {formatNumber(p.trips)}
                               </td>
-                              <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                              <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                                 {formatNumber(p.bundles)}
                               </td>
-                              <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                              <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                                 {formatNumber(p.weightKg)}
                               </td>
-                              <td className="ts-right px-3.5 py-2.5 font-mono font-bold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                              <td className="ts-right font-mono font-bold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                                 {formatNumber(p.weightKg / 1000, 2)}
                               </td>
-                              <td className="ts-left w-36 min-w-[144px] px-3.5 py-2.5 whitespace-nowrap">
+                              <td className="ts-left w-36 min-w-[144px] whitespace-nowrap">
                                 <div className="flex items-center gap-2">
-                                  <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e5eaee] dark:bg-[#1a2f52]">
+                                  <div className="h-1.5 flex-1 overflow-hidden rounded-[2px] bg-[#E5E9EE] dark:bg-[#152646]">
                                     <div
-                                      className="h-full bg-[#087eaf] dark:bg-[#38bdf8]"
+                                      className="h-full bg-[#0A6ED1] dark:bg-[#1B90FF]"
                                       style={{ width: `${Math.min(100, Math.max(2, pct))}%` }}
                                     />
                                   </div>
-                                  <span className="w-10 text-right font-mono text-[11px] tabular-nums text-[#556b82] dark:text-slate-300">
+                                  <span className="w-10 text-right font-mono text-[11.5px] tabular-nums text-[#475E75] dark:text-[#A3B1BF]">
                                     {formatNumber(pct, 1)}%
                                   </span>
                                 </div>
@@ -1591,32 +1617,32 @@ export function TransportStatisticsView({
                 <section className={`${FIORI_PANEL} flex flex-col`}>
                   <div className={FIORI_PANEL_HEADER}>
                     <div>
-                      <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                      <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                         4. แยกตามประเภทงาน &amp; ทีม/กะ
                       </h3>
-                      <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                      <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
                         จำแนกงาน Stock / ทั่วไป / งานฝาก และสรุปตามกะทำงาน
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex-1 divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  <div className="flex-1 divide-y divide-[#DCE2E8] dark:divide-[#1E3A5F]">
                     <div>
-                      <div className="bg-[#f2f5f7] px-4 py-2 text-[11.5px] font-bold text-[#4a5568] dark:bg-[#0a162b] dark:text-slate-300">
+                      <div className="border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2 text-[12px] font-semibold text-[#354A5F] dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#A3B1BF]">
                         ประเภทงานย้ายสินค้า
                       </div>
-                      <div className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]/70">
+                      <div className="divide-y divide-[#EDF0F3] dark:divide-[#172B4D]">
                         {stats.transferTypeRows.map((tt) => (
                           <div
                             key={tt.transferType}
-                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-[12px]"
+                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-[12.5px] transition-colors hover:bg-[#EEF4FA] dark:hover:bg-[#152646]"
                           >
-                            <span className="font-semibold text-[#1d2d3e] dark:text-slate-200">
+                            <span className="font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                               {tt.transferType}
                             </span>
-                            <span className="font-mono tabular-nums text-[#556b82] dark:text-slate-300">
+                            <span className="font-mono tabular-nums text-[#475E75] dark:text-[#A3B1BF]">
                               {formatNumber(tt.trips)} เที่ยว · {formatNumber(tt.bundles)} มัด ·{" "}
-                              <strong className="text-[#1d2d3e] dark:text-white">
+                              <strong className="text-[#1D2D3E] dark:text-[#F5F6F7]">
                                 {formatNumber(tt.weightKg / 1000, 2)} ตัน
                               </strong>
                             </span>
@@ -1626,28 +1652,28 @@ export function TransportStatisticsView({
                     </div>
 
                     <div>
-                      <div className="bg-[#f2f5f7] px-4 py-2 text-[11.5px] font-bold text-[#4a5568] dark:bg-[#0a162b] dark:text-slate-300">
+                      <div className="border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2 text-[12px] font-semibold text-[#354A5F] dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#A3B1BF]">
                         สรุปตามทีมและกะทำงาน
                       </div>
-                      <div className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]/70">
+                      <div className="divide-y divide-[#EDF0F3] dark:divide-[#172B4D]">
                         {stats.teamShiftRows.map((ts) => (
                           <div
                             key={`${ts.team}-${ts.shift}`}
-                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-[12px]"
+                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-[12.5px] transition-colors hover:bg-[#EEF4FA] dark:hover:bg-[#152646]"
                           >
                             <div className="min-w-0">
-                              <div className="truncate font-semibold text-[#1d2d3e] dark:text-slate-200">
+                              <div className="truncate font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                                 {ts.team} · {ts.shift}
                               </div>
-                              <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                              <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                                 รถ {ts.vehicles.size} คัน · คนขับ {ts.drivers.size} คน
                               </div>
                             </div>
                             <div className="shrink-0 text-right font-mono tabular-nums">
-                              <div className="font-bold text-[#1d2d3e] dark:text-white">
+                              <div className="font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                                 {formatNumber(ts.trips)} เที่ยว
                               </div>
-                              <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                              <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                                 {formatNumber(ts.weightKg / 1000, 2)} ตัน
                               </div>
                             </div>
@@ -1663,56 +1689,53 @@ export function TransportStatisticsView({
               <section className={FIORI_PANEL}>
                 <div className={FIORI_PANEL_HEADER}>
                   <div>
-                    <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                    <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                       5. สถิติเส้นทางขนย้าย (ต้นทาง → ปลายทาง · {stats.routeRows.length} เส้นทาง)
                     </h3>
-                    <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                    <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
                       จัดลำดับเส้นทางที่มีความถี่ในการขนย้ายสูงสุดพร้อมเวลาเฉลี่ยต่อเที่ยว
                     </p>
                   </div>
                 </div>
                 <div className="overflow-x-auto">
-                  <table className="ts-stats-table w-full border-collapse text-left text-[12px]">
+                  <table className="ts-stats-table w-full border-collapse text-left text-[12.5px]">
                     <thead>
                       <tr className={FIORI_TABLE_HEAD_ROW}>
-                        <th className="ts-center w-12 px-3.5 py-2.5 font-bold whitespace-nowrap">#</th>
-                        <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">จุดส่งต้นทาง</th>
-                        <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">จุดส่งปลายทาง</th>
-                        <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เที่ยว</th>
-                        <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">มัดรวม</th>
-                        <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (กก.)</th>
-                        <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (ตัน)</th>
-                        <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เวลาเฉลี่ย</th>
+                        <th className="ts-center w-12 font-semibold whitespace-nowrap">#</th>
+                        <th className="ts-left font-semibold whitespace-nowrap">จุดส่งต้นทาง</th>
+                        <th className="ts-left font-semibold whitespace-nowrap">จุดส่งปลายทาง</th>
+                        <th className="ts-right font-semibold whitespace-nowrap">เที่ยว</th>
+                        <th className="ts-right font-semibold whitespace-nowrap">มัดรวม</th>
+                        <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (กก.)</th>
+                        <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (ตัน)</th>
+                        <th className="ts-right font-semibold whitespace-nowrap">เวลาเฉลี่ย</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                    <tbody>
                       {stats.routeRows.map((rt, idx) => (
-                        <tr
-                          key={`${rt.origin}-${rt.destination}`}
-                          className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
-                        >
-                          <td className="ts-center w-12 px-3.5 py-2.5 font-mono tabular-nums text-slate-400 whitespace-nowrap">
+                        <tr key={`${rt.origin}-${rt.destination}`} className="transition-colors">
+                          <td className="ts-center w-12 font-mono tabular-nums text-[#788FA6] whitespace-nowrap dark:text-[#707F8F]">
                             {idx + 1}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 font-semibold text-[#075985] whitespace-nowrap dark:text-[#38bdf8]">
+                          <td className="ts-left font-semibold text-[#0A6ED1] whitespace-nowrap dark:text-[#4DB1FF]">
                             {rt.origin}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 font-semibold text-[#107e3e] whitespace-nowrap dark:text-emerald-400">
+                          <td className="ts-left font-semibold text-[#107E3E] whitespace-nowrap dark:text-[#5DC122]">
                             → {rt.destination}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono font-semibold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                          <td className="ts-right font-mono font-semibold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                             {formatNumber(rt.trips)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                             {formatNumber(rt.bundles)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                             {formatNumber(rt.weightKg)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono font-bold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                          <td className="ts-right font-mono font-bold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                             {formatNumber(rt.weightKg / 1000, 2)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#556b82] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
                             {rt.durationCount > 0
                               ? formatDurationMinutesText(rt.durationSumSec / rt.durationCount)
                               : "-"}
@@ -1731,61 +1754,58 @@ export function TransportStatisticsView({
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div>
-                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                     6. สรุปสถิติรายวัน ({stats.dailyRows.length} วัน)
                   </h3>
-                  <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                  <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
                     เปรียบเทียบจำนวนรถ จำนวนพนักงานขับรถ เที่ยวงาน และน้ำหนักขนย้ายในแต่ละวัน
                   </p>
                 </div>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table w-full border-collapse text-left text-[12px]">
+                <table className="ts-stats-table w-full border-collapse text-left text-[12.5px]">
                   <thead>
                     <tr className={FIORI_TABLE_HEAD_ROW}>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">วันที่</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">รถ (คัน)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">คนขับ (คน)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เที่ยวงาน</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">มัดรวม</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (กก.)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (ตัน)</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">เกิน SLA</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">วันที่</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">รถ (คัน)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">คนขับ (คน)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">เที่ยวงาน</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">มัดรวม</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (กก.)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (ตัน)</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">เกิน SLA</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  <tbody>
                     {stats.dailyRows.map((dy) => (
-                      <tr
-                        key={dy.dateYmd}
-                        className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
-                      >
-                        <td className="ts-left px-3.5 py-2.5 font-mono font-semibold text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                      <tr key={dy.dateYmd} className="transition-colors">
+                        <td className="ts-left font-mono font-semibold text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                           {formatThaiDateLabel(dy.dateYmd)}
                         </td>
-                        <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                        <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                           {formatNumber(dy.vehicles.size)}
                         </td>
-                        <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                        <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                           {formatNumber(dy.drivers.size)}
                         </td>
-                        <td className="ts-right px-3.5 py-2.5 font-mono font-semibold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                        <td className="ts-right font-mono font-semibold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                           {formatNumber(dy.trips)}
                         </td>
-                        <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                        <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                           {formatNumber(dy.bundles)}
                         </td>
-                        <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                        <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                           {formatNumber(dy.weightKg)}
                         </td>
-                        <td className="ts-right px-3.5 py-2.5 font-mono font-bold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                        <td className="ts-right font-mono font-bold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                           {formatNumber(dy.weightKg / 1000, 2)}
                         </td>
-                        <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums whitespace-nowrap">
+                        <td className="ts-right font-mono tabular-nums whitespace-nowrap">
                           <span
                             className={
                               dy.overdueCount > 0
-                                ? "font-bold text-[#bb0000] dark:text-red-400"
-                                : "text-slate-400"
+                                ? "font-bold text-[#BB0000] dark:text-[#FF6E6E]"
+                                : "text-[#788FA6] dark:text-[#707F8F]"
                             }
                           >
                             {dy.overdueCount}
@@ -1804,124 +1824,121 @@ export function TransportStatisticsView({
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div>
-                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                     รายการใบงานย้ายสินค้าทั้งหมดตามตัวกรอง ({scopedTransfers.length.toLocaleString("th-TH")} รายการ)
                   </h3>
-                  <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                  <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
                     แสดงรายละเอียดรายเที่ยวเพื่อการตรวจสอบย้อนหลัง · แบ่งหน้าละ {TRIPS_PAGE_SIZE} รายการ
                   </p>
                 </div>
                 {scopedTransfers.length > 0 && (
-                  <div className="font-mono text-[11.5px] font-semibold text-[#556b82] tabular-nums dark:text-slate-300">
+                  <div className="font-mono text-[12px] font-semibold text-[#475E75] tabular-nums dark:text-[#A3B1BF]">
                     แสดง {tripsRangeStart.toLocaleString("th-TH")}–{tripsRangeEnd.toLocaleString("th-TH")} จาก {scopedTransfers.length.toLocaleString("th-TH")} · หน้า {safeTripsPage}/{tripsTotalPages}
                   </div>
                 )}
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table w-full border-collapse text-left text-[12px]">
+                <table className="ts-stats-table w-full border-collapse text-left text-[12.5px]">
                   <thead>
                     <tr className={FIORI_TABLE_HEAD_ROW}>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">วันที่ / เวลา</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">เลขที่ใบงาน</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">รถโฟล์คลิฟท์</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">พนักงานขับรถ</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">สินค้า / ประเภท</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">เส้นทาง</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">มัด</th>
-                      <th className="ts-right px-3.5 py-2.5 font-bold whitespace-nowrap">น้ำหนัก (กก.)</th>
-                      <th className="ts-left px-3.5 py-2.5 font-bold whitespace-nowrap">สถานะ</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">วันที่ / เวลา</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">เลขที่ใบงาน</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">รถโฟล์คลิฟท์</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">พนักงานขับรถ</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">สินค้า / ประเภท</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">เส้นทาง</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">มัด</th>
+                      <th className="ts-right font-semibold whitespace-nowrap">น้ำหนัก (กก.)</th>
+                      <th className="ts-left font-semibold whitespace-nowrap">สถานะ</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  <tbody>
                     {paginatedScopedTransfers.map((r) => {
                       const weightKg = getRecordWeightKg(r);
                       const bundles = getRecordBundles(r);
                       const ymd = normalizeDateYmd(r);
                       return (
-                        <tr
-                          key={r.id}
-                          className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
-                        >
-                          <td className="ts-left px-3.5 py-2.5 font-mono text-[#556b82] whitespace-nowrap dark:text-slate-300">
-                            <div className="font-semibold text-[#1d2d3e] dark:text-slate-100">
+                        <tr key={r.id} className="transition-colors">
+                          <td className="ts-left font-mono text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
+                            <div className="font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                               {formatThaiDateLabel(ymd)}
                             </div>
-                            <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                            <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                               {r.startTime || "-"}
                               {r.endTime ? ` – ${r.endTime}` : ""}
                             </div>
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 font-mono font-semibold text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                          <td className="ts-left font-mono font-semibold text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                             <div className="flex items-center gap-1.5">
                               <span
-                                className={`text-[11px] font-bold ${
+                                className={`text-[11.5px] font-bold ${
                                   isRmTransferRecord(r)
-                                    ? "text-[#b45309] dark:text-amber-400"
-                                    : "text-[#087eaf] dark:text-[#38bdf8]"
+                                    ? "text-[#C35500] dark:text-[#F5B04D]"
+                                    : "text-[#0A6ED1] dark:text-[#4DB1FF]"
                                 }`}
                               >
                                 {isRmTransferRecord(r) ? "RM" : "FG"}
                               </span>
-                              <span className="text-slate-300 dark:text-slate-600">·</span>
+                              <span className="text-[#BCC6D0] dark:text-[#4A586B]">·</span>
                               <span>
                                 {isRmTransferRecord(r) && r.sourceOrderNo ? r.sourceOrderNo : r.transferCode}
                               </span>
                             </div>
                             {isRmTransferRecord(r) && r.sourceRoundNo && (
-                              <div className="text-[10.5px] font-normal text-[#6a6d70] dark:text-slate-400">
+                              <div className="text-[11px] font-normal text-[#5B738B] dark:text-[#8D99A6]">
                                 รอบที่ {r.sourceRoundNo} · {r.transferCode}
                               </div>
                             )}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 font-mono text-[#32363a] whitespace-nowrap dark:text-slate-200">
+                          <td className="ts-left font-mono text-[#1D2D3E] whitespace-nowrap dark:text-[#D1D9E2]">
                             <div className="font-semibold">{r.vehicleNumber || "-"}</div>
                             {r.trailerNumber && (
-                              <div className="text-[11px] text-[#087eaf] dark:text-[#38bdf8]">
+                              <div className="text-[11.5px] text-[#0A6ED1] dark:text-[#4DB1FF]">
                                 + {r.trailerNumber}
                               </div>
                             )}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 text-[#1d2d3e] whitespace-nowrap dark:text-slate-200">
+                          <td className="ts-left text-[#1D2D3E] whitespace-nowrap dark:text-[#D1D9E2]">
                             <div className="font-semibold">{r.driverName || "-"}</div>
                             {(r.team || r.shift) && (
-                              <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                              <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                                 {[r.team, r.shift].filter(Boolean).join(" · ")}
                               </div>
                             )}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 whitespace-nowrap">
-                            <div className="font-semibold text-[#1d2d3e] dark:text-slate-100">
+                          <td className="ts-left whitespace-nowrap">
+                            <div className="font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                               {r.itemName}
                             </div>
-                            <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                            <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                               {r.transferType || "-"}
                             </div>
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 text-[#32363a] whitespace-nowrap dark:text-slate-300">
-                            <span className="text-[#075985] dark:text-[#38bdf8]">{r.originFacility}</span>
-                            <span className="mx-1 text-slate-400">→</span>
-                            <span className="text-[#107e3e] dark:text-emerald-400">{r.destinationFacility}</span>
+                          <td className="ts-left text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
+                            <span className="text-[#0A6ED1] dark:text-[#4DB1FF]">{r.originFacility}</span>
+                            <span className="mx-1 text-[#788FA6] dark:text-[#707F8F]">→</span>
+                            <span className="text-[#107E3E] dark:text-[#5DC122]">{r.destinationFacility}</span>
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono tabular-nums text-[#4a5568] whitespace-nowrap dark:text-slate-300">
+                          <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
                             {formatNumber(bundles)}
                           </td>
-                          <td className="ts-right px-3.5 py-2.5 font-mono font-bold tabular-nums text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                          <td className="ts-right font-mono font-bold tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
                             {formatNumber(weightKg)}
                           </td>
-                          <td className="ts-left px-3.5 py-2.5 whitespace-nowrap">
+                          <td className="ts-left whitespace-nowrap">
                             {r.status === "Completed" ? (
-                              <span className="inline-flex items-center gap-1 font-semibold text-[#107e3e] dark:text-emerald-400">
-                                <CheckCircle2 size={13} className="shrink-0" />
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#107E3E] dark:text-[#5DC122]">
+                                <CheckCircle2 size={14} className="shrink-0" />
                                 <span>ส่งเสร็จแล้ว</span>
                               </span>
                             ) : r.status === "Cancelled" ? (
-                              <span className="inline-flex items-center gap-1 font-semibold text-[#6a6d70] dark:text-slate-400">
-                                <XCircle size={13} className="shrink-0" />
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#5B738B] dark:text-[#8D99A6]">
+                                <XCircle size={14} className="shrink-0" />
                                 <span>ยกเลิก</span>
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 font-semibold text-[#b45309] dark:text-amber-400">
-                                <AlertTriangle size={13} className="shrink-0" />
+                              <span className="inline-flex items-center gap-1.5 font-semibold text-[#C35500] dark:text-[#F5B04D]">
+                                <AlertTriangle size={14} className="shrink-0" />
                                 <span>{r.status === "In Transit" ? "กำลังขนส่ง" : "รอดำเนินการ"}</span>
                               </span>
                             )}
@@ -1934,20 +1951,20 @@ export function TransportStatisticsView({
               </div>
 
               {scopedTransfers.length > 0 && (
-                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 text-[12px] dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
-                  <div className="text-[#556b82] tabular-nums dark:text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#E5E9EE] bg-[#F7F8FA] px-4 py-3 text-[12px] dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
+                  <div className="text-[#475E75] tabular-nums dark:text-[#A3B1BF]">
                     แสดง{" "}
-                    <span className="font-bold text-[#1d2d3e] dark:text-white">
+                    <span className="font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                       {tripsRangeStart.toLocaleString("th-TH")}–{tripsRangeEnd.toLocaleString("th-TH")}
                     </span>{" "}
                     จากทั้งหมด{" "}
-                    <span className="font-bold text-[#1d2d3e] dark:text-white">
+                    <span className="font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
                       {scopedTransfers.length.toLocaleString("th-TH")}
                     </span>{" "}
                     รายการ (หน้าละ {TRIPS_PAGE_SIZE} รายการ)
                   </div>
 
-                  <div className="inline-flex flex-wrap items-center gap-1">
+                  <div className="inline-flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => setTripsPage((p) => Math.max(1, p - 1))}
@@ -1962,7 +1979,7 @@ export function TransportStatisticsView({
                       item === "ellipsis" ? (
                         <span
                           key={`ellipsis-${idx}`}
-                          className="px-1.5 text-slate-400 select-none dark:text-slate-500"
+                          className="px-1.5 text-[#788FA6] select-none dark:text-[#707F8F]"
                         >
                           …
                         </span>
@@ -1971,10 +1988,10 @@ export function TransportStatisticsView({
                           key={item}
                           type="button"
                           onClick={() => setTripsPage(item)}
-                          className={`inline-flex h-[28px] min-w-[28px] items-center justify-center rounded-[4px] border px-2 font-mono text-[12px] font-bold tabular-nums transition-colors cursor-pointer ${
+                          className={`inline-flex h-[30px] min-w-[30px] items-center justify-center rounded-[5px] border px-2 font-mono text-[12px] font-bold tabular-nums transition-colors cursor-pointer ${
                             item === safeTripsPage
-                              ? "border-[#087eaf] bg-[#087eaf] text-white"
-                              : "border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8]"
+                              ? "border-[#0A6ED1] bg-[#0A6ED1] text-white dark:border-[#1B90FF] dark:bg-[#1B90FF] dark:text-white"
+                              : "border-[#BCC6D0] bg-white text-[#0A6ED1] hover:border-[#0A6ED1] hover:bg-[#EEF4FA] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:border-[#4DB1FF] dark:hover:bg-[#152646]"
                           }`}
                         >
                           {item}

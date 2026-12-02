@@ -27,6 +27,7 @@ export interface Translations {
   // Submenu
   transportOperation: string;
   transportStats: string;
+  mhReport: string;
   manpowerPlanning: string;
   deliveryPoints: string;
   fixFlushStatus: string;
@@ -48,6 +49,7 @@ export interface Translations {
   // Subtitles
   transportSubtitle: string;
   transportStatsSubtitle: string;
+  mhReportSubtitle: string;
   manpowerPlanningSubtitle: string;
   deliveryPointsSubtitle: string;
   fixFlushSubtitle: string;
@@ -216,6 +218,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     // Submenu
     transportOperation: "การปฏิบัติการขนย้าย",
     transportStats: "สถิติการย้ายงาน",
+    mhReport: "รายงานการขนย้ายวัสดุ",
     manpowerPlanning: "วางแผนกำลังคน",
     deliveryPoints: "จุดส่งสินค้า",
     fixFlushStatus: "ระบบแจ้งซ่อม",
@@ -237,6 +240,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     // Subtitles
     transportSubtitle: "การเคลื่อนย้ายวัสดุภายใน ใบกำกับการเดินทาง และจุดตรวจเส้นทาง",
     transportStatsSubtitle: "สรุปจำนวนรถ สินค้า น้ำหนัก พนักงานขับรถ และเส้นทางขนย้ายตามช่วงวันที่",
+    mhReportSubtitle: "รายงานสรุปผลรวม 6 ด้าน: การขนย้าย & SLA, ความพร้อมรถ, ตรวจเช็คประจำวัน, ซ่อมบำรุง/PM, เชื้อเพลิง/ยาง และกำลังพล",
     manpowerPlanningSubtitle: "กำหนดหน้าที่ของพนักงานรายวัน: 1.กะทำงาน 2.รถที่ขึ้นขับ 3.พื้นที่รับผิดชอบ 4.ทีม A/B/C และ 5.เวลาเลิกงาน",
     deliveryPointsSubtitle: "กำหนดอาคาร จุดส่งสินค้า และหมายเลขประตูสำหรับฟอร์มบันทึกงานย้ายสินค้า",
     fixFlushSubtitle: "ระบบแจ้งซ่อมบำรุง ติดตามสถานะงานซ่อม และประวัติการฟลัชชิ่งน้ำมัน",
@@ -403,6 +407,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     // Submenu
     transportOperation: "Transport Operation",
     transportStats: "Transport Statistics",
+    mhReport: "Material Handling Report",
     manpowerPlanning: "Manpower Planning",
     deliveryPoints: "Delivery Points",
     fixFlushStatus: "Fix & Flush Status",
@@ -424,6 +429,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     // Subtitles
     transportSubtitle: "Internal material movements, trip manifests and route checkpoints",
     transportStatsSubtitle: "Date-filtered statistics for active forklifts, cargo weights, drivers and routes",
+    mhReportSubtitle: "Consolidated 6-pillar report: transport & SLA, fleet readiness, pre-start safety, maintenance/PM, fuel/tires, and manpower",
     manpowerPlanningSubtitle: "Daily workforce duty planning: 1.Shift 2.Assigned Vehicle 3.Work Area 4.Team A/B/C and 5.End of Shift Time",
     deliveryPointsSubtitle: "Configure warehouse buildings, delivery points and gates for transport routes",
     fixFlushSubtitle: "Fleet maintenance, hydraulic line flushing, overhaul schedules and inspection clearance",

@@ -52,6 +52,7 @@ import { AdminWorkforcePortal, AdminWorkforceTab } from "./components/AdminWorkf
 import { LoginGateModal } from "./components/LoginGateModal";
 import { TransportOperations } from "./components/TransportOperations";
 import { TransportStatisticsView } from "./components/TransportStatisticsView";
+import { MaterialHandlingReportView } from "./components/MaterialHandlingReportView";
 import { DeliveryPointsManagement } from "./components/DeliveryPointsManagement";
 import { FixFlushManagement } from "./components/FixFlushManagement";
 import { PmScheduleManagement } from "./components/PmScheduleManagement";
@@ -136,6 +137,7 @@ interface TransactionItem {
 const getMaterialHandlingSubmenu = (t: (key: keyof Translations) => string) => [
   { id: "transport", label: t("transportOperation"), icon: Activity },
   { id: "transport-stats", label: t("transportStats"), icon: BarChart3 },
+  { id: "mh-report", label: t("mhReport"), icon: FileSpreadsheet },
   { id: "manpower-planning", label: t("manpowerPlanning"), icon: Users },
   { id: "delivery-points", label: t("deliveryPoints"), icon: MapPin },
   { id: "fix-flush", label: t("fixFlushStatus"), icon: Wrench },
@@ -187,6 +189,11 @@ function getModuleInfo(t: (key: keyof Translations) => string): Record<string, M
     "transport-stats": {
       title: t("transportStats"),
       subtitle: t("transportStatsSubtitle"),
+      columns: [],
+    },
+    "mh-report": {
+      title: t("mhReport"),
+      subtitle: t("mhReportSubtitle"),
       columns: [],
     },
     "manpower-planning": {
@@ -5370,6 +5377,7 @@ function WmsApp({
       ![
         "transport",
         "transport-stats",
+        "mh-report",
         "manpower-planning",
         "delivery-points",
         "fix-flush",
@@ -5419,6 +5427,7 @@ function WmsApp({
   const isMaterialHandlingActive = [
     "transport",
     "transport-stats",
+    "mh-report",
     "manpower-planning",
     "delivery-points",
     "fix-flush",
@@ -6651,7 +6660,7 @@ function WmsApp({
             }`}
           >
             {!(active === "slit" && (slitMode === "tmt_recheck" || slitMode === "tmt_recheck_report")) && active !== "manpower-planning" && (
-              <div className={`page-heading ${active === "slit" || active === "coil" || active === "rm" ? "relative min-h-[32px] !mb-2 !flex-row !items-center shrink-0" : active === "transport" ? "!items-center" : ""}`}>
+              <div className={`page-heading ${active === "slit" || active === "coil" || active === "rm" ? "relative min-h-[32px] !mb-2 !flex-row !items-center shrink-0" : active === "transport" || active === "transport-stats" ? "!items-center" : ""}`}>
                 <div>
                   <h1>{pageTitle}</h1>
                   {active !== "slit" &&
@@ -6674,14 +6683,23 @@ function WmsApp({
                     id="page-heading-actions"
                     className={active === "slit" ? "heading-actions absolute top-0 right-0 z-10 flex items-center gap-2" : "heading-actions"}
                   >
-                    {active !== "transport" && active !== "slit" && active !== "fuel" && active !== "pm-schedule" && (
+                    {active === "transport-stats" || active === "mh-report" ? (
+                      <button
+                        type="button"
+                        className="print-export-btn hidden sm:inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[6px] border border-transparent bg-transparent px-3 text-[12.5px] font-semibold leading-none text-[#0A6ED1] whitespace-nowrap shrink-0 transition-colors cursor-pointer hover:bg-[#EBF5FE] hover:border-[#0A6ED1]/25 active:bg-[#DDEEFD] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A6ED1] dark:text-[#4DB1FF] dark:hover:bg-[#152646] dark:hover:border-[#1E3A5F] dark:active:bg-[#1A2F52] dark:focus-visible:outline-[#4DB1FF]"
+                        onClick={() => window.print()}
+                      >
+                        <Printer size={14} className="shrink-0" />
+                        <span>{translations.printExport}</span>
+                      </button>
+                    ) : active !== "transport" && active !== "slit" && active !== "fuel" && active !== "pm-schedule" ? (
                       <button className="button secondary print-export-btn hidden sm:inline-flex" onClick={() => window.print()}>
                         <Printer size={13} />
                         <span>{translations.printExport}</span>
                       </button>
-                    )}
+                    ) : null}
 
-                    {active !== "vehicles" && active !== "employees" && active !== "transport" && active !== "transport-stats" && active !== "fuel" && active !== "slit" && active !== "admin" && active !== "fix-flush" && active !== "pm-schedule" && active !== "tire-stock" ? (
+                    {active !== "vehicles" && active !== "employees" && active !== "transport" && active !== "transport-stats" && active !== "mh-report" && active !== "fuel" && active !== "slit" && active !== "admin" && active !== "fix-flush" && active !== "pm-schedule" && active !== "tire-stock" ? (
                       <button className="button" onClick={() => setShowModal(true)}>
                         <Plus size={14} />
                         {translations.newEntry}
@@ -6804,6 +6822,11 @@ function WmsApp({
               />
             ) : active === "transport-stats" ? (
               <TransportStatisticsView
+                vehicles={vehicles}
+                employees={employeeRoster}
+              />
+            ) : active === "mh-report" ? (
+              <MaterialHandlingReportView
                 vehicles={vehicles}
                 employees={employeeRoster}
               />
