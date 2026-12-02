@@ -34,6 +34,7 @@ export interface Translations {
   pmSchedule: string;
   tireStockManagement: string;
   preStartInspection: string;
+  equipmentCheck: string;
   vehicleManagement: string;
   employeeManagement: string;
   fuelManagement: string;
@@ -56,6 +57,7 @@ export interface Translations {
   pmScheduleSubtitle: string;
   tireStockSubtitle: string;
   preStartSubtitle: string;
+  equipmentCheckSubtitle: string;
   vehiclesSubtitle: string;
   employeesSubtitle: string;
   fuelSubtitle: string;
@@ -225,6 +227,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     pmSchedule: "กำหนดการPM",
     tireStockManagement: "สต๊อกยางโฟล์คลิฟท์",
     preStartInspection: "ตรวจเช็ครถประจำวัน",
+    equipmentCheck: "ตรวจเช็คอุปกรณ์",
     vehicleManagement: "การจัดการยานพาหนะ",
     employeeManagement: "การจัดการพนักงาน",
     fuelManagement: "การจัดการน้ำมันเชื้อเพลิง",
@@ -247,6 +250,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     pmScheduleSubtitle: "กำหนดรอบบำรุงรักษาเชิงป้องกัน (PM) รถแต่ละคัน ตารางติดตาม และปฏิทินดูวันครบกำหนด PM",
     tireStockSubtitle: "บันทึกการรับเข้า-เบิกเปลี่ยนยาง และยอดคงเหลือแยกตามขนาดยาง (mh_tire_stock)",
     preStartSubtitle: "รายการตรวจเช็คสภาพรถยกและเครื่องจักรประจำวันก่อนเริ่มปฏิบัติงาน",
+    equipmentCheckSubtitle: "กำหนดและมอบหมายพนักงานตรวจสอบรถหัวลาก (TT/TTEV) และหางลาก (TTL) ตามการจัดสรรของหัวหน้างาน",
     vehiclesSubtitle: "ข้อมูลทะเบียนยานพาหนะ สถานะการทำงาน และการจัดสรรคนขับ",
     employeesSubtitle: "บัญชีรายชื่อกำลังพลฝ่ายขนย้าย บทบาทหน้าที่ และคุณสมบัติการจัดสรร",
     fuelSubtitle: "ประวัติการจ่ายน้ำมันดีเซลยานพาหนะ การติดตามสต็อกหัวจ่าย และอัตราสิ้นเปลือง",
@@ -414,6 +418,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     pmSchedule: "PM Schedule",
     tireStockManagement: "Forklift Tire Stock",
     preStartInspection: "Pre-Start Safety Inspection",
+    equipmentCheck: "Equipment Check",
     vehicleManagement: "Vehicle Management",
     employeeManagement: "Employee Management",
     fuelManagement: "Fuel Management",
@@ -436,6 +441,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     pmScheduleSubtitle: "Preventive maintenance (PM) cycle planning, vehicle schedule table, and due-date calendar",
     tireStockSubtitle: "Forklift solid tire inbound, outbound replacement log & stock balance",
     preStartSubtitle: "Daily forklift and heavy machinery safety checklists before operation",
+    equipmentCheckSubtitle: "Assign and track operator equipment checks for Tractors (TT/TTEV) and Trailers (TTL) allocated by supervisors",
     vehiclesSubtitle: "Fleet asset configuration, operational status and driver allocation",
     employeesSubtitle: "Material Handling workforce roster, operator roles and dispatch eligibility",
     fuelSubtitle: "Fleet diesel issue records, dispenser stock monitoring and fuel consumption",

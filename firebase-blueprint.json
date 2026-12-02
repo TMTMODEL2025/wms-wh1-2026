@@ -506,6 +506,34 @@
       },
       "required": ["id", "vehicleId", "inspectionDate"]
     },
+    "MhEquipmentCheckRecord": {
+      "title": "Material Handling Tractor & Trailer Assigned Equipment Check",
+      "description": "Supervisor-allocated equipment check assignments for tractors (TT/TTEV) and trailers (TTL) with operator inspection results",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "checkDate": { "type": "string", "maxLength": 32 },
+        "shift": { "type": "string", "maxLength": 32 },
+        "team": { "type": "string", "maxLength": 32 },
+        "assignedEmployeeId": { "type": "string", "maxLength": 64 },
+        "assignedEmployeeName": { "type": "string", "maxLength": 128 },
+        "supervisorName": { "type": "string", "maxLength": 128 },
+        "supervisorNote": { "type": "string", "maxLength": 400 },
+        "tractorId": { "type": "string", "maxLength": 64 },
+        "tractorDescription": { "type": "string", "maxLength": 200 },
+        "trailerIds": { "type": "array", "items": { "type": "string" } },
+        "trailerDescriptions": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["Pending", "Passed", "Defect"], "maxLength": 32 },
+        "tractorMileageKm": { "type": "number" },
+        "checkItems": { "type": "array", "items": { "type": "object" } },
+        "inspectorNote": { "type": "string", "maxLength": 400 },
+        "checkedBy": { "type": "string", "maxLength": 128 },
+        "checkedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "checkDate", "assignedEmployeeName", "supervisorName", "status"]
+    },
     "WmsEmployee": {
       "title": "WMS Centralized Employee Record",
       "description": "Centralized employee directory for Admin & Workforce, section-based Employee ID login, and menu permissions",
@@ -885,6 +913,10 @@
     "/mh_prestart_inspections/{inspectionId}": {
       "schema": "MhPreStartInspectionRecord",
       "description": "Dedicated collection for Material Handling daily pre-start inspection checklists and mileage readings"
+    },
+    "/mh_equipment_checks/{checkId}": {
+      "schema": "MhEquipmentCheckRecord",
+      "description": "Dedicated collection for supervisor-allocated tractor and trailer equipment check assignments and operator results"
     },
     "/wms_employees/{employeeId}": {
       "schema": "WmsEmployee",

@@ -32,8 +32,8 @@ export const WMS_SECTIONS: WmsSectionMeta[] = [
     shortLabelTh: "ขนย้าย/รถยก",
     labelEn: "Material Handling & Fleet",
     defaultMenuId: "transport",
-    menuIds: ["transport", "transport-stats", "mh-report", "manpower-planning", "delivery-points", "fix-flush", "pm-schedule", "tire-stock", "pre-start", "vehicles", "employees", "fuel"],
-    descriptionTh: "ขนย้ายสินค้า, สถิติการย้ายงาน, รายงานการขนย้ายวัสดุ, วางแผนกำลังคน, จุดส่งสินค้า, ซ่อมบำรุง, กำหนดการPM, ตรวจเช็ครถ, น้ำมัน และตารางงาน",
+    menuIds: ["transport", "transport-stats", "mh-report", "manpower-planning", "delivery-points", "fix-flush", "pm-schedule", "tire-stock", "pre-start", "equipment-check", "vehicles", "employees", "fuel"],
+    descriptionTh: "ขนย้ายสินค้า, สถิติการย้ายงาน, รายงานการขนย้ายวัสดุ, วางแผนกำลังคน, จุดส่งสินค้า, ซ่อมบำรุง, กำหนดการPM, ตรวจเช็ครถ, ตรวจเช็คอุปกรณ์, น้ำมัน และตารางงาน",
   },
   {
     id: "slit_ops",
@@ -86,6 +86,7 @@ export const MENU_TO_SECTION_MAP: Record<string, WmsSectionId> = {
   "pm-schedule": "fleet_ops",
   "tire-stock": "fleet_ops",
   "pre-start": "fleet_ops",
+  "equipment-check": "fleet_ops",
   vehicles: "fleet_ops",
   employees: "fleet_ops",
   fuel: "fleet_ops",

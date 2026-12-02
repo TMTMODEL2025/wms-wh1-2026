@@ -27,6 +27,7 @@ export const MH_DELIVERY_POINTS_COLLECTION = "mh_delivery_points";
 export const MH_PM_SCHEDULES_COLLECTION = "mh_pm_schedules";
 export const MH_PM_MATRIX_COLLECTION = "mh_pm_matrix";
 export const MH_PRESTART_INSPECTIONS_COLLECTION = "mh_prestart_inspections";
+export const MH_EQUIPMENT_CHECKS_COLLECTION = "mh_equipment_checks";
 
 // ============================================================================
 // 1. Transport Operation (mh_transfers) Types
@@ -640,6 +641,44 @@ export interface MhPreStartInspectionRecord {
   inspectionDate: string; // YYYY-MM-DD
   createdAt: string;
   updatedAt?: string;
+}
+
+// ============================================================================
+// 7. Tractor & Trailer Assigned Equipment Check (mh_equipment_checks) Types
+// ============================================================================
+export interface MhEquipmentCheckItem {
+  id: string;
+  targetType: "tractor" | "trailer";
+  vehicleId: string;
+  label: string;
+  detail?: string;
+  status: "Pass" | "Fail" | "NA";
+  remark?: string;
+}
+
+export type MhEquipmentCheckStatus = "Pending" | "Passed" | "Defect";
+
+export interface MhEquipmentCheckAssignmentRecord {
+  id: string;
+  checkDate: string; // YYYY-MM-DD
+  shift: string; // กะเช้า | กะดึก
+  team: string; // ทีม A | ทีม B | ทีม C
+  assignedEmployeeId?: string;
+  assignedEmployeeName: string;
+  supervisorName: string;
+  supervisorNote?: string;
+  tractorId?: string;
+  tractorDescription?: string;
+  trailerIds: string[];
+  trailerDescriptions?: string[];
+  status: MhEquipmentCheckStatus;
+  tractorMileageKm?: number;
+  checkItems: MhEquipmentCheckItem[];
+  inspectorNote?: string;
+  checkedBy?: string;
+  checkedAt?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 // ============================================================================
@@ -4017,5 +4056,318 @@ export async function deleteMhPmMatrixRecordFromCloud(id: string): Promise<boole
     `${MH_PM_MATRIX_COLLECTION}/${cleanId}`
   );
 }
+
+// ============================================================================
+// 10. Tractor & Trailer Assigned Equipment Check (mh_equipment_checks)
+// ============================================================================
+const MH_EQUIPMENT_CHECKS_CACHE_KEY = "tmt_mh_equipment_checks_cache_v1";
+
+function sanitizeMhEquipmentCheckPayload(
+  r: Partial<MhEquipmentCheckAssignmentRecord> & { assignedEmployeeName: string }
+): MhEquipmentCheckAssignmentRecord {
+  const { timestamp, dateYmd } = formatForkliftNowTimestamp();
+  const cleanId = sanitizeDocId(r.id || `EQC-${Date.now()}`);
+  const cleanTrailerIds = Array.isArray(r.trailerIds)
+    ? Array.from(
+        new Set(
+          r.trailerIds
+            .map((t) => String(t || "").trim().slice(0, 64))
+            .filter(Boolean)
+        )
+      ).slice(0, 12)
+    : [];
+  const cleanTrailerDescriptions = Array.isArray(r.trailerDescriptions)
+    ? r.trailerDescriptions
+        .map((d) => String(d || "").trim().slice(0, 200))
+        .filter(Boolean)
+        .slice(0, 12)
+    : undefined;
+
+  const safeItems: MhEquipmentCheckItem[] = Array.isArray(r.checkItems)
+    ? r.checkItems.slice(0, 120).map((it, idx) =>
+        stripUndefinedDeep({
+          id: String(it.id || `eq-item-${idx}`).slice(0, 80),
+          targetType: it.targetType === "trailer" ? "trailer" : "tractor",
+          vehicleId: String(it.vehicleId || "").trim().slice(0, 64),
+          label: String(it.label || "-").trim().slice(0, 200),
+          detail: it.detail ? String(it.detail).trim().slice(0, 200) : undefined,
+          status: it.status === "Fail" || it.status === "NA" ? it.status : "Pass",
+          remark: it.remark ? String(it.remark).trim().slice(0, 300) : undefined,
+        })
+      )
+    : [];
+
+  const safeStatus: MhEquipmentCheckStatus =
+    r.status === "Passed" || r.status === "Defect" ? r.status : "Pending";
+
+  const safeMileage =
+    typeof r.tractorMileageKm === "number" && !Number.isNaN(r.tractorMileageKm)
+      ? Math.max(0, Math.round(r.tractorMileageKm))
+      : undefined;
+
+  return stripUndefinedDeep({
+    id: cleanId,
+    checkDate: String(r.checkDate || dateYmd).trim().slice(0, 32),
+    shift: String(r.shift || "กะเช้า").trim().slice(0, 32),
+    team: String(r.team || "ทีม A").trim().slice(0, 32),
+    assignedEmployeeId: r.assignedEmployeeId
+      ? String(r.assignedEmployeeId).trim().slice(0, 64)
+      : undefined,
+    assignedEmployeeName: String(r.assignedEmployeeName || "-").trim().slice(0, 128),
+    supervisorName: String(r.supervisorName || "หัวหน้างาน").trim().slice(0, 128),
+    supervisorNote: r.supervisorNote ? String(r.supervisorNote).trim().slice(0, 400) : undefined,
+    tractorId: r.tractorId ? String(r.tractorId).trim().slice(0, 64) : undefined,
+    tractorDescription: r.tractorDescription
+      ? String(r.tractorDescription).trim().slice(0, 200)
+      : undefined,
+    trailerIds: cleanTrailerIds,
+    trailerDescriptions: cleanTrailerDescriptions,
+    status: safeStatus,
+    tractorMileageKm: safeMileage,
+    checkItems: safeItems,
+    inspectorNote: r.inspectorNote ? String(r.inspectorNote).trim().slice(0, 400) : undefined,
+    checkedBy: r.checkedBy ? String(r.checkedBy).trim().slice(0, 128) : undefined,
+    checkedAt: r.checkedAt ? String(r.checkedAt).trim().slice(0, 64) : undefined,
+    createdAt: String(r.createdAt || timestamp).slice(0, 64),
+    updatedAt: String(r.updatedAt || timestamp).slice(0, 64),
+  });
+}
+
+function sortMhEquipmentChecks(
+  items: MhEquipmentCheckAssignmentRecord[]
+): MhEquipmentCheckAssignmentRecord[] {
+  return [...items].sort((a, b) => {
+    const dtA = a.checkDate || "";
+    const dtB = b.checkDate || "";
+    if (dtA !== dtB) return dtB.localeCompare(dtA);
+    return (b.updatedAt || b.createdAt || "").localeCompare(a.updatedAt || a.createdAt || "");
+  });
+}
+
+export function loadCachedMhEquipmentChecks(): MhEquipmentCheckAssignmentRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(MH_EQUIPMENT_CHECKS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? sortMhEquipmentChecks(parsed) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCachedMhEquipmentChecks(records: MhEquipmentCheckAssignmentRecord[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      MH_EQUIPMENT_CHECKS_CACHE_KEY,
+      JSON.stringify(sortMhEquipmentChecks(records).slice(0, 500))
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function clearMhEquipmentChecksMemoryCache(): void {
+  for (const key of Array.from(mhMemoryCache.keys())) {
+    if (key === MH_EQUIPMENT_CHECKS_COLLECTION || key.startsWith(`${MH_EQUIPMENT_CHECKS_COLLECTION}::`)) {
+      mhMemoryCache.delete(key);
+    }
+  }
+}
+
+export async function fetchMhEquipmentChecksOnce(
+  optionsOrForce: boolean | MhDateRangeQueryOptions = false,
+  rangeArg?: MhDateRangeQueryOptions
+): Promise<MhEquipmentCheckAssignmentRecord[]> {
+  const normalized = normalizeMhFetchArgs(
+    typeof optionsOrForce === "boolean"
+      ? { ...rangeArg, forceRefresh: optionsOrForce }
+      : optionsOrForce
+  );
+  const { startDate, endDate, forceRefresh } = normalized;
+  const isScoped = Boolean(startDate || endDate);
+  const cacheKey = getMhRangeCacheKey(MH_EQUIPMENT_CHECKS_COLLECTION, startDate, endDate);
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhEquipmentCheckAssignmentRecord[]>(cacheKey);
+    if (cached) return cached;
+    if (isScoped) {
+      const fullCached = getFreshMhCache<MhEquipmentCheckAssignmentRecord[]>(
+        MH_EQUIPMENT_CHECKS_COLLECTION
+      );
+      if (fullCached) {
+        return filterItemsByDateRange(
+          fullCached,
+          (r) => (r.checkDate || "").slice(0, 10),
+          startDate,
+          endDate
+        );
+      }
+    }
+  }
+  try {
+    const targetQuery = buildMhDateRangeQuery(
+      MH_EQUIPMENT_CHECKS_COLLECTION,
+      "checkDate",
+      startDate,
+      endDate
+    );
+    const snap = await getDocs(targetQuery);
+    const records: MhEquipmentCheckAssignmentRecord[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as MhEquipmentCheckAssignmentRecord;
+      if (data && data.id) {
+        records.push(data);
+      }
+    });
+    const sorted = sortMhEquipmentChecks(records);
+    setMhCache(cacheKey, sorted);
+    if (!isScoped) {
+      saveCachedMhEquipmentChecks(sorted);
+    } else if (sorted.length > 0) {
+      const existing = loadCachedMhEquipmentChecks();
+      const map = new Map<string, MhEquipmentCheckAssignmentRecord>();
+      existing.forEach((item) => map.set(item.id, item));
+      sorted.forEach((item) => map.set(item.id, item));
+      saveCachedMhEquipmentChecks(Array.from(map.values()));
+    }
+    return sorted;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, MH_EQUIPMENT_CHECKS_COLLECTION);
+    const fallback = loadCachedMhEquipmentChecks();
+    return isScoped
+      ? filterItemsByDateRange(fallback, (r) => (r.checkDate || "").slice(0, 10), startDate, endDate)
+      : fallback;
+  }
+}
+
+export function subscribeToMhEquipmentChecks(
+  onData: (records: MhEquipmentCheckAssignmentRecord[]) => void,
+  onError?: (error: unknown) => void,
+  options?: MhDateRangeQueryOptions
+): () => void {
+  const { startDate, endDate } = normalizeMhFetchArgs(options);
+  const isScoped = Boolean(startDate || endDate);
+  const cacheKey = getMhRangeCacheKey(MH_EQUIPMENT_CHECKS_COLLECTION, startDate, endDate);
+  const channelKey = `mh_equipment_checks_listener_${startDate || "all"}_${endDate || "all"}`;
+  if (!forkliftCloudRealtimeEnabled) {
+    fetchMhEquipmentChecksOnce({ startDate, endDate, forceRefresh: false })
+      .then(onData)
+      .catch((err) => onError?.(err));
+    return () => {};
+  }
+
+  const warm = getAnyMhCache<MhEquipmentCheckAssignmentRecord[]>(cacheKey);
+  if (warm) {
+    onData(warm);
+  } else {
+    const localWarm = isScoped
+      ? filterItemsByDateRange(
+          loadCachedMhEquipmentChecks(),
+          (r) => (r.checkDate || "").slice(0, 10),
+          startDate,
+          endDate
+        )
+      : loadCachedMhEquipmentChecks();
+    if (localWarm.length > 0) onData(localWarm);
+  }
+
+  const targetQuery = buildMhDateRangeQuery(
+    MH_EQUIPMENT_CHECKS_COLLECTION,
+    "checkDate",
+    startDate,
+    endDate
+  );
+  const unsub = onSnapshot(
+    targetQuery,
+    (snapshot) => {
+      const records: MhEquipmentCheckAssignmentRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data() as MhEquipmentCheckAssignmentRecord;
+        if (data && data.id) {
+          records.push(data);
+        }
+      });
+      const sorted = sortMhEquipmentChecks(records);
+      setMhCache(cacheKey, sorted);
+      if (sorted.length > 0 || !snapshot.metadata.fromCache) {
+        if (!isScoped) {
+          saveCachedMhEquipmentChecks(sorted);
+        } else {
+          const existing = loadCachedMhEquipmentChecks();
+          const map = new Map<string, MhEquipmentCheckAssignmentRecord>();
+          existing.forEach((item) => map.set(item.id, item));
+          sorted.forEach((item) => map.set(item.id, item));
+          saveCachedMhEquipmentChecks(Array.from(map.values()));
+        }
+      }
+      onData(sorted);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, MH_EQUIPMENT_CHECKS_COLLECTION);
+      onError?.(error);
+    }
+  );
+
+  return registerForkliftFirestoreListener(channelKey, unsub);
+}
+
+export async function saveMhEquipmentCheckToCloud(
+  record: Partial<MhEquipmentCheckAssignmentRecord> & { assignedEmployeeName: string }
+): Promise<boolean> {
+  const payload = sanitizeMhEquipmentCheckPayload(record);
+  const cached = loadCachedMhEquipmentChecks();
+  saveCachedMhEquipmentChecks([payload, ...cached.filter((item) => item.id !== payload.id)]);
+  clearMhEquipmentChecksMemoryCache();
+
+  const docRef = doc(dbForklift, MH_EQUIPMENT_CHECKS_COLLECTION, payload.id);
+  return runForkliftFirestoreWriteWithGuard(
+    () => setDoc(docRef, payload, { merge: false }),
+    OperationType.WRITE,
+    `${MH_EQUIPMENT_CHECKS_COLLECTION}/${payload.id}`
+  );
+}
+
+export async function saveMhEquipmentChecksBatchToCloud(
+  records: (Partial<MhEquipmentCheckAssignmentRecord> & { assignedEmployeeName: string })[]
+): Promise<boolean> {
+  if (records.length === 0) return true;
+  const payloads = records.map((r) => sanitizeMhEquipmentCheckPayload(r));
+  const cached = loadCachedMhEquipmentChecks();
+  const map = new Map<string, MhEquipmentCheckAssignmentRecord>();
+  cached.forEach((item) => map.set(item.id, item));
+  payloads.forEach((p) => map.set(p.id, p));
+  saveCachedMhEquipmentChecks(Array.from(map.values()));
+  clearMhEquipmentChecksMemoryCache();
+
+  try {
+    const batch = writeBatch(dbForklift);
+    payloads.forEach((p) => {
+      const docRef = doc(dbForklift, MH_EQUIPMENT_CHECKS_COLLECTION, p.id);
+      batch.set(docRef, p, { merge: false });
+    });
+    await batch.commit();
+    return true;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, MH_EQUIPMENT_CHECKS_COLLECTION);
+    return false;
+  }
+}
+
+export async function deleteMhEquipmentCheckFromCloud(id: string): Promise<boolean> {
+  const cleanId = sanitizeDocId(id);
+  if (!cleanId) return false;
+  const cached = loadCachedMhEquipmentChecks();
+  saveCachedMhEquipmentChecks(cached.filter((item) => item.id !== cleanId));
+  clearMhEquipmentChecksMemoryCache();
+
+  const docRef = doc(dbForklift, MH_EQUIPMENT_CHECKS_COLLECTION, cleanId);
+  return runForkliftFirestoreWriteWithGuard(
+    () => deleteDoc(docRef),
+    OperationType.DELETE,
+    `${MH_EQUIPMENT_CHECKS_COLLECTION}/${cleanId}`
+  );
+}
+
 
 

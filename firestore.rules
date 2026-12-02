@@ -227,6 +227,27 @@ service cloud.firestore {
         && (!('items' in data) || (data.items is list && data.items.size() <= 100));
     }
 
+    function isValidMhEquipmentCheck(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.checkDate is string && data.checkDate.size() > 0 && data.checkDate.size() <= 32
+        && data.assignedEmployeeName is string && data.assignedEmployeeName.size() > 0 && data.assignedEmployeeName.size() <= 128
+        && data.supervisorName is string && data.supervisorName.size() > 0 && data.supervisorName.size() <= 128
+        && data.status in ['Pending', 'Passed', 'Defect']
+        && (!('shift' in data) || (data.shift is string && data.shift.size() <= 32))
+        && (!('team' in data) || (data.team is string && data.team.size() <= 32))
+        && (!('assignedEmployeeId' in data) || (data.assignedEmployeeId is string && data.assignedEmployeeId.size() <= 64))
+        && (!('supervisorNote' in data) || (data.supervisorNote is string && data.supervisorNote.size() <= 400))
+        && (!('tractorId' in data) || (data.tractorId is string && data.tractorId.size() <= 64))
+        && (!('tractorDescription' in data) || (data.tractorDescription is string && data.tractorDescription.size() <= 200))
+        && (!('trailerIds' in data) || (data.trailerIds is list && data.trailerIds.size() <= 12))
+        && (!('trailerDescriptions' in data) || (data.trailerDescriptions is list && data.trailerDescriptions.size() <= 12))
+        && (!('tractorMileageKm' in data) || (data.tractorMileageKm is number && data.tractorMileageKm >= 0 && data.tractorMileageKm <= 10000000))
+        && (!('checkItems' in data) || (data.checkItems is list && data.checkItems.size() <= 120))
+        && (!('inspectorNote' in data) || (data.inspectorNote is string && data.inspectorNote.size() <= 400))
+        && (!('checkedBy' in data) || (data.checkedBy is string && data.checkedBy.size() <= 128))
+        && (!('checkedAt' in data) || (data.checkedAt is string && data.checkedAt.size() <= 64));
+    }
+
     function isValidWmsEmployee(data) {
       return data.id is string && data.id.size() <= 128
         && data.employeeId is string && data.employeeId.size() <= 64
@@ -495,6 +516,12 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(inspectionId) && isValidMhPreStartInspection(request.resource.data);
       allow delete: if isValidId(inspectionId);
+    }
+
+    match /mh_equipment_checks/{checkId} {
+      allow read: if true;
+      allow create, update: if isValidId(checkId) && isValidMhEquipmentCheck(request.resource.data);
+      allow delete: if isValidId(checkId);
     }
 
     match /wms_employees/{employeeId} {

@@ -86,6 +86,9 @@ const FuelManagement = lazy(() =>
 const PreStartInspection = lazy(() =>
   import("./components/PreStartInspection").then((m) => ({ default: m.PreStartInspection }))
 );
+const EquipmentCheckManagement = lazy(() =>
+  import("./components/EquipmentCheckManagement").then((m) => ({ default: m.EquipmentCheckManagement }))
+);
 const DailyDutyAssignmentPanel = lazy(() =>
   import("./components/DailyDutyAssignmentPanel").then((m) => ({ default: m.DailyDutyAssignmentPanel }))
 );
@@ -179,6 +182,7 @@ const getMaterialHandlingSubmenu = (t: (key: keyof Translations) => string) => [
   { id: "pm-schedule", label: t("pmSchedule"), icon: CalendarClock },
   { id: "tire-stock", label: t("tireStockManagement"), icon: Disc },
   { id: "pre-start", label: t("preStartInspection"), icon: ShieldCheck },
+  { id: "equipment-check", label: t("equipmentCheck"), icon: ClipboardCheck },
   { id: "vehicles", label: t("vehicleManagement"), icon: Truck },
   { id: "employees", label: t("employeeManagement"), icon: UserCheck },
   { id: "fuel", label: t("fuelManagement"), icon: Fuel },
@@ -266,6 +270,11 @@ function getModuleInfo(t: (key: keyof Translations) => string): Record<string, M
     "pre-start": {
       title: t("preStartInspection"),
       subtitle: t("preStartSubtitle"),
+      columns: [],
+    },
+    "equipment-check": {
+      title: t("equipmentCheck"),
+      subtitle: t("equipmentCheckSubtitle"),
       columns: [],
     },
     vehicles: {
@@ -5419,6 +5428,7 @@ function WmsApp({
         "pm-schedule",
         "tire-stock",
         "pre-start",
+        "equipment-check",
         "vehicles",
         "employees",
         "fuel",
@@ -5469,6 +5479,7 @@ function WmsApp({
     "pm-schedule",
     "tire-stock",
     "pre-start",
+    "equipment-check",
     "vehicles",
     "employees",
     "fuel",
@@ -6713,7 +6724,7 @@ function WmsApp({
                     )}
                 </div>
 
-                {active !== "dashboard" && active !== "pre-start" && active !== "vehicles" && active !== "employees" && active !== "coil" && active !== "rm" && active !== "admin" && (
+                {active !== "dashboard" && active !== "pre-start" && active !== "equipment-check" && active !== "vehicles" && active !== "employees" && active !== "coil" && active !== "rm" && active !== "admin" && (
                   <div
                     id="page-heading-actions"
                     className={active === "slit" ? "heading-actions absolute top-0 right-0 z-10 flex items-center gap-2" : "heading-actions"}
@@ -6849,6 +6860,17 @@ function WmsApp({
                 onNavigateToFixFlush={() => {
                   setActive("fix-flush");
                   setSelectedRecord(null);
+                }}
+              />
+            ) : active === "equipment-check" ? (
+              <EquipmentCheckManagement
+                vehicles={vehicles}
+                employees={employeeRoster}
+                onNavigateToFixFlush={() => {
+                  if (canAccessMenu("fix-flush")) {
+                    setActive("fix-flush");
+                    setSelectedRecord(null);
+                  }
                 }}
               />
             ) : active === "fuel" ? (
