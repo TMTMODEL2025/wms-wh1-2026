@@ -597,15 +597,92 @@ export async function saveRmMachinesToCloud(machines: string[]): Promise<string[
   return finalList;
 }
 
-export function subscribeToRmFac03CustomSlots(
-  onData: (slotCodes: string[]) => void
+export interface RmFac03SlotCoord {
+  x: number;
+  z: number;
+}
+
+export interface RmFac03SlotsConfig {
+  customSlots: string[];
+  hiddenSlots: string[];
+  slotPositions?: Record<string, number>;
+  slotCoords?: Record<string, RmFac03SlotCoord>;
+}
+
+function normalizeFac03SlotList(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  return Array.from(
+    new Set(
+      list
+        .map((s: unknown) => String(s || "").trim().toUpperCase())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}
+
+function normalizeFac03SlotPositions(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, number> = {};
+  Object.entries(raw as Record<string, unknown>).forEach(([k, v]) => {
+    const key = String(k || "").trim().toUpperCase();
+    const num = Number(v);
+    if (key && Number.isInteger(num) && num >= 0 && num <= 500) {
+      out[key] = num;
+    }
+  });
+  return out;
+}
+
+function normalizeFac03SlotCoords(raw: unknown): Record<string, RmFac03SlotCoord> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, RmFac03SlotCoord> = {};
+  Object.entries(raw as Record<string, unknown>).forEach(([k, v]) => {
+    const key = String(k || "").trim().toUpperCase();
+    if (!key || !v || typeof v !== "object") return;
+    const obj = v as { x?: unknown; z?: unknown };
+    const x = Number(obj.x);
+    const z = Number(obj.z);
+    if (Number.isFinite(x) && Number.isFinite(z)) {
+      out[key] = {
+        x: Math.max(-30, Math.min(30, Number(x.toFixed(2)))),
+        z: Math.max(-50, Math.min(10, Number(z.toFixed(2)))),
+      };
+    }
+  });
+  return out;
+}
+
+function readCachedFac03SlotsConfig(): RmFac03SlotsConfig {
+  const raw = readLocalCache<unknown>(RM_FAC03_SLOTS_CACHE_KEY, {
+    customSlots: [],
+    hiddenSlots: [],
+    slotPositions: {},
+    slotCoords: {},
+  });
+  if (Array.isArray(raw)) {
+    return {
+      customSlots: normalizeFac03SlotList(raw),
+      hiddenSlots: [],
+      slotPositions: {},
+      slotCoords: {},
+    };
+  }
+  const obj = raw as Partial<RmFac03SlotsConfig> | null;
+  return {
+    customSlots: normalizeFac03SlotList(obj?.customSlots),
+    hiddenSlots: normalizeFac03SlotList(obj?.hiddenSlots),
+    slotPositions: normalizeFac03SlotPositions(obj?.slotPositions),
+    slotCoords: normalizeFac03SlotCoords(obj?.slotCoords),
+  };
+}
+
+export function subscribeToRmFac03SlotsConfig(
+  onData: (config: RmFac03SlotsConfig) => void
 ): () => void {
-  const cached = readLocalCache<string[]>(RM_FAC03_SLOTS_CACHE_KEY, []);
-  onData(cached);
+  onData(readCachedFac03SlotsConfig());
 
   const localHandler = () => {
-    const current = readLocalCache<string[]>(RM_FAC03_SLOTS_CACHE_KEY, []);
-    onData(current);
+    onData(readCachedFac03SlotsConfig());
   };
   localRmListeners.add(localHandler);
 
@@ -617,17 +694,14 @@ export function subscribeToRmFac03CustomSlots(
       (snapshot) => {
         if (!snapshot.exists()) return;
         const data = snapshot.data();
-        if (Array.isArray(data?.customSlots)) {
-          const cleanList = Array.from(
-            new Set(
-              data.customSlots
-                .map((s: unknown) => String(s || "").trim().toUpperCase())
-                .filter(Boolean)
-            )
-          ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-          writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, cleanList);
-          onData(cleanList);
-        }
+        const config: RmFac03SlotsConfig = {
+          customSlots: normalizeFac03SlotList(data?.customSlots),
+          hiddenSlots: normalizeFac03SlotList(data?.hiddenSlots),
+          slotPositions: normalizeFac03SlotPositions(data?.slotPositions),
+          slotCoords: normalizeFac03SlotCoords(data?.slotCoords),
+        };
+        writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, config);
+        onData(config);
       },
       (error) => {
         handleFirestoreError(
@@ -651,31 +725,29 @@ export function subscribeToRmFac03CustomSlots(
   };
 }
 
-export async function saveRmFac03CustomSlotsToCloud(
-  slotCodes: string[]
-): Promise<string[]> {
-  const cleanList = Array.from(
-    new Set(
-      slotCodes
-        .map((s) => String(s || "").trim().toUpperCase())
-        .filter(Boolean)
-    )
-  ).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+export async function saveRmFac03SlotsConfigToCloud(
+  config: RmFac03SlotsConfig
+): Promise<RmFac03SlotsConfig> {
+  const cleanConfig: RmFac03SlotsConfig = {
+    customSlots: normalizeFac03SlotList(config.customSlots),
+    hiddenSlots: normalizeFac03SlotList(config.hiddenSlots),
+    slotPositions: normalizeFac03SlotPositions(config.slotPositions),
+    slotCoords: normalizeFac03SlotCoords(config.slotCoords),
+  };
 
-  writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, cleanList);
+  writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, cleanConfig);
   notifyLocalRmListeners();
 
   try {
-    await setDoc(
-      doc(db, RM_LAYOUTS_COLLECTION, RM_FAC03_SLOTS_DOC_ID),
-      {
-        id: RM_FAC03_SLOTS_DOC_ID,
-        bayCode: "FAC03-SLOTS",
-        customSlots: cleanList,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
+    await setDoc(doc(db, RM_LAYOUTS_COLLECTION, RM_FAC03_SLOTS_DOC_ID), {
+      id: RM_FAC03_SLOTS_DOC_ID,
+      bayCode: "FAC03-SLOTS",
+      customSlots: cleanConfig.customSlots,
+      hiddenSlots: cleanConfig.hiddenSlots,
+      slotPositions: cleanConfig.slotPositions,
+      slotCoords: cleanConfig.slotCoords,
+      updatedAt: new Date().toISOString(),
+    });
   } catch (error) {
     handleFirestoreError(
       error,
@@ -684,7 +756,7 @@ export async function saveRmFac03CustomSlotsToCloud(
     );
   }
 
-  return cleanList;
+  return cleanConfig;
 }
 
 export function subscribeToRmSapChunks(

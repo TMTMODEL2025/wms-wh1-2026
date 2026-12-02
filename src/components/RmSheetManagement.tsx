@@ -34,7 +34,7 @@ import {
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 import { RmStagingPlanTab } from "./RmStagingPlanTab";
 import { RmIssueTab } from "./RmIssueTab";
-import { RmWarehouse3DView } from "./RmWarehouse3DView";
+import { RmWarehouse3DView, parseFac03StackLocation } from "./RmWarehouse3DView";
 import { cleanBarcode } from "../utils/barcodeUtils";
 import { showToast } from "../utils/swalUtils";
 import { useLanguage } from "../contexts/LanguageContext";
@@ -50,6 +50,7 @@ import {
   RmSapMasterItem,
   RmSapBatchCategory,
   RmSapCategory,
+  RmFac03SlotsConfig,
   RM_SAP_BATCH_CATEGORIES,
   RM_INTERNAL_MACHINES,
   RM_SAP_CHUNK_SIZE,
@@ -58,7 +59,7 @@ import {
   subscribeToRmStaging,
   subscribeToRmLayouts,
   subscribeToRmMachines,
-  subscribeToRmFac03CustomSlots,
+  subscribeToRmFac03SlotsConfig,
   subscribeToRmSapChunks,
   saveRmInboundToCloud,
   deleteRmStockFromCloud,
@@ -66,7 +67,7 @@ import {
   saveRmSapChunksToCloud,
   clearRmSapChunksFromCloud,
   saveRmMachinesToCloud,
-  saveRmFac03CustomSlotsToCloud,
+  saveRmFac03SlotsConfigToCloud,
 } from "../services/rmDataService";
 
 interface RmSheetManagementProps {
@@ -697,7 +698,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   const [rmStagingOrders, setRmStagingOrders] = useState<RmStagingOrder[]>([]);
   const [rmLayouts, setRmLayouts] = useState<RmLayoutZone[]>([]);
   const [rmMachines, setRmMachines] = useState<string[]>([...RM_INTERNAL_MACHINES]);
-  const [rmFac03CustomSlots, setRmFac03CustomSlots] = useState<string[]>([]);
+  const [rmFac03SlotsConfig, setRmFac03SlotsConfig] = useState<RmFac03SlotsConfig>({
+    customSlots: [],
+    hiddenSlots: [],
+    slotPositions: {},
+    slotCoords: {},
+  });
   const [isAddMachineOpen, setIsAddMachineOpen] = useState<boolean>(false);
   const [newMachineInput, setNewMachineInput] = useState<string>("");
   const [rmSapItems, setRmSapItems] = useState<RmSapMasterItem[]>([]);
@@ -714,8 +720,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const unsubMachines = subscribeToRmMachines((list) => {
       setRmMachines(list);
     });
-    const unsubFac03Slots = subscribeToRmFac03CustomSlots((list) => {
-      setRmFac03CustomSlots(list);
+    const unsubFac03Slots = subscribeToRmFac03SlotsConfig((config) => {
+      setRmFac03SlotsConfig(config);
     });
     const unsubSap = subscribeToRmSapChunks((items, chunkCount) => {
       setRmSapItems(items);
@@ -4238,7 +4244,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             batchStockRows={batchStockComparison}
             bundleStockRows={bundleStockComparison}
             rmStock={rmStock}
-            customSlotCodes={rmFac03CustomSlots}
+            customSlotCodes={rmFac03SlotsConfig.customSlots}
+            hiddenSlotCodes={rmFac03SlotsConfig.hiddenSlots}
+            slotPositions={rmFac03SlotsConfig.slotPositions || {}}
+            slotCoords={rmFac03SlotsConfig.slotCoords || {}}
             isThai={isThai}
             onRelocateToSlot={async (recordId, targetLocation) => {
               await relocateRmStockInCloud({
@@ -4254,27 +4263,147 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               );
             }}
             onAddEmptySlots={async (newCodes) => {
-              const merged = await saveRmFac03CustomSlotsToCloud([
-                ...rmFac03CustomSlots,
-                ...newCodes,
-              ]);
-              setRmFac03CustomSlots(merged);
+              const isDefaultFac03 = (code: string) =>
+                /^FAC03\/[123]-(0[1-9]|1[0-2])$/.test(code);
+              const normalizedNew = newCodes
+                .map((c) => c.trim().toUpperCase())
+                .filter(Boolean);
+              if (normalizedNew.length === 0) return;
+              const newSet = new Set(normalizedNew);
+              const customAdditions = normalizedNew.filter((c) => !isDefaultFac03(c));
+              const nextPositions: Record<string, number> = {
+                ...(rmFac03SlotsConfig.slotPositions || {}),
+              };
+
+              // Track used grid cells >= 18 per gate so overflow/alphanumeric stacks never shift or collide
+              const usedOverflowByGate: Record<1 | 2 | 3, Set<number>> = {
+                1: new Set<number>(),
+                2: new Set<number>(),
+                3: new Set<number>(),
+              };
+              rmFac03SlotsConfig.customSlots.forEach((rawCode) => {
+                const p = parseFac03StackLocation(rawCode);
+                if (!p) return;
+                const posIdx = nextPositions[p.canonical];
+                if (typeof posIdx === "number" && posIdx >= 18) {
+                  usedOverflowByGate[p.gate].add(posIdx);
+                } else if (p.stackNo >= 19 && p.stackNo <= 24) {
+                  usedOverflowByGate[p.gate].add(p.stackNo - 1);
+                }
+              });
+
+              normalizedNew.forEach((code) => {
+                const p = parseFac03StackLocation(code);
+                if (!p) return;
+                if (p.stackNo >= 1 && p.stackNo <= 18) return;
+                if (typeof nextPositions[p.canonical] === "number") return;
+                if (
+                  p.stackNo >= 19 &&
+                  p.stackNo <= 24 &&
+                  !usedOverflowByGate[p.gate].has(p.stackNo - 1)
+                ) {
+                  usedOverflowByGate[p.gate].add(p.stackNo - 1);
+                  return;
+                }
+                let idx = 18;
+                while (usedOverflowByGate[p.gate].has(idx)) {
+                  idx += 1;
+                }
+                usedOverflowByGate[p.gate].add(idx);
+                nextPositions[p.canonical] = idx;
+              });
+
+              const saved = await saveRmFac03SlotsConfigToCloud({
+                customSlots: [...rmFac03SlotsConfig.customSlots, ...customAdditions],
+                hiddenSlots: rmFac03SlotsConfig.hiddenSlots.filter(
+                  (c) => !newSet.has(c.trim().toUpperCase())
+                ),
+                slotPositions: nextPositions,
+                slotCoords: rmFac03SlotsConfig.slotCoords || {},
+              });
+              setRmFac03SlotsConfig(saved);
               playBeep("success");
               showToast(
                 isThai
-                  ? `เพิ่มกองเหล็กเปล่า ${newCodes.join(", ")} สำเร็จ`
-                  : `Added empty stack(s): ${newCodes.join(", ")}`,
+                  ? `เพิ่มกองเหล็กเปล่า ${normalizedNew.join(", ")} สำเร็จ`
+                  : `Added empty stack(s): ${normalizedNew.join(", ")}`,
                 "success"
               );
             }}
-            onRemoveEmptySlot={async (slotCode) => {
-              const next = await saveRmFac03CustomSlotsToCloud(
-                rmFac03CustomSlots.filter((c) => c !== slotCode)
-              );
-              setRmFac03CustomSlots(next);
+            onRemoveEmptySlots={async (slotCodes) => {
+              const isDefaultFac03 = (code: string) =>
+                /^FAC03\/[123]-(0[1-9]|1[0-2])$/.test(code);
+              const normalizedRemove = slotCodes
+                .map((c) => c.trim().toUpperCase())
+                .filter(Boolean);
+              if (normalizedRemove.length === 0) return;
+              const removeSet = new Set(normalizedRemove);
+              const defaultToHide = normalizedRemove.filter((c) => isDefaultFac03(c));
+              const nextPositions: Record<string, number> = {
+                ...(rmFac03SlotsConfig.slotPositions || {}),
+              };
+              const nextCoords = { ...(rmFac03SlotsConfig.slotCoords || {}) };
+              normalizedRemove.forEach((c) => {
+                delete nextPositions[c];
+                delete nextCoords[c];
+              });
+
+              const saved = await saveRmFac03SlotsConfigToCloud({
+                customSlots: rmFac03SlotsConfig.customSlots.filter(
+                  (c) => !removeSet.has(c.trim().toUpperCase())
+                ),
+                hiddenSlots: [...rmFac03SlotsConfig.hiddenSlots, ...defaultToHide],
+                slotPositions: nextPositions,
+                slotCoords: nextCoords,
+              });
+              setRmFac03SlotsConfig(saved);
               playBeep("success");
               showToast(
-                isThai ? `ลบกองเปล่า ${slotCode} แล้ว` : `Removed empty stack ${slotCode}`,
+                isThai
+                  ? normalizedRemove.length === 1
+                    ? `ลบกองเปล่า ${normalizedRemove[0]} แล้ว`
+                    : `ลบกองเปล่า ${normalizedRemove.length} กองแล้ว (${normalizedRemove.join(", ")})`
+                  : normalizedRemove.length === 1
+                    ? `Removed empty stack ${normalizedRemove[0]}`
+                    : `Removed ${normalizedRemove.length} empty stacks`,
+                "success"
+              );
+            }}
+            onUpdateSlotCoord={async (slotCode, coord) => {
+              const cleanCode = slotCode.trim().toUpperCase();
+              const nextCoords = { ...(rmFac03SlotsConfig.slotCoords || {}) };
+              if (coord) {
+                nextCoords[cleanCode] = coord;
+              } else {
+                delete nextCoords[cleanCode];
+              }
+              const saved = await saveRmFac03SlotsConfigToCloud({
+                ...rmFac03SlotsConfig,
+                slotCoords: nextCoords,
+              });
+              setRmFac03SlotsConfig(saved);
+              showToast(
+                coord
+                  ? isThai
+                    ? `บันทึกตำแหน่งใหม่ของกอง ${cleanCode} แล้ว`
+                    : `Saved new position for ${cleanCode}`
+                  : isThai
+                    ? `คืนตำแหน่งเดิมของกอง ${cleanCode} แล้ว`
+                    : `Reset position for ${cleanCode}`,
+                "success"
+              );
+            }}
+            onResetAllSlotCoords={async () => {
+              const saved = await saveRmFac03SlotsConfigToCloud({
+                ...rmFac03SlotsConfig,
+                slotCoords: {},
+              });
+              setRmFac03SlotsConfig(saved);
+              playBeep("success");
+              showToast(
+                isThai
+                  ? "คืนตำแหน่งเดิมของทุกกองเรียบร้อยแล้ว"
+                  : "Reset all stack positions to default grid",
                 "success"
               );
             }}

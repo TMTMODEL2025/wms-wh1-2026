@@ -1547,16 +1547,13 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                 <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
                   {isThai ? "ผู้บันทึก" : "Operator"}
                 </th>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "หมายเหตุ" : "Remark"}
-                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]">
               {pagedHistory.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={11}
+                    colSpan={10}
                     className="rm-col-center px-4 py-8 text-[#556b82] dark:text-slate-400"
                   >
                     {isThai
@@ -1619,9 +1616,6 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       </td>
                       <td className="rm-col-left px-3 py-2 text-[#556b82] dark:text-slate-300 whitespace-nowrap">
                         {tx.operator || "-"}
-                      </td>
-                      <td className="rm-col-left px-3 py-2 text-[#556b82] dark:text-slate-300 max-w-[260px] truncate">
-                        {tx.remark || "-"}
                       </td>
                     </tr>
                   );

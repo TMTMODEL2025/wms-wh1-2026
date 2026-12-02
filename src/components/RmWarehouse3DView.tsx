@@ -11,6 +11,7 @@ import {
   EyeOff,
   Layers,
   MapPin,
+  Move,
   Package,
   Plus,
   RotateCcw,
@@ -19,7 +20,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { RmStockRecord } from "../services/rmDataService";
+import { RmStockRecord, RmFac03SlotCoord } from "../services/rmDataService";
 import { showToast } from "../utils/swalUtils";
 
 // ============================================================================
@@ -79,10 +80,11 @@ export interface Rm3DStackItem {
 }
 
 export interface Rm3DStackSlot {
-  code: string; // e.g. "FAC03/3-01"
+  code: string; // e.g. "FAC03/3-01" or "FAC03/1-A1"
   gate: 1 | 2 | 3;
   gateCode: "FAC03/1" | "FAC03/2" | "FAC03/3";
   stackNo: number;
+  stackLabel: string;
   rowIndex: number; // 0 = front row, 1 = back row, 2 = overflow row
   colIndex: number; // 0..5
   x: number;
@@ -93,6 +95,7 @@ export interface Rm3DStackSlot {
   isOverLimit: boolean; // totalHeightMm > 1200
   isNearLimit: boolean; // 960 <= totalHeightMm <= 1200
   isCustomSlot?: boolean; // custom empty slot added beyond default 01..12
+  hasCustomCoord?: boolean; // manually dragged to a custom floor coordinate
   items: Rm3DStackItem[];
 }
 
@@ -101,10 +104,15 @@ interface RmWarehouse3DViewProps {
   bundleStockRows: Rm3DBundleStockRow[];
   rmStock: RmStockRecord[];
   customSlotCodes?: string[];
+  hiddenSlotCodes?: string[];
+  slotPositions?: Record<string, number>;
+  slotCoords?: Record<string, RmFac03SlotCoord>;
   isThai: boolean;
   onRelocateToSlot?: (recordId: string, targetLocation: string) => Promise<void>;
   onAddEmptySlots?: (slotCodes: string[]) => Promise<void>;
-  onRemoveEmptySlot?: (slotCode: string) => Promise<void>;
+  onRemoveEmptySlots?: (slotCodes: string[]) => Promise<void>;
+  onUpdateSlotCoord?: (slotCode: string, coord: RmFac03SlotCoord | null) => Promise<void>;
+  onResetAllSlotCoords?: () => Promise<void>;
 }
 
 interface CameraPresetTarget {
@@ -150,6 +158,8 @@ const GATE_META: Array<{
 const _tmpVec3 = new THREE.Vector3();
 const _rayMouse = new THREE.Vector2();
 const _raycaster = new THREE.Raycaster();
+const _floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+const _dragHitVec = new THREE.Vector3();
 
 // ============================================================================
 // Location Parser for FAC03/1-01, FAC03/2-01, FAC03/3-01
@@ -158,6 +168,7 @@ export function parseFac03StackLocation(raw: string | undefined | null): {
   gate: 1 | 2 | 3;
   gateCode: "FAC03/1" | "FAC03/2" | "FAC03/3";
   stackNo: number;
+  stackLabel: string;
   canonical: string;
 } | null {
   const clean = String(raw || "")
@@ -166,54 +177,70 @@ export function parseFac03StackLocation(raw: string | undefined | null): {
     .replace(/\s+/g, "");
   if (!clean) return null;
 
-  // Match patterns: FAC03/3-01, FAC03/3-1, FAC03-3-01, FAC03/3_01, FAC03/3.01
-  const match = clean.match(/^FAC0?3[\/\-_]?([123])[\-_./]?(\d{1,3})$/);
+  // Match patterns with separator: FAC03/3-01, FAC03/3-25, FAC03/1-A1, FAC03-3-01, FAC03/3_01, FAC03/3.01
+  // Plus compact 2-digit fallback: FAC03/301
+  const match =
+    clean.match(/^FAC0?3[\/\-_]?([123])[\-_./]([A-Z0-9]{1,8})$/) ||
+    clean.match(/^FAC0?3[\/\-_]?([123])(\d{2})$/);
   if (!match) return null;
 
   const gateNum = Number(match[1]) as 1 | 2 | 3;
-  const stackNo = parseInt(match[2], 10);
-  if (!Number.isFinite(stackNo) || stackNo < 1) return null;
-
+  const rawSuffix = match[2];
   const gateCode = `FAC03/${gateNum}` as "FAC03/1" | "FAC03/2" | "FAC03/3";
-  const padded = String(stackNo).padStart(2, "0");
+
+  if (/^\d+$/.test(rawSuffix)) {
+    const stackNo = parseInt(rawSuffix, 10);
+    if (!Number.isFinite(stackNo) || stackNo < 1) return null;
+    const padded = stackNo < 10 ? String(stackNo).padStart(2, "0") : String(stackNo);
+    return {
+      gate: gateNum,
+      gateCode,
+      stackNo,
+      stackLabel: padded,
+      canonical: `${gateCode}-${padded}`,
+    };
+  }
+
   return {
     gate: gateNum,
     gateCode,
-    stackNo,
-    canonical: `${gateCode}-${padded}`,
+    stackNo: 0,
+    stackLabel: rawSuffix,
+    canonical: `${gateCode}-${rawSuffix}`,
   };
 }
 
-function getSlotWorldPosition(
+const FIXED_COLS_PER_ROW = 6;
+const FIXED_COL_PITCH = 2.75;
+const FIXED_ROW_Z_POSITIONS = [3.4, -2.8, -8.4];
+const OVERFLOW_ROW_Z_PITCH = 5.6;
+
+function getFixedSlotWorldPosition(
   gate: 1 | 2 | 3,
-  stackNo: number,
-  maxStackNoInGate: number = DEFAULT_SLOTS_PER_GATE
+  gridIndex: number
 ): {
   x: number;
   z: number;
   rowIndex: number;
   colIndex: number;
+  colsPerRow: number;
 } {
   const gateInfo = GATE_META[gate - 1];
-  const zeroIdx = stackNo - 1;
-  const colsPerRow = 6;
-  const rowIndex = Math.floor(zeroIdx / colsPerRow);
-  const colIndex = zeroIdx % colsPerRow;
+  const safeIdx = Math.max(0, Math.floor(gridIndex));
+  const rowIndex = Math.floor(safeIdx / FIXED_COLS_PER_ROW);
+  const colIndex = safeIdx % FIXED_COLS_PER_ROW;
 
-  // 6 columns spanning 16.2m inside the 18m gate zone (2.75m pitch)
-  const colPitch = 2.75;
-  const x = gateInfo.centerX + (colIndex - (colsPerRow - 1) / 2) * colPitch;
+  // Fixed column coordinates inside each 18m gate zone (never shifts when neighbors are deleted)
+  const x =
+    gateInfo.centerX + (colIndex - (FIXED_COLS_PER_ROW - 1) / 2) * FIXED_COL_PITCH;
 
-  // Up to 3 rows (01..18): generous walkway spacing inside hall
-  // 4 rows (19..24): compact spacing so all 4 rows stay inside Building 03 walls
-  const rowZPositions =
-    maxStackNoInGate > 18 ? [4.7, -0.2, -5.1, -10.0] : [3.4, -2.8, -8.4];
   const z =
-    rowIndex < rowZPositions.length
-      ? rowZPositions[rowIndex]
-      : rowZPositions[rowZPositions.length - 1] - (rowIndex - (rowZPositions.length - 1)) * 4.8;
+    rowIndex < FIXED_ROW_Z_POSITIONS.length
+      ? FIXED_ROW_Z_POSITIONS[rowIndex]
+      : FIXED_ROW_Z_POSITIONS[FIXED_ROW_Z_POSITIONS.length - 1] -
+        (rowIndex - (FIXED_ROW_Z_POSITIONS.length - 1)) * OVERFLOW_ROW_Z_PITCH;
 
-  return { x, z, rowIndex, colIndex };
+  return { x, z, rowIndex, colIndex, colsPerRow: FIXED_COLS_PER_ROW };
 }
 
 // ============================================================================
@@ -507,10 +534,15 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
   bundleStockRows,
   rmStock,
   customSlotCodes = [],
+  hiddenSlotCodes = [],
+  slotPositions = {},
+  slotCoords = {},
   isThai,
   onRelocateToSlot,
   onAddEmptySlots,
-  onRemoveEmptySlot,
+  onRemoveEmptySlots,
+  onUpdateSlotCoord,
+  onResetAllSlotCoords,
 }) => {
   const canvasMountRef = useRef<HTMLDivElement>(null);
 
@@ -527,13 +559,20 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
   const [relocateRecordId, setRelocateRecordId] = useState<string>("");
   const [isRelocating, setIsRelocating] = useState<boolean>(false);
 
-  // Add Empty Stack modal state
+  // Add Empty Stack modal state (free non-sequential input)
   const [isAddSlotOpen, setIsAddSlotOpen] = useState<boolean>(false);
   const [addSlotGate, setAddSlotGate] = useState<1 | 2 | 3>(1);
-  const [addSlotStartNo, setAddSlotStartNo] = useState<string>("13");
-  const [addSlotCount, setAddSlotCount] = useState<number>(1);
+  const [addSlotFreeInput, setAddSlotFreeInput] = useState<string>("");
   const [isSavingSlot, setIsSavingSlot] = useState<boolean>(false);
+
+  // Free Click-to-Select & Delete Stack mode state
+  const [deleteSelectMode, setDeleteSelectMode] = useState<boolean>(false);
+  const [selectedForDelete, setSelectedForDelete] = useState<string[]>([]);
   const [isRemovingSlot, setIsRemovingSlot] = useState<boolean>(false);
+
+  // Drag-to-Move Stack Position mode state
+  const [moveMode, setMoveMode] = useState<boolean>(false);
+  const [isUpdatingCoord, setIsUpdatingCoord] = useState<boolean>(false);
 
   // Refs to bridge React state & Three.js scene without tearing down WebGLRenderer
   const sceneApiRef = useRef<{
@@ -548,36 +587,59 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     maxAnisotropy: number;
     requestRender: () => void;
     flyTo: (pos: THREE.Vector3, target: THREE.Vector3) => void;
+    setHallBackExtentZ: (backZ: number) => void;
   } | null>(null);
 
   const slotsByCodeRef = useRef<Map<string, Rm3DStackSlot>>(new Map());
+  const slotGroupsMapRef = useRef<Map<string, THREE.Group>>(new Map());
+  const currentHallBackZRef = useRef<number>(-12.6);
   const selectedSlotRef = useRef<string | null>(null);
   selectedSlotRef.current = selectedSlotCode;
+  const deleteSelectModeRef = useRef<boolean>(false);
+  deleteSelectModeRef.current = deleteSelectMode;
+  const moveModeRef = useRef<boolean>(false);
+  moveModeRef.current = moveMode;
+  const onUpdateSlotCoordRef = useRef(onUpdateSlotCoord);
+  onUpdateSlotCoordRef.current = onUpdateSlotCoord;
+  const isThaiRef = useRef<boolean>(isThai);
+  isThaiRef.current = isThai;
 
   // ============================================================================
   // 1. Build Real-Time Building 03 Stack Dataset from Live Batch & Bundle Stock
   // ============================================================================
-  const { slots, unmappedCount, stats, nextStackNoByGate } = useMemo(() => {
+  const { slots, unmappedCount, stats, suggestedFreeLabelsByGate, deletedDefaultsByGate } = useMemo(() => {
     const itemsBySlot = new Map<string, Rm3DStackItem[]>();
-    const stackNosByGate: Record<1 | 2 | 3, Set<number>> = {
-      1: new Set<number>(),
-      2: new Set<number>(),
-      3: new Set<number>(),
+    const slotCodesByGate: Record<1 | 2 | 3, Set<string>> = {
+      1: new Set<string>(),
+      2: new Set<string>(),
+      3: new Set<string>(),
     };
+    const hiddenSet = new Set<string>();
+    hiddenSlotCodes.forEach((rawCode) => {
+      const parsed = parseFac03StackLocation(rawCode);
+      hiddenSet.add(parsed ? parsed.canonical : String(rawCode || "").trim().toUpperCase());
+    });
     const customSlotSet = new Set<string>();
 
-    // Always include default slots 01..12 for each gate
+    // Include default slots 01..12 unless explicitly deleted/hidden by user
+    const deletedByGate: Record<1 | 2 | 3, string[]> = { 1: [], 2: [], 3: [] };
     ([1, 2, 3] as const).forEach((gate) => {
       for (let i = 1; i <= DEFAULT_SLOTS_PER_GATE; i++) {
-        stackNosByGate[gate].add(i);
+        const label = String(i).padStart(2, "0");
+        const code = `FAC03/${gate}-${label}`;
+        if (hiddenSet.has(code)) {
+          deletedByGate[gate].push(label);
+        } else {
+          slotCodesByGate[gate].add(code);
+        }
       }
     });
 
-    // Include user-created custom empty slots from Firestore
+    // Include user-created custom empty slots from Firestore (any non-sequential or alphanumeric code)
     customSlotCodes.forEach((rawCode) => {
       const parsed = parseFac03StackLocation(rawCode);
       if (!parsed) return;
-      stackNosByGate[parsed.gate].add(parsed.stackNo);
+      slotCodesByGate[parsed.gate].add(parsed.canonical);
       customSlotSet.add(parsed.canonical);
     });
 
@@ -591,7 +653,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         nonFac03Items += 1;
         return;
       }
-      stackNosByGate[parsed.gate].add(parsed.stackNo);
+      slotCodesByGate[parsed.gate].add(parsed.canonical);
       const list = itemsBySlot.get(parsed.canonical) || [];
       const thicknessMm =
         parseFloat(String(row.certThickness || "0").replace(/,/g, "")) || 0;
@@ -623,7 +685,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         nonFac03Items += 1;
         return;
       }
-      stackNosByGate[parsed.gate].add(parsed.stackNo);
+      slotCodesByGate[parsed.gate].add(parsed.canonical);
       const list = itemsBySlot.get(parsed.canonical) || [];
       const thicknessMm =
         parseFloat(String(row.thickness || "0").replace(/,/g, "")) || 0;
@@ -649,26 +711,84 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     let overLimitSlots = 0;
     let totalWeightKg = 0;
     let maxHeightMm = 0;
-    const nextByGate: Record<1 | 2 | 3, number> = {
-      1: DEFAULT_SLOTS_PER_GATE + 1,
-      2: DEFAULT_SLOTS_PER_GATE + 1,
-      3: DEFAULT_SLOTS_PER_GATE + 1,
-    };
+    const suggestedByGate: Record<1 | 2 | 3, string[]> = { 1: [], 2: [], 3: [] };
 
     ([1, 2, 3] as const).forEach((gate) => {
       const gateCode = `FAC03/${gate}` as "FAC03/1" | "FAC03/2" | "FAC03/3";
-      const sortedStackNos = Array.from(stackNosByGate[gate]).sort((a, b) => a - b);
-      const maxNo = sortedStackNos[sortedStackNos.length - 1] || DEFAULT_SLOTS_PER_GATE;
+      const sortedCodes = Array.from(slotCodesByGate[gate]).sort((a, b) =>
+        a.localeCompare(b, undefined, { numeric: true })
+      );
 
-      // Suggest lowest unused stack number starting from 13 (or max + 1)
-      let candidate = DEFAULT_SLOTS_PER_GATE + 1;
-      while (stackNosByGate[gate].has(candidate)) {
-        candidate += 1;
+      // Suggest 4 free numeric labels >= 13 as optional quick-click helpers
+      let cand = DEFAULT_SLOTS_PER_GATE + 1;
+      while (suggestedByGate[gate].length < 4 && cand <= 99) {
+        const candLabel = String(cand).padStart(2, "0");
+        const candCode = `${gateCode}-${candLabel}`;
+        if (!slotCodesByGate[gate].has(candCode)) {
+          suggestedByGate[gate].push(candLabel);
+        }
+        cand += 1;
       }
-      nextByGate[gate] = candidate;
 
-      sortedStackNos.forEach((stackNo) => {
-        const code = `${gateCode}-${String(stackNo).padStart(2, "0")}`;
+      // Pass 1: Lock fixed grid indices so deleting any stack NEVER shifts remaining stacks
+      const assignedGridIndex = new Map<string, number>();
+      const usedGridIndices = new Set<number>();
+
+      // Standard numeric slots 01..18 ALWAYS belong to fixed cells 0..17
+      sortedCodes.forEach((code) => {
+        const parsed = parseFac03StackLocation(code);
+        const stackNo = parsed?.stackNo || 0;
+        if (stackNo >= 1 && stackNo <= 18) {
+          const idx = stackNo - 1;
+          assignedGridIndex.set(code, idx);
+          usedGridIndices.add(idx);
+        }
+      });
+
+      // Persisted custom positions for overflow/alphanumeric slots
+      sortedCodes.forEach((code) => {
+        if (assignedGridIndex.has(code)) return;
+        const persistedIdx = slotPositions[code];
+        if (
+          typeof persistedIdx === "number" &&
+          Number.isInteger(persistedIdx) &&
+          persistedIdx >= 0 &&
+          !usedGridIndices.has(persistedIdx)
+        ) {
+          assignedGridIndex.set(code, persistedIdx);
+          usedGridIndices.add(persistedIdx);
+        }
+      });
+
+      // Numeric slots 19..24 take cells 18..23 if not already occupied
+      sortedCodes.forEach((code) => {
+        if (assignedGridIndex.has(code)) return;
+        const parsed = parseFac03StackLocation(code);
+        const stackNo = parsed?.stackNo || 0;
+        if (stackNo >= 19 && stackNo <= 24) {
+          const preferredIdx = stackNo - 1;
+          if (!usedGridIndices.has(preferredIdx)) {
+            assignedGridIndex.set(code, preferredIdx);
+            usedGridIndices.add(preferredIdx);
+          }
+        }
+      });
+
+      // Any remaining overflow (>24) or alphanumeric slots get next unused cell >= 18
+      sortedCodes.forEach((code) => {
+        if (assignedGridIndex.has(code)) return;
+        let nextIdx = 18;
+        while (usedGridIndices.has(nextIdx)) {
+          nextIdx += 1;
+        }
+        assignedGridIndex.set(code, nextIdx);
+        usedGridIndices.add(nextIdx);
+      });
+
+      sortedCodes.forEach((code) => {
+        const parsed = parseFac03StackLocation(code);
+        const stackNo = parsed?.stackNo || 0;
+        const stackLabel = parsed?.stackLabel || code.replace(`${gateCode}-`, "");
         const items = itemsBySlot.get(code) || [];
         const totalHeightMm = Number(
           items.reduce((sum, it) => sum + (Number(it.heightMm) || 0), 0).toFixed(2)
@@ -681,7 +801,13 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         );
         const isOverLimit = totalHeightMm > RM_STACK_HEIGHT_LIMIT_MM;
         const isNearLimit = !isOverLimit && totalHeightMm >= RM_STACK_WARN_MM;
-        const pos = getSlotWorldPosition(gate, stackNo, maxNo);
+        const fixedGridIdx = assignedGridIndex.get(code) ?? 0;
+        const pos = getFixedSlotWorldPosition(gate, fixedGridIdx);
+        const manualCoord = slotCoords[code];
+        const finalX =
+          manualCoord && Number.isFinite(manualCoord.x) ? manualCoord.x : pos.x;
+        const finalZ =
+          manualCoord && Number.isFinite(manualCoord.z) ? manualCoord.z : pos.z;
 
         if (items.length > 0) occupiedSlots += 1;
         if (isOverLimit) overLimitSlots += 1;
@@ -693,16 +819,18 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
           gate,
           gateCode,
           stackNo,
+          stackLabel,
           rowIndex: pos.rowIndex,
           colIndex: pos.colIndex,
-          x: pos.x,
-          z: pos.z,
+          x: finalX,
+          z: finalZ,
           totalHeightMm,
           totalQty,
           totalWeightKg: slotWeightKg,
           isOverLimit,
           isNearLimit,
-          isCustomSlot: customSlotSet.has(code) && stackNo > DEFAULT_SLOTS_PER_GATE,
+          isCustomSlot: customSlotSet.has(code),
+          hasCustomCoord: Boolean(manualCoord),
           items,
         });
       });
@@ -715,7 +843,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     return {
       slots: builtSlots,
       unmappedCount: nonFac03Items,
-      nextStackNoByGate: nextByGate,
+      suggestedFreeLabelsByGate: suggestedByGate,
+      deletedDefaultsByGate: deletedByGate,
       stats: {
         totalSlots: builtSlots.length,
         occupiedSlots,
@@ -724,7 +853,14 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         maxHeightMm,
       },
     };
-  }, [batchStockRows, bundleStockRows, customSlotCodes]);
+  }, [
+    batchStockRows,
+    bundleStockRows,
+    customSlotCodes,
+    hiddenSlotCodes,
+    slotPositions,
+    slotCoords,
+  ]);
 
   const selectedSlot = useMemo(
     () => (selectedSlotCode ? slots.find((s) => s.code === selectedSlotCode) || null : null),
@@ -758,6 +894,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         setDockCollapsed((prev) => !prev);
       } else if (e.key === "Escape") {
         setSelectedSlotCode(null);
+        setDeleteSelectMode(false);
+        setSelectedForDelete([]);
+        setMoveMode(false);
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -870,10 +1009,12 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     // Build Static Building 03 Warehouse Architecture (Composite Multi-Part)
     // =========================================================================
     const staticHallGroup = new THREE.Group();
+    const dynamicHallFloorGroup = new THREE.Group();
     const buildingShellGroup = new THREE.Group();
     const stacksGroup = new THREE.Group();
     const limitPlaneGroup = new THREE.Group();
     scene.add(staticHallGroup);
+    scene.add(dynamicHallFloorGroup);
     scene.add(buildingShellGroup);
     scene.add(stacksGroup);
     scene.add(limitPlaneGroup);
@@ -894,16 +1035,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     outerYard.receiveShadow = true;
     staticHallGroup.add(outerYard);
 
-    // Interior Concrete Slab (62m x 26m)
     const floorMat = new THREE.MeshStandardMaterial({
       map: concreteTex,
       roughness: 0.72,
       metalness: 0.08,
     });
-    const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(62, 0.14, 26), floorMat);
-    floorSlab.position.set(0, -0.07, 0);
-    floorSlab.receiveShadow = true;
-    staticHallGroup.add(floorSlab);
 
     // Yellow Safety Aisle Markings (polygonOffset prevents Z-fighting)
     const safetyYellowMat = new THREE.MeshStandardMaterial({
@@ -921,32 +1057,6 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       stripe.rotation.x = -Math.PI / 2;
       stripe.position.set(0, 0.015, zLine);
       staticHallGroup.add(stripe);
-    });
-
-    // Vertical divider lanes separating FAC03/1, FAC03/2, FAC03/3
-    [-9.75, 9.75].forEach((xDivider) => {
-      const divLine = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 22.8), safetyYellowMat);
-      divLine.rotation.x = -Math.PI / 2;
-      divLine.position.set(xDivider, 0.016, 0.1);
-      staticHallGroup.add(divLine);
-    });
-
-    // Subtle colored floor tint pads under each Gate Zone
-    GATE_META.forEach((g) => {
-      const zoneTintMat = new THREE.MeshStandardMaterial({
-        color: g.accentHex,
-        transparent: true,
-        opacity: 0.06,
-        roughness: 0.85,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        polygonOffsetUnits: -1,
-      });
-      const zoneFloor = new THREE.Mesh(new THREE.PlaneGeometry(18.2, 18.0), zoneTintMat);
-      zoneFloor.rotation.x = -Math.PI / 2;
-      zoneFloor.position.set(g.centerX, 0.01, -1.7);
-      staticHallGroup.add(zoneFloor);
     });
 
     // 3 Detailed Industrial Gate Assemblies on Front Wall (z = +12.2): FAC03/1, FAC03/2, FAC03/3
@@ -1053,7 +1163,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       staticHallGroup.add(gateGroup);
     });
 
-    // Building 03 Shell (Toggleable: Back Wall, Side Walls, Steel Columns, Overhead Bridge Crane)
+    // Building 03 Shell Materials (shared across dynamic depth updates)
     const wallCladdingMat = new THREE.MeshStandardMaterial({
       map: corrugatedTex,
       color: 0xe2e8f0,
@@ -1084,86 +1194,150 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       depthWrite: false,
     });
 
-    // Back Wall (z = -12.6)
-    const backKnee = new THREE.Mesh(new THREE.BoxGeometry(61.2, 1.8, 0.35), kneeWallMat);
-    backKnee.position.set(0, 0.9, -12.6);
-    backKnee.receiveShadow = true;
-    buildingShellGroup.add(backKnee);
+    let currentHallBackZ = Number.NaN;
+    const setHallBackExtentZ = (targetBackZ: number) => {
+      const backZ = Math.min(-12.6, targetBackZ);
+      currentHallBackZRef.current = backZ;
+      if (Math.abs(backZ - currentHallBackZ) < 0.05) return;
+      currentHallBackZ = backZ;
 
-    const backUpper = new THREE.Mesh(new THREE.BoxGeometry(61.2, 6.2, 0.22), wallCladdingMat);
-    backUpper.position.set(0, 4.9, -12.65);
-    backUpper.receiveShadow = true;
-    buildingShellGroup.add(backUpper);
+      disposeObject3D(dynamicHallFloorGroup);
+      dynamicHallFloorGroup.clear();
+      disposeObject3D(buildingShellGroup);
+      buildingShellGroup.clear();
 
-    const backSkylight = new THREE.Mesh(new THREE.BoxGeometry(60.4, 1.1, 0.1), skylightMat);
-    backSkylight.position.set(0, 8.55, -12.65);
-    buildingShellGroup.add(backSkylight);
+      const frontZ = 13.0;
+      const slabBackZ = backZ - 0.4;
+      const slabDepth = frontZ - slabBackZ;
+      const slabCenterZ = (frontZ + slabBackZ) / 2;
 
-    // Left & Right Side Walls (x = -30.5, x = +30.5)
-    [-30.5, 30.5].forEach((sideX) => {
-      const sideKnee = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.8, 25.4), kneeWallMat);
-      sideKnee.position.set(sideX, 0.9, 0);
-      buildingShellGroup.add(sideKnee);
+      // Interior Concrete Slab
+      const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(62, 0.14, slabDepth), floorMat);
+      floorSlab.position.set(0, -0.07, slabCenterZ);
+      floorSlab.receiveShadow = true;
+      dynamicHallFloorGroup.add(floorSlab);
 
-      const sideUpper = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.8, 25.4), wallCladdingMat);
-      sideUpper.position.set(sideX, 5.2, 0);
-      buildingShellGroup.add(sideUpper);
-    });
-
-    // Steel H-Columns along X (-30 to +30 every 10m) — open-top (no roof trusses)
-    const colXs = [-30, -20, -10, 0, 10, 20, 30];
-    colXs.forEach((cx) => {
-      [-12.2, 12.2].forEach((cz) => {
-        const colGroup = new THREE.Group();
-        colGroup.position.set(cx, 0, cz);
-
-        // Base plate
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.12, 0.75), steelDarkMat);
-        base.position.y = 0.06;
-        colGroup.add(base);
-
-        // Safety yellow bumper collar at column base
-        const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.15, 0.56), bollardMat);
-        bumper.position.y = 0.68;
-        colGroup.add(bumper);
-
-        // Main I-beam column shaft
-        const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 8.8, 0.42), colSteelMat);
-        shaft.position.y = 4.4;
-        shaft.castShadow = !isSoftwareGl;
-        colGroup.add(shaft);
-
-        buildingShellGroup.add(colGroup);
+      // Vertical divider lanes separating FAC03/1, FAC03/2, FAC03/3
+      const divBackZ = backZ + 1.3;
+      const divFrontZ = 11.5;
+      const divLen = divFrontZ - divBackZ;
+      const divCenterZ = (divFrontZ + divBackZ) / 2;
+      [-9.75, 9.75].forEach((xDivider) => {
+        const divLine = new THREE.Mesh(new THREE.PlaneGeometry(0.22, divLen), safetyYellowMat);
+        divLine.rotation.x = -Math.PI / 2;
+        divLine.position.set(xDivider, 0.016, divCenterZ);
+        dynamicHallFloorGroup.add(divLine);
       });
-    });
 
-    // Overhead Crane Runway Rails (along X at z = -11.6 and z = +11.6, y = 7.4)
-    [-11.6, 11.6].forEach((rz) => {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(60.6, 0.45, 0.32), craneYellowMat);
-      rail.position.set(0, 7.4, rz);
-      buildingShellGroup.add(rail);
-    });
+      // Subtle colored floor tint pads under each Gate Zone
+      const zoneBackZ = backZ + 1.9;
+      const zoneFrontZ = 7.3;
+      const zoneLen = zoneFrontZ - zoneBackZ;
+      const zoneCenterZ = (zoneFrontZ + zoneBackZ) / 2;
+      GATE_META.forEach((g) => {
+        const zoneTintMat = new THREE.MeshStandardMaterial({
+          color: g.accentHex,
+          transparent: true,
+          opacity: 0.06,
+          roughness: 0.85,
+          depthWrite: false,
+          polygonOffset: true,
+          polygonOffsetFactor: -1,
+          polygonOffsetUnits: -1,
+        });
+        const zoneFloor = new THREE.Mesh(new THREE.PlaneGeometry(18.2, zoneLen), zoneTintMat);
+        zoneFloor.rotation.x = -Math.PI / 2;
+        zoneFloor.position.set(g.centerX, 0.01, zoneCenterZ);
+        dynamicHallFloorGroup.add(zoneFloor);
+      });
 
-    // Overhead Double-Girder Bridge Crane positioned over Zone 2/3
-    const craneGroup = new THREE.Group();
-    craneGroup.position.set(6.5, 7.85, 0);
-    [-0.65, 0.65].forEach((gx) => {
-      const girder = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.72, 23.6), craneYellowMat);
-      girder.position.set(gx, 0, 0);
-      craneGroup.add(girder);
-    });
-    const trolley = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 2.2), steelDarkMat);
-    trolley.position.set(0, 0.42, 1.8);
-    craneGroup.add(trolley);
-    const hoistBlock = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 2.8), craneYellowMat);
-    hoistBlock.position.set(0, -1.65, 1.8);
-    craneGroup.add(hoistBlock);
-    [-0.7, 0.7].forEach((czOffset) => {
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), steelDarkMat);
-      cable.position.set(0, -0.65, 1.8 + czOffset);
-      craneGroup.add(cable);
-    });
-    buildingShellGroup.add(craneGroup);
+      // Back Wall (z = backZ)
+      const backKnee = new THREE.Mesh(new THREE.BoxGeometry(61.2, 1.8, 0.35), kneeWallMat);
+      backKnee.position.set(0, 0.9, backZ);
+      backKnee.receiveShadow = true;
+      buildingShellGroup.add(backKnee);
+
+      const backUpper = new THREE.Mesh(new THREE.BoxGeometry(61.2, 6.2, 0.22), wallCladdingMat);
+      backUpper.position.set(0, 4.9, backZ - 0.05);
+      backUpper.receiveShadow = true;
+      buildingShellGroup.add(backUpper);
+
+      const backSkylight = new THREE.Mesh(new THREE.BoxGeometry(60.4, 1.1, 0.1), skylightMat);
+      backSkylight.position.set(0, 8.55, backZ - 0.05);
+      buildingShellGroup.add(backSkylight);
+
+      // Left & Right Side Walls (x = -30.5, x = +30.5)
+      const wallFrontZ = 12.7;
+      const sideWallLen = wallFrontZ - backZ;
+      const sideWallCenterZ = (wallFrontZ + backZ) / 2;
+      [-30.5, 30.5].forEach((sideX) => {
+        const sideKnee = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.8, sideWallLen), kneeWallMat);
+        sideKnee.position.set(sideX, 0.9, sideWallCenterZ);
+        buildingShellGroup.add(sideKnee);
+
+        const sideUpper = new THREE.Mesh(new THREE.BoxGeometry(0.22, 6.8, sideWallLen), wallCladdingMat);
+        sideUpper.position.set(sideX, 5.2, sideWallCenterZ);
+        buildingShellGroup.add(sideUpper);
+      });
+
+      // Steel H-Columns along X (-30 to +30 every 10m) — open-top (no roof trusses)
+      const colXs = [-30, -20, -10, 0, 10, 20, 30];
+      colXs.forEach((cx) => {
+        [backZ + 0.4, 12.2].forEach((cz) => {
+          const colGroup = new THREE.Group();
+          colGroup.position.set(cx, 0, cz);
+
+          const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.12, 0.75), steelDarkMat);
+          base.position.y = 0.06;
+          colGroup.add(base);
+
+          const bumper = new THREE.Mesh(new THREE.BoxGeometry(0.56, 1.15, 0.56), bollardMat);
+          bumper.position.y = 0.68;
+          colGroup.add(bumper);
+
+          const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.42, 8.8, 0.42), colSteelMat);
+          shaft.position.y = 4.4;
+          shaft.castShadow = !isSoftwareGl;
+          colGroup.add(shaft);
+
+          buildingShellGroup.add(colGroup);
+        });
+      });
+
+      // Overhead Crane Runway Rails
+      const railBackZ = backZ + 1.0;
+      const railFrontZ = 11.6;
+      [railBackZ, railFrontZ].forEach((rz) => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(60.6, 0.45, 0.32), craneYellowMat);
+        rail.position.set(0, 7.4, rz);
+        buildingShellGroup.add(rail);
+      });
+
+      // Overhead Double-Girder Bridge Crane positioned over Zone 2/3
+      const girderLen = railFrontZ - railBackZ + 0.4;
+      const girderCenterZ = (railFrontZ + railBackZ) / 2;
+      const craneGroup = new THREE.Group();
+      craneGroup.position.set(6.5, 7.85, girderCenterZ);
+      [-0.65, 0.65].forEach((gx) => {
+        const girder = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.72, girderLen), craneYellowMat);
+        girder.position.set(gx, 0, 0);
+        craneGroup.add(girder);
+      });
+      const trolley = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.55, 2.2), steelDarkMat);
+      trolley.position.set(0, 0.42, 1.8);
+      craneGroup.add(trolley);
+      const hoistBlock = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 2.8), craneYellowMat);
+      hoistBlock.position.set(0, -1.65, 1.8);
+      craneGroup.add(hoistBlock);
+      [-0.7, 0.7].forEach((czOffset) => {
+        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.9, 6), steelDarkMat);
+        cable.position.set(0, -0.65, 1.8 + czOffset);
+        craneGroup.add(cable);
+      });
+      buildingShellGroup.add(craneGroup);
+    };
+
+    setHallBackExtentZ(-12.6);
 
     // =========================================================================
     // On-Demand Render Loop + Software-WebGL FenceSync Pacing + Smooth Fly-To
@@ -1284,10 +1458,17 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     renderer.domElement.addEventListener("webglcontextlost", onContextLost);
     renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
 
-    // Pointer Interaction (Throttled hover + Click to Select Stack)
+    // Pointer Interaction (Throttled hover + Click to Select + Drag to Reposition Stack)
     let lastHoverTs = 0;
     let pointerDownX = 0;
     let pointerDownY = 0;
+    let draggingSlotCode: string | null = null;
+    let dragOrigX = 0;
+    let dragOrigZ = 0;
+    let dragOffsetX = 0;
+    let dragOffsetZ = 0;
+    let dragCurrentX = 0;
+    let dragCurrentZ = 0;
 
     const getHitSlotCode = (clientX: number, clientY: number): string | null => {
       const api = sceneApiRef.current;
@@ -1302,18 +1483,94 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       return (hits[0].object.userData.slotCode as string) || null;
     };
 
+    const getFloorPoint = (clientX: number, clientY: number): THREE.Vector3 | null => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return null;
+      _rayMouse.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      _rayMouse.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      _raycaster.setFromCamera(_rayMouse, camera);
+      return _raycaster.ray.intersectPlane(_floorPlane, _dragHitVec);
+    };
+
+    const finishDrag = (e?: PointerEvent): boolean => {
+      if (!draggingSlotCode) return false;
+      const movedCode = draggingSlotCode;
+      const finalX = dragCurrentX;
+      const finalZ = dragCurrentZ;
+      const movedDist = Math.hypot(finalX - dragOrigX, finalZ - dragOrigZ);
+      draggingSlotCode = null;
+      controls.enabled = true;
+      renderer.domElement.style.cursor = moveModeRef.current ? "grab" : "pointer";
+      if (e) {
+        try {
+          renderer.domElement.releasePointerCapture?.(e.pointerId);
+        } catch {
+          // ignore
+        }
+      }
+      if (movedDist > 0.05 && onUpdateSlotCoordRef.current) {
+        void onUpdateSlotCoordRef.current(movedCode, { x: finalX, z: finalZ });
+      }
+      return true;
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       pointerDownX = e.clientX;
       pointerDownY = e.clientY;
+      if (moveModeRef.current && e.button === 0) {
+        const code = getHitSlotCode(e.clientX, e.clientY);
+        if (code) {
+          const grp = slotGroupsMapRef.current.get(code);
+          const hitPt = getFloorPoint(e.clientX, e.clientY);
+          if (grp && hitPt) {
+            draggingSlotCode = code;
+            dragOrigX = grp.position.x;
+            dragOrigZ = grp.position.z;
+            dragCurrentX = dragOrigX;
+            dragCurrentZ = dragOrigZ;
+            dragOffsetX = dragOrigX - hitPt.x;
+            dragOffsetZ = dragOrigZ - hitPt.z;
+            controls.enabled = false;
+            flyTarget = null;
+            renderer.domElement.style.cursor = "grabbing";
+            try {
+              renderer.domElement.setPointerCapture?.(e.pointerId);
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (finishDrag(e)) return;
+
       const dx = e.clientX - pointerDownX;
       const dy = e.clientY - pointerDownY;
       if (Math.hypot(dx, dy) > 6) return; // Ignore orbit drags
       const code = getHitSlotCode(e.clientX, e.clientY);
-      if (code) {
-        setSelectedSlotCode(code);
+      if (!code) return;
+
+      if (deleteSelectModeRef.current) {
+        const slot = slotsByCodeRef.current.get(code);
+        if (slot && slot.items.length > 0) {
+          showToast(
+            isThaiRef.current
+              ? `กอง ${code} มีสต๊อกอยู่ กรุณาย้ายสต๊อกออกก่อนลบ`
+              : `Slot ${code} contains stock. Move stock out before deleting.`,
+            "warning"
+          );
+          return;
+        }
+        setSelectedForDelete((prev) =>
+          prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+        );
+        return;
+      }
+
+      setSelectedSlotCode(code);
+      if (!moveModeRef.current) {
         const slot = slotsByCodeRef.current.get(code);
         if (slot) {
           flyTo(
@@ -1324,17 +1581,59 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       }
     };
 
+    const onPointerCancel = (e: PointerEvent) => {
+      finishDrag(e);
+    };
+
     const onPointerMove = (e: PointerEvent) => {
+      if (draggingSlotCode) {
+        const hitPt = getFloorPoint(e.clientX, e.clientY);
+        const grp = slotGroupsMapRef.current.get(draggingSlotCode);
+        if (hitPt && grp) {
+          const rawX = hitPt.x + dragOffsetX;
+          const rawZ = hitPt.z + dragOffsetZ;
+          const minZ = Math.min(-10.2, currentHallBackZRef.current + 2.8);
+          const clampedX = Math.max(-28.8, Math.min(28.8, rawX));
+          const clampedZ = Math.max(minZ, Math.min(5.0, rawZ));
+
+          // 0.25m alignment grid + gentle magnetic snap to gate center (กลางประตู) & row lines
+          let snappedX = Math.round(clampedX * 4) / 4;
+          for (const g of GATE_META) {
+            if (Math.abs(clampedX - g.centerX) < 0.38) {
+              snappedX = g.centerX;
+              break;
+            }
+          }
+          let snappedZ = Math.round(clampedZ * 4) / 4;
+          for (const rz of FIXED_ROW_Z_POSITIONS) {
+            if (Math.abs(clampedZ - rz) < 0.35) {
+              snappedZ = rz;
+              break;
+            }
+          }
+          dragCurrentX = Number(snappedX.toFixed(2));
+          dragCurrentZ = Number(snappedZ.toFixed(2));
+          grp.position.set(dragCurrentX, 0, dragCurrentZ);
+          requestRender();
+        }
+        return;
+      }
+
       const now = performance.now();
       if (now - lastHoverTs < 50) return;
       lastHoverTs = now;
       const code = getHitSlotCode(e.clientX, e.clientY);
-      renderer.domElement.style.cursor = code ? "pointer" : "grab";
+      renderer.domElement.style.cursor = code
+        ? moveModeRef.current
+          ? "grab"
+          : "pointer"
+        : "grab";
       setHoveredSlotCode((prev) => (prev === code ? prev : code));
     };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", onPointerCancel);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
 
     // ResizeObserver for crisp responsive viewport sizing
@@ -1362,6 +1661,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       maxAnisotropy,
       requestRender,
       flyTo,
+      setHallBackExtentZ,
     };
 
     if (!isSoftwareGl) {
@@ -1381,9 +1681,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerCancel);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
 
       disposeObject3D(staticHallGroup);
+      disposeObject3D(dynamicHallFloorGroup);
       disposeObject3D(buildingShellGroup);
       disposeObject3D(stacksGroup);
       disposeObject3D(limitPlaneGroup);
@@ -1400,7 +1702,12 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     const api = sceneApiRef.current;
     if (!api) return;
 
-    const { stacksGroup, buildingShellGroup, limitPlaneGroup, maxAnisotropy, requestRender } = api;
+    const { stacksGroup, buildingShellGroup, limitPlaneGroup, maxAnisotropy, requestRender, setHallBackExtentZ } = api;
+
+    // Expand Building 03 floor & back wall smoothly if overflow rows (>= 19 or custom) exist
+    const minSlotZ = slots.reduce((minZ, s) => Math.min(minZ, s.z), 0);
+    const neededBackZ = minSlotZ < -10 ? Math.min(-12.6, minSlotZ - 3.9) : -12.6;
+    setHallBackExtentZ(neededBackZ);
 
     buildingShellGroup.visible = showBuildingShell;
 
@@ -1486,6 +1793,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
 
     // 1,200 mm Global Limit Reference Plane (clear red threshold ceiling across all 3 gates)
     if (showLimitPlane) {
+      const planeBackZ = neededBackZ + 1.4;
+      const planeFrontZ = 6.9;
+      const planeDepth = planeFrontZ - planeBackZ;
+      const planeCenterZ = (planeFrontZ + planeBackZ) / 2;
+
       const planeMat = new THREE.MeshBasicMaterial({
         color: 0xef4444,
         transparent: true,
@@ -1493,16 +1805,16 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const limitPlane = new THREE.Mesh(new THREE.PlaneGeometry(57.2, 16.5), planeMat);
+      const limitPlane = new THREE.Mesh(new THREE.PlaneGeometry(57.2, planeDepth), planeMat);
       limitPlane.rotation.x = -Math.PI / 2;
-      limitPlane.position.set(0, limitHeightWorldY, 0.2);
+      limitPlane.position.set(0, limitHeightWorldY, planeCenterZ);
       limitPlaneGroup.add(limitPlane);
 
       // Crisp red laser perimeter frame at 1,200 mm
-      const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(57.2, 0.02, 16.5));
+      const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(57.2, 0.02, planeDepth));
       const edgesMat = new THREE.LineBasicMaterial({ color: 0xdc2626 });
       const limitBorder = new THREE.LineSegments(edgesGeo, edgesMat);
-      limitBorder.position.set(0, limitHeightWorldY, 0.2);
+      limitBorder.position.set(0, limitHeightWorldY, planeCenterZ);
       limitPlaneGroup.add(limitBorder);
     }
 
@@ -1516,6 +1828,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     const labelPlateGeo = new THREE.PlaneGeometry(1.75, 0.44);
 
     const castShadows = api.renderer.shadowMap.enabled;
+    slotGroupsMapRef.current.clear();
 
     slots.forEach((slot) => {
       const hasStock = slot.items.length > 0 && slot.totalHeightMm > 0;
@@ -1535,13 +1848,20 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         );
       const dimmed = !matchesFilter || !matchesSearch;
       const isSelected = selectedSlotCode === slot.code;
+      const isMarkedForDelete = deleteSelectMode && selectedForDelete.includes(slot.code);
 
       const slotGroup = new THREE.Group();
       slotGroup.position.set(slot.x, 0, slot.z);
+      slotGroup.userData.slotCode = slot.code;
+      slotGroupsMapRef.current.set(slot.code, slotGroup);
 
       // 1. Concrete Slot Bay Pad
-      const padColor = isSelected
+      const padColor = isMarkedForDelete
+        ? 0xbb0000
+        : isSelected
         ? 0x0284c7
+        : moveMode
+        ? 0x087eaf
         : slot.isOverLimit
         ? 0xdc2626
         : slot.isNearLimit
@@ -1553,7 +1873,19 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       const padMat = new THREE.MeshStandardMaterial({
         color: padColor,
         transparent: true,
-        opacity: dimmed ? 0.08 : isSelected ? 0.34 : slot.isOverLimit ? 0.26 : hasStock ? 0.18 : 0.11,
+        opacity: dimmed
+          ? 0.08
+          : isMarkedForDelete
+          ? 0.44
+          : isSelected
+          ? 0.34
+          : moveMode
+          ? 0.24
+          : slot.isOverLimit
+          ? 0.26
+          : hasStock
+          ? 0.18
+          : 0.11,
         roughness: 0.8,
         depthWrite: false,
         polygonOffset: true,
@@ -1567,10 +1899,16 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
 
       // Painted bay outline border
       const padEdges = new THREE.LineSegments(
-        new THREE.EdgesGeometry(new THREE.BoxGeometry(padW, 0.02, padD)),
+        new THREE.EdgesGeometry(
+          new THREE.BoxGeometry(padW, isMarkedForDelete || moveMode ? 0.22 : 0.02, padD)
+        ),
         new THREE.LineBasicMaterial({
-          color: isSelected
+          color: isMarkedForDelete
+            ? 0xbb0000
+            : isSelected
             ? 0x0369a1
+            : moveMode
+            ? 0x087eaf
             : slot.isOverLimit
             ? 0xdc2626
             : slot.isNearLimit
@@ -1582,7 +1920,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
           opacity: dimmed ? 0.25 : 1,
         })
       );
-      padEdges.position.y = 0.025;
+      padEdges.position.y = isMarkedForDelete || moveMode ? 0.12 : 0.025;
       slotGroup.add(padEdges);
 
       // 2. Floor Stencil Slot Code Plate (FAC03/3-01)
@@ -1738,6 +2076,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     slotFilter,
     searchQuery,
     selectedSlotCode,
+    deleteSelectMode,
+    selectedForDelete,
+    moveMode,
     isThai,
   ]);
 
@@ -1807,33 +2148,68 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         ? activeGateFocus
         : 1;
     setAddSlotGate(defaultGate);
-    setAddSlotStartNo(String(nextStackNoByGate[defaultGate]));
-    setAddSlotCount(1);
+    setAddSlotFreeInput("");
     setIsAddSlotOpen(true);
   };
 
   const handleSelectAddSlotGate = (gate: 1 | 2 | 3) => {
     setAddSlotGate(gate);
-    setAddSlotStartNo(String(nextStackNoByGate[gate]));
   };
 
-  const pendingNewSlotCodes = useMemo(() => {
-    const startNum = parseInt(addSlotStartNo, 10);
-    if (!Number.isFinite(startNum) || startNum < 1 || startNum > 99) return [];
-    const existingSet = new Set(slots.map((s) => s.code));
-    const codes: string[] = [];
-    let current = startNum;
-    let safety = 0;
-    while (codes.length < addSlotCount && current <= 99 && safety < 120) {
-      const code = `FAC03/${addSlotGate}-${String(current).padStart(2, "0")}`;
-      if (!existingSet.has(code)) {
-        codes.push(code);
-      }
-      current += 1;
-      safety += 1;
+  const handleAppendQuickLabel = (label: string) => {
+    const existingTokens = addSlotFreeInput
+      .split(/[\s,;]+/)
+      .map((t) => t.trim().toUpperCase())
+      .filter(Boolean);
+    if (!existingTokens.includes(label.toUpperCase())) {
+      setAddSlotFreeInput((prev) =>
+        prev.trim() ? `${prev.trim()}, ${label}` : label
+      );
     }
-    return codes;
-  }, [addSlotGate, addSlotStartNo, addSlotCount, slots]);
+  };
+
+  const { pendingNewSlotCodes, duplicateSlotCodes } = useMemo(() => {
+    const existingSet = new Set(slots.map((s) => s.code));
+    const tokens = addSlotFreeInput
+      .split(/[\s,;\n]+/)
+      .map((t) => t.trim().toUpperCase())
+      .filter(Boolean);
+
+    const newCodes: string[] = [];
+    const dupCodes: string[] = [];
+    const seen = new Set<string>();
+
+    tokens.forEach((rawToken) => {
+      let canonical: string | null = null;
+      const fullParsed = parseFac03StackLocation(rawToken);
+      if (fullParsed) {
+        canonical = fullParsed.canonical;
+      } else {
+        const cleanSuffix = rawToken.replace(/[^A-Z0-9]/g, "");
+        if (cleanSuffix.length >= 1 && cleanSuffix.length <= 8) {
+          if (/^\d+$/.test(cleanSuffix)) {
+            const num = parseInt(cleanSuffix, 10);
+            if (Number.isFinite(num) && num >= 1) {
+              const padded = num < 10 ? String(num).padStart(2, "0") : String(num);
+              canonical = `FAC03/${addSlotGate}-${padded}`;
+            }
+          } else {
+            canonical = `FAC03/${addSlotGate}-${cleanSuffix}`;
+          }
+        }
+      }
+
+      if (!canonical || seen.has(canonical)) return;
+      seen.add(canonical);
+      if (existingSet.has(canonical)) {
+        dupCodes.push(canonical);
+      } else {
+        newCodes.push(canonical);
+      }
+    });
+
+    return { pendingNewSlotCodes: newCodes, duplicateSlotCodes: dupCodes };
+  }, [addSlotGate, addSlotFreeInput, slots]);
 
   const handleConfirmAddEmptySlots = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1841,8 +2217,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     if (pendingNewSlotCodes.length === 0) {
       showToast(
         isThai
-          ? "เลขกองที่ระบุมีอยู่แล้วหรือไม่ถูกต้อง (ระบุ 1–99)"
-          : "Selected stack number already exists or is invalid (1–99)",
+          ? "กรุณาระบุเลขหรือรหัสกองใหม่ที่ยังไม่มีในผัง (เช่น 15, 22, A1)"
+          : "Enter new stack number(s) or code(s) not already on the map",
         "warning"
       );
       return;
@@ -1853,23 +2229,14 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       const firstCode = pendingNewSlotCodes[0];
       const parsedFirst = parseFac03StackLocation(firstCode);
       setIsAddSlotOpen(false);
+      setAddSlotFreeInput("");
       setSlotFilter("ALL");
       setSelectedSlotCode(firstCode);
       if (parsedFirst && sceneApiRef.current) {
-        const lastCode = pendingNewSlotCodes[pendingNewSlotCodes.length - 1];
-        const parsedLast = parseFac03StackLocation(lastCode);
-        const maxNo = Math.max(
-          parsedLast?.stackNo || parsedFirst.stackNo,
-          ...slots.filter((s) => s.gate === parsedFirst.gate).map((s) => s.stackNo)
-        );
-        const targetPos = getSlotWorldPosition(
-          parsedFirst.gate,
-          parsedFirst.stackNo,
-          maxNo
-        );
+        const gateInfo = GATE_META[parsedFirst.gate - 1];
         sceneApiRef.current.flyTo(
-          new THREE.Vector3(targetPos.x + 5.2, 7.2, targetPos.z + 9.2),
-          new THREE.Vector3(targetPos.x, 0.7, targetPos.z)
+          new THREE.Vector3(gateInfo.centerX, 14.5, 22.5),
+          new THREE.Vector3(gateInfo.centerX, 0.8, 0.6)
         );
       }
     } finally {
@@ -1878,23 +2245,32 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
   };
 
   const handleRemoveSelectedEmptySlot = async () => {
-    if (!selectedSlot || !onRemoveEmptySlot || selectedSlot.items.length > 0) return;
+    if (!selectedSlot || !onRemoveEmptySlots || selectedSlot.items.length > 0) return;
     setIsRemovingSlot(true);
     try {
       const code = selectedSlot.code;
-      await onRemoveEmptySlot(code);
+      await onRemoveEmptySlots([code]);
       setSelectedSlotCode(null);
     } finally {
       setIsRemovingSlot(false);
     }
   };
 
-  const fioriSegBtn = (active: boolean, danger?: boolean) =>
-    active
-      ? danger
-        ? "h-[26px] px-2 rounded-[3px] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors bg-[#bb0000] text-white"
-        : "h-[26px] px-2 rounded-[3px] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors bg-[#087eaf] text-white"
-      : "h-[26px] px-2 rounded-[3px] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors text-[#32363a] dark:text-slate-200 hover:bg-[#e8f4fa] dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]";
+  const handleBulkRemoveSelectedSlots = async () => {
+    if (!onRemoveEmptySlots || selectedForDelete.length === 0) return;
+    setIsRemovingSlot(true);
+    try {
+      const targets = [...selectedForDelete];
+      await onRemoveEmptySlots(targets);
+      setSelectedForDelete([]);
+      setDeleteSelectMode(false);
+      if (selectedSlotCode && targets.includes(selectedSlotCode)) {
+        setSelectedSlotCode(null);
+      }
+    } finally {
+      setIsRemovingSlot(false);
+    }
+  };
 
   return (
     <div className="relative flex-1 min-h-[480px] w-full rounded-[6px] overflow-hidden border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#e8eef5]">
@@ -1909,24 +2285,27 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         </div>
       )}
 
-      {/* Top-Left Vertical SAP Fiori Object Status Card (Slim column — avoids blocking 3D Layout) */}
-      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col gap-1.5 w-[214px]">
-        <div className="pointer-events-auto rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden">
+      {/* Top-Left Vertical Stack: Details Card + 4-Column 3D Control Box + Hover Readout */}
+      <div className="pointer-events-none absolute top-3 left-3 z-10 flex flex-col gap-1.5 w-[308px] max-h-[calc(100%-24px)] overflow-y-auto pr-0.5">
+        {/* 1. Card รายละเอียด (Object Status Details Card) */}
+        <div className="pointer-events-auto rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden shrink-0">
           {/* Card Header */}
           <div className="px-3 py-2 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f]">
-            <div className="text-[12px] font-bold tracking-tight text-[#1d2d3e] dark:text-white leading-snug">
-              {isThai ? "อาคาร 03 (FAC03)" : "Building 03 (FAC03)"}
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[12px] font-bold tracking-tight text-[#1d2d3e] dark:text-white leading-snug">
+                {isThai ? "อาคาร 03 (FAC03)" : "Building 03 (FAC03)"}
+              </div>
+              <div className="text-[10px] font-mono font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
+                {isThai ? "เกณฑ์ ≤ 1,200 มม." : "Max 1,200 mm"}
+              </div>
             </div>
             <div className="text-[11px] text-[#556b82] dark:text-slate-300 leading-tight mt-0.5">
               {isThai ? "Layout 3D เหล็กแผ่น RM" : "RM Sheet 3D Layout"}
             </div>
-            <div className="mt-1.5 pt-1.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] text-[10px] font-mono font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
-              {isThai ? "เกณฑ์สูงสูงสุด 1,200 มม. (1.20 ม.)" : "Max Height 1,200 mm (1.20 m)"}
-            </div>
           </div>
 
           {/* Vertical Metrics List */}
-          <div className="px-3 py-2 flex flex-col gap-1.5 text-[11px] text-[#556b82] dark:text-slate-300">
+          <div className="px-3 py-2 flex flex-col gap-1 text-[11px] text-[#556b82] dark:text-slate-300">
             <div className="flex items-center justify-between gap-2">
               <span>{isThai ? "กองมีสต๊อก" : "Occupied"}</span>
               <strong className="font-mono tabular-nums text-[#1d2d3e] dark:text-white">
@@ -1966,7 +2345,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
           </div>
 
           {/* Vertical SAP Fiori Semantic Legend */}
-          <div className="px-3 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col gap-1 text-[11px] text-[#556b82] dark:text-slate-300">
+          <div className="px-3 py-1.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col gap-1 text-[11px] text-[#556b82] dark:text-slate-300">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
               <span className="inline-block w-2.5 h-2.5 rounded-[2px] bg-[#64748b] border border-[#475569]/40 shrink-0" />
               <span>{isThai ? "ปกติ (< 960 มม.)" : "Normal (< 960 mm)"}</span>
@@ -1982,9 +2361,228 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
           </div>
         </div>
 
+        {/* 2. Vertical 4-Column SAP Fiori 3D Control Box (Directly below Details Card) */}
+        <div className="pointer-events-auto rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_6px_rgba(15,23,42,0.08)] overflow-hidden shrink-0">
+          {/* Control Box Header with Collapse Toggle */}
+          <button
+            type="button"
+            onClick={() => setDockCollapsed((v) => !v)}
+            className="w-full px-3 py-1.5 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2 text-[11px] font-bold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer transition-colors"
+          >
+            <span>{isThai ? "แถบควบคุม Layout 3D (H)" : "3D Layout Controls (H)"}</span>
+            {dockCollapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+          </button>
+
+          {!dockCollapsed && (
+            <div className="p-2 grid grid-cols-4 gap-1 text-[11px]">
+              {/* Col 1: Gate / Camera Preset Dropdown */}
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <label className="text-[10px] font-semibold text-[#556b82] dark:text-slate-400 truncate">
+                  {isThai ? "มุมมอง" : "View"}
+                </label>
+                <select
+                  value={String(activeGateFocus)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "ALL" || val === "TOP") {
+                      handleSelectCameraPreset(val);
+                    } else {
+                      handleSelectCameraPreset(Number(val) as 1 | 2 | 3);
+                    }
+                  }}
+                  aria-label={isThai ? "เลือกมุมมองประตู" : "Select camera gate view"}
+                  className="h-[26px] w-full px-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[11px] font-semibold text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#087eaf] cursor-pointer"
+                >
+                  <option value="ALL">{isThai ? "ภาพรวม" : "All"}</option>
+                  <option value="1">FAC03/1</option>
+                  <option value="2">FAC03/2</option>
+                  <option value="3">FAC03/3</option>
+                  <option value="TOP">{isThai ? "มุมบน" : "Top"}</option>
+                </select>
+              </div>
+
+              {/* Col 2: Height Scale Dropdown */}
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <label className="text-[10px] font-semibold text-[#556b82] dark:text-slate-400 truncate">
+                  {isThai ? "มิติสูง" : "Scale"}
+                </label>
+                <select
+                  value={String(verticalScale)}
+                  onChange={(e) =>
+                    setVerticalScale(Number(e.target.value) as 1 | 1.5 | 2)
+                  }
+                  aria-label={isThai ? "เลือกมิติความสูง" : "Select vertical height scale"}
+                  className="h-[26px] w-full px-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[11px] font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#087eaf] cursor-pointer"
+                >
+                  <option value="1">1×</option>
+                  <option value="1.5">1.5×</option>
+                  <option value="2">2×</option>
+                </select>
+              </div>
+
+              {/* Col 3: Stack Filter Dropdown */}
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <label className="text-[10px] font-semibold text-[#556b82] dark:text-slate-400 truncate">
+                  {isThai ? "กรองกอง" : "Filter"}
+                </label>
+                <select
+                  value={slotFilter}
+                  onChange={(e) =>
+                    setSlotFilter(e.target.value as "ALL" | "OCCUPIED" | "OVER")
+                  }
+                  aria-label={isThai ? "กรองสถานะกองเหล็ก" : "Filter stack status"}
+                  className="h-[26px] w-full px-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[11px] font-semibold text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#087eaf] cursor-pointer"
+                >
+                  <option value="ALL">{isThai ? "ทุกกอง" : "All"}</option>
+                  <option value="OCCUPIED">{isThai ? "มีสต๊อก" : "Stock"}</option>
+                  <option value="OVER">{isThai ? ">1,200" : ">1,200"}</option>
+                </select>
+              </div>
+
+              {/* Col 4: Reset Camera Button */}
+              <div className="flex flex-col gap-0.5 min-w-0">
+                <span className="text-[10px] font-semibold text-[#556b82] dark:text-slate-400 truncate">
+                  {isThai ? "มุมกล้อง" : "Camera"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSlotFilter("ALL");
+                    setSelectedSlotCode(null);
+                    handleSelectCameraPreset("ALL");
+                  }}
+                  className="h-[26px] w-full px-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[11px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                  title={isThai ? "รีเซ็ตมุมกล้อง" : "Reset camera"}
+                >
+                  <RotateCcw size={11} className="shrink-0" />
+                  <span className="truncate">{isThai ? "รีเซ็ต" : "Reset"}</span>
+                </button>
+              </div>
+
+              {/* Row 2 (4 Columns): Stack Management & Display Toggles */}
+              {onAddEmptySlots && (
+                <button
+                  type="button"
+                  onClick={handleOpenAddSlotModal}
+                  className="h-[28px] px-1 rounded-[4px] border border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0"
+                  title={isThai ? "เพิ่มกองเหล็กอิสระในอาคาร 03" : "Add steel stack slot freely"}
+                >
+                  <Plus size={11} className="shrink-0" />
+                  <span className="truncate">{isThai ? "เพิ่มกอง" : "Add"}</span>
+                </button>
+              )}
+
+              {onUpdateSlotCoord && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoveMode((v) => {
+                      const next = !v;
+                      if (next) {
+                        setDeleteSelectMode(false);
+                        setSelectedForDelete([]);
+                        setSelectedSlotCode(null);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+                    moveMode
+                      ? "border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985]"
+                      : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf]"
+                  }`}
+                  title={
+                    isThai
+                      ? "เปิดโหมดลากย้ายตำแหน่งกองบนผัง 3D"
+                      : "Drag stacks on the 3D map to reposition"
+                  }
+                >
+                  <Move size={11} className="shrink-0" />
+                  <span className="truncate">{isThai ? "ย้ายกอง" : "Move"}</span>
+                </button>
+              )}
+
+              {onRemoveEmptySlots && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteSelectMode((v) => {
+                      const next = !v;
+                      if (next) setMoveMode(false);
+                      return next;
+                    });
+                    setSelectedForDelete([]);
+                  }}
+                  className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+                    deleteSelectMode
+                      ? "border-[#bb0000] bg-[#bb0000] text-white hover:bg-[#991b1b]"
+                      : "border-[#fca5a5] dark:border-[#7f1d1d] bg-white dark:bg-[#0d1b33] text-[#bb0000] dark:text-[#fca5a5] hover:bg-[#fee2e2] hover:border-[#ef4444]"
+                  }`}
+                  title={
+                    isThai
+                      ? "เปิดโหมดคลิกเลือกลบกองบนผัง 3D ได้อิสระ"
+                      : "Click stacks on 3D map to select and delete"
+                  }
+                >
+                  <Trash2 size={11} className="shrink-0" />
+                  <span className="truncate">{isThai ? "ลบกอง" : "Delete"}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowLimitPlane((v) => !v)}
+                className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors min-w-0 ${
+                  showLimitPlane
+                    ? "border-[#bb0000] bg-[#bb0000] text-white hover:bg-[#991b1b]"
+                    : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf]"
+                }`}
+                title={isThai ? "เปิด/ปิดระนาบเกณฑ์ความสูง 1,200 มม." : "Toggle 1,200 mm limit plane"}
+              >
+                <Layers size={11} className="shrink-0" />
+                <span className="truncate">1,200</span>
+              </button>
+
+              {/* Row 3 (4 Columns): Shell Toggle (1 col) + Quick Jump Search (3 cols) */}
+              <button
+                type="button"
+                onClick={() => setShowBuildingShell((v) => !v)}
+                className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors min-w-0 ${
+                  showBuildingShell
+                    ? "border-[#087eaf] bg-[#edf7fb] dark:bg-[#152b4f] text-[#075985] dark:text-[#38bdf8]"
+                    : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#556b82] dark:text-slate-300 hover:bg-[#edf7fb] hover:border-[#087eaf]"
+                }`}
+                title={isThai ? "แสดง/ซ่อนผนังและโครงสร้างอาคาร 03" : "Toggle Building 03 walls & structure"}
+              >
+                {showBuildingShell ? (
+                  <Eye size={11} className="shrink-0" />
+                ) : (
+                  <EyeOff size={11} className="shrink-0" />
+                )}
+                <span className="truncate">{isThai ? "โครง" : "Shell"}</span>
+              </button>
+
+              <form onSubmit={handleQuickJumpSearch} className="col-span-3 relative min-w-0">
+                <Search
+                  size={11}
+                  className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[#556b82] dark:text-slate-400"
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={isThai ? "ค้นหา FAC03/3-01 / Batch" : "Find FAC03/3-01 / Batch"}
+                  className="h-[28px] w-full pl-6 pr-2 rounded-[4px] bg-white dark:bg-[#041029] border border-[#b9c9d2] dark:border-[#1e3a5f] text-[11px] font-mono text-[#1d2d3e] dark:text-slate-100 placeholder-[#7a8b9e] focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
+                />
+              </form>
+            </div>
+          )}
+        </div>
+
         {/* Quiet SAP Fiori Hover Readout */}
         {hoveredSlot && hoveredSlot.code !== selectedSlotCode && (
-          <div className="rounded-[4px] bg-white dark:bg-[#111e38] border border-[#b9c9d2] dark:border-[#1e3a5f] px-3 py-1.5 text-[11px] text-[#1d2d3e] dark:text-slate-100 font-mono tabular-nums self-start shadow-sm">
+          <div className="rounded-[4px] bg-white dark:bg-[#111e38] border border-[#b9c9d2] dark:border-[#1e3a5f] px-3 py-1.5 text-[11px] text-[#1d2d3e] dark:text-slate-100 font-mono tabular-nums self-start shadow-sm shrink-0">
             <span className="font-bold text-[#087eaf] dark:text-[#38bdf8]">
               {hoveredSlot.code}
             </span>
@@ -2036,8 +2634,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               </div>
               <p className="text-[11px] text-[#556b82] dark:text-slate-300 m-0 mt-0.5">
                 {isThai
-                  ? `อาคาร 03 ประตู ${selectedSlot.gate} · กองที่ ${selectedSlot.stackNo}`
-                  : `Building 03 Gate ${selectedSlot.gate} · Stack #${selectedSlot.stackNo}`}
+                  ? `อาคาร 03 ประตู ${selectedSlot.gate} · กอง ${selectedSlot.stackLabel}`
+                  : `Building 03 Gate ${selectedSlot.gate} · Stack ${selectedSlot.stackLabel}`}
               </p>
             </div>
             <button
@@ -2229,11 +2827,29 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
             </div>
           )}
 
-          {/* Delete button for user-added custom empty stack (SAP Fiori Negative Ghost) */}
-          {onRemoveEmptySlot &&
-            selectedSlot.isCustomSlot &&
-            selectedSlot.items.length === 0 && (
-              <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] flex justify-end">
+          {/* Footer Actions: Reset moved coordinate & Delete empty stack */}
+          {((onUpdateSlotCoord && selectedSlot.hasCustomCoord) ||
+            (onRemoveEmptySlots && selectedSlot.items.length === 0)) && (
+            <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] flex items-center justify-end gap-2">
+              {onUpdateSlotCoord && selectedSlot.hasCustomCoord && (
+                <button
+                  type="button"
+                  disabled={isUpdatingCoord}
+                  onClick={async () => {
+                    setIsUpdatingCoord(true);
+                    try {
+                      await onUpdateSlotCoord(selectedSlot.code, null);
+                    } finally {
+                      setIsUpdatingCoord(false);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] text-[12px] font-semibold hover:bg-[#edf7fb] hover:border-[#087eaf] disabled:opacity-45 cursor-pointer transition-colors"
+                >
+                  <RotateCcw size={12} />
+                  <span>{isThai ? "คืนตำแหน่งเดิม" : "Reset Pos"}</span>
+                </button>
+              )}
+              {onRemoveEmptySlots && selectedSlot.items.length === 0 && (
                 <button
                   type="button"
                   disabled={isRemovingSlot}
@@ -2247,23 +2863,137 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                         ? "กำลังลบ..."
                         : "Removing..."
                       : isThai
-                      ? "ลบกองเปล่านี้"
-                      : "Remove Empty Stack"}
+                      ? `ลบกอง ${selectedSlot.code}`
+                      : `Delete ${selectedSlot.code}`}
                   </span>
                 </button>
-              </div>
-            )}
+              )}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Add Empty Stack Dialog (SAP Fiori Enterprise Dialog — ZERO backdrop-filter) */}
+      {/* Floating Drag-to-Move Stack Banner */}
+      {moveMode && onUpdateSlotCoord && (
+        <div className="absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] md:max-w-[calc(100%-336px)] rounded-[6px] bg-white dark:bg-[#111e38] border border-[#087eaf] dark:border-[#38bdf8] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(8,126,175,0.18)] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[12px] font-semibold text-[#075985] dark:text-[#38bdf8]">
+            <Move size={15} className="shrink-0" />
+            <span>
+              {isThai
+                ? "โหมดลากย้ายตำแหน่งกอง: คลิกค้างที่กองใดก็ได้บนผัง 3D แล้วลากไปวางยังจุดที่ต้องการ (เช่น กลางประตู)"
+                : "Drag-to-Move Mode: Press & drag any stack on the 3D floor to reposition it"}
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {onResetAllSlotCoords && Object.keys(slotCoords).length > 0 && (
+              <button
+                type="button"
+                disabled={isUpdatingCoord}
+                onClick={async () => {
+                  setIsUpdatingCoord(true);
+                  try {
+                    await onResetAllSlotCoords();
+                  } finally {
+                    setIsUpdatingCoord(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[11px] font-semibold text-[#556b82] dark:text-slate-300 hover:bg-[#f5f7f9] cursor-pointer"
+              >
+                <RotateCcw size={12} />
+                <span>{isThai ? "คืนตำแหน่งเดิมทั้งหมด" : "Reset All"}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setMoveMode(false)}
+              className="h-[30px] px-3 rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white text-[11px] font-semibold hover:bg-[#075985] cursor-pointer transition-colors"
+            >
+              {isThai ? "เสร็จสิ้น" : "Done"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Floating Multi-Select Delete Action Bar (When Delete Select Mode is active) */}
+      {deleteSelectMode && onRemoveEmptySlots && (
+        <div className="absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] md:max-w-[calc(100%-336px)] rounded-[6px] bg-white dark:bg-[#111e38] border border-[#fca5a5] dark:border-[#7f1d1d] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(187,0,0,0.16)] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#bb0000] dark:text-red-400">
+              <Trash2 size={14} />
+              <span>
+                {selectedForDelete.length === 0
+                  ? isThai
+                    ? "โหมดเลือกลบกอง: คลิกที่กองเปล่าบนผัง 3D เพื่อเลือก"
+                    : "Delete Mode: Click empty stacks on the 3D map to select"
+                  : isThai
+                  ? `เลือกแล้ว ${selectedForDelete.length} กอง:`
+                  : `Selected ${selectedForDelete.length} stack(s):`}
+              </span>
+            </span>
+            {selectedForDelete.map((code) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() =>
+                  setSelectedForDelete((prev) => prev.filter((c) => c !== code))
+                }
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#fef2f2] dark:bg-red-950/60 border border-[#fca5a5] dark:border-red-800 font-mono text-[11px] font-bold text-[#bb0000] dark:text-red-300 cursor-pointer hover:bg-[#fee2e2]"
+              >
+                <span>{code}</span>
+                <X size={11} />
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            {selectedForDelete.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setSelectedForDelete([])}
+                className="h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[11px] font-semibold text-[#556b82] dark:text-slate-300 hover:bg-[#f5f7f9] cursor-pointer"
+              >
+                {isThai ? "ล้างที่เลือก" : "Clear"}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteSelectMode(false);
+                setSelectedForDelete([]);
+              }}
+              className="h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[11px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] cursor-pointer"
+            >
+              {isThai ? "ยกเลิก" : "Cancel"}
+            </button>
+            <button
+              type="button"
+              disabled={selectedForDelete.length === 0 || isRemovingSlot}
+              onClick={handleBulkRemoveSelectedSlots}
+              className="inline-flex items-center gap-1 h-[30px] px-3 rounded-[4px] border border-[#bb0000] bg-[#bb0000] text-white text-[11px] font-semibold hover:bg-[#991b1b] disabled:opacity-45 cursor-pointer transition-colors"
+            >
+              <Trash2 size={12} />
+              <span>
+                {isRemovingSlot
+                  ? isThai
+                    ? "กำลังลบ..."
+                    : "Deleting..."
+                  : isThai
+                  ? `ยืนยันลบ (${selectedForDelete.length})`
+                  : `Delete (${selectedForDelete.length})`}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Add Stack Dialog — Free Non-Sequential Input (SAP Fiori Enterprise Dialog) */}
       {isAddSlotOpen && onAddEmptySlots && (
-        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(420px,calc(100%-24px))] rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] shadow-[0_8px_24px_rgba(15,23,42,0.18)] overflow-hidden">
+        <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(450px,calc(100%-24px))] rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] shadow-[0_8px_24px_rgba(15,23,42,0.18)] overflow-hidden">
           <div className="px-4 py-3 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Plus size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
               <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-white">
-                {isThai ? "เพิ่มกองเหล็กเปล่า (อาคาร 03)" : "Add Empty Steel Stack (FAC03)"}
+                {isThai ? "เพิ่มกองเหล็กอิสระ (อาคาร 03)" : "Add Steel Stack(s) Freely (FAC03)"}
               </span>
             </div>
             <button
@@ -2280,7 +3010,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
             {/* Gate selector */}
             <div className="space-y-1.5">
               <label className="block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
-                {isThai ? "เลือกประตูอาคาร 03" : "Select Building 03 Gate"}
+                {isThai ? "เลือกประตูหลักของกองที่เพิ่ม" : "Select Building 03 Gate"}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {GATE_META.map((g) => (
@@ -2309,55 +3039,91 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               </div>
             </div>
 
-            {/* Starting stack number & Quantity */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <label className="block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
-                  {isThai ? "ลำดับกองเริ่มต้น" : "Start Stack No."}
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  max={99}
-                  value={addSlotStartNo}
-                  onChange={(e) => setAddSlotStartNo(e.target.value)}
-                  className="w-full h-[34px] px-2.5 rounded-[4px] font-mono text-[13px] font-bold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[#1d2d3e] dark:text-white focus:outline-none focus:border-[#087eaf]"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
-                  {isThai ? "จำนวนกองที่เพิ่ม" : "Slots to Add"}
-                </label>
-                <div className="grid grid-cols-4 gap-1">
-                  {[1, 2, 3, 6].map((qty) => (
-                    <button
-                      key={qty}
-                      type="button"
-                      onClick={() => setAddSlotCount(qty)}
-                      className={`h-[34px] rounded-[4px] font-mono text-[12px] font-bold border cursor-pointer transition-colors ${
-                        addSlotCount === qty
-                          ? "bg-[#087eaf] border-[#087eaf] text-white"
-                          : "bg-white dark:bg-[#0d1b33] border-[#b9c9d2] dark:border-[#1e3a5f] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf]"
-                      }`}
-                    >
-                      +{qty}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            {/* Free Non-Sequential Stack Code / Number Input */}
+            <div className="space-y-1.5">
+              <label className="block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+                {isThai
+                  ? "ระบุเลขกองหรือรหัสกองที่ต้องการเพิ่ม (ไม่ต้องเรียงลำดับ)"
+                  : "Enter stack number(s) or code(s) in any order"}
+              </label>
+              <input
+                type="text"
+                value={addSlotFreeInput}
+                onChange={(e) => setAddSlotFreeInput(e.target.value.toUpperCase())}
+                placeholder={
+                  isThai
+                    ? "เช่น 15, 22, 04, A1 หรือ FAC03/2-30"
+                    : "e.g. 15, 22, 04, A1 or FAC03/2-30"
+                }
+                className="w-full h-[36px] px-3 rounded-[4px] font-mono text-[13px] font-bold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[#1d2d3e] dark:text-white placeholder-[#7a8b9e] focus:outline-none focus:border-[#087eaf]"
+                autoFocus
+              />
+              <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0">
+                {isThai
+                  ? "คั่นด้วยลูกน้ำ (,) หรือเว้นวรรคเพื่อเพิ่มพร้อมกันหลายกองได้อิสระ"
+                  : "Separate multiple entries with commas or spaces."}
+              </p>
             </div>
 
-            {/* Live Preview of Created Empty Stack Codes */}
+            {/* Quick-Click Helper Chips: Deleted Standard Slots + Next Free Slots */}
+            <div className="space-y-2">
+              {deletedDefaultsByGate[addSlotGate].length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                    {isThai
+                      ? `กู้คืนกองมาตรฐานของ FAC03/${addSlotGate} ที่ลบไว้:`
+                      : `Restore deleted FAC03/${addSlotGate} slots:`}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {deletedDefaultsByGate[addSlotGate].map((lbl) => (
+                      <button
+                        key={lbl}
+                        type="button"
+                        onClick={() => handleAppendQuickLabel(lbl)}
+                        className="h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] font-mono text-[11px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer transition-colors"
+                      >
+                        + {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {suggestedFreeLabelsByGate[addSlotGate].length > 0 && (
+                <div className="space-y-1">
+                  <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                    {isThai ? "เพิ่มด่วน (คลิกเลือกหรือพิมพ์เลขเอง):" : "Quick add suggestions:"}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {suggestedFreeLabelsByGate[addSlotGate].map((lbl) => (
+                      <button
+                        key={lbl}
+                        type="button"
+                        onClick={() => handleAppendQuickLabel(lbl)}
+                        className="h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] font-mono text-[11px] font-semibold text-[#32363a] dark:text-slate-200 hover:bg-[#edf7fb] hover:border-[#087eaf] hover:text-[#075985] cursor-pointer transition-colors"
+                      >
+                        + {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Live Preview of Created Stack Codes */}
             <div className="rounded-[4px] bg-[#f5f7f9] dark:bg-[#0a1529] border border-[#e5eaee] dark:border-[#1e3a5f] p-2.5 space-y-1.5">
               <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
-                {isThai ? "รหัสกองเปล่าที่จะถูกสร้าง:" : "Empty stacks to create:"}
+                {isThai ? "รหัสกองที่จะถูกสร้าง:" : "Stacks to create:"}
               </div>
               {pendingNewSlotCodes.length === 0 ? (
-                <div className="text-[11px] text-[#b45309] dark:text-amber-400 font-medium">
-                  {isThai
-                    ? "ไม่พบเลขกองใหม่ที่สามารถสร้างได้"
-                    : "No new stack numbers available"}
+                <div className="text-[11px] text-[#556b82] dark:text-slate-400">
+                  {duplicateSlotCodes.length > 0
+                    ? isThai
+                      ? `รหัสมีอยู่แล้วในผัง: ${duplicateSlotCodes.join(", ")}`
+                      : `Already exists: ${duplicateSlotCodes.join(", ")}`
+                    : isThai
+                    ? "พิมพ์เลขกองหรือคลิกปุ่มเพิ่มด่วนด้านบน"
+                    : "Type stack code(s) or pick a quick chip above"}
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
@@ -2369,6 +3135,13 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                       {code}
                     </span>
                   ))}
+                </div>
+              )}
+              {pendingNewSlotCodes.length > 0 && duplicateSlotCodes.length > 0 && (
+                <div className="text-[10px] text-[#b45309] dark:text-amber-400">
+                  {isThai
+                    ? `ข้ามรหัสที่มีอยู่แล้ว: ${duplicateSlotCodes.join(", ")}`
+                    : `Skipped existing: ${duplicateSlotCodes.join(", ")}`}
                 </div>
               )}
             </div>
@@ -2402,200 +3175,6 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         </div>
       )}
 
-      {/* Single-Row Collapsible SAP Fiori 3D Control Toolbar (ZERO backdrop-filter over WebGL) */}
-      <div
-        className="absolute left-1/2 bottom-3 z-20 w-[calc(100%-24px)] max-w-[1440px] transition-transform duration-200"
-        style={{
-          transform: dockCollapsed
-            ? "translate(-50%, calc(100% - 26px))"
-            : "translate(-50%, 0)",
-        }}
-      >
-        {/* SAP Fiori Collapse / Expand Handle */}
-        <div className="flex justify-center">
-          <button
-            type="button"
-            onClick={() => setDockCollapsed((v) => !v)}
-            className="inline-flex items-center gap-1.5 h-[26px] px-3 rounded-t-[6px] bg-white dark:bg-[#111e38] border border-b-0 border-[#d9e0e5] dark:border-[#1e3a5f] text-[11px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer whitespace-nowrap transition-colors shadow-[0_-1px_4px_rgba(15,23,42,0.06)]"
-          >
-            {dockCollapsed ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
-            <span>
-              {dockCollapsed
-                ? isThai
-                  ? "แสดงแถบควบคุม (H)"
-                  : "Show Controls (H)"
-                : isThai
-                ? "ซ่อนแถบควบคุม (H)"
-                : "Hide Controls (H)"}
-            </span>
-          </button>
-        </div>
-
-        {/* Single-Row SAP Fiori Toolbar Body */}
-        <div className="rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] px-2.5 py-2 text-[#1d2d3e] dark:text-slate-100 shadow-[0_2px_10px_rgba(15,23,42,0.10)]">
-          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto">
-            {/* 1. Gate Camera Presets (SAP Fiori Segmented Control) */}
-            <div className="inline-flex items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] p-0.5 shrink-0">
-              {(
-                [
-                  { id: "ALL", label: isThai ? "ภาพรวม" : "Overview" },
-                  { id: 1, label: "FAC03/1" },
-                  { id: 2, label: "FAC03/2" },
-                  { id: 3, label: "FAC03/3" },
-                  { id: "TOP", label: isThai ? "มุมบน" : "Top" },
-                ] as const
-              ).map((btn) => (
-                <button
-                  key={String(btn.id)}
-                  type="button"
-                  onClick={() => handleSelectCameraPreset(btn.id)}
-                  className={fioriSegBtn(activeGateFocus === btn.id)}
-                >
-                  {btn.label}
-                </button>
-              ))}
-            </div>
-
-            {/* 2. Add Empty Stack Action (SAP Fiori Positive Button) */}
-            {onAddEmptySlots && (
-              <>
-                <span
-                  aria-hidden="true"
-                  className="w-[1px] h-5 bg-[#d9e0e5] dark:bg-[#1e3a5f] shrink-0"
-                />
-                <button
-                  type="button"
-                  onClick={handleOpenAddSlotModal}
-                  className="h-[30px] px-2.5 rounded-[4px] border border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933] text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-                  title={isThai ? "เพิ่มกองเหล็กเปล่าในอาคาร 03" : "Add empty steel stack slot"}
-                >
-                  <Plus size={13} />
-                  <span>{isThai ? "เพิ่มกองเปล่า" : "Add Stack"}</span>
-                </button>
-              </>
-            )}
-
-            <span
-              aria-hidden="true"
-              className="w-[1px] h-5 bg-[#d9e0e5] dark:bg-[#1e3a5f] shrink-0"
-            />
-
-            {/* 3. Height Scale (SAP Fiori Segmented Control) */}
-            <div className="inline-flex items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] p-0.5 shrink-0">
-              <span className="px-1.5 text-[11px] font-semibold text-[#556b82] dark:text-slate-300 whitespace-nowrap">
-                {isThai ? "มิติสูง" : "Scale"}
-              </span>
-              {([1, 1.5, 2] as const).map((sc) => (
-                <button
-                  key={sc}
-                  type="button"
-                  onClick={() => setVerticalScale(sc)}
-                  className={`${fioriSegBtn(verticalScale === sc)} font-mono`}
-                >
-                  {sc}×
-                </button>
-              ))}
-            </div>
-
-            <span
-              aria-hidden="true"
-              className="w-[1px] h-5 bg-[#d9e0e5] dark:bg-[#1e3a5f] shrink-0"
-            />
-
-            {/* 4. Stack Filter (SAP Fiori Segmented Control) */}
-            <div className="inline-flex items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] p-0.5 shrink-0">
-              {(
-                [
-                  { id: "ALL", label: isThai ? "ทุกกอง" : "All" },
-                  { id: "OCCUPIED", label: isThai ? "มีสต๊อก" : "Occupied" },
-                  { id: "OVER", label: isThai ? "เกิน 1,200 มม." : "> 1,200 mm" },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setSlotFilter(f.id)}
-                  className={fioriSegBtn(slotFilter === f.id, f.id === "OVER")}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            <span
-              aria-hidden="true"
-              className="w-[1px] h-5 bg-[#d9e0e5] dark:bg-[#1e3a5f] shrink-0"
-            />
-
-            {/* 5. Display Toggles (SAP Fiori Toggle Buttons) */}
-            <button
-              type="button"
-              onClick={() => setShowLimitPlane((v) => !v)}
-              className={`h-[30px] px-2.5 rounded-[4px] border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                showLimitPlane
-                  ? "border-[#bb0000] bg-[#bb0000] text-white hover:bg-[#991b1b]"
-                  : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf]"
-              }`}
-              title={isThai ? "เปิด/ปิดระนาบเกณฑ์ความสูง 1,200 มม." : "Toggle 1,200 mm limit plane"}
-            >
-              <Layers size={13} />
-              <span>{isThai ? "เกณฑ์ 1,200 มม." : "1,200 mm"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setShowBuildingShell((v) => !v)}
-              className={`h-[30px] px-2.5 rounded-[4px] border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                showBuildingShell
-                  ? "border-[#087eaf] bg-[#edf7fb] dark:bg-[#152b4f] text-[#075985] dark:text-[#38bdf8]"
-                  : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#556b82] dark:text-slate-300 hover:bg-[#edf7fb] hover:border-[#087eaf]"
-              }`}
-              title={isThai ? "แสดง/ซ่อนผนังและโครงสร้างอาคาร 03" : "Toggle Building 03 walls & structure"}
-            >
-              {showBuildingShell ? <Eye size={13} /> : <EyeOff size={13} />}
-              <span>{isThai ? "โครงอาคาร" : "Shell"}</span>
-            </button>
-
-            <span
-              aria-hidden="true"
-              className="w-[1px] h-5 bg-[#d9e0e5] dark:bg-[#1e3a5f] shrink-0"
-            />
-
-            {/* 6. Quick Jump Search & Reset (SAP Fiori Input + Icon Button) */}
-            <form
-              onSubmit={handleQuickJumpSearch}
-              className="flex items-center gap-1.5 ml-auto shrink-0"
-            >
-              <div className="relative">
-                <Search
-                  size={12}
-                  className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[#556b82] dark:text-slate-400"
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={isThai ? "ค้นหา FAC03/3-01 / Batch" : "Find FAC03/3-01 / Batch"}
-                  className="h-[30px] w-[155px] pl-7 pr-2 rounded-[4px] bg-white dark:bg-[#041029] border border-[#b9c9d2] dark:border-[#1e3a5f] text-[11px] font-mono text-[#1d2d3e] dark:text-slate-100 placeholder-[#7a8b9e] focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  setSlotFilter("ALL");
-                  setSelectedSlotCode(null);
-                  handleSelectCameraPreset("ALL");
-                }}
-                className="h-[30px] w-[30px] inline-flex items-center justify-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer shrink-0 transition-colors"
-                title={isThai ? "รีเซ็ตมุมกล้อง" : "Reset camera"}
-              >
-                <RotateCcw size={13} />
-              </button>
-            </form>
-          </div>
-        </div>
-      </div>
     </div>
   );
 };
