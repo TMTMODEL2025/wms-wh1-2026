@@ -1424,15 +1424,17 @@ export async function saveRmSapChunksToCloud(
 ): Promise<number> {
   writeLocalCache(RM_SAP_CACHE_KEY, items);
 
-  // Enrich any existing scanned rmStock records that match Batch or BAHCH HU
+  // Enrich any existing scanned rmStock records that match Batch, Material No., or BAHCH HU
   // Separate Batch vs Bundle lookup maps so Batch and Bundle records match accurately
   const byBatch = new Map<string, RmSapMasterItem>();
   const byBundleBatch = new Map<string, RmSapMasterItem>();
   const byHu = new Map<string, RmSapMasterItem>();
+  const byMaterialNo = new Map<string, RmSapMasterItem>();
   items.forEach((it) => {
     const isBundleSap = (it.sapType || (it.batchHu ? "bundle" : "batch")) === "bundle";
     const normBatch = (it.batch || "").trim().toUpperCase();
     const normHu = (it.batchHu || "").trim().toUpperCase().replace(/^0+(?=10\d{6,14}$)/, "");
+    const normMat = (it.materialNo || "").trim().toUpperCase();
     if (normHu) byHu.set(normHu, it);
     if (normBatch) {
       if (isBundleSap) {
@@ -1440,6 +1442,9 @@ export async function saveRmSapChunksToCloud(
       } else {
         if (!byBatch.has(normBatch)) byBatch.set(normBatch, it);
       }
+    }
+    if (!isBundleSap && normMat && normMat !== "-") {
+      if (!byMaterialNo.has(normMat)) byMaterialNo.set(normMat, it);
     }
   });
 
@@ -1451,10 +1456,13 @@ export async function saveRmSapChunksToCloud(
     const isBundleRec = rec.internalSubMode === "bundle";
     const normRecHu = (rec.batchHu || "").trim().toUpperCase().replace(/^0+(?=10\d{6,14}$)/, "");
     const normRecBatch = (rec.batch || "").trim().toUpperCase();
+    const normRecMat = (rec.materialNo || "").trim().toUpperCase();
     const match = isBundleRec
       ? (normRecHu ? byHu.get(normRecHu) : undefined) ||
         (normRecBatch ? byBundleBatch.get(normRecBatch) : undefined)
       : (normRecBatch ? byBatch.get(normRecBatch) : undefined) ||
+        (normRecMat && normRecMat !== "-" ? byMaterialNo.get(normRecMat) : undefined) ||
+        (normRecBatch ? byMaterialNo.get(normRecBatch) : undefined) ||
         (normRecHu ? byHu.get(normRecHu) : undefined);
 
     if (!match) return rec;
@@ -1538,7 +1546,12 @@ export async function saveRmSapChunksToCloud(
         match.batch &&
         (!rec.batch ||
           rec.batch === "UNKNOWN" ||
-          (rec.internalSubMode === "bundle" && rec.batch === rec.batchHu))
+          (rec.internalSubMode === "bundle" && rec.batch === rec.batchHu) ||
+          (rec.internalSubMode !== "bundle" &&
+            !byBatch.has(normRecBatch) &&
+            normRecMat !== "" &&
+            normRecMat !== "-" &&
+            normRecBatch === normRecMat))
           ? match.batch
           : rec.batch,
       batchHu:

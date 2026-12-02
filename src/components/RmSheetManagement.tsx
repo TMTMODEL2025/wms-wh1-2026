@@ -835,10 +835,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     );
   };
 
-  // Build fast O(1) lookup maps by Batch AND by BATCH HU
-  const { sapByBatch, sapByHu } = useMemo(() => {
+  // Build fast O(1) lookup maps by Batch, BATCH HU, and Material No.
+  const { sapByBatch, sapByHu, sapByMaterialNo, knownSapMaterialNos } = useMemo(() => {
     const byBatch = new Map<string, RmSapMasterItem>();
     const byHu = new Map<string, RmSapMasterItem>();
+    const byMaterialNo = new Map<string, RmSapMasterItem[]>();
+    const matSet = new Set<string>();
     rmSapItems.forEach((item) => {
       if (item.batch) {
         byBatch.set(item.batch.trim().toUpperCase(), item);
@@ -846,8 +848,21 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       if (item.batchHu) {
         byHu.set(item.batchHu.trim().toUpperCase(), item);
       }
+      const isBatchSap = (item.sapType || (item.batchHu ? "bundle" : "batch")) === "batch";
+      const normMat = (item.materialNo || "").trim().toUpperCase();
+      if (isBatchSap && normMat && normMat !== "-") {
+        const list = byMaterialNo.get(normMat) || [];
+        list.push(item);
+        byMaterialNo.set(normMat, list);
+        matSet.add(normMat);
+      }
     });
-    return { sapByBatch: byBatch, sapByHu: byHu };
+    return {
+      sapByBatch: byBatch,
+      sapByHu: byHu,
+      sapByMaterialNo: byMaterialNo,
+      knownSapMaterialNos: Array.from(matSet).sort((a, b) => a.localeCompare(b)),
+    };
   }, [rmSapItems]);
 
   // ============================================================================
@@ -867,6 +882,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     return "";
   });
   const [inboundBarcodeInput, setInboundBarcodeInput] = useState<string>("");
+  const [selectedMaterialBatch, setSelectedMaterialBatch] = useState<string>("");
   const [inboundQtyInput, setInboundQtyInput] = useState<string>("");
   const [bundleQtyError, setBundleQtyError] = useState<string>("");
   const [bundleBatchInput, setBundleBatchInput] = useState<string>("");
@@ -897,7 +913,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     detail?: string;
   }>({
     type: "idle",
-    message: "ระบุ Location แล้วสแกนบาร์โค้ด Batch หรือ BAHCH HU เพื่อรับเข้าคลังเหล็กแผ่น RM",
+    message: "ระบุ Location แล้วสแกนบาร์โค้ด Material No. หรือ BAHCH HU เพื่อรับเข้าคลังเหล็กแผ่น RM",
   });
 
   const locationInputRef = useRef<HTMLInputElement | null>(null);
@@ -1035,6 +1051,187 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       existingQty,
       existingWeightKg,
       sapMatch,
+      existingRec,
+      otherLocationRecs,
+    };
+  };
+
+  // Helper: ตรวจสอบยอดคงเหลือและข้อมูล SAP สำหรับโหมด "รับภายใน Batch" โดยสแกนด้วย Material No.
+  const getMaterialCurrentStockInfo = (
+    rawCode: string,
+    targetLocation?: string,
+    preferredBatch?: string
+  ) => {
+    const code = rawCode.trim().toUpperCase();
+    const cleanTargetLoc = (targetLocation || "").trim().toUpperCase();
+    const cleanPrefBatch = (preferredBatch || "").trim().toUpperCase();
+    if (!code) {
+      return {
+        existsInStock: false,
+        certThickness: "",
+        width: "",
+        length: "",
+        grade: "-",
+        description: "-",
+        materialNo: "-",
+        resolvedBatch: "",
+        storageLocation: "2A06",
+        existingQty: 0,
+        existingWeightKg: 0,
+        sapMatch: undefined as RmSapMasterItem | undefined,
+        matchedSapItems: [] as RmSapMasterItem[],
+        existingRec: undefined as RmStockRecord | undefined,
+        otherLocationRecs: [] as RmStockRecord[],
+      };
+    }
+
+    const sapMatches = sapByMaterialNo.get(code) || [];
+    const fallbackSapByBatch = sapMatches.length === 0 ? sapByBatch.get(code) : undefined;
+    const effectiveSapList =
+      sapMatches.length > 0 ? sapMatches : fallbackSapByBatch ? [fallbackSapByBatch] : [];
+
+    const resolvedMaterialNo =
+      sapMatches.length > 0
+        ? (sapMatches[0].materialNo || code).trim().toUpperCase()
+        : fallbackSapByBatch?.materialNo && fallbackSapByBatch.materialNo !== "-"
+        ? fallbackSapByBatch.materialNo.trim().toUpperCase()
+        : code;
+
+    // หารายการ active ในสต๊อกที่ตรงกับ Material No. (หรือ Batch กรณีสแกน Fallback)
+    const activeMatRecs = rmStock.filter((r) => {
+      if (r.internalSubMode === "bundle" || r.status === "issued") return false;
+      const rMat = (r.materialNo || "").trim().toUpperCase();
+      const rBatch = (r.batch || "").trim().toUpperCase();
+      if (sapMatches.length > 0 || !fallbackSapByBatch) {
+        return rMat === resolvedMaterialNo || (rMat === "-" && rBatch === code);
+      }
+      return rBatch === code;
+    });
+
+    const activeAtLocAll = cleanTargetLoc
+      ? activeMatRecs.filter((r) => r.location.trim().toUpperCase() === cleanTargetLoc)
+      : [];
+
+    // เลือก Batch ที่จะเชื่อมโยงกับ SAP (หากผู้ใช้กดเลือก Batch ให้ยึดตามที่เลือก)
+    const selectedSapFromPref = cleanPrefBatch
+      ? effectiveSapList.find((it) => (it.batch || "").trim().toUpperCase() === cleanPrefBatch)
+      : undefined;
+
+    const existingRec = cleanPrefBatch
+      ? activeAtLocAll.find((r) => (r.batch || "").trim().toUpperCase() === cleanPrefBatch)
+      : activeAtLocAll[0];
+
+    const selectedSapFromExisting =
+      !selectedSapFromPref && existingRec
+        ? effectiveSapList.find(
+            (it) =>
+              (it.batch || "").trim().toUpperCase() ===
+              (existingRec.batch || "").trim().toUpperCase()
+          )
+        : undefined;
+
+    const issuedBatchSet = new Set(
+      rmStock
+        .filter((r) => r.internalSubMode !== "bundle" && r.status === "issued")
+        .map((r) => (r.batch || "").trim().toUpperCase())
+    );
+    const defaultSapItem =
+      effectiveSapList.find(
+        (it) => !issuedBatchSet.has((it.batch || "").trim().toUpperCase())
+      ) || effectiveSapList[0];
+
+    const sapMatch = selectedSapFromPref || selectedSapFromExisting || defaultSapItem;
+    const resolvedBatch =
+      cleanPrefBatch ||
+      (existingRec?.batch ? existingRec.batch.trim().toUpperCase() : "") ||
+      (sapMatch?.batch ? sapMatch.batch.trim().toUpperCase() : "") ||
+      resolvedMaterialNo;
+
+    const otherLocationRecs = cleanTargetLoc
+      ? activeMatRecs.filter((r) => r.location.trim().toUpperCase() !== cleanTargetLoc)
+      : activeMatRecs;
+
+    const issuedRec =
+      activeMatRecs.length === 0
+        ? rmStock.find(
+            (r) =>
+              r.internalSubMode !== "bundle" &&
+              r.status === "issued" &&
+              ((r.materialNo || "").trim().toUpperCase() === resolvedMaterialNo ||
+                (r.batch || "").trim().toUpperCase() === code)
+          )
+        : undefined;
+
+    const refRec = existingRec || otherLocationRecs[0] || issuedRec;
+    const certThickness = sapMatch?.certThickness || refRec?.certThickness || "";
+    const width = sapMatch?.width || refRec?.width || "";
+    const length = sapMatch?.length || refRec?.length || "";
+
+    if (!existingRec) {
+      return {
+        existsInStock: otherLocationRecs.length > 0,
+        certThickness,
+        width,
+        length,
+        grade: sapMatch?.grade || refRec?.grade || "-",
+        description: sapMatch?.description || refRec?.description || "-",
+        materialNo: resolvedMaterialNo,
+        resolvedBatch,
+        storageLocation: sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
+        existingQty: 0,
+        existingWeightKg: 0,
+        sapMatch,
+        matchedSapItems: effectiveSapList,
+        existingRec: undefined,
+        otherLocationRecs,
+      };
+    }
+
+    const isExternalRec = existingRec.inboundType === "external";
+    const isPartiallyIssued = Boolean(existingRec.issuedAt);
+
+    const existingWeightKg = isPartiallyIssued
+      ? Number((Number(existingRec.weightKg) || 0).toFixed(3))
+      : existingRec.weightKg > 0
+      ? isExternalRec
+        ? Number(existingRec.weightKg.toFixed(3))
+        : resolveRmRowWeightKg(existingRec.weightKg, certThickness, width, length)
+      : existingRec.inboundQty > 0
+      ? calculateRmFormulaWeightKg(
+          existingRec.inboundQty,
+          certThickness,
+          width,
+          length
+        )
+      : 0;
+
+    const formulaExistingQty = calculateRmQtyFromWeightKg(
+      existingWeightKg,
+      certThickness,
+      width,
+      length
+    );
+    const existingQty =
+      Number(existingRec.inboundQty) > 0
+        ? Number(existingRec.inboundQty)
+        : formulaExistingQty > 0
+        ? formulaExistingQty
+        : 0;
+
+    return {
+      existsInStock: existingWeightKg > 0 || existingQty > 0,
+      certThickness,
+      width,
+      length,
+      grade: sapMatch?.grade || existingRec.grade || "-",
+      description: sapMatch?.description || existingRec.description || "-",
+      materialNo: resolvedMaterialNo,
+      resolvedBatch,
+      storageLocation: sapMatch?.storageLocation || existingRec.storageLocation || "2A06",
+      existingQty,
+      existingWeightKg,
+      sapMatch,
+      matchedSapItems: effectiveSapList,
       existingRec,
       otherLocationRecs,
     };
@@ -1218,6 +1415,11 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       const bundleInfo = getBundleCurrentStockInfo(code, bundleBatch);
       return {
         sapMatch: bundleInfo.sapMatch,
+        matchedSapItems: [] as RmSapMasterItem[],
+        resolvedBatch: bundleInfo.sapMatch?.batch || bundleBatch || "",
+        materialNo: bundleInfo.materialNo,
+        description: bundleInfo.description,
+        grade: bundleInfo.grade,
         existingRec: bundleInfo.existingRec,
         certThickness: bundleInfo.certThickness,
         width: bundleInfo.width,
@@ -1228,9 +1430,33 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         otherLocationRecs: [] as RmStockRecord[],
       };
     }
+    if (inboundCategory === "internal" && internalSubMode === "batch") {
+      const matInfo = getMaterialCurrentStockInfo(code, loc, selectedMaterialBatch);
+      return {
+        sapMatch: matInfo.sapMatch,
+        matchedSapItems: matInfo.matchedSapItems,
+        resolvedBatch: matInfo.resolvedBatch,
+        materialNo: matInfo.materialNo,
+        description: matInfo.description,
+        grade: matInfo.grade,
+        existingRec: matInfo.existingRec,
+        certThickness: matInfo.certThickness,
+        width: matInfo.width,
+        length: matInfo.length,
+        existsInStock: matInfo.existsInStock,
+        existingQty: matInfo.existingQty,
+        existingWeightKg: matInfo.existingWeightKg,
+        otherLocationRecs: matInfo.otherLocationRecs,
+      };
+    }
     const stockInfo = getBatchCurrentStockInfo(code, loc);
     return {
       sapMatch: stockInfo.sapMatch,
+      matchedSapItems: [] as RmSapMasterItem[],
+      resolvedBatch: code,
+      materialNo: stockInfo.materialNo,
+      description: stockInfo.description,
+      grade: stockInfo.grade,
       existingRec: stockInfo.existingRec,
       certThickness: stockInfo.certThickness,
       width: stockInfo.width,
@@ -1240,7 +1466,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       existingWeightKg: stockInfo.existingWeightKg,
       otherLocationRecs: stockInfo.otherLocationRecs,
     };
-  }, [inboundBarcodeInput, inboundLocation, bundleBatchInput, inboundCategory, internalSubMode, sapByBatch, sapByHu, rmStock]);
+  }, [
+    inboundBarcodeInput,
+    inboundLocation,
+    bundleBatchInput,
+    selectedMaterialBatch,
+    inboundCategory,
+    internalSubMode,
+    sapByBatch,
+    sapByHu,
+    sapByMaterialNo,
+    rmStock,
+  ]);
 
   const computeExternalAddition = (
     rawQtyStr: string,
@@ -1355,7 +1592,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   const handleInboundSubmit = async (
     e?: React.FormEvent,
     overrideBarcode?: string,
-    overrideLocation?: string
+    overrideLocation?: string,
+    options?: { forceBatchMode?: boolean }
   ) => {
     e?.preventDefault();
 
@@ -1383,13 +1621,22 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       .trim()
       .toUpperCase();
 
+    const isInternalMaterialScan =
+      inboundCategory === "internal" &&
+      internalSubMode === "batch" &&
+      !options?.forceBatchMode;
+
     if (!rawScanned) {
       playBeep("warning");
       showToast(
         isThai
           ? internalSubMode === "bundle" && inboundCategory === "internal"
             ? "กรุณาสแกนบาร์โค้ด BAHCH HU"
+            : isInternalMaterialScan
+            ? "กรุณาสแกนบาร์โค้ด Material No."
             : "กรุณาสแกนบาร์โค้ด Batch"
+          : isInternalMaterialScan
+          ? "Please scan Material No."
           : "Please scan barcode",
         "warning"
       );
@@ -1576,21 +1823,45 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       );
     } else {
       // ----------------------------------------------------------------------
-      // โหมดรับภายใน Batch (จากเครื่อง CL03, 04, 05, 06) หรือ รับภายนอก:
-      // ยึด Location ตามที่รับเข้าเป็นหลัก (1 Batch วางแยกหลายกองได้ตาม Location ไม่นำมารวมกัน)
-      // บวกเพิ่มเฉพาะเมื่อรับซ้ำ Batch เดิมที่ Location เดิมเท่านั้น
+      // โหมดรับภายใน Batch (สแกนด้วย Material No.) หรือ รับภายนอก/คืนคลัง (สแกนด้วย Batch):
+      // ยึด Location ตามที่รับเข้าเป็นหลัก (วางแยกหลายกองได้ตาม Location ไม่นำมารวมกัน)
+      // บวกเพิ่มเฉพาะเมื่อรับซ้ำที่ Location เดิมเท่านั้น
       // ----------------------------------------------------------------------
-      const scannedBatch = rawScanned;
-      const stockInfo = getBatchCurrentStockInfo(scannedBatch, cleanLoc);
-      const { sapMatch, existingRec, otherLocationRecs, existingQty, existingWeightKg } = stockInfo;
+      const useMaterialLookup = isInternalMaterialScan;
+      const matInfo = useMaterialLookup
+        ? getMaterialCurrentStockInfo(rawScanned, cleanLoc, selectedMaterialBatch)
+        : null;
+      const batchInfo = !useMaterialLookup
+        ? getBatchCurrentStockInfo(rawScanned, cleanLoc)
+        : null;
+
+      const sapMatch = matInfo ? matInfo.sapMatch : batchInfo!.sapMatch;
+      const existingRec = matInfo ? matInfo.existingRec : batchInfo!.existingRec;
+      const otherLocationRecs = matInfo
+        ? matInfo.otherLocationRecs
+        : batchInfo!.otherLocationRecs;
+      const existingQty = matInfo ? matInfo.existingQty : batchInfo!.existingQty;
+      const existingWeightKg = matInfo
+        ? matInfo.existingWeightKg
+        : batchInfo!.existingWeightKg;
       const refRec = existingRec || otherLocationRecs[0];
+
+      const resolvedMaterialNo = useMaterialLookup
+        ? matInfo!.materialNo && matInfo!.materialNo !== "-"
+          ? matInfo!.materialNo
+          : rawScanned
+        : sapMatch?.materialNo || refRec?.materialNo || "-";
+
+      const resolvedBatch = useMaterialLookup
+        ? matInfo!.resolvedBatch || resolvedMaterialNo
+        : rawScanned;
 
       const certThickness =
         sapMatch?.certThickness || refRec?.certThickness || "-";
       const width = sapMatch?.width || refRec?.width || "-";
       const length = sapMatch?.length || refRec?.length || "-";
 
-      const candidateLocDocId = buildRmBatchLocationDocId(scannedBatch, cleanLoc);
+      const candidateLocDocId = buildRmBatchLocationDocId(resolvedBatch, cleanLoc);
       const hasConflictingActiveId = rmStock.some(
         (r) =>
           r.id === candidateLocDocId &&
@@ -1600,7 +1871,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       const targetDocId =
         existingRec?.id ||
         (hasConflictingActiveId
-          ? buildRmBatchLocationDocId(scannedBatch, `${cleanLoc}_${Date.now()}`)
+          ? buildRmBatchLocationDocId(resolvedBatch, `${cleanLoc}_${Date.now()}`)
           : candidateLocDocId);
 
       if (inboundCategory === "internal") {
@@ -1628,9 +1899,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           location: cleanLoc,
           storageLocation:
             sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
-          materialNo: sapMatch?.materialNo || refRec?.materialNo || "-",
+          materialNo: resolvedMaterialNo,
           description: sapMatch?.description || refRec?.description || "-",
-          batch: scannedBatch,
+          batch: resolvedBatch,
           batchHu: sapMatch?.batchHu || refRec?.batchHu || "",
           certThickness,
           width,
@@ -1656,27 +1927,34 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           scanTimestamp: timestamp,
           updatedAt: new Date().toISOString(),
         });
+        setSelectedMaterialBatch("");
         setStockTableType("batch");
+
+        const displayCodeLabel = useMaterialLookup
+          ? saved.batch && saved.batch !== saved.materialNo
+            ? `Material No.: [${saved.materialNo}] (Batch: ${saved.batch})`
+            : `Material No.: [${saved.materialNo}]`
+          : `Batch: [${saved.batch}]`;
 
         playBeep("success");
         setLastScannedBanner({
           type: "success",
           message: isThai
-            ? `รับภายใน Batch (${activeMachine}) • Batch: [${saved.batch}] -> กอง ${saved.location}`
-            : `Internal Batch [${saved.batch}] saved to ${saved.location}`,
+            ? `รับภายใน (${activeMachine}) • ${displayCodeLabel} -> กอง ${saved.location}`
+            : `Internal (${activeMachine}) ${displayCodeLabel} saved to ${saved.location}`,
           detail: isThai
             ? `กอง ${saved.location}: เดิม ${existingQty.toLocaleString()} + รับเข้า ${addedQty.toLocaleString()} = ${saved.inboundQty.toLocaleString()} แผ่น (${saved.weightKg.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} KG)${otherLocationRecs.length > 0 ? ` • แยกกองจาก ${otherLocationRecs.map((o) => o.location).join(", ")}` : ""}`
             : `${saved.location}: Prev ${existingQty} + ${addedQty} = ${saved.inboundQty} pcs (${saved.weightKg} KG)`,
         });
         showToast(
           isThai
-            ? `Batch ${saved.batch} (${saved.location}): ${saved.inboundQty.toLocaleString()} แผ่น`
-            : `Batch ${saved.batch} (${saved.location}): ${saved.inboundQty} pcs`,
+            ? `${useMaterialLookup ? `Material ${saved.materialNo}` : `Batch ${saved.batch}`} (${saved.location}): ${saved.inboundQty.toLocaleString()} แผ่น`
+            : `${useMaterialLookup ? `Material ${saved.materialNo}` : `Batch ${saved.batch}`} (${saved.location}): ${saved.inboundQty} pcs`,
           "success"
         );
         onLogTransaction?.(
-          `RM Internal (${activeMachine}) Batch Inbound ${saved.batch} (+${addedQty} -> Total ${saved.inboundQty} at ${saved.location})`,
-          saved.batch,
+          `RM Internal (${activeMachine}) Inbound Material ${saved.materialNo} / Batch ${saved.batch} (+${addedQty} -> Total ${saved.inboundQty} at ${saved.location})`,
+          saved.materialNo !== "-" ? saved.materialNo : saved.batch,
           "Completed"
         );
       } else {
@@ -1706,9 +1984,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           location: cleanLoc,
           storageLocation:
             sapMatch?.storageLocation || refRec?.storageLocation || "2A06",
-          materialNo: sapMatch?.materialNo || refRec?.materialNo || "-",
+          materialNo: resolvedMaterialNo,
           description: sapMatch?.description || refRec?.description || "-",
-          batch: scannedBatch,
+          batch: resolvedBatch,
           batchHu: sapMatch?.batchHu || refRec?.batchHu || "",
           certThickness,
           width,
@@ -2685,6 +2963,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     type="button"
                     onClick={() => {
                       setInternalSubMode("batch");
+                      setSelectedMaterialBatch("");
                       focusBarcodeInput();
                     }}
                     className={
@@ -2699,6 +2978,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     type="button"
                     onClick={() => {
                       setInternalSubMode("bundle");
+                      setSelectedMaterialBatch("");
                       focusBarcodeInput();
                     }}
                     className={
@@ -2835,8 +3115,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   placeholderText={
                     cameraScanTarget === "location"
                       ? "Location"
-                      : internalSubMode === "bundle" && inboundCategory === "internal"
+                      : inboundCategory === "internal" && internalSubMode === "bundle"
                       ? "BAHCH HU"
+                      : inboundCategory === "internal" && internalSubMode === "batch"
+                      ? "Material No."
                       : "Batch"
                   }
                   onClose={() => setIsInboundCameraOpen(false)}
@@ -2921,11 +3203,11 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     </div>
                   </div>
 
-                  {/* Batch + สแกน Batch */}
+                  {/* Material No. + สแกน Material No. */}
                   <div className="col-span-2 sm:col-span-7 xl:col-span-1 space-y-1.5 min-w-0">
                     <label className={FIORI_LABEL}>
                       <Barcode size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
-                      <span>Batch</span>
+                      <span>Material No.</span>
                     </label>
 
                     <div className="flex items-center gap-1.5">
@@ -2933,16 +3215,26 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         <input
                           ref={barcodeInputRef}
                           type="text"
+                          list="rm-sap-material-list"
                           value={inboundBarcodeInput}
-                          onChange={(e) => setInboundBarcodeInput(e.target.value.toUpperCase())}
-                          placeholder="Batch"
+                          onChange={(e) => {
+                            setInboundBarcodeInput(e.target.value.toUpperCase());
+                            setSelectedMaterialBatch("");
+                          }}
+                          placeholder="Material No."
                           className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
                         />
+                        <datalist id="rm-sap-material-list">
+                          {knownSapMaterialNos.map((matNo) => (
+                            <option key={matNo} value={matNo} />
+                          ))}
+                        </datalist>
                         {inboundBarcodeInput && (
                           <button
                             type="button"
                             onClick={() => {
                               setInboundBarcodeInput("");
+                              setSelectedMaterialBatch("");
                               focusBarcodeInput();
                             }}
                             className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
@@ -2960,10 +3252,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             cameraScanTarget === "barcode" ? !v : true
                           );
                         }}
-                        className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3`}
+                        className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3 whitespace-nowrap`}
                       >
                         <Camera size={14} />
-                        <span>{isThai ? "สแกน Batch" : "Scan Batch"}</span>
+                        <span>{isThai ? "สแกน Material No." : "Scan Material No."}</span>
                       </button>
                     </div>
                   </div>
@@ -3394,6 +3686,65 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               {inboundCategory === "internal" && (
                 <div className="space-y-2.5 pt-0.5">
 
+                  {/* แสดงข้อมูล Material No. และตัวเลือก Batch ใน SAP (กรณีมีหลาย Batch สำหรับ Material No. นี้) */}
+                  {internalSubMode === "batch" &&
+                    inboundBarcodeInput.trim() !== "" &&
+                    activeInboundSpec.matchedSapItems.length > 0 && (
+                      <div className="px-3 py-2 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/35 border border-[#b9c9d2] dark:border-sky-800/60 flex flex-wrap items-center justify-between gap-2 text-[12px]">
+                        <div className="flex flex-wrap items-center gap-2 min-w-0">
+                          <span className="font-mono font-bold text-[#075985] dark:text-sky-300">
+                            {activeInboundSpec.materialNo}
+                          </span>
+                          {activeInboundSpec.description &&
+                            activeInboundSpec.description !== "-" && (
+                              <span className="text-[#32363a] dark:text-slate-200 truncate max-w-[340px]">
+                                {activeInboundSpec.description}
+                              </span>
+                            )}
+                          {activeInboundSpec.grade && activeInboundSpec.grade !== "-" && (
+                            <span className="px-1.5 py-0.5 rounded-[3px] bg-white dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono text-[11px] font-semibold text-[#556b82] dark:text-slate-300">
+                              {activeInboundSpec.grade}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                            {activeInboundSpec.matchedSapItems.length > 1
+                              ? isThai
+                                ? "เลือก Batch (SAP):"
+                                : "SAP Batch:"
+                              : "Batch (SAP):"}
+                          </span>
+                          {activeInboundSpec.matchedSapItems.map((sapItem) => {
+                            const bCode = (sapItem.batch || "").trim().toUpperCase();
+                            const isSelected = activeInboundSpec.resolvedBatch === bCode;
+                            const { sapQty } = resolveRmSapBatchQtyAndWeight(
+                              sapItem,
+                              sapItem.certThickness || "-",
+                              sapItem.width || "-",
+                              sapItem.length || "-"
+                            );
+                            return (
+                              <button
+                                key={`${sapItem.batch}-${sapItem.storageLocation}`}
+                                type="button"
+                                onClick={() => setSelectedMaterialBatch(bCode)}
+                                className={`px-2 py-0.5 rounded-[4px] font-mono text-[11px] font-bold border transition-colors cursor-pointer ${
+                                  isSelected
+                                    ? "bg-[#107e3e] text-white border-[#107e3e]"
+                                    : "bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-200 border-[#c4cfd8] dark:border-[#1e3a5f] hover:border-[#087eaf]"
+                                }`}
+                              >
+                                {bCode}
+                                {sapQty > 0 ? ` (${sapQty.toLocaleString()})` : ""}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
                   {/* แสดงสูตรขนาดแผ่น (ถ้าพบข้อมูลใน SAP/สต๊อก) */}
                   {Boolean(
                     activeInboundSpec.certThickness &&
@@ -3456,13 +3807,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             <div className="px-2.5 py-1.5 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/40 border border-[#b9c9d2] dark:border-sky-800/60 text-[11px] font-semibold text-[#075985] dark:text-sky-300 flex flex-wrap items-center justify-between gap-1.5">
                               <span>
                                 {isThai
-                                  ? `Batch นี้มีวางแยกอยู่แล้วที่กองอื่น (${activeInboundSpec.otherLocationRecs
+                                  ? `${isBundleMode ? "Batch" : "Material No."} นี้มีวางแยกอยู่แล้วที่กองอื่น (${activeInboundSpec.otherLocationRecs
                                       .map(
                                         (o) =>
                                           `${o.location}: ${Number(o.inboundQty || 0).toLocaleString()} แผ่น`
                                       )
                                       .join(" · ")})`
-                                  : `Batch also stored at: ${activeInboundSpec.otherLocationRecs
+                                  : `${isBundleMode ? "Batch" : "Material No."} also stored at: ${activeInboundSpec.otherLocationRecs
                                       .map((o) => `${o.location} (${Number(o.inboundQty || 0)} pcs)`)
                                       .join(", ")}`}
                               </span>
@@ -3686,7 +4037,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         type="text"
                         value={inboundSearch}
                         onChange={(e) => setInboundSearch(e.target.value)}
-                        placeholder={isThai ? "ค้นหา Batch, Location..." : "Search..."}
+                        placeholder={
+                          isThai ? "ค้นหา Material No., Batch, Location..." : "Search..."
+                        }
                         className={FIORI_SEARCH_INPUT}
                       />
                     </div>
@@ -3699,9 +4052,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         <div className="flex items-start justify-between gap-2">
                           <div className="space-y-1 min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-[4px] bg-emerald-500/15 text-[#107e3e] dark:text-emerald-300 font-mono font-bold text-[12px]">
-                                {r.batch}
-                              </span>
+                              {r.materialNo && r.materialNo !== "-" && (
+                                <span className="px-2 py-0.5 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/60 text-[#087eaf] dark:text-sky-300 font-mono font-bold text-[12px]">
+                                  {r.materialNo}
+                                </span>
+                              )}
+                              {r.batch && r.batch !== r.materialNo && (
+                                <span className="px-2 py-0.5 rounded-[4px] bg-emerald-500/15 text-[#107e3e] dark:text-emerald-300 font-mono font-bold text-[11px]">
+                                  Batch: {r.batch}
+                                </span>
+                              )}
                               <span className="px-2 py-0.5 rounded-[4px] bg-[#edf7fb] dark:bg-sky-950/60 text-[#075985] dark:text-sky-300 font-mono font-bold text-[11px]">
                                 Loc: {r.location}
                               </span>
@@ -3715,7 +4075,6 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               )}
                             </div>
                             <div className="text-[12px] text-[#556b82] dark:text-slate-300 font-medium line-clamp-1">
-                              {r.materialNo !== "-" ? `${r.materialNo} • ` : ""}
                               {r.description}
                             </div>
                           </div>
@@ -3807,7 +4166,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               </span>
                             </td>
                             <td className="font-mono font-semibold">{r.storageLocation}</td>
-                            <td className="font-mono text-[#087eaf] dark:text-sky-400">
+                            <td className="font-mono font-bold text-[#087eaf] dark:text-sky-400">
                               {r.materialNo}
                             </td>
                             <td className="max-w-[240px] truncate" title={r.description}>
@@ -5355,7 +5714,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   return;
                 }
                 setInboundLocation(targetLoc);
-                await handleInboundSubmit(undefined, targetCode, targetLoc);
+                await handleInboundSubmit(undefined, targetCode, targetLoc, {
+                  forceBatchMode: true,
+                });
                 setReturnScanInput("");
               }}
               className={`${FIORI_BTN_CRITICAL} w-full md:w-auto !min-h-[36px] !px-5`}
