@@ -659,8 +659,8 @@ function normalizeFac03SlotCoords(raw: unknown): Record<string, RmFac03SlotCoord
     const z = Number(obj.z);
     if (Number.isFinite(x) && Number.isFinite(z)) {
       out[key] = {
-        x: Math.max(-30, Math.min(30, Number(x.toFixed(2)))),
-        z: Math.max(-50, Math.min(10, Number(z.toFixed(2)))),
+        x: Math.max(-45, Math.min(45, Number(x.toFixed(2)))),
+        z: Math.max(-60, Math.min(12, Number(z.toFixed(2)))),
       };
     }
   });

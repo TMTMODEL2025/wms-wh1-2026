@@ -30,7 +30,6 @@ import { showToast } from "../utils/swalUtils";
 // ============================================================================
 export const RM_STACK_HEIGHT_LIMIT_MM = 1200; // 1.20 m = 1,200 mm
 const RM_STACK_WARN_MM = 960; // 80% of 1,200 mm
-const DEFAULT_SLOTS_PER_GATE = 12; // 2 rows x 6 stacks per gate (01..12)
 const DUNNAGE_HEIGHT_M = 0.12; // Wooden/steel dunnage sleeper height (120 mm)
 
 export interface Rm3DBatchStockRow {
@@ -126,6 +125,10 @@ const GATE_META: Array<{
   gate: 1 | 2 | 3;
   code: "FAC03/1" | "FAC03/2" | "FAC03/3";
   centerX: number;
+  zoneWidth: number;
+  colsPerRow: number;
+  defaultSlots: number;
+  baseRowsCapacity: number;
   accentHex: string;
   labelTh: string;
   labelEn: string;
@@ -133,7 +136,11 @@ const GATE_META: Array<{
   {
     gate: 1,
     code: "FAC03/1",
-    centerX: -19.5,
+    centerX: -33.3,
+    zoneWidth: 18.2,
+    colsPerRow: 6,
+    defaultSlots: 12,
+    baseRowsCapacity: 18,
     accentHex: "#0284c7",
     labelTh: "อาคาร 03 ประตู 1",
     labelEn: "Building 03 Gate 1",
@@ -141,7 +148,11 @@ const GATE_META: Array<{
   {
     gate: 2,
     code: "FAC03/2",
-    centerX: 0,
+    centerX: -6.9,
+    zoneWidth: 32.0,
+    colsPerRow: 11,
+    defaultSlots: 22,
+    baseRowsCapacity: 33,
     accentHex: "#0d9488",
     labelTh: "อาคาร 03 ประตู 2",
     labelEn: "Building 03 Gate 2",
@@ -149,12 +160,33 @@ const GATE_META: Array<{
   {
     gate: 3,
     code: "FAC03/3",
-    centerX: 19.5,
+    centerX: 26.4,
+    zoneWidth: 32.0,
+    colsPerRow: 11,
+    defaultSlots: 22,
+    baseRowsCapacity: 33,
     accentHex: "#2563eb",
     labelTh: "อาคาร 03 ประตู 3",
     labelEn: "Building 03 Gate 3",
   },
 ];
+
+const HALL_HALF_WIDTH = 44.0;
+const GATE_DIVIDER_XS = [-23.55, 9.75];
+const HALL_COLUMN_XS = [-43.5, -23.55, -13.5, 0.5, 9.75, 19.5, 33.5, 43.5];
+
+export function getFac03GateLayoutSpec(gate: 1 | 2 | 3): {
+  colsPerRow: number;
+  defaultSlots: number;
+  baseRowsCapacity: number;
+} {
+  const meta = GATE_META[gate - 1];
+  return {
+    colsPerRow: meta.colsPerRow,
+    defaultSlots: meta.defaultSlots,
+    baseRowsCapacity: meta.baseRowsCapacity,
+  };
+}
 
 // Reusable module-scope math scratchpads (zero GC inside render / raycast)
 const _tmpVec3 = new THREE.Vector3();
@@ -212,7 +244,12 @@ export function parseFac03StackLocation(raw: string | undefined | null): {
   };
 }
 
-const FIXED_COLS_PER_ROW = 6;
+export function isDefaultFac03SlotCode(code: string): boolean {
+  const parsed = parseFac03StackLocation(code);
+  if (!parsed || parsed.stackNo < 1) return false;
+  return parsed.stackNo <= getFac03GateLayoutSpec(parsed.gate).defaultSlots;
+}
+
 const FIXED_COL_PITCH = 2.75;
 const FIXED_ROW_Z_POSITIONS = [3.4, -2.8, -8.4];
 const OVERFLOW_ROW_Z_PITCH = 5.6;
@@ -228,13 +265,14 @@ function getFixedSlotWorldPosition(
   colsPerRow: number;
 } {
   const gateInfo = GATE_META[gate - 1];
+  const colsPerRow = gateInfo.colsPerRow;
   const safeIdx = Math.max(0, Math.floor(gridIndex));
-  const rowIndex = Math.floor(safeIdx / FIXED_COLS_PER_ROW);
-  const colIndex = safeIdx % FIXED_COLS_PER_ROW;
+  const rowIndex = Math.floor(safeIdx / colsPerRow);
+  const colIndex = safeIdx % colsPerRow;
 
-  // Fixed column coordinates inside each 18m gate zone (never shifts when neighbors are deleted)
+  // Fixed column coordinates inside each gate zone (6 cols for FAC03/1, 11 cols for FAC03/2 & FAC03/3)
   const x =
-    gateInfo.centerX + (colIndex - (FIXED_COLS_PER_ROW - 1) / 2) * FIXED_COL_PITCH;
+    gateInfo.centerX + (colIndex - (colsPerRow - 1) / 2) * FIXED_COL_PITCH;
 
   const z =
     rowIndex < FIXED_ROW_Z_POSITIONS.length
@@ -242,7 +280,7 @@ function getFixedSlotWorldPosition(
       : FIXED_ROW_Z_POSITIONS[FIXED_ROW_Z_POSITIONS.length - 1] -
         (rowIndex - (FIXED_ROW_Z_POSITIONS.length - 1)) * OVERFLOW_ROW_Z_PITCH;
 
-  return { x, z, rowIndex, colIndex, colsPerRow: FIXED_COLS_PER_ROW };
+  return { x, z, rowIndex, colIndex, colsPerRow };
 }
 
 // ============================================================================
@@ -624,10 +662,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     });
     const customSlotSet = new Set<string>();
 
-    // Include default slots 01..12 unless explicitly deleted/hidden by user
+    // Include default slots (12 for FAC03/1, 22 for FAC03/2 & FAC03/3) unless explicitly deleted/hidden by user
     const deletedByGate: Record<1 | 2 | 3, string[]> = { 1: [], 2: [], 3: [] };
     ([1, 2, 3] as const).forEach((gate) => {
-      for (let i = 1; i <= DEFAULT_SLOTS_PER_GATE; i++) {
+      const gateSpec = getFac03GateLayoutSpec(gate);
+      for (let i = 1; i <= gateSpec.defaultSlots; i++) {
         const label = String(i).padStart(2, "0");
         const code = `FAC03/${gate}-${label}`;
         if (hiddenSet.has(code)) {
@@ -718,12 +757,13 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
 
     ([1, 2, 3] as const).forEach((gate) => {
       const gateCode = `FAC03/${gate}` as "FAC03/1" | "FAC03/2" | "FAC03/3";
+      const gateSpec = getFac03GateLayoutSpec(gate);
       const sortedCodes = Array.from(slotCodesByGate[gate]).sort((a, b) =>
         a.localeCompare(b, undefined, { numeric: true })
       );
 
-      // Suggest 4 free numeric labels >= 13 as optional quick-click helpers
-      let cand = DEFAULT_SLOTS_PER_GATE + 1;
+      // Suggest 4 free numeric labels beyond default slots as optional quick-click helpers
+      let cand = gateSpec.defaultSlots + 1;
       while (suggestedByGate[gate].length < 4 && cand <= 99) {
         const candLabel = String(cand).padStart(2, "0");
         const candCode = `${gateCode}-${candLabel}`;
@@ -737,11 +777,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       const assignedGridIndex = new Map<string, number>();
       const usedGridIndices = new Set<number>();
 
-      // Standard numeric slots 01..18 ALWAYS belong to fixed cells 0..17
+      // Standard numeric slots 1..baseRowsCapacity ALWAYS belong to fixed cells 0..baseRowsCapacity-1
       sortedCodes.forEach((code) => {
         const parsed = parseFac03StackLocation(code);
         const stackNo = parsed?.stackNo || 0;
-        if (stackNo >= 1 && stackNo <= 18) {
+        if (stackNo >= 1 && stackNo <= gateSpec.baseRowsCapacity) {
           const idx = stackNo - 1;
           assignedGridIndex.set(code, idx);
           usedGridIndices.add(idx);
@@ -755,7 +795,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         if (
           typeof persistedIdx === "number" &&
           Number.isInteger(persistedIdx) &&
-          persistedIdx >= 0 &&
+          persistedIdx >= gateSpec.baseRowsCapacity &&
           !usedGridIndices.has(persistedIdx)
         ) {
           assignedGridIndex.set(code, persistedIdx);
@@ -763,12 +803,15 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         }
       });
 
-      // Numeric slots 19..24 take cells 18..23 if not already occupied
+      // Next overflow row numeric slots take baseRowsCapacity..baseRowsCapacity+colsPerRow-1 if free
       sortedCodes.forEach((code) => {
         if (assignedGridIndex.has(code)) return;
         const parsed = parseFac03StackLocation(code);
         const stackNo = parsed?.stackNo || 0;
-        if (stackNo >= 19 && stackNo <= 24) {
+        if (
+          stackNo > gateSpec.baseRowsCapacity &&
+          stackNo <= gateSpec.baseRowsCapacity + gateSpec.colsPerRow
+        ) {
           const preferredIdx = stackNo - 1;
           if (!usedGridIndices.has(preferredIdx)) {
             assignedGridIndex.set(code, preferredIdx);
@@ -777,10 +820,10 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         }
       });
 
-      // Any remaining overflow (>24) or alphanumeric slots get next unused cell >= 18
+      // Any remaining overflow or alphanumeric slots get next unused overflow cell
       sortedCodes.forEach((code) => {
         if (assignedGridIndex.has(code)) return;
-        let nextIdx = 18;
+        let nextIdx = gateSpec.baseRowsCapacity;
         while (usedGridIndices.has(nextIdx)) {
           nextIdx += 1;
         }
@@ -962,7 +1005,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     const scene = new THREE.Scene();
     const bgHex = 0xe8eef5;
     scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.Fog(bgHex, 65, 165);
+    scene.fog = new THREE.Fog(bgHex, 85, 220);
 
     // Studio metallic environment reflection (RoomEnvironment + PMREMGenerator)
     const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -971,8 +1014,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     pmremGenerator.dispose();
 
     // Camera
-    const camera = new THREE.PerspectiveCamera(42, initWidth / initHeight, 0.2, 260);
-    camera.position.set(0, 26, 38);
+    const camera = new THREE.PerspectiveCamera(42, initWidth / initHeight, 0.2, 300);
+    camera.position.set(0, 34, 52);
 
     // Controls
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -980,7 +1023,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     controls.dampingFactor = 0.08;
     controls.maxPolarAngle = Math.PI / 2 - 0.04;
     controls.minDistance = 6;
-    controls.maxDistance = 95;
+    controls.maxDistance = 135;
     controls.target.set(0, 0.8, 0.5);
     controls.update();
 
@@ -990,16 +1033,16 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     scene.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
-    keyLight.position.set(24, 42, 26);
+    keyLight.position.set(28, 48, 30);
     keyLight.castShadow = !isSoftwareGl;
     keyLight.shadow.mapSize.width = 2048;
     keyLight.shadow.mapSize.height = 2048;
     keyLight.shadow.camera.near = 5;
-    keyLight.shadow.camera.far = 115;
-    keyLight.shadow.camera.left = -38;
-    keyLight.shadow.camera.right = 38;
-    keyLight.shadow.camera.top = 24;
-    keyLight.shadow.camera.bottom = -24;
+    keyLight.shadow.camera.far = 140;
+    keyLight.shadow.camera.left = -52;
+    keyLight.shadow.camera.right = 52;
+    keyLight.shadow.camera.top = 28;
+    keyLight.shadow.camera.bottom = -28;
     keyLight.shadow.bias = -0.0005;
     keyLight.shadow.normalBias = 0.02;
     scene.add(keyLight);
@@ -1032,7 +1075,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       roughness: 0.92,
       metalness: 0.04,
     });
-    const outerYard = new THREE.Mesh(new THREE.PlaneGeometry(240, 220), outerYardMat);
+    const outerYard = new THREE.Mesh(new THREE.PlaneGeometry(280, 240), outerYardMat);
     outerYard.rotation.x = -Math.PI / 2;
     outerYard.position.y = -0.06;
     outerYard.receiveShadow = true;
@@ -1054,9 +1097,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       polygonOffsetUnits: -1,
     });
 
-    // Main horizontal driveway lane border along front gates (z = 7.4 and z = 11.4)
+    // Main horizontal driveway lane border along front gates (z = 7.2 and z = 11.4)
     [7.2, 11.4].forEach((zLine) => {
-      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(58.5, 0.18), safetyYellowMat);
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(HALL_HALF_WIDTH * 2 - 2.0, 0.18), safetyYellowMat);
       stripe.rotation.x = -Math.PI / 2;
       stripe.position.set(0, 0.015, zLine);
       staticHallGroup.add(stripe);
@@ -1215,24 +1258,27 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       const slabCenterZ = (frontZ + slabBackZ) / 2;
 
       // Interior Concrete Slab
-      const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(62, 0.14, slabDepth), floorMat);
+      const floorSlab = new THREE.Mesh(
+        new THREE.BoxGeometry(HALL_HALF_WIDTH * 2 + 1.0, 0.14, slabDepth),
+        floorMat
+      );
       floorSlab.position.set(0, -0.07, slabCenterZ);
       floorSlab.receiveShadow = true;
       dynamicHallFloorGroup.add(floorSlab);
 
-      // Vertical divider lanes separating FAC03/1, FAC03/2, FAC03/3
+      // Vertical divider lanes separating FAC03/1, FAC03/2 (11 cols), FAC03/3 (11 cols)
       const divBackZ = backZ + 1.3;
       const divFrontZ = 11.5;
       const divLen = divFrontZ - divBackZ;
       const divCenterZ = (divFrontZ + divBackZ) / 2;
-      [-9.75, 9.75].forEach((xDivider) => {
+      GATE_DIVIDER_XS.forEach((xDivider) => {
         const divLine = new THREE.Mesh(new THREE.PlaneGeometry(0.22, divLen), safetyYellowMat);
         divLine.rotation.x = -Math.PI / 2;
         divLine.position.set(xDivider, 0.016, divCenterZ);
         dynamicHallFloorGroup.add(divLine);
       });
 
-      // Subtle colored floor tint pads under each Gate Zone
+      // Subtle colored floor tint pads under each Gate Zone (matching each gate's width)
       const zoneBackZ = backZ + 1.9;
       const zoneFrontZ = 7.3;
       const zoneLen = zoneFrontZ - zoneBackZ;
@@ -1248,32 +1294,33 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -1,
         });
-        const zoneFloor = new THREE.Mesh(new THREE.PlaneGeometry(18.2, zoneLen), zoneTintMat);
+        const zoneFloor = new THREE.Mesh(new THREE.PlaneGeometry(g.zoneWidth, zoneLen), zoneTintMat);
         zoneFloor.rotation.x = -Math.PI / 2;
         zoneFloor.position.set(g.centerX, 0.01, zoneCenterZ);
         dynamicHallFloorGroup.add(zoneFloor);
       });
 
       // Back Wall (z = backZ)
-      const backKnee = new THREE.Mesh(new THREE.BoxGeometry(61.2, 1.8, 0.35), kneeWallMat);
+      const hallWallW = HALL_HALF_WIDTH * 2 + 0.2;
+      const backKnee = new THREE.Mesh(new THREE.BoxGeometry(hallWallW, 1.8, 0.35), kneeWallMat);
       backKnee.position.set(0, 0.9, backZ);
       backKnee.receiveShadow = true;
       buildingShellGroup.add(backKnee);
 
-      const backUpper = new THREE.Mesh(new THREE.BoxGeometry(61.2, 6.2, 0.22), wallCladdingMat);
+      const backUpper = new THREE.Mesh(new THREE.BoxGeometry(hallWallW, 6.2, 0.22), wallCladdingMat);
       backUpper.position.set(0, 4.9, backZ - 0.05);
       backUpper.receiveShadow = true;
       buildingShellGroup.add(backUpper);
 
-      const backSkylight = new THREE.Mesh(new THREE.BoxGeometry(60.4, 1.1, 0.1), skylightMat);
+      const backSkylight = new THREE.Mesh(new THREE.BoxGeometry(hallWallW - 0.8, 1.1, 0.1), skylightMat);
       backSkylight.position.set(0, 8.55, backZ - 0.05);
       buildingShellGroup.add(backSkylight);
 
-      // Left & Right Side Walls (x = -30.5, x = +30.5)
+      // Left & Right Side Walls (x = -HALL_HALF_WIDTH, x = +HALL_HALF_WIDTH)
       const wallFrontZ = 12.7;
       const sideWallLen = wallFrontZ - backZ;
       const sideWallCenterZ = (wallFrontZ + backZ) / 2;
-      [-30.5, 30.5].forEach((sideX) => {
+      [-HALL_HALF_WIDTH, HALL_HALF_WIDTH].forEach((sideX) => {
         const sideKnee = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.8, sideWallLen), kneeWallMat);
         sideKnee.position.set(sideX, 0.9, sideWallCenterZ);
         buildingShellGroup.add(sideKnee);
@@ -1283,9 +1330,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         buildingShellGroup.add(sideUpper);
       });
 
-      // Steel H-Columns along X (-30 to +30 every 10m) — open-top (no roof trusses)
-      const colXs = [-30, -20, -10, 0, 10, 20, 30];
-      colXs.forEach((cx) => {
+      // Steel H-Columns along X (clear of all 3 gate portals) — open-top (no roof trusses)
+      HALL_COLUMN_XS.forEach((cx) => {
         [backZ + 0.4, 12.2].forEach((cz) => {
           const colGroup = new THREE.Group();
           colGroup.position.set(cx, 0, cz);
@@ -1311,7 +1357,10 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       const railBackZ = backZ + 1.0;
       const railFrontZ = 11.6;
       [railBackZ, railFrontZ].forEach((rz) => {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(60.6, 0.45, 0.32), craneYellowMat);
+        const rail = new THREE.Mesh(
+          new THREE.BoxGeometry(HALL_HALF_WIDTH * 2 - 0.4, 0.45, 0.32),
+          craneYellowMat
+        );
         rail.position.set(0, 7.4, rz);
         buildingShellGroup.add(rail);
       });
@@ -1320,7 +1369,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       const girderLen = railFrontZ - railBackZ + 0.4;
       const girderCenterZ = (railFrontZ + railBackZ) / 2;
       const craneGroup = new THREE.Group();
-      craneGroup.position.set(6.5, 7.85, girderCenterZ);
+      craneGroup.position.set(10.0, 7.85, girderCenterZ);
       [-0.65, 0.65].forEach((gx) => {
         const girder = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.72, girderLen), craneYellowMat);
         girder.position.set(gx, 0, 0);
@@ -1595,25 +1644,43 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         if (hitPt && grp) {
           const rawX = hitPt.x + dragOffsetX;
           const rawZ = hitPt.z + dragOffsetZ;
-          const minZ = Math.min(-10.2, currentHallBackZRef.current + 2.8);
-          const clampedX = Math.max(-28.8, Math.min(28.8, rawX));
-          const clampedZ = Math.max(minZ, Math.min(5.0, rawZ));
+          const maxWallX = HALL_HALF_WIDTH - 1.35; // Pad half-width (1.175) + inner knee-wall half (0.175) = flush at wall
+          const minZ = Math.min(-10.1, currentHallBackZRef.current + 2.5);
+          const maxZ = 9.75; // Flush inside front portal line (z = 12.2)
+          const clampedX = Math.max(-maxWallX, Math.min(maxWallX, rawX));
+          const clampedZ = Math.max(minZ, Math.min(maxZ, rawZ));
 
-          // 0.25m alignment grid + gentle magnetic snap to gate center (กลางประตู) & row lines
+          // 0.25m alignment grid + gentle magnetic snap to walls, gate center (กลางประตู), & row lines
           let snappedX = Math.round(clampedX * 4) / 4;
-          for (const g of GATE_META) {
-            if (Math.abs(clampedX - g.centerX) < 0.38) {
-              snappedX = g.centerX;
-              break;
+          if (clampedX <= -maxWallX + 0.18) {
+            snappedX = -maxWallX;
+          } else if (clampedX >= maxWallX - 0.18) {
+            snappedX = maxWallX;
+          } else {
+            for (const g of GATE_META) {
+              if (Math.abs(clampedX - g.centerX) < 0.38) {
+                snappedX = g.centerX;
+                break;
+              }
             }
           }
+          snappedX = Math.max(-maxWallX, Math.min(maxWallX, snappedX));
+
           let snappedZ = Math.round(clampedZ * 4) / 4;
-          for (const rz of FIXED_ROW_Z_POSITIONS) {
-            if (Math.abs(clampedZ - rz) < 0.35) {
-              snappedZ = rz;
-              break;
+          if (clampedZ <= minZ + 0.18) {
+            snappedZ = minZ;
+          } else if (clampedZ >= maxZ - 0.18) {
+            snappedZ = maxZ;
+          } else {
+            for (const rz of FIXED_ROW_Z_POSITIONS) {
+              if (Math.abs(clampedZ - rz) < 0.35) {
+                snappedZ = rz;
+                break;
+              }
             }
           }
+          snappedZ = Math.max(minZ, Math.min(maxZ, snappedZ));
+
           dragCurrentX = Number(snappedX.toFixed(2));
           dragCurrentZ = Number(snappedZ.toFixed(2));
           grp.position.set(dragCurrentX, 0, dragCurrentZ);
@@ -1808,13 +1875,14 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         side: THREE.DoubleSide,
         depthWrite: false,
       });
-      const limitPlane = new THREE.Mesh(new THREE.PlaneGeometry(57.2, planeDepth), planeMat);
+      const limitPlaneW = HALL_HALF_WIDTH * 2 - 3.2;
+      const limitPlane = new THREE.Mesh(new THREE.PlaneGeometry(limitPlaneW, planeDepth), planeMat);
       limitPlane.rotation.x = -Math.PI / 2;
       limitPlane.position.set(0, limitHeightWorldY, planeCenterZ);
       limitPlaneGroup.add(limitPlane);
 
       // Crisp red laser perimeter frame at 1,200 mm
-      const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(57.2, 0.02, planeDepth));
+      const edgesGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(limitPlaneW, 0.02, planeDepth));
       const edgesMat = new THREE.LineBasicMaterial({ color: 0xdc2626 });
       const limitBorder = new THREE.LineSegments(edgesGeo, edgesMat);
       limitBorder.position.set(0, limitHeightWorldY, planeCenterZ);
@@ -2093,13 +2161,15 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
     const api = sceneApiRef.current;
     if (!api) return;
     if (preset === "ALL") {
-      api.flyTo(new THREE.Vector3(0, 26, 38), new THREE.Vector3(0, 0.8, 0.5));
+      api.flyTo(new THREE.Vector3(0, 34, 52), new THREE.Vector3(0, 0.8, 0.5));
     } else if (preset === "TOP") {
-      api.flyTo(new THREE.Vector3(0, 46, 6), new THREE.Vector3(0, 0, 0.5));
+      api.flyTo(new THREE.Vector3(0, 62, 8), new THREE.Vector3(0, 0, 0.5));
     } else {
       const gateInfo = GATE_META[preset - 1];
+      const camY = gateInfo.colsPerRow > 6 ? 20.5 : 14.5;
+      const camZ = gateInfo.colsPerRow > 6 ? 31.0 : 22.5;
       api.flyTo(
-        new THREE.Vector3(gateInfo.centerX, 14.5, 22.5),
+        new THREE.Vector3(gateInfo.centerX, camY, camZ),
         new THREE.Vector3(gateInfo.centerX, 0.8, 0.6)
       );
     }
@@ -2243,8 +2313,10 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       setSelectedSlotCode(firstCode);
       if (parsedFirst && sceneApiRef.current) {
         const gateInfo = GATE_META[parsedFirst.gate - 1];
+        const camY = gateInfo.colsPerRow > 6 ? 20.5 : 14.5;
+        const camZ = gateInfo.colsPerRow > 6 ? 31.0 : 22.5;
         sceneApiRef.current.flyTo(
-          new THREE.Vector3(gateInfo.centerX, 14.5, 22.5),
+          new THREE.Vector3(gateInfo.centerX, camY, camZ),
           new THREE.Vector3(gateInfo.centerX, 0.8, 0.6)
         );
       }
@@ -2484,9 +2556,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                   className="h-[26px] w-full px-1 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[11px] font-semibold text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#087eaf] cursor-pointer"
                 >
                   <option value="ALL">{isThai ? "ภาพรวม" : "All"}</option>
-                  <option value="1">FAC03/1</option>
-                  <option value="2">FAC03/2</option>
-                  <option value="3">FAC03/3</option>
+                  <option value="1">FAC03/1 (6×2)</option>
+                  <option value="2">FAC03/2 (11×2)</option>
+                  <option value="3">FAC03/3 (11×2)</option>
                   <option value="TOP">{isThai ? "มุมบน" : "Top"}</option>
                 </select>
               </div>
@@ -3131,7 +3203,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                           : "text-[#556b82] dark:text-slate-400"
                       }`}
                     >
-                      {isThai ? `ประตู ${g.gate}` : `Gate ${g.gate}`}
+                      {isThai
+                        ? `ประตู ${g.gate} (${g.colsPerRow} กอง/แถว)`
+                        : `Gate ${g.gate} (${g.colsPerRow}/row)`}
                     </div>
                   </button>
                 ))}

@@ -34,7 +34,12 @@ import {
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 import { RmStagingPlanTab } from "./RmStagingPlanTab";
 import { RmIssueTab } from "./RmIssueTab";
-import { RmWarehouse3DView, parseFac03StackLocation } from "./RmWarehouse3DView";
+import {
+  RmWarehouse3DView,
+  parseFac03StackLocation,
+  getFac03GateLayoutSpec,
+  isDefaultFac03SlotCode,
+} from "./RmWarehouse3DView";
 import { cleanBarcode } from "../utils/barcodeUtils";
 import { showToast } from "../utils/swalUtils";
 import { useLanguage } from "../contexts/LanguageContext";
@@ -4362,19 +4367,19 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               );
             }}
             onAddEmptySlots={async (newCodes) => {
-              const isDefaultFac03 = (code: string) =>
-                /^FAC03\/[123]-(0[1-9]|1[0-2])$/.test(code);
               const normalizedNew = newCodes
                 .map((c) => c.trim().toUpperCase())
                 .filter(Boolean);
               if (normalizedNew.length === 0) return;
               const newSet = new Set(normalizedNew);
-              const customAdditions = normalizedNew.filter((c) => !isDefaultFac03(c));
+              const customAdditions = normalizedNew.filter(
+                (c) => !isDefaultFac03SlotCode(c)
+              );
               const nextPositions: Record<string, number> = {
                 ...(rmFac03SlotsConfig.slotPositions || {}),
               };
 
-              // Track used grid cells >= 18 per gate so overflow/alphanumeric stacks never shift or collide
+              // Track used grid cells >= baseRowsCapacity per gate so overflow/alphanumeric stacks never shift or collide
               const usedOverflowByGate: Record<1 | 2 | 3, Set<number>> = {
                 1: new Set<number>(),
                 2: new Set<number>(),
@@ -4383,10 +4388,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               rmFac03SlotsConfig.customSlots.forEach((rawCode) => {
                 const p = parseFac03StackLocation(rawCode);
                 if (!p) return;
+                const spec = getFac03GateLayoutSpec(p.gate);
                 const posIdx = nextPositions[p.canonical];
-                if (typeof posIdx === "number" && posIdx >= 18) {
+                if (typeof posIdx === "number" && posIdx >= spec.baseRowsCapacity) {
                   usedOverflowByGate[p.gate].add(posIdx);
-                } else if (p.stackNo >= 19 && p.stackNo <= 24) {
+                } else if (
+                  p.stackNo > spec.baseRowsCapacity &&
+                  p.stackNo <= spec.baseRowsCapacity + spec.colsPerRow
+                ) {
                   usedOverflowByGate[p.gate].add(p.stackNo - 1);
                 }
               });
@@ -4394,17 +4403,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               normalizedNew.forEach((code) => {
                 const p = parseFac03StackLocation(code);
                 if (!p) return;
-                if (p.stackNo >= 1 && p.stackNo <= 18) return;
+                const spec = getFac03GateLayoutSpec(p.gate);
+                if (p.stackNo >= 1 && p.stackNo <= spec.baseRowsCapacity) return;
                 if (typeof nextPositions[p.canonical] === "number") return;
                 if (
-                  p.stackNo >= 19 &&
-                  p.stackNo <= 24 &&
+                  p.stackNo > spec.baseRowsCapacity &&
+                  p.stackNo <= spec.baseRowsCapacity + spec.colsPerRow &&
                   !usedOverflowByGate[p.gate].has(p.stackNo - 1)
                 ) {
                   usedOverflowByGate[p.gate].add(p.stackNo - 1);
                   return;
                 }
-                let idx = 18;
+                let idx = spec.baseRowsCapacity;
                 while (usedOverflowByGate[p.gate].has(idx)) {
                   idx += 1;
                 }
@@ -4430,14 +4440,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               );
             }}
             onRemoveEmptySlots={async (slotCodes) => {
-              const isDefaultFac03 = (code: string) =>
-                /^FAC03\/[123]-(0[1-9]|1[0-2])$/.test(code);
               const normalizedRemove = slotCodes
                 .map((c) => c.trim().toUpperCase())
                 .filter(Boolean);
               if (normalizedRemove.length === 0) return;
               const removeSet = new Set(normalizedRemove);
-              const defaultToHide = normalizedRemove.filter((c) => isDefaultFac03(c));
+              const defaultToHide = normalizedRemove.filter((c) =>
+                isDefaultFac03SlotCode(c)
+              );
               const nextPositions: Record<string, number> = {
                 ...(rmFac03SlotsConfig.slotPositions || {}),
               };
