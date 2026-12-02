@@ -20,6 +20,9 @@ import {
   Wrench,
   FileText,
   Trash2,
+  ChevronDown,
+  ChevronRight,
+  Layers,
 } from "lucide-react";
 import Swal from "sweetalert2";
 import {
@@ -111,6 +114,7 @@ export function VehicleManagement({
   const [activeTab, setActiveTab] = useState<
     "all" | "tractor" | "ev_tractor" | "forklift" | "trailer" | "clamp_truck"
   >("all");
+  const [expandedTrailerGroups, setExpandedTrailerGroups] = useState<Record<string, boolean>>({});
   const [searchKeyword, setSearchKeyword] = useState<string>("");
   const [filterType, setFilterType] = useState<string>("All");
   const [filterActiveStatus, setFilterActiveStatus] = useState<string>("All");
@@ -286,6 +290,112 @@ export function VehicleManagement({
       return true;
     });
   }, [vehicles, activeTab, searchKeyword, filterType, filterActiveStatus, filterOperationalStatus, vehicleAssignmentMap]);
+
+  // Group trailers (หางลาก TTL-) by Vehicle Description (default collapsed)
+  const groupedTrailers = useMemo(() => {
+    if (activeTab !== "trailer") return [];
+
+    const groupMap = new Map<
+      string,
+      {
+        key: string;
+        label: string;
+        isUnspecified: boolean;
+        vehicles: Vehicle[];
+        availableCount: number;
+        inUseCount: number;
+        maintenanceCount: number;
+        openRepairCount: number;
+        inactiveCount: number;
+      }
+    >();
+
+    filteredVehicles.forEach((vehicle) => {
+      const rawDesc = (vehicle.description || "").trim().replace(/\s+/g, " ");
+      const isUnspecified = !rawDesc;
+      const label = rawDesc || "ไม่ระบุรายละเอียด";
+      const key = isUnspecified ? "__UNSPECIFIED__" : rawDesc.toLowerCase();
+
+      let group = groupMap.get(key);
+      if (!group) {
+        group = {
+          key,
+          label,
+          isUnspecified,
+          vehicles: [],
+          availableCount: 0,
+          inUseCount: 0,
+          maintenanceCount: 0,
+          openRepairCount: 0,
+          inactiveCount: 0,
+        };
+        groupMap.set(key, group);
+      }
+
+      group.vehicles.push(vehicle);
+
+      if (vehicle.activeStatus === "Inactive") {
+        group.inactiveCount++;
+      }
+
+      const resolvedStatus = getResolvedOperationalStatus(vehicle);
+      if (resolvedStatus === "In Use") group.inUseCount++;
+      else if (resolvedStatus === "Maintenance" || resolvedStatus === "Out of Service") {
+        group.maintenanceCount++;
+      } else if (vehicle.activeStatus === "Active") {
+        group.availableCount++;
+      }
+
+      const openRepairs =
+        openRepairsByVehicle.get(String(vehicle.vehicleId || "").trim().toUpperCase()) ||
+        openRepairsByVehicle.get(String(vehicle.number || "").trim().toUpperCase()) ||
+        openRepairsByVehicle.get(String(vehicle.id || "").trim().toUpperCase()) ||
+        [];
+      if (openRepairs.length > 0) {
+        group.openRepairCount++;
+      }
+    });
+
+    const groups = Array.from(groupMap.values());
+    groups.forEach((group) => {
+      group.vehicles.sort((a, b) =>
+        (a.vehicleId || a.id).localeCompare(b.vehicleId || b.id, undefined, {
+          numeric: true,
+          sensitivity: "base",
+        })
+      );
+    });
+
+    groups.sort((a, b) => {
+      if (a.isUnspecified !== b.isUnspecified) return a.isUnspecified ? 1 : -1;
+      return a.label.localeCompare(b.label, "th", { numeric: true, sensitivity: "base" });
+    });
+
+    return groups;
+  }, [activeTab, filteredVehicles, vehicleAssignmentMap, openRepairsByVehicle]);
+
+  const toggleTrailerGroup = (groupKey: string) => {
+    setExpandedTrailerGroups((prev) => ({
+      ...prev,
+      [groupKey]: !prev[groupKey],
+    }));
+  };
+
+  const expandAllTrailerGroups = () => {
+    const next: Record<string, boolean> = {};
+    groupedTrailers.forEach((g) => {
+      next[g.key] = true;
+    });
+    setExpandedTrailerGroups(next);
+  };
+
+  const collapseAllTrailerGroups = () => {
+    setExpandedTrailerGroups({});
+  };
+
+  const allTrailerGroupsExpanded =
+    groupedTrailers.length > 0 && groupedTrailers.every((g) => Boolean(expandedTrailerGroups[g.key]));
+  const anyTrailerGroupExpanded = groupedTrailers.some((g) => Boolean(expandedTrailerGroups[g.key]));
 
   // HANDLER: ADD VEHICLE
   const handleAddVehicle = (form: {
@@ -712,7 +822,12 @@ export function VehicleManagement({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  if (tab.id === "trailer") {
+                    setExpandedTrailerGroups({});
+                  }
+                }}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap border ${
                   isTabActive
                     ? "bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600 dark:text-white"
@@ -815,6 +930,41 @@ export function VehicleManagement({
           </div>
         ) : (
           <>
+        {/* Trailer Grouping Control Bar */}
+        {activeTab === "trailer" && groupedTrailers.length > 0 && (
+          <div className="px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-2">
+            <div className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <Layers size={14} className="text-sky-600 dark:text-sky-400 shrink-0" />
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                จัดกลุ่มตาม Vehicle Description
+              </span>
+              <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+                ({groupedTrailers.length} กลุ่ม · {filteredVehicles.length} คัน)
+              </span>
+            </div>
+            <div className="inline-flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={expandAllTrailerGroups}
+                disabled={allTrailerGroupsExpanded}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <ChevronDown size={12} />
+                <span>ขยายทั้งหมด</span>
+              </button>
+              <button
+                type="button"
+                onClick={collapseAllTrailerGroups}
+                disabled={!anyTrailerGroupExpanded}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <ChevronRight size={12} />
+                <span>หุบทั้งหมด</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Vehicle Table */}
         <div className="table-wrap">
           <table>
@@ -832,220 +982,297 @@ export function VehicleManagement({
               </tr>
             </thead>
             <tbody>
-              {filteredVehicles.map((vehicle) => {
-                const assignedToday =
-                  vehicleAssignmentMap.get(vehicle.vehicleId) ||
-                  vehicleAssignmentMap.get(vehicle.id);
-                const resolvedOpStatus = getResolvedOperationalStatus(vehicle);
-                const isInactive = vehicle.activeStatus === "Inactive";
-                const isConfirming = confirmingDeactivateId === vehicle.id;
-                const vehicleOpenRepairs =
-                  openRepairsByVehicle.get(String(vehicle.vehicleId || "").trim().toUpperCase()) ||
-                  openRepairsByVehicle.get(String(vehicle.number || "").trim().toUpperCase()) ||
-                  openRepairsByVehicle.get(String(vehicle.id || "").trim().toUpperCase()) ||
-                  [];
-                const primaryOpenRepairMeta =
-                  vehicleOpenRepairs.length > 0 ? resolveOpenRepairMeta(vehicleOpenRepairs[0]) : null;
+              {(() => {
+                const renderVehicleRow = (vehicle: Vehicle, isGroupedChild = false) => {
+                  const assignedToday =
+                    vehicleAssignmentMap.get(vehicle.vehicleId) ||
+                    vehicleAssignmentMap.get(vehicle.id);
+                  const resolvedOpStatus = getResolvedOperationalStatus(vehicle);
+                  const isInactive = vehicle.activeStatus === "Inactive";
+                  const isConfirming = confirmingDeactivateId === vehicle.id;
+                  const vehicleOpenRepairs =
+                    openRepairsByVehicle.get(String(vehicle.vehicleId || "").trim().toUpperCase()) ||
+                    openRepairsByVehicle.get(String(vehicle.number || "").trim().toUpperCase()) ||
+                    openRepairsByVehicle.get(String(vehicle.id || "").trim().toUpperCase()) ||
+                    [];
+                  const primaryOpenRepairMeta =
+                    vehicleOpenRepairs.length > 0 ? resolveOpenRepairMeta(vehicleOpenRepairs[0]) : null;
 
-                return (
-                  <tr
-                    key={vehicle.id}
-                    style={{
-                      opacity: isInactive ? 0.6 : 1,
-                    }}
-                  >
-                    <td>
-                      <span className="code" style={{ fontSize: 13, fontWeight: 700 }}>
-                        {vehicle.vehicleId}
-                      </span>
-                      <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>{vehicle.id}</div>
-                    </td>
-
-                    <td>
-                      <span className="table-item-name"
-                        style={{
-                          fontWeight: 600,
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 5,
-                        }}
-                      >
-                        <Truck size={13} color="#087eaf" />
-                        {getVehicleTypeDisplayLabel(vehicle.vehicleType, vehicle)}
-                      </span>
-                      {vehicle.capacityTon && (
-                        <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>
-                          Cap: {vehicle.capacityTon} TON
-                        </div>
-                      )}
-                    </td>
-
-                    <td>
-                      <div className="table-item-name" style={{ fontWeight: 600 }}>
-                        {vehicle.description || (isElectricTractorVehicle(vehicle) ? "หัวลากไฟฟ้า" : "-")}
-                      </div>
-                      <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>
-                        {isElectricTractorVehicle(vehicle)
-                          ? `ประเภท: หัวลากไฟฟ้า · Dept: ${vehicle.department}`
-                          : `Dept: ${vehicle.department}`}
-                        {vehicle.engineType ? ` · เครื่องยนต์: ${vehicle.engineType}` : ""}
-                      </div>
-                    </td>
-
-                    <td>
-                      <span className="code"
-                        style={{
-                          fontFamily: "'Noto Sans Thai', sans-serif",
-                          fontVariantNumeric: "tabular-nums",
-                          padding: "2px 6px",
-                          borderRadius: 3,
-                          fontSize: 11,
-                          fontWeight: 600,
-                        }}
-                      >
-                        {vehicle.registrationNumber || "N/A"}
-                      </span>
-                    </td>
-
-                    <td>
-                      {assignedToday ? (
-                        <div>
-                          <div className="table-item-name" style={{ fontWeight: 700, color: "#0369a1" }}>
-                            {assignedToday.driverName}
-                          </div>
-                          <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>
-                            {assignedToday.shift?.split(" ")[0] || "Shift"} · {assignedToday.status}
-                          </div>
-                        </div>
-                      ) : (
-                        <span style={{ color: "#94a3b8", fontStyle: "italic", fontSize: 11 }}>
-                          Unassigned
+                  return (
+                    <tr
+                      key={vehicle.id}
+                      style={{
+                        opacity: isInactive ? 0.6 : 1,
+                      }}
+                    >
+                      <td style={isGroupedChild ? { paddingLeft: 28 } : undefined}>
+                        <span className="code" style={{ fontSize: 13, fontWeight: 700 }}>
+                          {vehicle.vehicleId}
                         </span>
-                      )}
-                    </td>
+                        <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>
+                          {vehicle.id}
+                        </div>
+                      </td>
 
-                    <td>
-                      <VehicleActiveStatusBadge status={vehicle.activeStatus} />
-                    </td>
-
-                    <td>
-                      <div className="flex flex-col items-start gap-1">
-                        <VehicleOperationalStatusBadge status={resolvedOpStatus} />
-                        {primaryOpenRepairMeta && (
-                          <button
-                            type="button"
-                            onClick={() => setViewMode("yard3d")}
-                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 cursor-pointer"
-                            title={`${primaryOpenRepairMeta.label} (${vehicleOpenRepairs.length} ใบงาน) · คลิกเพื่อดูในลานจอด 3D`}
-                          >
-                            <Wrench size={10} />
-                            <span>
-                              แจ้งซ่อม: {primaryOpenRepairMeta.shortLabel}
-                              {vehicleOpenRepairs.length > 1 ? ` (${vehicleOpenRepairs.length})` : ""}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    </td>
-
-                    <td>
-                      <div style={{ fontSize: 11 }}>
-                        {vehicle.updatedAt}
-                      </div>
-                    </td>
-
-                    <td style={{ textAlign: "right", paddingRight: 16 }}>
-                      <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                        <button
-                          className="button secondary"
-                          style={{ padding: "5px 8px", fontSize: 11 }}
-                          onClick={() => setViewingVehicle(vehicle)}
-                          title="View detailed vehicle information and assignment history"
-                        >
-                          <Eye size={12} />
-                          Details
-                        </button>
-
-                        <button
-                          className="button secondary"
-                          style={{ padding: "5px 8px", fontSize: 11 }}
-                          onClick={() => setEditingVehicle(vehicle)}
-                          title="Edit vehicle attributes and operational status"
-                        >
-                          <Edit3 size={12} />
-                          Edit
-                        </button>
-
-                        {/* In-place Confirmation for Deactivation */}
-                        <button
-                          className={`button ${
-                            isConfirming
-                              ? "danger"
-                              : vehicle.activeStatus === "Active"
-                              ? "secondary"
-                              : ""
-                          }`}
+                      <td>
+                        <span
+                          className="table-item-name"
                           style={{
-                            padding: "5px 8px",
-                            fontSize: 11,
-                            color: isConfirming
-                              ? "#fff"
-                              : vehicle.activeStatus === "Active"
-                              ? "#b91c1c"
-                              : "#fff",
-                            borderColor: isConfirming
-                              ? "#dc2626"
-                              : vehicle.activeStatus === "Active"
-                              ? "#fca5a5"
-                              : undefined,
-                            background: isConfirming
-                              ? "#dc2626"
-                              : vehicle.activeStatus === "Active"
-                              ? undefined
-                              : "#15803d",
+                            fontWeight: 600,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 5,
                           }}
-                          onClick={() => {
-                            if (vehicle.activeStatus === "Inactive") {
-                              handleDirectToggleActiveStatus(vehicle);
-                            } else {
-                              if (isConfirming) {
+                        >
+                          <Truck size={13} color="#087eaf" />
+                          {getVehicleTypeDisplayLabel(vehicle.vehicleType, vehicle)}
+                        </span>
+                        {vehicle.capacityTon && (
+                          <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>
+                            Cap: {vehicle.capacityTon} TON
+                          </div>
+                        )}
+                      </td>
+
+                      <td>
+                        <div className="table-item-name" style={{ fontWeight: 600 }}>
+                          {vehicle.description || (isElectricTractorVehicle(vehicle) ? "หัวลากไฟฟ้า" : "-")}
+                        </div>
+                        <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>
+                          {isElectricTractorVehicle(vehicle)
+                            ? `ประเภท: หัวลากไฟฟ้า · Dept: ${vehicle.department}`
+                            : `Dept: ${vehicle.department}`}
+                          {vehicle.engineType ? ` · เครื่องยนต์: ${vehicle.engineType}` : ""}
+                        </div>
+                      </td>
+
+                      <td>
+                        <span
+                          className="code"
+                          style={{
+                            fontFamily: "'Noto Sans Thai', sans-serif",
+                            fontVariantNumeric: "tabular-nums",
+                            padding: "2px 6px",
+                            borderRadius: 3,
+                            fontSize: 11,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {vehicle.registrationNumber || "N/A"}
+                        </span>
+                      </td>
+
+                      <td>
+                        {assignedToday ? (
+                          <div>
+                            <div className="table-item-name" style={{ fontWeight: 700, color: "#0369a1" }}>
+                              {assignedToday.driverName}
+                            </div>
+                            <div className="table-sub-text" style={{ fontSize: 10, color: "#8a9ba8" }}>
+                              {assignedToday.shift?.split(" ")[0] || "Shift"} · {assignedToday.status}
+                            </div>
+                          </div>
+                        ) : (
+                          <span style={{ color: "#94a3b8", fontStyle: "italic", fontSize: 11 }}>
+                            Unassigned
+                          </span>
+                        )}
+                      </td>
+
+                      <td>
+                        <VehicleActiveStatusBadge status={vehicle.activeStatus} />
+                      </td>
+
+                      <td>
+                        <div className="flex flex-col items-start gap-1">
+                          <VehicleOperationalStatusBadge status={resolvedOpStatus} />
+                          {primaryOpenRepairMeta && (
+                            <button
+                              type="button"
+                              onClick={() => setViewMode("yard3d")}
+                              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 cursor-pointer"
+                              title={`${primaryOpenRepairMeta.label} (${vehicleOpenRepairs.length} ใบงาน) · คลิกเพื่อดูในลานจอด 3D`}
+                            >
+                              <Wrench size={10} />
+                              <span>
+                                แจ้งซ่อม: {primaryOpenRepairMeta.shortLabel}
+                                {vehicleOpenRepairs.length > 1 ? ` (${vehicleOpenRepairs.length})` : ""}
+                              </span>
+                            </button>
+                          )}
+                        </div>
+                      </td>
+
+                      <td>
+                        <div style={{ fontSize: 11 }}>
+                          {vehicle.updatedAt}
+                        </div>
+                      </td>
+
+                      <td style={{ textAlign: "right", paddingRight: 16 }}>
+                        <div style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                          <button
+                            className="button secondary"
+                            style={{ padding: "5px 8px", fontSize: 11 }}
+                            onClick={() => setViewingVehicle(vehicle)}
+                            title="View detailed vehicle information and assignment history"
+                          >
+                            <Eye size={12} />
+                            Details
+                          </button>
+
+                          <button
+                            className="button secondary"
+                            style={{ padding: "5px 8px", fontSize: 11 }}
+                            onClick={() => setEditingVehicle(vehicle)}
+                            title="Edit vehicle attributes and operational status"
+                          >
+                            <Edit3 size={12} />
+                            Edit
+                          </button>
+
+                          {/* In-place Confirmation for Deactivation */}
+                          <button
+                            className={`button ${
+                              isConfirming
+                                ? "danger"
+                                : vehicle.activeStatus === "Active"
+                                ? "secondary"
+                                : ""
+                            }`}
+                            style={{
+                              padding: "5px 8px",
+                              fontSize: 11,
+                              color: isConfirming
+                                ? "#fff"
+                                : vehicle.activeStatus === "Active"
+                                ? "#b91c1c"
+                                : "#fff",
+                              borderColor: isConfirming
+                                ? "#dc2626"
+                                : vehicle.activeStatus === "Active"
+                                ? "#fca5a5"
+                                : undefined,
+                              background: isConfirming
+                                ? "#dc2626"
+                                : vehicle.activeStatus === "Active"
+                                ? undefined
+                                : "#15803d",
+                            }}
+                            onClick={() => {
+                              if (vehicle.activeStatus === "Inactive") {
                                 handleDirectToggleActiveStatus(vehicle);
                               } else {
-                                setConfirmingDeactivateId(vehicle.id);
-                                setTimeout(() => setConfirmingDeactivateId((prev) => (prev === vehicle.id ? null : prev)), 4000);
+                                if (isConfirming) {
+                                  handleDirectToggleActiveStatus(vehicle);
+                                } else {
+                                  setConfirmingDeactivateId(vehicle.id);
+                                  setTimeout(
+                                    () =>
+                                      setConfirmingDeactivateId((prev) =>
+                                        prev === vehicle.id ? null : prev
+                                      ),
+                                    4000
+                                  );
+                                }
                               }
+                            }}
+                            title={
+                              vehicle.activeStatus === "Active"
+                                ? "Deactivate vehicle"
+                                : "Reactivate vehicle"
                             }
-                          }}
-                          title={
-                            vehicle.activeStatus === "Active"
-                              ? "Deactivate vehicle"
-                              : "Reactivate vehicle"
-                          }
-                        >
-                          <Power size={12} />
-                          {vehicle.activeStatus === "Inactive"
-                            ? "Activate"
-                            : isConfirming
-                            ? "Confirm Deactivation?"
-                            : "Deactivate"}
-                        </button>
+                          >
+                            <Power size={12} />
+                            {vehicle.activeStatus === "Inactive"
+                              ? "Activate"
+                              : isConfirming
+                              ? "Confirm Deactivation?"
+                              : "Deactivate"}
+                          </button>
 
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteVehicle(vehicle)}
-                          disabled={deletingVehicleId === vehicle.id}
-                          className="inline-flex items-center justify-center gap-[6px] rounded-[4px] border border-[#fca5a5] bg-white px-[8px] py-[5px] text-[11px] font-bold leading-normal text-[#b91c1c] whitespace-nowrap shrink-0 transition-colors cursor-pointer hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444] disabled:opacity-50 disabled:cursor-not-allowed"
-                          title={`ลบข้อมูลรถ ${vehicle.vehicleId}`}
-                          aria-label={`ลบข้อมูลรถ ${vehicle.vehicleId}`}
-                        >
-                          <Trash2 size={12} />
-                          <span>ลบ</span>
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteVehicle(vehicle)}
+                            disabled={deletingVehicleId === vehicle.id}
+                            className="inline-flex items-center justify-center gap-[6px] rounded-[4px] border border-[#fca5a5] bg-white px-[8px] py-[5px] text-[11px] font-bold leading-normal text-[#b91c1c] whitespace-nowrap shrink-0 transition-colors cursor-pointer hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444] disabled:opacity-50 disabled:cursor-not-allowed"
+                            title={`ลบข้อมูลรถ ${vehicle.vehicleId}`}
+                            aria-label={`ลบข้อมูลรถ ${vehicle.vehicleId}`}
+                          >
+                            <Trash2 size={12} />
+                            <span>ลบ</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                };
+
+                if (activeTab === "trailer") {
+                  return groupedTrailers.map((group) => {
+                    const isExpanded = Boolean(expandedTrailerGroups[group.key]);
+                    return (
+                      <React.Fragment key={group.key}>
+                        <tr>
+                          <td colSpan={9} style={{ padding: 0 }}>
+                            <button
+                              type="button"
+                              onClick={() => toggleTrailerGroup(group.key)}
+                              aria-expanded={isExpanded}
+                              className="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-left bg-slate-50/95 hover:bg-sky-50/80 dark:bg-slate-800/85 dark:hover:bg-slate-700/85 transition-colors cursor-pointer"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                <span className="inline-flex items-center justify-center w-5 h-5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 shrink-0">
+                                  {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                                </span>
+                                <span className="text-[13px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                                  {group.label}
+                                </span>
+                                <span className="inline-flex items-center rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/70 px-2 py-0.5 text-[11px] font-bold text-sky-700 dark:text-sky-300 tabular-nums shrink-0">
+                                  {group.vehicles.length} คัน
+                                </span>
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold tabular-nums">
+                                {group.availableCount > 0 && (
+                                  <span className="text-emerald-700 dark:text-emerald-400">
+                                    พร้อมใช้ {group.availableCount}
+                                  </span>
+                                )}
+                                {group.inUseCount > 0 && (
+                                  <span className="text-sky-700 dark:text-sky-400">
+                                    ใช้งาน {group.inUseCount}
+                                  </span>
+                                )}
+                                {group.maintenanceCount > 0 && (
+                                  <span className="text-amber-700 dark:text-amber-400">
+                                    ซ่อมบำรุง {group.maintenanceCount}
+                                  </span>
+                                )}
+                                {group.openRepairCount > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800">
+                                    <Wrench size={10} />
+                                    แจ้งซ่อม {group.openRepairCount}
+                                  </span>
+                                )}
+                                {group.inactiveCount > 0 && (
+                                  <span className="text-slate-500 dark:text-slate-400">
+                                    Inactive {group.inactiveCount}
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                          </td>
+                        </tr>
+                        {isExpanded &&
+                          group.vehicles.map((vehicle) => renderVehicleRow(vehicle, true))}
+                      </React.Fragment>
+                    );
+                  });
+                }
+
+                return filteredVehicles.map((vehicle) => renderVehicleRow(vehicle, false));
+              })()}
 
               {filteredVehicles.length === 0 && (
                 <tr>
@@ -1078,6 +1305,9 @@ export function VehicleManagement({
         >
           <div>
             Showing <strong>{filteredVehicles.length}</strong> of <strong>{vehicles.length}</strong> total fleet assets
+            {activeTab === "trailer" && groupedTrailers.length > 0 && (
+              <span> · จัดกลุ่มตาม Vehicle Description ({groupedTrailers.length} กลุ่ม)</span>
+            )}
           </div>
         </div>
           </>

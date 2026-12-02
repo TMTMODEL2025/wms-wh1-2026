@@ -111,30 +111,31 @@ function normalizeEndTimeForShift(shiftVal: string, currentEndTime?: string): st
   return allowed.includes(clean) ? clean : allowed[0];
 }
 
-const CUSTOM_WORK_AREAS_STORAGE_KEY = "tmt_wms_mh_custom_work_areas_v1";
+const CUSTOM_ADDED_WORK_AREAS_STORAGE_KEY = "tmt_wms_mh_custom_added_work_areas_v2";
+const HIDDEN_TRAILER_WORK_AREAS_STORAGE_KEY = "tmt_wms_mh_hidden_trailer_work_areas_v2";
 
-function loadStoredWorkAreas(): string[] {
-  if (typeof window === "undefined") return [...MH_WORK_AREAS];
+function loadStringArrayFromStorage(storageKey: string): string[] {
+  if (typeof window === "undefined") return [];
   try {
-    const raw = window.localStorage.getItem(CUSTOM_WORK_AREAS_STORAGE_KEY);
-    if (!raw) return [...MH_WORK_AREAS];
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       const cleaned = parsed
         .map((item) => String(item || "").trim())
         .filter((item) => item && item !== "-");
-      if (cleaned.length > 0) return Array.from(new Set(cleaned));
+      return Array.from(new Set(cleaned));
     }
   } catch {
     // ignore storage errors
   }
-  return [...MH_WORK_AREAS];
+  return [];
 }
 
-function saveStoredWorkAreas(areas: string[]): void {
+function saveStringArrayToStorage(storageKey: string, items: string[]): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(CUSTOM_WORK_AREAS_STORAGE_KEY, JSON.stringify(areas));
+    window.localStorage.setItem(storageKey, JSON.stringify(items));
   } catch {
     // ignore storage errors
   }
@@ -196,7 +197,12 @@ export function DailyDutyAssignmentPanel({
   const [filterShift, setFilterShift] = useState<string>("All");
   const [filterStatus, setFilterStatus] = useState<"all" | "assigned" | "unassigned">("all");
   const [draftNotesByKey, setDraftNotesByKey] = useState<Record<string, string>>({});
-  const [workAreaOptions, setWorkAreaOptions] = useState<string[]>(() => loadStoredWorkAreas());
+  const [customAddedWorkAreas, setCustomAddedWorkAreas] = useState<string[]>(() =>
+    loadStringArrayFromStorage(CUSTOM_ADDED_WORK_AREAS_STORAGE_KEY)
+  );
+  const [hiddenWorkAreaKeys, setHiddenWorkAreaKeys] = useState<string[]>(() =>
+    loadStringArrayFromStorage(HIDDEN_TRAILER_WORK_AREAS_STORAGE_KEY)
+  );
   const [addingWorkAreaForRow, setAddingWorkAreaForRow] = useState<string | null>(null);
   const [newWorkAreaText, setNewWorkAreaText] = useState<string>("");
   const [isManageWorkAreasOpen, setIsManageWorkAreasOpen] = useState<boolean>(false);
@@ -269,6 +275,50 @@ export function DailyDutyAssignmentPanel({
     [vehicles]
   );
 
+  // Pull Vehicle Description group headers from trailers (หางลาก TTL-) matching VehicleManagement grouping
+  const trailerDescriptionGroups = useMemo(() => {
+    const groupMap = new Map<string, string>();
+    vehicles.forEach((v) => {
+      if (!isTrailerVehicle(v)) return;
+      const cleanDesc = (v.description || "").trim().replace(/\s+/g, " ");
+      if (!cleanDesc || cleanDesc === "-") return;
+      const key = cleanDesc.toLowerCase();
+      if (!groupMap.has(key)) {
+        groupMap.set(key, cleanDesc);
+      }
+    });
+    return Array.from(groupMap.values()).sort((a, b) =>
+      a.localeCompare(b, "th", { numeric: true, sensitivity: "base" })
+    );
+  }, [vehicles]);
+
+  // Unified work area options: trailer Vehicle Description groups + manually added custom areas (excluding hidden)
+  const workAreaOptions = useMemo(() => {
+    const hiddenSet = new Set(hiddenWorkAreaKeys.map((k) => k.trim().toLowerCase()));
+    const baseGroups =
+      trailerDescriptionGroups.length > 0 ? trailerDescriptionGroups : [...MH_WORK_AREAS];
+
+    const seen = new Set<string>();
+    const merged: string[] = [];
+
+    baseGroups.forEach((area) => {
+      const key = area.trim().toLowerCase();
+      if (!key || hiddenSet.has(key) || seen.has(key)) return;
+      seen.add(key);
+      merged.push(area);
+    });
+
+    customAddedWorkAreas.forEach((area) => {
+      const clean = area.trim();
+      const key = clean.toLowerCase();
+      if (!clean || clean === "-" || seen.has(key)) return;
+      seen.add(key);
+      merged.push(clean);
+    });
+
+    return merged;
+  }, [trailerDescriptionGroups, customAddedWorkAreas, hiddenWorkAreaKeys]);
+
   const dutiesForDate = useMemo(
     () =>
       allDuties.filter(
@@ -283,7 +333,7 @@ export function DailyDutyAssignmentPanel({
     const rows: RosterTableRow[] = [];
     const seenNameKeys = new Set<string>();
     const defaultVehicle = activeVehicles[0]?.vehicleId || "-";
-    const defaultArea = workAreaOptions[0] || MH_WORK_AREAS[0] || "-";
+    const defaultArea = workAreaOptions[0] || "-";
 
     activeEmployees.forEach((emp) => {
       const cleanName = emp.employeeName.trim();
@@ -490,23 +540,36 @@ export function DailyDutyAssignmentPanel({
 
   // Add a new work area option (from a row cell or from the header manager)
   const handleAddWorkAreaOption = async (rawAreaName: string, targetRow?: RosterTableRow) => {
-    const cleanArea = rawAreaName.trim();
+    const cleanArea = rawAreaName.trim().replace(/\s+/g, " ");
     if (!cleanArea || cleanArea === "-") {
       setFeedback({ type: "error", text: "กรุณาระบุชื่อพื้นที่รับผิดชอบที่ต้องการเพิ่ม" });
       return;
     }
 
-    const exists = workAreaOptions.some(
-      (opt) => opt.trim().toLowerCase() === cleanArea.toLowerCase()
+    const lowerKey = cleanArea.toLowerCase();
+    const existingVisible = workAreaOptions.find(
+      (opt) => opt.trim().toLowerCase() === lowerKey
     );
-    const resolvedArea =
-      workAreaOptions.find((opt) => opt.trim().toLowerCase() === cleanArea.toLowerCase()) ||
-      cleanArea;
+    const matchedTrailerGroup = trailerDescriptionGroups.find(
+      (opt) => opt.trim().toLowerCase() === lowerKey
+    );
+    const resolvedArea = existingVisible || matchedTrailerGroup || cleanArea;
 
-    if (!exists) {
-      const nextOptions = [...workAreaOptions, cleanArea];
-      setWorkAreaOptions(nextOptions);
-      saveStoredWorkAreas(nextOptions);
+    // Unhide if it was previously hidden
+    if (hiddenWorkAreaKeys.some((k) => k.trim().toLowerCase() === lowerKey)) {
+      const nextHidden = hiddenWorkAreaKeys.filter((k) => k.trim().toLowerCase() !== lowerKey);
+      setHiddenWorkAreaKeys(nextHidden);
+      saveStringArrayToStorage(HIDDEN_TRAILER_WORK_AREAS_STORAGE_KEY, nextHidden);
+    }
+
+    // Add to custom list only if not already provided by trailer groups
+    if (
+      !matchedTrailerGroup &&
+      !customAddedWorkAreas.some((opt) => opt.trim().toLowerCase() === lowerKey)
+    ) {
+      const nextCustom = [...customAddedWorkAreas, cleanArea];
+      setCustomAddedWorkAreas(nextCustom);
+      saveStringArrayToStorage(CUSTOM_ADDED_WORK_AREAS_STORAGE_KEY, nextCustom);
     }
 
     setAddingWorkAreaForRow(null);
@@ -537,14 +600,31 @@ export function DailyDutyAssignmentPanel({
       return;
     }
 
-    const nextOptions = workAreaOptions.filter(
-      (opt) => opt.trim().toLowerCase() !== cleanTarget.toLowerCase()
+    const lowerKey = cleanTarget.toLowerCase();
+    const nextCustom = customAddedWorkAreas.filter(
+      (opt) => opt.trim().toLowerCase() !== lowerKey
     );
-    setWorkAreaOptions(nextOptions);
-    saveStoredWorkAreas(nextOptions);
+    if (nextCustom.length !== customAddedWorkAreas.length) {
+      setCustomAddedWorkAreas(nextCustom);
+      saveStringArrayToStorage(CUSTOM_ADDED_WORK_AREAS_STORAGE_KEY, nextCustom);
+    }
+
+    const baseGroups =
+      trailerDescriptionGroups.length > 0 ? trailerDescriptionGroups : [...MH_WORK_AREAS];
+    if (
+      baseGroups.some((opt) => opt.trim().toLowerCase() === lowerKey) &&
+      !hiddenWorkAreaKeys.some((k) => k.trim().toLowerCase() === lowerKey)
+    ) {
+      const nextHidden = [...hiddenWorkAreaKeys, lowerKey];
+      setHiddenWorkAreaKeys(nextHidden);
+      saveStringArrayToStorage(HIDDEN_TRAILER_WORK_AREAS_STORAGE_KEY, nextHidden);
+    }
 
     if (targetRow) {
-      const fallbackArea = nextOptions[0] || "-";
+      const remainingOptions = workAreaOptions.filter(
+        (opt) => opt.trim().toLowerCase() !== lowerKey
+      );
+      const fallbackArea = remainingOptions[0] || "-";
       await handleUpsertRosterRow(targetRow, { workArea: fallbackArea });
     }
 
@@ -555,12 +635,13 @@ export function DailyDutyAssignmentPanel({
   };
 
   const handleRestoreDefaultWorkAreas = () => {
-    const defaults = [...MH_WORK_AREAS];
-    setWorkAreaOptions(defaults);
-    saveStoredWorkAreas(defaults);
+    setCustomAddedWorkAreas([]);
+    setHiddenWorkAreaKeys([]);
+    saveStringArrayToStorage(CUSTOM_ADDED_WORK_AREAS_STORAGE_KEY, []);
+    saveStringArrayToStorage(HIDDEN_TRAILER_WORK_AREAS_STORAGE_KEY, []);
     setFeedback({
       type: "success",
-      text: "คืนค่ารายการพื้นที่รับผิดชอบเริ่มต้นเรียบร้อยแล้ว",
+      text: "คืนค่าตัวเลือกพื้นที่รับผิดชอบตามกลุ่ม Vehicle Description ของหางลาก TTL- เรียบร้อยแล้ว",
     });
   };
 
@@ -1260,14 +1341,16 @@ export function DailyDutyAssignmentPanel({
               <div className="flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex items-center gap-2 text-xs font-bold text-sky-800 dark:text-cyan-200">
                   <MapPin size={14} className="text-sky-600 dark:text-cyan-300" />
-                  <span>จัดการรายการพื้นที่รับผิดชอบ (เพิ่ม / ลบ ตัวเลือกในตาราง)</span>
+                  <span>
+                    จัดการรายการพื้นที่รับผิดชอบ (ดึงจากกลุ่ม Vehicle Description หางลาก TTL- · เพิ่ม / ลบ ตัวเลือกในตาราง)
+                  </span>
                 </div>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={handleRestoreDefaultWorkAreas}
                     className={FIORI_BTN_SECONDARY}
-                    title="คืนค่ารายการพื้นที่เริ่มต้น"
+                    title="คืนค่าตามกลุ่ม Vehicle Description ของหางลาก TTL-"
                   >
                     <RotateCcw size={14} />
                     <span>คืนค่าเริ่มต้น</span>
@@ -1501,8 +1584,9 @@ export function DailyDutyAssignmentPanel({
                                   onChange={(e) =>
                                     handleUpsertRosterRow(row, { workArea: e.target.value })
                                   }
+                                  title={row.workArea !== "-" ? row.workArea : "เลือกพื้นที่รับผิดชอบ"}
                                   aria-label={`พื้นที่รับผิดชอบของ ${row.employeeName}`}
-                                  className={`h-[34px] rounded-[4px] border bg-white dark:bg-[#041029] px-2.5 text-[12px] font-semibold focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none ${
+                                  className={`h-[34px] max-w-[260px] rounded-[4px] border bg-white dark:bg-[#041029] px-2.5 text-[12px] font-semibold focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none ${
                                     row.isAssigned
                                       ? "border-sky-300 dark:border-sky-400/40 text-slate-900 dark:text-white"
                                       : "border-slate-300 dark:border-sky-400/25 text-slate-600 dark:text-slate-300"
