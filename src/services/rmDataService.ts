@@ -329,16 +329,143 @@ const RM_MACHINES_DOC_ID = "RM-CONFIG-MACHINES";
 const RM_FAC03_SLOTS_CACHE_KEY = "tmt_wms_rm_fac03_slots_cache_v1";
 const RM_FAC03_SLOTS_DOC_ID = "RM-CONFIG-FAC03-SLOTS";
 
-type LocalCacheListener = () => void;
-const localRmListeners = new Set<LocalCacheListener>();
+// ============================================================================
+// Quota Guard, In-Memory Session Cache (5-min TTL) & Per-Channel Local Sync
+// ============================================================================
+const RM_MEMORY_CACHE_TTL_MS = 5 * 60 * 1000;
+const RM_QUOTA_COOLDOWN_MS = 10 * 60 * 1000;
+const RM_TX_LOOKBACK_DAYS = 30;
+const RM_CLOUD_REALTIME_KEY = "tmt_wms_rm_cloud_realtime_v1";
 
-function notifyLocalRmListeners() {
-  localRmListeners.forEach((fn) => {
+type RmCacheChannel =
+  | "stock"
+  | "transactions"
+  | "staging"
+  | "layouts"
+  | "machines"
+  | "fac03Slots"
+  | "sap";
+
+let rmQuotaExhaustedUntil = 0;
+
+function isRmQuotaError(error: unknown): boolean {
+  const code = String((error as { code?: unknown })?.code || "").toLowerCase();
+  const msg = String((error as { message?: unknown })?.message || error || "").toLowerCase();
+  return (
+    code.includes("resource-exhausted") ||
+    msg.includes("quota exceeded") ||
+    msg.includes("resource_exhausted")
+  );
+}
+
+function isRmWritePaused(): boolean {
+  return Date.now() < rmQuotaExhaustedUntil;
+}
+
+function markRmQuotaExhausted(): void {
+  rmQuotaExhaustedUntil = Date.now() + RM_QUOTA_COOLDOWN_MS;
+}
+
+function handleRmFirestoreError(
+  error: unknown,
+  op: OperationType,
+  path: string
+): void {
+  if (isRmQuotaError(error)) {
+    markRmQuotaExhausted();
+  }
+  handleFirestoreError(error, op, path);
+}
+
+let rmCloudRealtimeEnabled = (() => {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(RM_CLOUD_REALTIME_KEY) === "true";
+  } catch {
+    return false;
+  }
+})();
+
+export function getRmCloudRealtimeMode(): boolean {
+  return rmCloudRealtimeEnabled;
+}
+
+export function setRmCloudRealtimeMode(enabled: boolean): void {
+  rmCloudRealtimeEnabled = Boolean(enabled);
+  if (typeof window !== "undefined") {
     try {
-      fn();
+      window.localStorage.setItem(RM_CLOUD_REALTIME_KEY, String(rmCloudRealtimeEnabled));
     } catch {
       // ignore
     }
+  }
+  if (!rmCloudRealtimeEnabled) {
+    unsubscribeAllRmFirestoreListeners();
+  }
+}
+
+function getRmTxCutoffYmd(daysBack = RM_TX_LOOKBACK_DAYS): string {
+  const d = new Date();
+  d.setDate(d.getDate() - daysBack);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}`;
+}
+
+interface RmCacheEntry<T = unknown> {
+  data: T;
+  fetchedAt: number;
+}
+
+const rmMemoryCache = new Map<string, RmCacheEntry>();
+const inFlightRmFetches = new Map<string, Promise<unknown>>();
+const rmChannelState = new Map<RmCacheChannel, unknown>();
+const localRmChannelListeners = new Map<RmCacheChannel, Set<() => void>>();
+
+function getFreshRmCache<T>(key: string): T | null {
+  const entry = rmMemoryCache.get(key);
+  if (!entry) return null;
+  if (Date.now() - entry.fetchedAt > RM_MEMORY_CACHE_TTL_MS) {
+    return null;
+  }
+  return entry.data as T;
+}
+
+function setRmCache<T>(key: string, data: T): void {
+  rmMemoryCache.set(key, { data, fetchedAt: Date.now() });
+}
+
+export function invalidateRmMemoryCache(key?: string): void {
+  if (!key) {
+    rmMemoryCache.clear();
+    return;
+  }
+  rmMemoryCache.delete(key);
+}
+
+function subscribeLocalChannel(channel: RmCacheChannel, fn: () => void): () => void {
+  let set = localRmChannelListeners.get(channel);
+  if (!set) {
+    set = new Set();
+    localRmChannelListeners.set(channel, set);
+  }
+  set.add(fn);
+  return () => {
+    set?.delete(fn);
+  };
+}
+
+function notifyLocalRmChannels(...channels: RmCacheChannel[]): void {
+  channels.forEach((channel) => {
+    const set = localRmChannelListeners.get(channel);
+    if (!set) return;
+    set.forEach((fn) => {
+      try {
+        fn();
+      } catch {
+        // ignore
+      }
+    });
   });
 }
 
@@ -360,6 +487,20 @@ function writeLocalCache<T>(key: string, data: T): void {
   } catch {
     // ignore storage quota errors
   }
+}
+
+function readChannelCache<T>(channel: RmCacheChannel, storageKey: string, fallback: T): T {
+  if (rmChannelState.has(channel)) {
+    return rmChannelState.get(channel) as T;
+  }
+  const fromStorage = readLocalCache<T>(storageKey, fallback);
+  rmChannelState.set(channel, fromStorage);
+  return fromStorage;
+}
+
+function writeChannelCache<T>(channel: RmCacheChannel, storageKey: string, data: T): void {
+  rmChannelState.set(channel, data);
+  writeLocalCache(storageKey, data);
 }
 
 export function sanitizeRmDocId(rawId: string, prefix = "RM"): string {
@@ -444,54 +585,110 @@ function sanitizeRmStockPayload(record: RmStockRecord): RmStockRecord {
 }
 
 // ============================================================================
-// Subscriptions (Real-time Firestore + Local Cache Fallback)
+// Subscriptions (Cache-First 5-min TTL + Shared Layouts Fetch + Optional Realtime)
 // ============================================================================
 const activeRmFirestoreUnsubs = new Set<() => void>();
 
+function registerRmFirestoreUnsub(unsub: (() => void) | null): () => void {
+  if (!unsub) return () => {};
+  const wrapped = () => {
+    activeRmFirestoreUnsubs.delete(wrapped);
+    try {
+      unsub();
+    } catch {
+      // ignore
+    }
+  };
+  activeRmFirestoreUnsubs.add(wrapped);
+  return wrapped;
+}
+
 export function unsubscribeAllRmFirestoreListeners(): void {
-  activeRmFirestoreUnsubs.forEach((unsub) => {
+  const list = Array.from(activeRmFirestoreUnsubs);
+  activeRmFirestoreUnsubs.clear();
+  list.forEach((unsub) => {
     try {
       unsub();
     } catch {
       // ignore
     }
   });
-  activeRmFirestoreUnsubs.clear();
+}
+
+function runDeduplicatedFetch<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
+  const existing = inFlightRmFetches.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
+  const promise = fetcher().finally(() => {
+    inFlightRmFetches.delete(key);
+  });
+  inFlightRmFetches.set(key, promise);
+  return promise;
 }
 
 export function subscribeToRmStock(onData: (records: RmStockRecord[]) => void): () => void {
-  const cached = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
-  onData(cached);
-
-  const localHandler = () => {
-    onData(readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []));
+  let isDisposed = false;
+  const emit = (docs: RmStockRecord[]) => {
+    if (!isDisposed) onData(docs);
   };
-  localRmListeners.add(localHandler);
+
+  emit(readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []));
+
+  const unsubLocal = subscribeLocalChannel("stock", () => {
+    emit(readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []));
+  });
 
   let unsubFirestore: (() => void) | null = null;
-  try {
-    const colRef = collection(db, RM_STOCK_COLLECTION);
-    unsubFirestore = onSnapshot(
-      colRef,
-      (snapshot) => {
+
+  if (!rmCloudRealtimeEnabled) {
+    const fresh = getFreshRmCache<RmStockRecord[]>(RM_STOCK_COLLECTION);
+    if (fresh) {
+      emit(fresh);
+    } else if (!isRmWritePaused()) {
+      void runDeduplicatedFetch(RM_STOCK_COLLECTION, async () => {
+        const snapshot = await getDocs(collection(db, RM_STOCK_COLLECTION));
         const docs: RmStockRecord[] = [];
         snapshot.forEach((d) => {
           docs.push(d.data() as RmStockRecord);
         });
         docs.sort((a, b) => (b.scanTimestamp || "").localeCompare(a.scanTimestamp || ""));
-        writeLocalCache(RM_STOCK_CACHE_KEY, docs);
-        onData(docs);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
+        setRmCache(RM_STOCK_COLLECTION, docs);
+        writeChannelCache("stock", RM_STOCK_CACHE_KEY, docs);
+        return docs;
+      })
+        .then((docs) => emit(docs))
+        .catch((error) => {
+          handleRmFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
+        });
+    }
+  } else {
+    try {
+      const colRef = collection(db, RM_STOCK_COLLECTION);
+      unsubFirestore = registerRmFirestoreUnsub(
+        onSnapshot(
+          colRef,
+          (snapshot) => {
+            const docs: RmStockRecord[] = [];
+            snapshot.forEach((d) => {
+              docs.push(d.data() as RmStockRecord);
+            });
+            docs.sort((a, b) => (b.scanTimestamp || "").localeCompare(a.scanTimestamp || ""));
+            setRmCache(RM_STOCK_COLLECTION, docs);
+            writeChannelCache("stock", RM_STOCK_CACHE_KEY, docs);
+            emit(docs);
+          },
+          (error) => {
+            handleRmFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
+          }
+        )
+      );
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
+    }
   }
 
   return () => {
-    localRmListeners.delete(localHandler);
+    isDisposed = true;
+    unsubLocal();
     if (unsubFirestore) unsubFirestore();
   };
 }
@@ -499,203 +696,144 @@ export function subscribeToRmStock(onData: (records: RmStockRecord[]) => void): 
 export function subscribeToRmTransactions(
   onData: (records: RmTransactionRecord[]) => void
 ): () => void {
-  const cached = readLocalCache<RmTransactionRecord[]>(RM_TX_CACHE_KEY, []);
-  onData(cached);
-
-  const localHandler = () => {
-    onData(readLocalCache<RmTransactionRecord[]>(RM_TX_CACHE_KEY, []));
+  let isDisposed = false;
+  const emit = (docs: RmTransactionRecord[]) => {
+    if (!isDisposed) onData(docs);
   };
-  localRmListeners.add(localHandler);
+
+  emit(readChannelCache<RmTransactionRecord[]>("transactions", RM_TX_CACHE_KEY, []));
+
+  const unsubLocal = subscribeLocalChannel("transactions", () => {
+    emit(readChannelCache<RmTransactionRecord[]>("transactions", RM_TX_CACHE_KEY, []));
+  });
 
   let unsubFirestore: (() => void) | null = null;
-  try {
-    const colRef = collection(db, RM_TRANSACTIONS_COLLECTION);
-    unsubFirestore = onSnapshot(
-      colRef,
-      (snapshot) => {
+  const cutoffYmd = getRmTxCutoffYmd(RM_TX_LOOKBACK_DAYS);
+  const txQuery = query(
+    collection(db, RM_TRANSACTIONS_COLLECTION),
+    where("dateYmd", ">=", cutoffYmd)
+  );
+  const txCacheKey = `${RM_TRANSACTIONS_COLLECTION}:${cutoffYmd}`;
+
+  if (!rmCloudRealtimeEnabled) {
+    const fresh = getFreshRmCache<RmTransactionRecord[]>(txCacheKey);
+    if (fresh) {
+      emit(fresh);
+    } else if (!isRmWritePaused()) {
+      void runDeduplicatedFetch(txCacheKey, async () => {
+        const snapshot = await getDocs(txQuery);
         const docs: RmTransactionRecord[] = [];
         snapshot.forEach((d) => {
           docs.push(d.data() as RmTransactionRecord);
         });
         docs.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
-        writeLocalCache(RM_TX_CACHE_KEY, docs);
-        onData(docs);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, RM_TRANSACTIONS_COLLECTION);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, RM_TRANSACTIONS_COLLECTION);
+        setRmCache(txCacheKey, docs);
+        writeChannelCache("transactions", RM_TX_CACHE_KEY, docs);
+        return docs;
+      })
+        .then((docs) => emit(docs))
+        .catch((error) => {
+          handleRmFirestoreError(error, OperationType.LIST, RM_TRANSACTIONS_COLLECTION);
+        });
+    }
+  } else {
+    try {
+      unsubFirestore = registerRmFirestoreUnsub(
+        onSnapshot(
+          txQuery,
+          (snapshot) => {
+            const docs: RmTransactionRecord[] = [];
+            snapshot.forEach((d) => {
+              docs.push(d.data() as RmTransactionRecord);
+            });
+            docs.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+            setRmCache(txCacheKey, docs);
+            writeChannelCache("transactions", RM_TX_CACHE_KEY, docs);
+            emit(docs);
+          },
+          (error) => {
+            handleRmFirestoreError(error, OperationType.LIST, RM_TRANSACTIONS_COLLECTION);
+          }
+        )
+      );
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.LIST, RM_TRANSACTIONS_COLLECTION);
+    }
   }
 
   return () => {
-    localRmListeners.delete(localHandler);
+    isDisposed = true;
+    unsubLocal();
     if (unsubFirestore) unsubFirestore();
   };
 }
 
 export function subscribeToRmStaging(onData: (orders: RmStagingOrder[]) => void): () => void {
-  const cached = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
-  onData(cached);
-
-  const localHandler = () => {
-    onData(readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []));
+  let isDisposed = false;
+  const emit = (docs: RmStagingOrder[]) => {
+    if (!isDisposed) onData(docs);
   };
-  localRmListeners.add(localHandler);
+
+  emit(readChannelCache<RmStagingOrder[]>("staging", RM_STAGING_CACHE_KEY, []));
+
+  const unsubLocal = subscribeLocalChannel("staging", () => {
+    emit(readChannelCache<RmStagingOrder[]>("staging", RM_STAGING_CACHE_KEY, []));
+  });
 
   let unsubFirestore: (() => void) | null = null;
-  try {
-    const colRef = collection(db, RM_STAGING_COLLECTION);
-    unsubFirestore = onSnapshot(
-      colRef,
-      (snapshot) => {
+
+  if (!rmCloudRealtimeEnabled) {
+    const fresh = getFreshRmCache<RmStagingOrder[]>(RM_STAGING_COLLECTION);
+    if (fresh) {
+      emit(fresh);
+    } else if (!isRmWritePaused()) {
+      void runDeduplicatedFetch(RM_STAGING_COLLECTION, async () => {
+        const snapshot = await getDocs(collection(db, RM_STAGING_COLLECTION));
         const docs: RmStagingOrder[] = [];
         snapshot.forEach((d) => {
           docs.push(d.data() as RmStagingOrder);
         });
         docs.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-        writeLocalCache(RM_STAGING_CACHE_KEY, docs);
-        onData(docs);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, RM_STAGING_COLLECTION);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, RM_STAGING_COLLECTION);
-  }
-
-  return () => {
-    localRmListeners.delete(localHandler);
-    if (unsubFirestore) unsubFirestore();
-  };
-}
-
-export function subscribeToRmLayouts(onData: (zones: RmLayoutZone[]) => void): () => void {
-  const cached = readLocalCache<RmLayoutZone[]>(RM_LAYOUTS_CACHE_KEY, DEFAULT_RM_LAYOUT_ZONES);
-  onData(cached.length > 0 ? cached : DEFAULT_RM_LAYOUT_ZONES);
-
-  const localHandler = () => {
-    const current = readLocalCache<RmLayoutZone[]>(RM_LAYOUTS_CACHE_KEY, DEFAULT_RM_LAYOUT_ZONES);
-    onData(current.length > 0 ? current : DEFAULT_RM_LAYOUT_ZONES);
-  };
-  localRmListeners.add(localHandler);
-
-  let unsubFirestore: (() => void) | null = null;
-  try {
-    const colRef = collection(db, RM_LAYOUTS_COLLECTION);
-    unsubFirestore = onSnapshot(
-      colRef,
-      (snapshot) => {
-        const docs: RmLayoutZone[] = [];
-        snapshot.forEach((d) => {
-          if (d.id === RM_MACHINES_DOC_ID || d.id === RM_FAC03_SLOTS_DOC_ID) return;
-          const data = d.data() as RmLayoutZone;
-          if (data && data.bayCode) {
-            docs.push(data);
-          }
+        setRmCache(RM_STAGING_COLLECTION, docs);
+        writeChannelCache("staging", RM_STAGING_CACHE_KEY, docs);
+        return docs;
+      })
+        .then((docs) => emit(docs))
+        .catch((error) => {
+          handleRmFirestoreError(error, OperationType.LIST, RM_STAGING_COLLECTION);
         });
-        if (docs.length === 0) {
-          onData(DEFAULT_RM_LAYOUT_ZONES);
-          return;
-        }
-        docs.sort((a, b) => a.bayCode.localeCompare(b.bayCode));
-        writeLocalCache(RM_LAYOUTS_CACHE_KEY, docs);
-        onData(docs);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, RM_LAYOUTS_COLLECTION);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, RM_LAYOUTS_COLLECTION);
-  }
-
-  return () => {
-    localRmListeners.delete(localHandler);
-    if (unsubFirestore) unsubFirestore();
-  };
-}
-
-export function subscribeToRmMachines(onData: (machines: string[]) => void): () => void {
-  const defaultList = [...RM_INTERNAL_MACHINES];
-  const cached = readLocalCache<string[]>(RM_MACHINES_CACHE_KEY, defaultList);
-  onData(cached.length > 0 ? cached : defaultList);
-
-  const localHandler = () => {
-    const current = readLocalCache<string[]>(RM_MACHINES_CACHE_KEY, defaultList);
-    onData(current.length > 0 ? current : defaultList);
-  };
-  localRmListeners.add(localHandler);
-
-  let unsubFirestore: (() => void) | null = null;
-  try {
-    const docRef = doc(db, RM_LAYOUTS_COLLECTION, RM_MACHINES_DOC_ID);
-    unsubFirestore = onSnapshot(
-      docRef,
-      (snapshot) => {
-        if (!snapshot.exists()) return;
-        const data = snapshot.data();
-        if (Array.isArray(data?.machines) && data.machines.length > 0) {
-          const cleanList = Array.from(
-            new Set(
-              data.machines
-                .map((m: unknown) => String(m || "").trim().toUpperCase())
-                .filter(Boolean)
-            )
-          );
-          if (cleanList.length > 0) {
-            writeLocalCache(RM_MACHINES_CACHE_KEY, cleanList);
-            onData(cleanList);
+    }
+  } else {
+    try {
+      const colRef = collection(db, RM_STAGING_COLLECTION);
+      unsubFirestore = registerRmFirestoreUnsub(
+        onSnapshot(
+          colRef,
+          (snapshot) => {
+            const docs: RmStagingOrder[] = [];
+            snapshot.forEach((d) => {
+              docs.push(d.data() as RmStagingOrder);
+            });
+            docs.sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
+            setRmCache(RM_STAGING_COLLECTION, docs);
+            writeChannelCache("staging", RM_STAGING_CACHE_KEY, docs);
+            emit(docs);
+          },
+          (error) => {
+            handleRmFirestoreError(error, OperationType.LIST, RM_STAGING_COLLECTION);
           }
-        }
-      },
-      () => {
-        // fallback to local cache silently if config doc is not yet created
-      }
-    );
-  } catch {
-    // ignore
+        )
+      );
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.LIST, RM_STAGING_COLLECTION);
+    }
   }
 
   return () => {
-    localRmListeners.delete(localHandler);
+    isDisposed = true;
+    unsubLocal();
     if (unsubFirestore) unsubFirestore();
   };
-}
-
-export async function saveRmMachinesToCloud(machines: string[]): Promise<string[]> {
-  const cleanList = Array.from(
-    new Set(
-      machines
-        .map((m) => String(m || "").trim().toUpperCase())
-        .filter(Boolean)
-    )
-  );
-  const finalList = cleanList.length > 0 ? cleanList : [...RM_INTERNAL_MACHINES];
-  writeLocalCache(RM_MACHINES_CACHE_KEY, finalList);
-  notifyLocalRmListeners();
-
-  try {
-    await setDoc(
-      doc(db, RM_LAYOUTS_COLLECTION, RM_MACHINES_DOC_ID),
-      {
-        id: RM_MACHINES_DOC_ID,
-        machines: finalList,
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.WRITE,
-      `${RM_LAYOUTS_COLLECTION}/${RM_MACHINES_DOC_ID}`
-    );
-  }
-
-  return finalList;
 }
 
 export interface RmFac03SlotCoord {
@@ -754,7 +892,7 @@ function normalizeFac03SlotCoords(raw: unknown): Record<string, RmFac03SlotCoord
 }
 
 function readCachedFac03SlotsConfig(): RmFac03SlotsConfig {
-  const raw = readLocalCache<unknown>(RM_FAC03_SLOTS_CACHE_KEY, {
+  const raw = readChannelCache<unknown>("fac03Slots", RM_FAC03_SLOTS_CACHE_KEY, {
     customSlots: [],
     hiddenSlots: [],
     slotPositions: {},
@@ -777,52 +915,268 @@ function readCachedFac03SlotsConfig(): RmFac03SlotsConfig {
   };
 }
 
-export function subscribeToRmFac03SlotsConfig(
-  onData: (config: RmFac03SlotsConfig) => void
-): () => void {
-  onData(readCachedFac03SlotsConfig());
+interface RmLayoutsBundle {
+  zones: RmLayoutZone[];
+  machines: string[];
+  fac03Slots: RmFac03SlotsConfig;
+}
 
-  const localHandler = () => {
-    onData(readCachedFac03SlotsConfig());
-  };
-  localRmListeners.add(localHandler);
+function extractRmLayoutsBundle(
+  docs: Array<{ id: string; data: Record<string, unknown> }>
+): RmLayoutsBundle {
+  const zones: RmLayoutZone[] = [];
+  let machines = readChannelCache<string[]>("machines", RM_MACHINES_CACHE_KEY, [
+    ...RM_INTERNAL_MACHINES,
+  ]);
+  let fac03Slots = readCachedFac03SlotsConfig();
 
-  let unsubFirestore: (() => void) | null = null;
-  try {
-    const docRef = doc(db, RM_LAYOUTS_COLLECTION, RM_FAC03_SLOTS_DOC_ID);
-    unsubFirestore = onSnapshot(
-      docRef,
-      (snapshot) => {
-        if (!snapshot.exists()) return;
-        const data = snapshot.data();
-        const config: RmFac03SlotsConfig = {
-          customSlots: normalizeFac03SlotList(data?.customSlots),
-          hiddenSlots: normalizeFac03SlotList(data?.hiddenSlots),
-          slotPositions: normalizeFac03SlotPositions(data?.slotPositions),
-          slotCoords: normalizeFac03SlotCoords(data?.slotCoords),
-        };
-        writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, config);
-        onData(config);
-      },
-      (error) => {
-        handleFirestoreError(
-          error,
-          OperationType.GET,
-          `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
+  docs.forEach(({ id, data }) => {
+    if (id === RM_MACHINES_DOC_ID) {
+      if (Array.isArray(data?.machines) && data.machines.length > 0) {
+        const cleanList = Array.from(
+          new Set(
+            data.machines
+              .map((m: unknown) => String(m || "").trim().toUpperCase())
+              .filter(Boolean)
+          )
         );
+        if (cleanList.length > 0) {
+          machines = cleanList;
+        }
       }
+      return;
+    }
+
+    if (id === RM_FAC03_SLOTS_DOC_ID) {
+      fac03Slots = {
+        customSlots: normalizeFac03SlotList(data?.customSlots),
+        hiddenSlots: normalizeFac03SlotList(data?.hiddenSlots),
+        slotPositions: normalizeFac03SlotPositions(data?.slotPositions),
+        slotCoords: normalizeFac03SlotCoords(data?.slotCoords),
+      };
+      return;
+    }
+
+    const zone = data as unknown as RmLayoutZone;
+    if (zone && zone.bayCode) {
+      zones.push(zone);
+    }
+  });
+
+  zones.sort((a, b) => a.bayCode.localeCompare(b.bayCode));
+  const finalZones = zones.length > 0 ? zones : DEFAULT_RM_LAYOUT_ZONES;
+
+  writeChannelCache("layouts", RM_LAYOUTS_CACHE_KEY, finalZones);
+  writeChannelCache("machines", RM_MACHINES_CACHE_KEY, machines);
+  writeChannelCache("fac03Slots", RM_FAC03_SLOTS_CACHE_KEY, fac03Slots);
+
+  const bundle: RmLayoutsBundle = {
+    zones: finalZones,
+    machines,
+    fac03Slots,
+  };
+  setRmCache(RM_LAYOUTS_COLLECTION, bundle);
+  return bundle;
+}
+
+// Single shared real-time listener for rm_layouts (prevents 3x duplicate listeners on the same collection)
+let sharedLayoutsRefCount = 0;
+let sharedLayoutsFirestoreUnsub: (() => void) | null = null;
+
+function retainSharedLayoutsRealtime(): () => void {
+  sharedLayoutsRefCount += 1;
+  if (sharedLayoutsRefCount === 1 && !sharedLayoutsFirestoreUnsub) {
+    try {
+      const colRef = collection(db, RM_LAYOUTS_COLLECTION);
+      sharedLayoutsFirestoreUnsub = registerRmFirestoreUnsub(
+        onSnapshot(
+          colRef,
+          (snapshot) => {
+            const rawDocs: Array<{ id: string; data: Record<string, unknown> }> = [];
+            snapshot.forEach((d) => {
+              rawDocs.push({ id: d.id, data: d.data() as Record<string, unknown> });
+            });
+            extractRmLayoutsBundle(rawDocs);
+            notifyLocalRmChannels("layouts", "machines", "fac03Slots");
+          },
+          (error) => {
+            handleRmFirestoreError(error, OperationType.LIST, RM_LAYOUTS_COLLECTION);
+          }
+        )
+      );
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.LIST, RM_LAYOUTS_COLLECTION);
+    }
+  }
+
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    sharedLayoutsRefCount = Math.max(0, sharedLayoutsRefCount - 1);
+    if (sharedLayoutsRefCount === 0 && sharedLayoutsFirestoreUnsub) {
+      const unsub = sharedLayoutsFirestoreUnsub;
+      sharedLayoutsFirestoreUnsub = null;
+      unsub();
+    }
+  };
+}
+
+function fetchRmLayoutsBundleOnce(): Promise<RmLayoutsBundle> {
+  const fresh = getFreshRmCache<RmLayoutsBundle>(RM_LAYOUTS_COLLECTION);
+  if (fresh) return Promise.resolve(fresh);
+
+  return runDeduplicatedFetch(RM_LAYOUTS_COLLECTION, async () => {
+    const snapshot = await getDocs(collection(db, RM_LAYOUTS_COLLECTION));
+    const rawDocs: Array<{ id: string; data: Record<string, unknown> }> = [];
+    snapshot.forEach((d) => {
+      rawDocs.push({ id: d.id, data: d.data() as Record<string, unknown> });
+    });
+    return extractRmLayoutsBundle(rawDocs);
+  });
+}
+
+export function subscribeToRmLayouts(onData: (zones: RmLayoutZone[]) => void): () => void {
+  let isDisposed = false;
+  const emit = (zones: RmLayoutZone[]) => {
+    if (!isDisposed) onData(zones.length > 0 ? zones : DEFAULT_RM_LAYOUT_ZONES);
+  };
+
+  emit(readChannelCache<RmLayoutZone[]>("layouts", RM_LAYOUTS_CACHE_KEY, DEFAULT_RM_LAYOUT_ZONES));
+
+  const unsubLocal = subscribeLocalChannel("layouts", () => {
+    emit(
+      readChannelCache<RmLayoutZone[]>("layouts", RM_LAYOUTS_CACHE_KEY, DEFAULT_RM_LAYOUT_ZONES)
     );
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.GET,
-      `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
-    );
+  });
+
+  let releaseShared: (() => void) | null = null;
+  if (!rmCloudRealtimeEnabled) {
+    if (!isRmWritePaused()) {
+      void fetchRmLayoutsBundleOnce()
+        .then((bundle) => emit(bundle.zones))
+        .catch((error) => {
+          handleRmFirestoreError(error, OperationType.LIST, RM_LAYOUTS_COLLECTION);
+        });
+    }
+  } else {
+    releaseShared = retainSharedLayoutsRealtime();
   }
 
   return () => {
-    localRmListeners.delete(localHandler);
-    if (unsubFirestore) unsubFirestore();
+    isDisposed = true;
+    unsubLocal();
+    if (releaseShared) releaseShared();
+  };
+}
+
+export function subscribeToRmMachines(onData: (machines: string[]) => void): () => void {
+  let isDisposed = false;
+  const defaultList = [...RM_INTERNAL_MACHINES];
+  const emit = (list: string[]) => {
+    if (!isDisposed) onData(list.length > 0 ? list : defaultList);
+  };
+
+  emit(readChannelCache<string[]>("machines", RM_MACHINES_CACHE_KEY, defaultList));
+
+  const unsubLocal = subscribeLocalChannel("machines", () => {
+    emit(readChannelCache<string[]>("machines", RM_MACHINES_CACHE_KEY, defaultList));
+  });
+
+  let releaseShared: (() => void) | null = null;
+  if (!rmCloudRealtimeEnabled) {
+    if (!isRmWritePaused()) {
+      void fetchRmLayoutsBundleOnce()
+        .then((bundle) => emit(bundle.machines))
+        .catch(() => {
+          // fallback to local cache silently
+        });
+    }
+  } else {
+    releaseShared = retainSharedLayoutsRealtime();
+  }
+
+  return () => {
+    isDisposed = true;
+    unsubLocal();
+    if (releaseShared) releaseShared();
+  };
+}
+
+export async function saveRmMachinesToCloud(machines: string[]): Promise<string[]> {
+  const cleanList = Array.from(
+    new Set(
+      machines
+        .map((m) => String(m || "").trim().toUpperCase())
+        .filter(Boolean)
+    )
+  );
+  const finalList = cleanList.length > 0 ? cleanList : [...RM_INTERNAL_MACHINES];
+  writeChannelCache("machines", RM_MACHINES_CACHE_KEY, finalList);
+  const cachedBundle = getFreshRmCache<RmLayoutsBundle>(RM_LAYOUTS_COLLECTION);
+  if (cachedBundle) {
+    setRmCache(RM_LAYOUTS_COLLECTION, { ...cachedBundle, machines: finalList });
+  }
+  notifyLocalRmChannels("machines");
+
+  if (!isRmWritePaused()) {
+    try {
+      await setDoc(
+        doc(db, RM_LAYOUTS_COLLECTION, RM_MACHINES_DOC_ID),
+        {
+          id: RM_MACHINES_DOC_ID,
+          machines: finalList,
+          updatedAt: new Date().toISOString(),
+        },
+        { merge: true }
+      );
+    } catch (error) {
+      handleRmFirestoreError(
+        error,
+        OperationType.WRITE,
+        `${RM_LAYOUTS_COLLECTION}/${RM_MACHINES_DOC_ID}`
+      );
+    }
+  }
+
+  return finalList;
+}
+
+export function subscribeToRmFac03SlotsConfig(
+  onData: (config: RmFac03SlotsConfig) => void
+): () => void {
+  let isDisposed = false;
+  const emit = (config: RmFac03SlotsConfig) => {
+    if (!isDisposed) onData(config);
+  };
+
+  emit(readCachedFac03SlotsConfig());
+
+  const unsubLocal = subscribeLocalChannel("fac03Slots", () => {
+    emit(readCachedFac03SlotsConfig());
+  });
+
+  let releaseShared: (() => void) | null = null;
+  if (!rmCloudRealtimeEnabled) {
+    if (!isRmWritePaused()) {
+      void fetchRmLayoutsBundleOnce()
+        .then((bundle) => emit(bundle.fac03Slots))
+        .catch((error) => {
+          handleRmFirestoreError(
+            error,
+            OperationType.GET,
+            `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
+          );
+        });
+    }
+  } else {
+    releaseShared = retainSharedLayoutsRealtime();
+  }
+
+  return () => {
+    isDisposed = true;
+    unsubLocal();
+    if (releaseShared) releaseShared();
   };
 }
 
@@ -836,25 +1190,31 @@ export async function saveRmFac03SlotsConfigToCloud(
     slotCoords: normalizeFac03SlotCoords(config.slotCoords),
   };
 
-  writeLocalCache(RM_FAC03_SLOTS_CACHE_KEY, cleanConfig);
-  notifyLocalRmListeners();
+  writeChannelCache("fac03Slots", RM_FAC03_SLOTS_CACHE_KEY, cleanConfig);
+  const cachedBundle = getFreshRmCache<RmLayoutsBundle>(RM_LAYOUTS_COLLECTION);
+  if (cachedBundle) {
+    setRmCache(RM_LAYOUTS_COLLECTION, { ...cachedBundle, fac03Slots: cleanConfig });
+  }
+  notifyLocalRmChannels("fac03Slots");
 
-  try {
-    await setDoc(doc(db, RM_LAYOUTS_COLLECTION, RM_FAC03_SLOTS_DOC_ID), {
-      id: RM_FAC03_SLOTS_DOC_ID,
-      bayCode: "FAC03-SLOTS",
-      customSlots: cleanConfig.customSlots,
-      hiddenSlots: cleanConfig.hiddenSlots,
-      slotPositions: cleanConfig.slotPositions,
-      slotCoords: cleanConfig.slotCoords,
-      updatedAt: new Date().toISOString(),
-    });
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.WRITE,
-      `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
-    );
+  if (!isRmWritePaused()) {
+    try {
+      await setDoc(doc(db, RM_LAYOUTS_COLLECTION, RM_FAC03_SLOTS_DOC_ID), {
+        id: RM_FAC03_SLOTS_DOC_ID,
+        bayCode: "FAC03-SLOTS",
+        customSlots: cleanConfig.customSlots,
+        hiddenSlots: cleanConfig.hiddenSlots,
+        slotPositions: cleanConfig.slotPositions,
+        slotCoords: cleanConfig.slotCoords,
+        updatedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      handleRmFirestoreError(
+        error,
+        OperationType.WRITE,
+        `${RM_LAYOUTS_COLLECTION}/${RM_FAC03_SLOTS_DOC_ID}`
+      );
+    }
   }
 
   return cleanConfig;
@@ -863,21 +1223,31 @@ export async function saveRmFac03SlotsConfigToCloud(
 export function subscribeToRmSapChunks(
   onData: (items: RmSapMasterItem[], chunkCount: number) => void
 ): () => void {
-  const cached = readLocalCache<RmSapMasterItem[]>(RM_SAP_CACHE_KEY, []);
-  onData(cached, Math.ceil(cached.length / RM_SAP_CHUNK_SIZE));
-
-  const localHandler = () => {
-    const list = readLocalCache<RmSapMasterItem[]>(RM_SAP_CACHE_KEY, []);
-    onData(list, Math.ceil(list.length / RM_SAP_CHUNK_SIZE));
+  let isDisposed = false;
+  const emit = (items: RmSapMasterItem[], chunkCount?: number) => {
+    if (!isDisposed) {
+      onData(items, chunkCount ?? Math.ceil(items.length / RM_SAP_CHUNK_SIZE));
+    }
   };
-  localRmListeners.add(localHandler);
+
+  const cached = readChannelCache<RmSapMasterItem[]>("sap", RM_SAP_CACHE_KEY, []);
+  emit(cached);
+
+  const unsubLocal = subscribeLocalChannel("sap", () => {
+    emit(readChannelCache<RmSapMasterItem[]>("sap", RM_SAP_CACHE_KEY, []));
+  });
 
   let unsubFirestore: (() => void) | null = null;
-  try {
-    const colRef = collection(db, RM_SAP_CHUNKS_COLLECTION);
-    unsubFirestore = onSnapshot(
-      colRef,
-      (snapshot) => {
+
+  if (!rmCloudRealtimeEnabled) {
+    const fresh = getFreshRmCache<{ items: RmSapMasterItem[]; chunkCount: number }>(
+      RM_SAP_CHUNKS_COLLECTION
+    );
+    if (fresh) {
+      emit(fresh.items, fresh.chunkCount);
+    } else if (!isRmWritePaused()) {
+      void runDeduplicatedFetch(RM_SAP_CHUNKS_COLLECTION, async () => {
+        const snapshot = await getDocs(collection(db, RM_SAP_CHUNKS_COLLECTION));
         const chunks: Array<{ chunkIndex: number; items: RmSapMasterItem[] }> = [];
         snapshot.forEach((d) => {
           const data = d.data();
@@ -891,20 +1261,59 @@ export function subscribeToRmSapChunks(
         chunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
         const flat = chunks.flatMap((c) => c.items);
         if (flat.length > 0 || snapshot.size === 0) {
-          writeLocalCache(RM_SAP_CACHE_KEY, flat);
-          onData(flat, chunks.length);
+          writeChannelCache("sap", RM_SAP_CACHE_KEY, flat);
+          const payload = { items: flat, chunkCount: chunks.length };
+          setRmCache(RM_SAP_CHUNKS_COLLECTION, payload);
+          return payload;
         }
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
-      }
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
+        return {
+          items: readChannelCache<RmSapMasterItem[]>("sap", RM_SAP_CACHE_KEY, []),
+          chunkCount: chunks.length,
+        };
+      })
+        .then((payload) => emit(payload.items, payload.chunkCount))
+        .catch((error) => {
+          handleRmFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
+        });
+    }
+  } else {
+    try {
+      const colRef = collection(db, RM_SAP_CHUNKS_COLLECTION);
+      unsubFirestore = registerRmFirestoreUnsub(
+        onSnapshot(
+          colRef,
+          (snapshot) => {
+            const chunks: Array<{ chunkIndex: number; items: RmSapMasterItem[] }> = [];
+            snapshot.forEach((d) => {
+              const data = d.data();
+              if (Array.isArray(data.items)) {
+                chunks.push({
+                  chunkIndex: Number(data.chunkIndex) || 0,
+                  items: data.items as RmSapMasterItem[],
+                });
+              }
+            });
+            chunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+            const flat = chunks.flatMap((c) => c.items);
+            if (flat.length > 0 || snapshot.size === 0) {
+              writeChannelCache("sap", RM_SAP_CACHE_KEY, flat);
+              setRmCache(RM_SAP_CHUNKS_COLLECTION, { items: flat, chunkCount: chunks.length });
+              emit(flat, chunks.length);
+            }
+          },
+          (error) => {
+            handleRmFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
+          }
+        )
+      );
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
+    }
   }
 
   return () => {
-    localRmListeners.delete(localHandler);
+    isDisposed = true;
+    unsubLocal();
     if (unsubFirestore) unsubFirestore();
   };
 }
@@ -923,46 +1332,52 @@ export async function refreshRmStockAndSapFromCloud(): Promise<{
     }
   };
 
-  let stockRecords = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
-  try {
-    const stockSnap = await fetchCollectionFresh(RM_STOCK_COLLECTION);
-    const docs: RmStockRecord[] = [];
-    stockSnap.forEach((d) => {
-      docs.push(d.data() as RmStockRecord);
-    });
-    docs.sort((a, b) => (b.scanTimestamp || "").localeCompare(a.scanTimestamp || ""));
-    stockRecords = docs;
-    writeLocalCache(RM_STOCK_CACHE_KEY, docs);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
-  }
-
-  let sapItems = readLocalCache<RmSapMasterItem[]>(RM_SAP_CACHE_KEY, []);
-  let sapChunkCount = Math.ceil(sapItems.length / RM_SAP_CHUNK_SIZE);
-  try {
-    const sapSnap = await fetchCollectionFresh(RM_SAP_CHUNKS_COLLECTION);
-    const chunks: Array<{ chunkIndex: number; items: RmSapMasterItem[] }> = [];
-    sapSnap.forEach((d) => {
-      const data = d.data();
-      if (Array.isArray(data.items)) {
-        chunks.push({
-          chunkIndex: Number(data.chunkIndex) || 0,
-          items: data.items as RmSapMasterItem[],
-        });
-      }
-    });
-    chunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
-    const flat = chunks.flatMap((c) => c.items);
-    if (flat.length > 0 || sapSnap.size === 0) {
-      sapItems = flat;
-      sapChunkCount = chunks.length;
-      writeLocalCache(RM_SAP_CACHE_KEY, flat);
+  let stockRecords = readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []);
+  if (!isRmWritePaused()) {
+    try {
+      const stockSnap = await fetchCollectionFresh(RM_STOCK_COLLECTION);
+      const docs: RmStockRecord[] = [];
+      stockSnap.forEach((d) => {
+        docs.push(d.data() as RmStockRecord);
+      });
+      docs.sort((a, b) => (b.scanTimestamp || "").localeCompare(a.scanTimestamp || ""));
+      stockRecords = docs;
+      setRmCache(RM_STOCK_COLLECTION, docs);
+      writeChannelCache("stock", RM_STOCK_CACHE_KEY, docs);
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.LIST, RM_STOCK_COLLECTION);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
   }
 
-  notifyLocalRmListeners();
+  let sapItems = readChannelCache<RmSapMasterItem[]>("sap", RM_SAP_CACHE_KEY, []);
+  let sapChunkCount = Math.ceil(sapItems.length / RM_SAP_CHUNK_SIZE);
+  if (!isRmWritePaused()) {
+    try {
+      const sapSnap = await fetchCollectionFresh(RM_SAP_CHUNKS_COLLECTION);
+      const chunks: Array<{ chunkIndex: number; items: RmSapMasterItem[] }> = [];
+      sapSnap.forEach((d) => {
+        const data = d.data();
+        if (Array.isArray(data.items)) {
+          chunks.push({
+            chunkIndex: Number(data.chunkIndex) || 0,
+            items: data.items as RmSapMasterItem[],
+          });
+        }
+      });
+      chunks.sort((a, b) => a.chunkIndex - b.chunkIndex);
+      const flat = chunks.flatMap((c) => c.items);
+      if (flat.length > 0 || sapSnap.size === 0) {
+        sapItems = flat;
+        sapChunkCount = chunks.length;
+        setRmCache(RM_SAP_CHUNKS_COLLECTION, { items: flat, chunkCount: chunks.length });
+        writeChannelCache("sap", RM_SAP_CACHE_KEY, flat);
+      }
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.LIST, RM_SAP_CHUNKS_COLLECTION);
+    }
+  }
+
+  notifyLocalRmChannels("stock", "sap");
   return { stockRecords, sapItems, sapChunkCount };
 }
 
@@ -1035,25 +1450,34 @@ export async function saveRmInboundToCloud(
     updatedAt: new Date().toISOString(),
   };
 
-  // Update Local Cache immediately for instant UI response
-  const currentStock = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
+  // Update Local Cache immediately for instant UI response (only notify affected channels)
+  const currentStock = readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []);
   const nextStock = [
     cleanRecord,
     ...currentStock.filter((item) => item.id !== cleanRecord.id),
   ];
-  writeLocalCache(RM_STOCK_CACHE_KEY, nextStock);
+  writeChannelCache("stock", RM_STOCK_CACHE_KEY, nextStock);
+  setRmCache(RM_STOCK_COLLECTION, nextStock);
 
-  const currentTx = readLocalCache<RmTransactionRecord[]>(RM_TX_CACHE_KEY, []);
-  writeLocalCache(RM_TX_CACHE_KEY, [txRecord, ...currentTx]);
-  notifyLocalRmListeners();
+  const currentTx = readChannelCache<RmTransactionRecord[]>("transactions", RM_TX_CACHE_KEY, []);
+  const nextTx = [txRecord, ...currentTx];
+  writeChannelCache("transactions", RM_TX_CACHE_KEY, nextTx);
+  setRmCache(`${RM_TRANSACTIONS_COLLECTION}:${getRmTxCutoffYmd(RM_TX_LOOKBACK_DAYS)}`, nextTx);
+  notifyLocalRmChannels("stock", "transactions");
 
-  try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, RM_STOCK_COLLECTION, cleanRecord.id), cleanRecord, { merge: true });
-    batch.set(doc(db, RM_TRANSACTIONS_COLLECTION, txRecord.id), txRecord, { merge: true });
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `${RM_STOCK_COLLECTION}/${cleanRecord.id}`);
+  if (!isRmWritePaused()) {
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, RM_STOCK_COLLECTION, cleanRecord.id), cleanRecord, { merge: true });
+      batch.set(doc(db, RM_TRANSACTIONS_COLLECTION, txRecord.id), txRecord, { merge: true });
+      await batch.commit();
+    } catch (error) {
+      handleRmFirestoreError(
+        error,
+        OperationType.WRITE,
+        `${RM_STOCK_COLLECTION}/${cleanRecord.id}`
+      );
+    }
   }
 
   return cleanRecord;
@@ -1061,17 +1485,18 @@ export async function saveRmInboundToCloud(
 
 export async function deleteRmStockFromCloud(id: string): Promise<void> {
   const safeId = sanitizeRmDocId(id, "RM");
-  const current = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
-  writeLocalCache(
-    RM_STOCK_CACHE_KEY,
-    current.filter((r) => r.id !== safeId && r.id !== id)
-  );
-  notifyLocalRmListeners();
+  const current = readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []);
+  const nextStock = current.filter((r) => r.id !== safeId && r.id !== id);
+  writeChannelCache("stock", RM_STOCK_CACHE_KEY, nextStock);
+  setRmCache(RM_STOCK_COLLECTION, nextStock);
+  notifyLocalRmChannels("stock");
 
-  try {
-    await deleteDoc(doc(db, RM_STOCK_COLLECTION, safeId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `${RM_STOCK_COLLECTION}/${safeId}`);
+  if (!isRmWritePaused()) {
+    try {
+      await deleteDoc(doc(db, RM_STOCK_COLLECTION, safeId));
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.DELETE, `${RM_STOCK_COLLECTION}/${safeId}`);
+    }
   }
 }
 
@@ -1196,48 +1621,56 @@ export async function issueRmStockToCloud(
     });
   }
 
-  // Update Local Caches immediately for instant UI synchronization
-  const currentStock = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
+  // Update Local Caches immediately for instant UI synchronization (channel-scoped)
+  const currentStock = readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []);
   const nextStock = [
     cleanRecord,
     ...currentStock.filter((item) => item.id !== cleanRecord.id),
   ];
-  writeLocalCache(RM_STOCK_CACHE_KEY, nextStock);
+  writeChannelCache("stock", RM_STOCK_CACHE_KEY, nextStock);
+  setRmCache(RM_STOCK_COLLECTION, nextStock);
 
-  const currentTx = readLocalCache<RmTransactionRecord[]>(RM_TX_CACHE_KEY, []);
-  writeLocalCache(RM_TX_CACHE_KEY, [txRecord, ...currentTx]);
+  const currentTx = readChannelCache<RmTransactionRecord[]>("transactions", RM_TX_CACHE_KEY, []);
+  const nextTx = [txRecord, ...currentTx];
+  writeChannelCache("transactions", RM_TX_CACHE_KEY, nextTx);
+  setRmCache(`${RM_TRANSACTIONS_COLLECTION}:${getRmTxCutoffYmd(RM_TX_LOOKBACK_DAYS)}`, nextTx);
 
+  const changedChannels: RmCacheChannel[] = ["stock", "transactions"];
   if (updatedStagingOrder) {
-    const currentOrders = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
+    const currentOrders = readChannelCache<RmStagingOrder[]>("staging", RM_STAGING_CACHE_KEY, []);
     const nextOrders = [
       updatedStagingOrder,
       ...currentOrders.filter(
         (o) => o.id !== updatedStagingOrder!.id && o.orderNo !== updatedStagingOrder!.orderNo
       ),
     ];
-    writeLocalCache(RM_STAGING_CACHE_KEY, nextOrders);
+    writeChannelCache("staging", RM_STAGING_CACHE_KEY, nextOrders);
+    setRmCache(RM_STAGING_COLLECTION, nextOrders);
+    changedChannels.push("staging");
   }
 
-  notifyLocalRmListeners();
+  notifyLocalRmChannels(...changedChannels);
 
-  try {
-    const batch = writeBatch(db);
-    batch.set(doc(db, RM_STOCK_COLLECTION, cleanRecord.id), cleanRecord, { merge: true });
-    batch.set(doc(db, RM_TRANSACTIONS_COLLECTION, txRecord.id), txRecord, { merge: true });
-    if (updatedStagingOrder) {
-      batch.set(
-        doc(db, RM_STAGING_COLLECTION, updatedStagingOrder.id),
-        updatedStagingOrder,
-        { merge: true }
+  if (!isRmWritePaused()) {
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(db, RM_STOCK_COLLECTION, cleanRecord.id), cleanRecord, { merge: true });
+      batch.set(doc(db, RM_TRANSACTIONS_COLLECTION, txRecord.id), txRecord, { merge: true });
+      if (updatedStagingOrder) {
+        batch.set(
+          doc(db, RM_STAGING_COLLECTION, updatedStagingOrder.id),
+          updatedStagingOrder,
+          { merge: true }
+        );
+      }
+      await batch.commit();
+    } catch (error) {
+      handleRmFirestoreError(
+        error,
+        OperationType.WRITE,
+        `${RM_STOCK_COLLECTION}/${cleanRecord.id}`
       );
     }
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.WRITE,
-      `${RM_STOCK_COLLECTION}/${cleanRecord.id}`
-    );
   }
 
   return { record: cleanRecord, transaction: txRecord };
@@ -1248,7 +1681,7 @@ export async function saveRmStagingOrderToCloud(
 ): Promise<RmStagingOrder> {
   const cleanOrder = sanitizeRmStagingOrderPayload(order);
 
-  const currentOrders = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
+  const currentOrders = readChannelCache<RmStagingOrder[]>("staging", RM_STAGING_CACHE_KEY, []);
   const existsIdx = currentOrders.findIndex(
     (o) => o.id === cleanOrder.id || o.orderNo === cleanOrder.orderNo
   );
@@ -1256,15 +1689,22 @@ export async function saveRmStagingOrderToCloud(
     existsIdx >= 0
       ? currentOrders.map((o, idx) => (idx === existsIdx ? cleanOrder : o))
       : [cleanOrder, ...currentOrders];
-  writeLocalCache(RM_STAGING_CACHE_KEY, nextOrders);
-  notifyLocalRmListeners();
+  writeChannelCache("staging", RM_STAGING_CACHE_KEY, nextOrders);
+  setRmCache(RM_STAGING_COLLECTION, nextOrders);
+  notifyLocalRmChannels("staging");
 
-  try {
-    await setDoc(doc(db, RM_STAGING_COLLECTION, cleanOrder.id), cleanOrder, {
-      merge: true,
-    });
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `${RM_STAGING_COLLECTION}/${cleanOrder.id}`);
+  if (!isRmWritePaused()) {
+    try {
+      await setDoc(doc(db, RM_STAGING_COLLECTION, cleanOrder.id), cleanOrder, {
+        merge: true,
+      });
+    } catch (error) {
+      handleRmFirestoreError(
+        error,
+        OperationType.WRITE,
+        `${RM_STAGING_COLLECTION}/${cleanOrder.id}`
+      );
+    }
   }
 
   return cleanOrder;
@@ -1272,17 +1712,18 @@ export async function saveRmStagingOrderToCloud(
 
 export async function deleteRmStagingOrderFromCloud(order: RmStagingOrder): Promise<void> {
   const safeId = sanitizeRmDocId(order.id || `RMSTG-${order.orderNo}`, "RMSTG");
-  const currentOrders = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
-  writeLocalCache(
-    RM_STAGING_CACHE_KEY,
-    currentOrders.filter((o) => o.id !== safeId && o.orderNo !== order.orderNo)
-  );
-  notifyLocalRmListeners();
+  const currentOrders = readChannelCache<RmStagingOrder[]>("staging", RM_STAGING_CACHE_KEY, []);
+  const nextOrders = currentOrders.filter((o) => o.id !== safeId && o.orderNo !== order.orderNo);
+  writeChannelCache("staging", RM_STAGING_CACHE_KEY, nextOrders);
+  setRmCache(RM_STAGING_COLLECTION, nextOrders);
+  notifyLocalRmChannels("staging");
 
-  try {
-    await deleteDoc(doc(db, RM_STAGING_COLLECTION, safeId));
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, `${RM_STAGING_COLLECTION}/${safeId}`);
+  if (!isRmWritePaused()) {
+    try {
+      await deleteDoc(doc(db, RM_STAGING_COLLECTION, safeId));
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.DELETE, `${RM_STAGING_COLLECTION}/${safeId}`);
+    }
   }
 }
 
@@ -1353,7 +1794,7 @@ export async function saveRmStagingOrdersBatchToCloud(
     .filter((o) => String(o.orderNo || "").trim().length > 0 && (o.items?.length || 0) > 0)
     .map(sanitizeRmStagingOrderPayload);
 
-  const currentOrders = readLocalCache<RmStagingOrder[]>(RM_STAGING_CACHE_KEY, []);
+  const currentOrders = readChannelCache<RmStagingOrder[]>("staging", RM_STAGING_CACHE_KEY, []);
   const incomingIdSet = new Set(cleanIncoming.map((o) => o.id));
   const incomingOrderNoSet = new Set(cleanIncoming.map((o) => o.orderNo));
 
@@ -1367,62 +1808,69 @@ export async function saveRmStagingOrdersBatchToCloud(
           ),
         ];
 
-  writeLocalCache(RM_STAGING_CACHE_KEY, nextOrders);
-  notifyLocalRmListeners();
+  writeChannelCache("staging", RM_STAGING_CACHE_KEY, nextOrders);
+  setRmCache(RM_STAGING_COLLECTION, nextOrders);
+  notifyLocalRmChannels("staging");
 
-  try {
-    const ops: Array<{ type: "set"; order: RmStagingOrder } | { type: "delete"; id: string }> = [];
+  if (!isRmWritePaused()) {
+    try {
+      const ops: Array<{ type: "set"; order: RmStagingOrder } | { type: "delete"; id: string }> =
+        [];
 
-    if (mode === "replace") {
-      const snap = await getDocs(collection(db, RM_STAGING_COLLECTION));
-      snap.forEach((d) => {
-        if (!incomingIdSet.has(d.id)) {
-          ops.push({ type: "delete", id: d.id });
-        }
+      if (mode === "replace") {
+        const snap = await getDocs(collection(db, RM_STAGING_COLLECTION));
+        snap.forEach((d) => {
+          if (!incomingIdSet.has(d.id)) {
+            ops.push({ type: "delete", id: d.id });
+          }
+        });
+      }
+
+      cleanIncoming.forEach((order) => {
+        ops.push({ type: "set", order });
       });
-    }
 
-    cleanIncoming.forEach((order) => {
-      ops.push({ type: "set", order });
-    });
-
-    const BATCH_LIMIT = 400;
-    for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
-      const slice = ops.slice(i, i + BATCH_LIMIT);
-      const batch = writeBatch(db);
-      slice.forEach((op) => {
-        if (op.type === "delete") {
-          batch.delete(doc(db, RM_STAGING_COLLECTION, op.id));
-        } else {
-          batch.set(doc(db, RM_STAGING_COLLECTION, op.order.id), op.order, { merge: true });
-        }
-      });
-      await batch.commit();
+      const BATCH_LIMIT = 400;
+      for (let i = 0; i < ops.length; i += BATCH_LIMIT) {
+        const slice = ops.slice(i, i + BATCH_LIMIT);
+        const batch = writeBatch(db);
+        slice.forEach((op) => {
+          if (op.type === "delete") {
+            batch.delete(doc(db, RM_STAGING_COLLECTION, op.id));
+          } else {
+            batch.set(doc(db, RM_STAGING_COLLECTION, op.order.id), op.order, { merge: true });
+          }
+        });
+        await batch.commit();
+      }
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.WRITE, RM_STAGING_COLLECTION);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, RM_STAGING_COLLECTION);
   }
 
   return nextOrders;
 }
 
 export async function clearRmStagingOrdersFromCloud(): Promise<void> {
-  writeLocalCache(RM_STAGING_CACHE_KEY, []);
-  notifyLocalRmListeners();
+  writeChannelCache("staging", RM_STAGING_CACHE_KEY, []);
+  setRmCache(RM_STAGING_COLLECTION, []);
+  notifyLocalRmChannels("staging");
 
-  try {
-    const snap = await getDocs(collection(db, RM_STAGING_COLLECTION));
-    const ids = snap.docs.map((d) => d.id);
-    const BATCH_LIMIT = 400;
-    for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
-      const batch = writeBatch(db);
-      ids.slice(i, i + BATCH_LIMIT).forEach((id) => {
-        batch.delete(doc(db, RM_STAGING_COLLECTION, id));
-      });
-      await batch.commit();
+  if (!isRmWritePaused()) {
+    try {
+      const snap = await getDocs(collection(db, RM_STAGING_COLLECTION));
+      const ids = snap.docs.map((d) => d.id);
+      const BATCH_LIMIT = 400;
+      for (let i = 0; i < ids.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        ids.slice(i, i + BATCH_LIMIT).forEach((id) => {
+          batch.delete(doc(db, RM_STAGING_COLLECTION, id));
+        });
+        await batch.commit();
+      }
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.DELETE, RM_STAGING_COLLECTION);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, RM_STAGING_COLLECTION);
   }
 }
 
@@ -1435,13 +1883,14 @@ export async function relocateRmStockInCloud(params: {
   if (!cleanLoc || recordIds.length === 0) return 0;
 
   const { dateYmd, timestamp } = formatNowTimestamp();
-  const currentStock = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
-  const currentTx = readLocalCache<RmTransactionRecord[]>(RM_TX_CACHE_KEY, []);
+  const currentStock = readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []);
+  const currentTx = readChannelCache<RmTransactionRecord[]>("transactions", RM_TX_CACHE_KEY, []);
+  const recordIdSet = new Set(recordIds);
   const updatedRecords: RmStockRecord[] = [];
   const newTxs: RmTransactionRecord[] = [];
 
   const nextStock = currentStock.map((rec) => {
-    if (!recordIds.includes(rec.id)) return rec;
+    if (!recordIdSet.has(rec.id)) return rec;
     const prevLoc = rec.location;
     const updated: RmStockRecord = {
       ...rec,
@@ -1471,27 +1920,35 @@ export async function relocateRmStockInCloud(params: {
     return updated;
   });
 
-  writeLocalCache(RM_STOCK_CACHE_KEY, nextStock);
-  writeLocalCache(RM_TX_CACHE_KEY, [...newTxs, ...currentTx]);
-  notifyLocalRmListeners();
+  writeChannelCache("stock", RM_STOCK_CACHE_KEY, nextStock);
+  setRmCache(RM_STOCK_COLLECTION, nextStock);
+  const nextTx = [...newTxs, ...currentTx];
+  writeChannelCache("transactions", RM_TX_CACHE_KEY, nextTx);
+  setRmCache(`${RM_TRANSACTIONS_COLLECTION}:${getRmTxCutoffYmd(RM_TX_LOOKBACK_DAYS)}`, nextTx);
+  notifyLocalRmChannels("stock", "transactions");
 
-  try {
-    const batch = writeBatch(db);
-    updatedRecords.forEach((r) => {
-      batch.set(doc(db, RM_STOCK_COLLECTION, r.id), r, { merge: true });
-    });
-    newTxs.forEach((t) => {
-      batch.set(doc(db, RM_TRANSACTIONS_COLLECTION, t.id), t, { merge: true });
-    });
-    await batch.commit();
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, RM_STOCK_COLLECTION);
+  if (!isRmWritePaused()) {
+    try {
+      const BATCH_LIMIT = 200; // 2 writes per relocated item = 400 ops max per batch
+      for (let i = 0; i < updatedRecords.length; i += BATCH_LIMIT) {
+        const batch = writeBatch(db);
+        updatedRecords.slice(i, i + BATCH_LIMIT).forEach((r) => {
+          batch.set(doc(db, RM_STOCK_COLLECTION, r.id), r, { merge: true });
+        });
+        newTxs.slice(i, i + BATCH_LIMIT).forEach((t) => {
+          batch.set(doc(db, RM_TRANSACTIONS_COLLECTION, t.id), t, { merge: true });
+        });
+        await batch.commit();
+      }
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.WRITE, RM_STOCK_COLLECTION);
+    }
   }
 
   return updatedRecords.length;
 }
 
-function parseRmDescDimensions(
+export function parseRmDescDimensions(
   description: string | undefined | null
 ): { thickness: string; width: string; length: string } {
   const text = String(description ?? "").trim();
@@ -1503,7 +1960,7 @@ function parseRmDescDimensions(
   return { thickness: match[1], width: match[2], length: match[3] };
 }
 
-function calcRmFormulaWeightKg(
+export function calcRmFormulaWeightKg(
   qty: number,
   tStr: string | number | undefined,
   wStr: string | number | undefined,
@@ -1517,7 +1974,7 @@ function calcRmFormulaWeightKg(
   return Number((q * t * w * l * 0.00000785).toFixed(3));
 }
 
-function calcRmFormulaQtyFromWeightKg(
+export function calcRmFormulaQtyFromWeightKg(
   weightKg: number,
   tStr: string | number | undefined,
   wStr: string | number | undefined,
@@ -1535,7 +1992,7 @@ function calcRmFormulaQtyFromWeightKg(
   return Number(rawQty.toFixed(2));
 }
 
-function resolveRmSapWeightKg(
+export function resolveRmSapWeightKg(
   rawVal: number,
   tStr: string | number | undefined,
   wStr: string | number | undefined,
@@ -1554,12 +2011,38 @@ function resolveRmSapWeightKg(
     : Number((val * unitSheetWeight).toFixed(3));
 }
 
+function hasRmStockChangedForEnrichment(a: RmStockRecord, b: RmStockRecord): boolean {
+  return (
+    a.batch !== b.batch ||
+    (a.batchHu || "") !== (b.batchHu || "") ||
+    a.sapCategory !== b.sapCategory ||
+    a.storageLocation !== b.storageLocation ||
+    a.materialNo !== b.materialNo ||
+    a.description !== b.description ||
+    a.certThickness !== b.certThickness ||
+    a.width !== b.width ||
+    a.length !== b.length ||
+    a.grade !== b.grade ||
+    a.unrestricted !== b.unrestricted ||
+    a.weightKg !== b.weightKg ||
+    a.initialWeightKg !== b.initialWeightKg ||
+    a.inboundQty !== b.inboundQty ||
+    a.manufacturer !== b.manufacturer ||
+    (a.salesDocument || "") !== (b.salesDocument || "") ||
+    (a.salesItem || "0") !== (b.salesItem || "0") ||
+    (a.conditionText || "") !== (b.conditionText || "") ||
+    Boolean(a.hasSapData) !== Boolean(b.hasSapData) ||
+    (Number(a.pendingPreSapQty) || 0) !== (Number(b.pendingPreSapQty) || 0) ||
+    (Number(a.pendingPreSapWeightKg) || 0) !== (Number(b.pendingPreSapWeightKg) || 0)
+  );
+}
+
 export async function saveRmSapChunksToCloud(
   items: RmSapMasterItem[],
   onProgress?: (currentChunk: number, totalChunks: number) => void,
   liveStockRecords?: RmStockRecord[]
 ): Promise<number> {
-  writeLocalCache(RM_SAP_CACHE_KEY, items);
+  writeChannelCache("sap", RM_SAP_CACHE_KEY, items);
 
   // Enrich any existing scanned rmStock records that match (Material No. + Batch), Batch, Material No., or BAHCH HU
   // Separate Batch vs Bundle lookup maps so Batch and Bundle records match accurately
@@ -1590,7 +2073,7 @@ export async function saveRmSapChunksToCloud(
     }
   });
 
-  const cachedStock = readLocalCache<RmStockRecord[]>(RM_STOCK_CACHE_KEY, []);
+  const cachedStock = readChannelCache<RmStockRecord[]>("stock", RM_STOCK_CACHE_KEY, []);
   const currentStock =
     liveStockRecords && liveStockRecords.length > 0 ? liveStockRecords : cachedStock;
   const enrichedDocs: RmStockRecord[] = [];
@@ -1758,68 +2241,94 @@ export async function saveRmSapChunksToCloud(
       pendingPreSapQty: 0,
       pendingPreSapWeightKg: 0,
     });
+    if (!hasRmStockChangedForEnrichment(rec, updated)) {
+      return rec;
+    }
     enrichedDocs.push(updated);
     return updated;
   });
 
-  if (enrichedDocs.length > 0) {
-    writeLocalCache(RM_STOCK_CACHE_KEY, nextStock);
-  }
-  notifyLocalRmListeners();
-
   const totalChunks = Math.max(1, Math.ceil(items.length / RM_SAP_CHUNK_SIZE));
-  try {
-    if (enrichedDocs.length > 0) {
-      for (let i = 0; i < enrichedDocs.length; i += 400) {
-        const enrichBatch = writeBatch(db);
-        enrichedDocs.slice(i, i + 400).forEach((r) => {
-          enrichBatch.set(doc(db, RM_STOCK_COLLECTION, r.id), r, { merge: true });
-        });
-        await enrichBatch.commit();
+  setRmCache(RM_SAP_CHUNKS_COLLECTION, { items, chunkCount: totalChunks });
+
+  if (enrichedDocs.length > 0) {
+    writeChannelCache("stock", RM_STOCK_CACHE_KEY, nextStock);
+    setRmCache(RM_STOCK_COLLECTION, nextStock);
+    notifyLocalRmChannels("sap", "stock");
+  } else {
+    notifyLocalRmChannels("sap");
+  }
+
+  if (!isRmWritePaused()) {
+    try {
+      // Only write stock docs that actually changed during SAP enrichment
+      if (enrichedDocs.length > 0) {
+        for (let i = 0; i < enrichedDocs.length; i += 400) {
+          const enrichBatch = writeBatch(db);
+          enrichedDocs.slice(i, i + 400).forEach((r) => {
+            enrichBatch.set(doc(db, RM_STOCK_COLLECTION, r.id), r, { merge: true });
+          });
+          await enrichBatch.commit();
+        }
       }
-    }
 
-    const existingSnap = await getDocs(collection(db, RM_SAP_CHUNKS_COLLECTION));
-    const oldDocs = existingSnap.docs;
-    for (let i = 0; i < oldDocs.length; i += 400) {
-      const delBatch = writeBatch(db);
-      oldDocs.slice(i, i + 400).forEach((d) => delBatch.delete(d.ref));
-      await delBatch.commit();
-    }
+      // Overwrite deterministic chunk IDs in batches (eliminates unnecessary delete-all + sequential setDoc)
+      const activeChunkIds = new Set<string>();
+      const CHUNK_BATCH_SIZE = 10; // Keep total batch payload safely under 10MB Firestore limit
+      const nowIso = new Date().toISOString();
+      for (let start = 0; start < totalChunks; start += CHUNK_BATCH_SIZE) {
+        const end = Math.min(totalChunks, start + CHUNK_BATCH_SIZE);
+        const chunkBatch = writeBatch(db);
+        for (let idx = start; idx < end; idx++) {
+          const slice = items.slice(idx * RM_SAP_CHUNK_SIZE, (idx + 1) * RM_SAP_CHUNK_SIZE);
+          const chunkId = `rm_sap_chunk_${String(idx).padStart(4, "0")}`;
+          activeChunkIds.add(chunkId);
+          chunkBatch.set(doc(db, RM_SAP_CHUNKS_COLLECTION, chunkId), {
+            id: chunkId,
+            chunkIndex: idx,
+            totalChunks,
+            totalItems: items.length,
+            itemCount: slice.length,
+            items: slice,
+            updatedAt: nowIso,
+          });
+        }
+        await chunkBatch.commit();
+        onProgress?.(end, totalChunks);
+      }
 
-    for (let idx = 0; idx < totalChunks; idx++) {
-      const slice = items.slice(idx * RM_SAP_CHUNK_SIZE, (idx + 1) * RM_SAP_CHUNK_SIZE);
-      const chunkId = `rm_sap_chunk_${String(idx).padStart(4, "0")}`;
-      await setDoc(doc(db, RM_SAP_CHUNKS_COLLECTION, chunkId), {
-        id: chunkId,
-        chunkIndex: idx,
-        totalChunks,
-        totalItems: items.length,
-        itemCount: slice.length,
-        items: slice,
-        updatedAt: new Date().toISOString(),
-      });
-      onProgress?.(idx + 1, totalChunks);
+      // Delete only obsolete surplus chunks (if previous upload had more chunks than current)
+      const existingSnap = await getDocs(collection(db, RM_SAP_CHUNKS_COLLECTION));
+      const surplusDocs = existingSnap.docs.filter((d) => !activeChunkIds.has(d.id));
+      for (let i = 0; i < surplusDocs.length; i += 400) {
+        const delBatch = writeBatch(db);
+        surplusDocs.slice(i, i + 400).forEach((d) => delBatch.delete(d.ref));
+        await delBatch.commit();
+      }
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.WRITE, RM_SAP_CHUNKS_COLLECTION);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, RM_SAP_CHUNKS_COLLECTION);
   }
 
   return totalChunks;
 }
 
 export async function clearRmSapChunksFromCloud(): Promise<void> {
-  writeLocalCache(RM_SAP_CACHE_KEY, []);
-  notifyLocalRmListeners();
-  try {
-    const snap = await getDocs(collection(db, RM_SAP_CHUNKS_COLLECTION));
-    const docs = snap.docs;
-    for (let i = 0; i < docs.length; i += 400) {
-      const b = writeBatch(db);
-      docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
-      await b.commit();
+  writeChannelCache("sap", RM_SAP_CACHE_KEY, []);
+  setRmCache(RM_SAP_CHUNKS_COLLECTION, { items: [], chunkCount: 0 });
+  notifyLocalRmChannels("sap");
+
+  if (!isRmWritePaused()) {
+    try {
+      const snap = await getDocs(collection(db, RM_SAP_CHUNKS_COLLECTION));
+      const docs = snap.docs;
+      for (let i = 0; i < docs.length; i += 400) {
+        const b = writeBatch(db);
+        docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+        await b.commit();
+      }
+    } catch (error) {
+      handleRmFirestoreError(error, OperationType.DELETE, RM_SAP_CHUNKS_COLLECTION);
     }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.DELETE, RM_SAP_CHUNKS_COLLECTION);
   }
 }

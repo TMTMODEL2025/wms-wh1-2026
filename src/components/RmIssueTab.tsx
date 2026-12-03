@@ -30,6 +30,8 @@ import {
   issueRmStockToCloud,
   resolveRmStagingItemProgress,
   sanitizeRmDocId,
+  parseRmDescDimensions as parseDimensionsFromDesc,
+  calcRmFormulaWeightKg as calculateFormulaWeightKg,
 } from "../services/rmDataService";
 
 // ============================================================================
@@ -101,6 +103,8 @@ interface RmIssueTabProps {
   bundleStockRows: RmBundleStockViewRow[];
   rmStock: RmStockRecord[];
   rmSapItems: RmSapMasterItem[];
+  sapByBatch?: Map<string, RmSapMasterItem>;
+  sapByHu?: Map<string, RmSapMasterItem>;
   rmTransactions: RmTransactionRecord[];
   rmStagingOrders: RmStagingOrder[];
   isThai: boolean;
@@ -145,42 +149,6 @@ function normalizeScanCode(raw: string): string {
   return cleaned;
 }
 
-function parseDimensionsFromDesc(description: string | undefined | null): {
-  thickness: string;
-  width: string;
-  length: string;
-} {
-  const text = String(description ?? "").trim();
-  if (!text || text === "-") {
-    return { thickness: "-", width: "-", length: "-" };
-  }
-  const match = text.match(
-    /(?:^|[^\d.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)(?=$|[^\d])/
-  );
-  if (!match) {
-    return { thickness: "-", width: "-", length: "-" };
-  }
-  return {
-    thickness: match[1],
-    width: match[2],
-    length: match[3],
-  };
-}
-
-function calculateFormulaWeightKg(
-  qty: number,
-  certThickness: string | number | undefined,
-  width: string | number | undefined,
-  length: string | number | undefined
-): number {
-  const q = Number(qty) || 0;
-  const t = parseFloat(String(certThickness ?? "0").replace(/,/g, "")) || 0;
-  const w = parseFloat(String(width ?? "0").replace(/,/g, "")) || 0;
-  const l = parseFloat(String(length ?? "0").replace(/,/g, "")) || 0;
-  if (q <= 0 || t <= 0 || w <= 0 || l <= 0) return 0;
-  return Number((q * t * w * l * 0.00000785).toFixed(3));
-}
-
 function computeIssuedWeightKg(
   issueQty: number,
   availableQty: number,
@@ -220,6 +188,8 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
   bundleStockRows,
   rmStock,
   rmSapItems,
+  sapByBatch: sapByBatchProp,
+  sapByHu: sapByHuProp,
   rmTransactions,
   rmStagingOrders,
   isThai,
@@ -296,6 +266,9 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
   }, [batchStockRows, bundleStockRows]);
 
   const { sapByBatch, sapByHu } = useMemo(() => {
+    if (sapByBatchProp && sapByHuProp) {
+      return { sapByBatch: sapByBatchProp, sapByHu: sapByHuProp };
+    }
     const byBatch = new Map<string, RmSapMasterItem>();
     const byHu = new Map<string, RmSapMasterItem>();
     rmSapItems.forEach((item) => {
@@ -305,7 +278,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
       if (hu && !byHu.has(hu)) byHu.set(hu, item);
     });
     return { sapByBatch: byBatch, sapByHu: byHu };
-  }, [rmSapItems]);
+  }, [sapByBatchProp, sapByHuProp, rmSapItems]);
 
   // Active Staging / Production Plan Items (Step 1 -> Step 2 integration)
   const pendingPlanRows = useMemo(() => {

@@ -76,6 +76,10 @@ import {
   saveRmFac03SlotsConfigToCloud,
   refreshRmStockAndSapFromCloud,
   buildRmBatchLocationDocId,
+  parseRmDescDimensions as parseMaterialDescriptionDimensions,
+  calcRmFormulaWeightKg as calculateRmFormulaWeightKg,
+  calcRmFormulaQtyFromWeightKg as calculateRmQtyFromWeightKg,
+  resolveRmSapWeightKg as resolveRmRowWeightKg,
 } from "../services/rmDataService";
 
 interface RmSheetManagementProps {
@@ -121,44 +125,11 @@ const FIORI_SELECT_COMPACT =
   "h-[30px] px-2.5 rounded-[4px] !text-[12px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none cursor-pointer";
 
 // ============================================================================
-// Formula Helpers for RM Steel Sheet:
+// Formula Helpers for RM Steel Sheet (shared core math imported from rmDataService):
 // 1. น้ำหนัก (Weight) = จำนวน × หนา Certificated. × กว้าง × ยาว × 0.00000785
 // 2. จำนวน (Quantity in Stock Table) = น้ำหนัก ÷ หนา Certificated. ÷ กว้าง ÷ ยาว ÷ 0.00000785
 // 3. ความสูงของกอง (Stack Height) = จำนวน × หนา Certificated.
 // ============================================================================
-function calculateRmFormulaWeightKg(
-  qty: number,
-  certThickness: string | number | undefined,
-  width: string | number | undefined,
-  length: string | number | undefined
-): number {
-  const q = Number(qty) || 0;
-  const t = parseFloat(String(certThickness ?? "0").replace(/,/g, "")) || 0;
-  const w = parseFloat(String(width ?? "0").replace(/,/g, "")) || 0;
-  const l = parseFloat(String(length ?? "0").replace(/,/g, "")) || 0;
-  if (q <= 0 || t <= 0 || w <= 0 || l <= 0) return 0;
-  return Number((q * t * w * l * 0.00000785).toFixed(3));
-}
-
-function calculateRmQtyFromWeightKg(
-  weightKg: number,
-  certThickness: string | number | undefined,
-  width: string | number | undefined,
-  length: string | number | undefined
-): number {
-  const weight = Number(weightKg) || 0;
-  const t = parseFloat(String(certThickness ?? "0").replace(/,/g, "")) || 0;
-  const w = parseFloat(String(width ?? "0").replace(/,/g, "")) || 0;
-  const l = parseFloat(String(length ?? "0").replace(/,/g, "")) || 0;
-  if (weight <= 0 || t <= 0 || w <= 0 || l <= 0) return 0;
-  const rawQty = weight / t / w / l / 0.00000785;
-  // Snap to integer if within 0.01 rounding tolerance of a whole sheet
-  if (Math.abs(rawQty - Math.round(rawQty)) < 0.01) {
-    return Math.round(rawQty);
-  }
-  return Number(rawQty.toFixed(2));
-}
-
 function resolveRmSapBatchQtyAndWeight(
   sap: Pick<RmSapMasterItem, "unrestricted" | "inboundQty" | "weightKg"> | undefined,
   certThickness: string | number | undefined,
@@ -189,28 +160,6 @@ function resolveRmSapBatchQtyAndWeight(
   return { sapQty, sapWeightKg };
 }
 
-function resolveRmRowWeightKg(
-  rawUnrestrOrWeight: number,
-  certThickness: string | number | undefined,
-  width: string | number | undefined,
-  length: string | number | undefined
-): number {
-  const val = Number(rawUnrestrOrWeight) || 0;
-  if (val <= 0) return 0;
-  const unitSheetWeight = calculateRmFormulaWeightKg(1, certThickness, width, length);
-  if (unitSheetWeight <= 0) return val;
-  // If value is already a weight in KG (>= 90% of 1 sheet's weight, or has non-integer decimals, or val * unitSheetWeight > 25,000 KG)
-  const isAlreadyWeightKg =
-    val >= unitSheetWeight * 0.9 ||
-    Math.abs(val - Math.round(val)) > 0.001 ||
-    val * unitSheetWeight > 25000;
-  if (isAlreadyWeightKg) {
-    return Number(val.toFixed(3));
-  }
-  // Otherwise val is sheet count (e.g., 1.000, 30.000, 2.000) -> multiply by 1 sheet weight
-  return Number((val * unitSheetWeight).toFixed(3));
-}
-
 // ความสูงของกอง (หน่วย: มิลลิเมตร) = จำนวน × หนา Certificated.
 function calculateRmStackHeight(
   qty: number,
@@ -220,28 +169,6 @@ function calculateRmStackHeight(
   const t = parseFloat(String(certThickness ?? "0").replace(/,/g, "")) || 0;
   if (q <= 0 || t <= 0) return 0;
   return Number((q * t).toFixed(2));
-}
-
-// แยกขนาด ความหนา x ความกว้าง x ความยาว จากข้อความ Material Description
-// เช่น "วัตถุดิบแผ่นดำ 6.00 X 1,260 X 6,000" หรือ "6.00 X 1,524 X 5,665"
-function parseMaterialDescriptionDimensions(
-  description: string | undefined | null
-): { thickness: string; width: string; length: string } {
-  const text = String(description ?? "").trim();
-  if (!text || text === "-") {
-    return { thickness: "-", width: "-", length: "-" };
-  }
-  const match = text.match(
-    /(?:^|[^\d.])(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)\s*[xX×*]\s*(\d+(?:,\d{3})*(?:\.\d+)?)(?=$|[^\d])/
-  );
-  if (!match) {
-    return { thickness: "-", width: "-", length: "-" };
-  }
-  return {
-    thickness: match[1],
-    width: match[2],
-    length: match[3],
-  };
 }
 
 // ============================================================================
@@ -662,9 +589,20 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   };
 
   // ============================================================================
-  // Audio Feedback (Web Audio API Beep)
+  // Audio Feedback (Web Audio API Beep — Single Reused AudioContext)
   // ============================================================================
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (audioCtxRef.current && audioCtxRef.current.state !== "closed") {
+        audioCtxRef.current.close().catch(() => {});
+      }
+      audioCtxRef.current = null;
+    };
+  }, []);
+
   const playBeep = (type: "success" | "warning" | "error") => {
     if (!soundEnabled || typeof window === "undefined") return;
     try {
@@ -672,7 +610,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      if (!audioCtxRef.current || audioCtxRef.current.state === "closed") {
+        audioCtxRef.current = new AudioCtx();
+      }
+      const ctx = audioCtxRef.current;
+      if (ctx.state === "suspended") {
+        ctx.resume().catch(() => {});
+      }
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
@@ -899,6 +843,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   const [isInboundCameraOpen, setIsInboundCameraOpen] = useState<boolean>(false);
 
   const knownExternalVendors = useMemo(() => {
+    if (activeMode !== "inbound") return [];
     const set = new Set<string>();
     rmStock.forEach((r) => {
       if (r.manufacturer && r.manufacturer.trim() && r.manufacturer.trim() !== "-") {
@@ -911,7 +856,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       }
     });
     return Array.from(set).sort((a, b) => a.localeCompare(b));
-  }, [rmStock, rmSapItems]);
+  }, [activeMode, rmStock, rmSapItems]);
   const [cameraScanTarget, setCameraScanTarget] = useState<"location" | "barcode">("barcode");
   const [inboundSearch, setInboundSearch] = useState<string>("");
   const [lastScannedBanner, setLastScannedBanner] = useState<{
@@ -940,6 +885,25 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     }, 60);
   };
 
+  // Pre-indexed O(1) batch lookup maps for fast barcode scan previews
+  const { activeBatchStockMap, issuedBatchStockMap } = useMemo(() => {
+    const activeMap = new Map<string, RmStockRecord[]>();
+    const issuedMap = new Map<string, RmStockRecord>();
+    rmStock.forEach((r) => {
+      if (r.internalSubMode === "bundle") return;
+      const key = (r.batch || "").trim().toUpperCase();
+      if (!key) return;
+      if (r.status !== "issued") {
+        const list = activeMap.get(key);
+        if (list) list.push(r);
+        else activeMap.set(key, [r]);
+      } else if (!issuedMap.has(key)) {
+        issuedMap.set(key, r);
+      }
+    });
+    return { activeBatchStockMap: activeMap, issuedBatchStockMap: issuedMap };
+  }, [rmStock]);
+
   // Helper: ตรวจสอบยอดคงเหลือปัจจุบันในหน้า "สต๊อก" สำหรับรหัส Batch ที่สแกน โดยแยกตาม Location (1 Batch มีหลายกองแยก Location ไม่รวมกัน)
   const getBatchCurrentStockInfo = (rawCode: string, targetLocation?: string) => {
     const code = rawCode.trim().toUpperCase();
@@ -963,12 +927,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     }
 
     const sapMatch = sapByBatch.get(code) || sapByHu.get(code);
-    const activeBatchRecs = rmStock.filter(
-      (r) =>
-        r.internalSubMode !== "bundle" &&
-        r.status !== "issued" &&
-        r.batch.trim().toUpperCase() === code
-    );
+    const activeBatchRecs = activeBatchStockMap.get(code) || [];
     const existingRec = cleanTargetLoc
       ? activeBatchRecs.find(
           (r) => r.location.trim().toUpperCase() === cleanTargetLoc
@@ -980,14 +939,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         )
       : activeBatchRecs;
     const issuedRec =
-      activeBatchRecs.length === 0
-        ? rmStock.find(
-            (r) =>
-              r.internalSubMode !== "bundle" &&
-              r.status === "issued" &&
-              r.batch.trim().toUpperCase() === code
-          )
-        : undefined;
+      activeBatchRecs.length === 0 ? issuedBatchStockMap.get(code) : undefined;
 
     const refRec = existingRec || otherLocationRecs[0] || issuedRec;
     const certThickness = sapMatch?.certThickness || refRec?.certThickness || "";
@@ -2182,9 +2134,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   }, [rmSapItems]);
 
   // ============================================================================
-  // Filtered Records for Inbound Tables
+  // Filtered Records for Inbound Tables (gated to inbound tab only)
   // ============================================================================
   const filteredInternalBatchRecords = useMemo(() => {
+    if (activeMode !== "inbound") return [];
     const q = inboundSearch.trim().toLowerCase();
     return rmStock.filter((r) => {
       if (r.inboundType !== "internal" || r.internalSubMode !== "batch") return false;
@@ -2193,9 +2146,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         .toLowerCase()
         .includes(q);
     });
-  }, [rmStock, inboundSearch]);
+  }, [activeMode, rmStock, inboundSearch]);
 
   const filteredInternalBundleRecords = useMemo(() => {
+    if (activeMode !== "inbound") return [];
     const q = inboundSearch.trim().toLowerCase();
     return rmStock.filter((r) => {
       if (r.inboundType !== "internal" || r.internalSubMode !== "bundle") return false;
@@ -2204,9 +2158,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         .toLowerCase()
         .includes(q);
     });
-  }, [rmStock, inboundSearch]);
+  }, [activeMode, rmStock, inboundSearch]);
 
   const filteredExternalRecords = useMemo(() => {
+    if (activeMode !== "inbound") return [];
     const q = inboundSearch.trim().toLowerCase();
     return rmStock.filter((r) => {
       if (r.inboundType !== "external") return false;
@@ -2215,12 +2170,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         .toLowerCase()
         .includes(q);
     });
-  }, [rmStock, inboundSearch]);
+  }, [activeMode, rmStock, inboundSearch]);
 
   // ============================================================================
-  // SAP vs Scanned Comparison Datasets for หน้า "สต๊อก" (Batch vs Bundle)
+  // SAP vs Scanned Comparison Datasets for หน้า "สต๊อก", "จ่ายออก", และ "Layout 3D"
   // ============================================================================
+  const needsStockComparison =
+    activeMode === "stock_balance" ||
+    activeMode === "operator_receive" ||
+    activeMode === "layout_3d";
+
   const batchStockComparison = useMemo(() => {
+    if (!needsStockComparison) return [];
     const normKey = (val: string | undefined | null) =>
       String(val || "")
         .replace(/[\x00-\x1F\x7F\u00A0\u200B-\u200D\uFEFF]/g, "")
@@ -2620,7 +2581,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     const matchedRows = rows.filter((row) => row.compareStatus === "matched");
     const unscannedRows = rows.filter((row) => row.compareStatus === "unscanned");
     return [...noSapRows, ...matchedRows, ...unscannedRows];
-  }, [rmSapItems, rmStock]);
+  }, [needsStockComparison, rmSapItems, rmStock]);
 
   const categoryFilteredBatchStock = useMemo(() => {
     if (stockBatchCategoryFilter === "ALL") return batchStockComparison;
@@ -2641,6 +2602,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
   }, [categoryFilteredBatchStock, stockSearch, stockCompareFilter]);
 
   const bundleStockComparison = useMemo(() => {
+    if (!needsStockComparison) return [];
     const sapBundleItems = rmSapItems.filter(
       (i) => (i.sapType || (i.batchHu ? "bundle" : "batch")) === "bundle"
     );
@@ -2854,7 +2816,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         locationHeightMm: totalMm > 0 ? totalMm : null,
       };
     });
-  }, [rmSapItems, rmStock]);
+  }, [needsStockComparison, rmSapItems, rmStock]);
 
   const filteredBundleStockComparison = useMemo(() => {
     const q = stockSearch.trim().toLowerCase();
@@ -2869,13 +2831,54 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     });
   }, [bundleStockComparison, stockSearch, stockCompareFilter]);
 
-  const totalActiveWeightKg = useMemo(
-    () =>
-      rmStock
-        .filter((r) => r.status !== "issued")
-        .reduce((acc, r) => acc + (Number(r.weightKg) || 0), 0),
-    [rmStock]
-  );
+  // Single-pass active stock metrics (replaces repeated inline .filter() calls)
+  const { activeStockCount, totalActiveWeightKg } = useMemo(() => {
+    let count = 0;
+    let weight = 0;
+    for (let i = 0; i < rmStock.length; i++) {
+      const r = rmStock[i];
+      if (r.status !== "issued") {
+        count += 1;
+        weight += Number(r.weightKg) || 0;
+      }
+    }
+    return { activeStockCount: count, totalActiveWeightKg: weight };
+  }, [rmStock]);
+
+  // Single-pass category & status filter counts for Stock Balance tab
+  const batchCategoryCounts = useMemo(() => {
+    const counts: Record<RmSapBatchCategory, number> = {
+      Batch: 0,
+      VM: 0,
+      AB: 0,
+      STL: 0,
+      ฝาก: 0,
+    };
+    if (activeMode !== "stock_balance") return counts;
+    for (let i = 0; i < batchStockComparison.length; i++) {
+      const cat = batchStockComparison[i].sapCategory;
+      counts[cat] = (counts[cat] || 0) + 1;
+    }
+    return counts;
+  }, [activeMode, batchStockComparison]);
+
+  const stockCompareStatusCounts = useMemo(() => {
+    if (activeMode !== "stock_balance") {
+      return { all: 0, matched: 0, unscanned: 0, no_sap: 0 };
+    }
+    const source =
+      stockTableType === "batch" ? categoryFilteredBatchStock : bundleStockComparison;
+    let matched = 0;
+    let unscanned = 0;
+    let no_sap = 0;
+    for (let i = 0; i < source.length; i++) {
+      const st = source[i].compareStatus;
+      if (st === "matched") matched += 1;
+      else if (st === "unscanned") unscanned += 1;
+      else if (st === "no_sap") no_sap += 1;
+    }
+    return { all: source.length, matched, unscanned, no_sap };
+  }, [activeMode, stockTableType, categoryFilteredBatchStock, bundleStockComparison]);
 
   // ============================================================================
   // Navigation Tabs (All 7 Standard Tabs matching Coil & Slit/Film)
@@ -2923,7 +2926,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       labelTh: "สต๊อก",
       labelEn: "Stock Balance",
       icon: Package,
-      badgeCount: rmStock.filter((r) => r.status !== "issued").length,
+      badgeCount: activeStockCount,
     },
     {
       id: "return_warehouse",
@@ -4658,6 +4661,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           bundleStockRows={bundleStockComparison}
           rmStock={rmStock}
           rmSapItems={rmSapItems}
+          sapByBatch={sapByBatch}
+          sapByHu={sapByHu}
           rmTransactions={rmTransactions}
           rmStagingOrders={rmStagingOrders}
           isThai={isThai}
@@ -5102,9 +5107,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       </span>
                     </button>
                     {RM_SAP_BATCH_CATEGORIES.map((cat) => {
-                      const catCount = batchStockComparison.filter(
-                        (r) => r.sapCategory === cat
-                      ).length;
+                      const catCount = batchCategoryCounts[cat] || 0;
                       return (
                         <button
                           key={cat}
@@ -5132,34 +5135,22 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       {
                         id: "ALL",
                         label: isThai ? "ทั้งหมด" : "All",
-                        count:
-                          stockTableType === "batch"
-                            ? categoryFilteredBatchStock.length
-                            : bundleStockComparison.length,
+                        count: stockCompareStatusCounts.all,
                       },
                       {
                         id: "matched",
                         label: isThai ? "สแกนแล้ว" : "Scanned",
-                        count: (stockTableType === "batch"
-                          ? categoryFilteredBatchStock
-                          : bundleStockComparison
-                        ).filter((r) => r.compareStatus === "matched").length,
+                        count: stockCompareStatusCounts.matched,
                       },
                       {
                         id: "unscanned",
                         label: isThai ? "รอสแกน" : "Unscanned",
-                        count: (stockTableType === "batch"
-                          ? categoryFilteredBatchStock
-                          : bundleStockComparison
-                        ).filter((r) => r.compareStatus === "unscanned").length,
+                        count: stockCompareStatusCounts.unscanned,
                       },
                       {
                         id: "no_sap",
                         label: isThai ? "ไม่มีใน SAP" : "Not in SAP",
-                        count: (stockTableType === "batch"
-                          ? categoryFilteredBatchStock
-                          : bundleStockComparison
-                        ).filter((r) => r.compareStatus === "no_sap").length,
+                        count: stockCompareStatusCounts.no_sap,
                       },
                     ] as const
                   ).map((f) => (
