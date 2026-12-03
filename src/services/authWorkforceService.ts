@@ -6,6 +6,7 @@
 import {
   collection,
   doc,
+  getDoc,
   setDoc,
   deleteDoc,
   onSnapshot,
@@ -15,6 +16,7 @@ import {
   limit,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import firebaseConfig from "../../firebase-applet-config.json";
 import {
   Employee,
   Vehicle,
@@ -118,7 +120,19 @@ export function setActiveWmsSessionUser(user: WmsSessionUser | null): void {
   if (typeof window === "undefined") return;
   try {
     if (user) {
-      window.localStorage.setItem(STORAGE_KEY_CURRENT_SESSION, JSON.stringify(user));
+      const serialized = JSON.stringify(user);
+      try {
+        window.localStorage.setItem(STORAGE_KEY_CURRENT_SESSION, serialized);
+      } catch {
+        // Recover from QuotaExceededError (e.g. legacy bloated employee/log cache) and retry
+        try {
+          window.localStorage.removeItem("tmt_wms_employees_v2");
+          window.localStorage.removeItem(STORAGE_KEY_ACTIVITY_LOGS);
+          window.localStorage.setItem(STORAGE_KEY_CURRENT_SESSION, serialized);
+        } catch {
+          // ignore secondary storage errors; in-memory session remains active
+        }
+      }
     } else {
       window.localStorage.removeItem(STORAGE_KEY_CURRENT_SESSION);
     }
@@ -233,27 +247,231 @@ export async function syncEmployeeRosterDiffToCloud(
   }
 }
 
+export interface WmsEmployeeSyncStatus {
+  isLoading: boolean;
+  hasSyncedFromServer: boolean;
+  error: string | null;
+}
+
+const FIRESTORE_REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents`;
+
+function decodeFirestoreRestValue(val: Record<string, unknown> | undefined): unknown {
+  if (!val || typeof val !== "object") return undefined;
+  if ("stringValue" in val) return val.stringValue;
+  if ("integerValue" in val) return Number(val.integerValue);
+  if ("doubleValue" in val) return Number(val.doubleValue);
+  if ("booleanValue" in val) return Boolean(val.booleanValue);
+  if ("nullValue" in val) return null;
+  if ("arrayValue" in val) {
+    const arr = (val.arrayValue as { values?: Record<string, unknown>[] })?.values || [];
+    return arr.map((item) => decodeFirestoreRestValue(item));
+  }
+  if ("mapValue" in val) {
+    const fields = (val.mapValue as { fields?: Record<string, Record<string, unknown>> })?.fields || {};
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = decodeFirestoreRestValue(v);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+function normalizeEmployeeRecord(raw: Partial<Employee>, fallbackDocId: string): Employee {
+  const normalizedId = String(raw.employeeId || fallbackDocId || "")
+    .trim()
+    .toUpperCase();
+  const base = {
+    ...raw,
+    id: String(raw.id || fallbackDocId || normalizedId),
+    employeeId: normalizedId,
+    employeeName: String(raw.employeeName || "").trim(),
+    department: String(raw.department || "-"),
+    jobPosition: String(raw.jobPosition || "-"),
+    role: (raw.role || "Operator") as Employee["role"],
+    phoneNumber: String(raw.phoneNumber || ""),
+    employmentStatus: (raw.employmentStatus === "Inactive" ? "Inactive" : "Active") as Employee["employmentStatus"],
+    createdAt: String(raw.createdAt || ""),
+    updatedAt: String(raw.updatedAt || ""),
+  };
+  return {
+    ...base,
+    allowedSections: resolveEmployeeAllowedSections(base),
+  };
+}
+
+function parseFirestoreRestEmployeeDoc(docObj: {
+  name?: string;
+  fields?: Record<string, Record<string, unknown>>;
+}): Employee | null {
+  if (!docObj?.fields) return null;
+  const docId = String(docObj.name || "").split("/").pop() || "";
+  const raw: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(docObj.fields)) {
+    raw[key] = decodeFirestoreRestValue(val);
+  }
+  if (!raw.employeeId && !docId) return null;
+  return normalizeEmployeeRecord(raw as Partial<Employee>, docId);
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timeout`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function fetchWmsEmployeeByIdViaRest(docId: string): Promise<Employee | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    const res = await fetch(
+      `${FIRESTORE_REST_BASE}/${WMS_EMPLOYEES_COLLECTION}/${encodeURIComponent(docId)}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (res.status === 404) return null;
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      name?: string;
+      fields?: Record<string, Record<string, unknown>>;
+    };
+    return parseFirestoreRestEmployeeDoc(json);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchAllWmsEmployeesViaRest(): Promise<Employee[] | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`${FIRESTORE_REST_BASE}:runQuery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: WMS_EMPLOYEES_COLLECTION }],
+        },
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{
+      document?: { name?: string; fields?: Record<string, Record<string, unknown>> };
+    }>;
+    if (!Array.isArray(rows)) return null;
+    const list: Employee[] = [];
+    for (const row of rows) {
+      if (row.document) {
+        const emp = parseFirestoreRestEmployeeDoc(row.document);
+        if (emp) list.push(emp);
+      }
+    }
+    list.sort((a, b) => a.employeeId.localeCompare(b.employeeId));
+    return list;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fast direct single-document lookup by Employee ID (~100ms, 1 read).
+ * Works even before the full 110+ employee collection finishes syncing or if WebChannel stalls.
+ */
+export async function fetchWmsEmployeeByIdFromCloud(
+  employeeIdInput: string
+): Promise<Employee | null> {
+  const normalized = String(employeeIdInput || "").trim().toUpperCase();
+  if (!normalized) return null;
+  const docId = sanitizeDocId(normalized);
+
+  try {
+    const snap = await withTimeout(
+      getDoc(doc(db, WMS_EMPLOYEES_COLLECTION, docId)),
+      3500,
+      "getDoc(wms_employees)"
+    );
+    if (snap.exists()) {
+      return normalizeEmployeeRecord(snap.data() as Partial<Employee>, snap.id);
+    }
+  } catch {
+    // Fall through to plain HTTPS REST lookup
+  }
+
+  return await fetchWmsEmployeeByIdViaRest(docId);
+}
+
 export function subscribeToWmsEmployees(
-  onUpdate: (employees: Employee[]) => void
+  onUpdate: (employees: Employee[]) => void,
+  onStatus?: (status: WmsEmployeeSyncStatus) => void
 ): () => void {
+  let isDisposed = false;
+  let receivedServerData = false;
+
   const cached = loadStoredEmployees();
   if (cached.length > 0) {
     onUpdate(cached);
   }
+  onStatus?.({
+    isLoading: true,
+    hasSyncedFromServer: false,
+    error: null,
+  });
+
+  // Safety watchdog: if Firestore WebChannel/IndexedDB stalls > 4s, fetch directly via SDK/REST
+  const fallbackTimer = setTimeout(() => {
+    if (isDisposed || receivedServerData) return;
+    void fetchWmsEmployeesOnce()
+      .then((list) => {
+        if (isDisposed || receivedServerData) return;
+        receivedServerData = true;
+        if (list.length > 0) {
+          onUpdate(list);
+        }
+        onStatus?.({
+          isLoading: false,
+          hasSyncedFromServer: true,
+          error: null,
+        });
+      })
+      .catch((err) => {
+        if (isDisposed || receivedServerData) return;
+        onStatus?.({
+          isLoading: false,
+          hasSyncedFromServer: false,
+          error: err instanceof Error ? err.message : "ไม่สามารถเชื่อมต่อฐานข้อมูลพนักงานได้",
+        });
+      });
+  }, 4000);
 
   const colRef = collection(db, WMS_EMPLOYEES_COLLECTION);
   const unsub = onSnapshot(
     colRef,
     (snapshot) => {
-      const cloudList: Employee[] = snapshot.docs.map((d) => {
-        const raw = d.data() as Employee;
-        return {
-          ...raw,
-          id: raw.id || d.id,
-          employeeId: (raw.employeeId || d.id).toUpperCase(),
-          allowedSections: resolveEmployeeAllowedSections(raw),
-        };
-      });
+      if (isDisposed) return;
+
+      const cloudList: Employee[] = snapshot.docs.map((d) =>
+        normalizeEmployeeRecord(d.data() as Partial<Employee>, d.id)
+      );
+
+      // Do NOT treat an empty IndexedDB cache snapshot as an empty database while waiting for server
+      if (cloudList.length === 0 && snapshot.metadata.fromCache) {
+        return;
+      }
+
+      if (!snapshot.metadata.fromCache || cloudList.length > 0) {
+        receivedServerData = true;
+        clearTimeout(fallbackTimer);
+      }
 
       if (cloudList.length === 0 && !hasSyncedLocalEmployeesToCloud) {
         hasSyncedLocalEmployeesToCloud = true;
@@ -261,6 +479,11 @@ export function subscribeToWmsEmployees(
         if (localNow.length > 0) {
           void syncEmployeeRosterDiffToCloud([], localNow);
           onUpdate(localNow);
+          onStatus?.({
+            isLoading: false,
+            hasSyncedFromServer: true,
+            error: null,
+          });
           return;
         }
       }
@@ -269,35 +492,76 @@ export function subscribeToWmsEmployees(
       cloudList.sort((a, b) => a.employeeId.localeCompare(b.employeeId));
       saveStoredEmployees(cloudList);
       onUpdate(cloudList);
+      onStatus?.({
+        isLoading: false,
+        hasSyncedFromServer: !snapshot.metadata.fromCache || cloudList.length > 0,
+        error: null,
+      });
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, WMS_EMPLOYEES_COLLECTION);
+      if (isDisposed) return;
+      clearTimeout(fallbackTimer);
+      console.warn("subscribeToWmsEmployees snapshot error, attempting REST fallback:", error);
+      void fetchAllWmsEmployeesViaRest().then((restList) => {
+        if (isDisposed) return;
+        if (restList) {
+          receivedServerData = true;
+          saveStoredEmployees(restList);
+          onUpdate(restList);
+          onStatus?.({
+            isLoading: false,
+            hasSyncedFromServer: true,
+            error: null,
+          });
+          return;
+        }
+        const msg =
+          error instanceof Error ? error.message : "ไม่สามารถโหลดรายชื่อพนักงานจากฐานข้อมูลกลางได้";
+        onStatus?.({
+          isLoading: false,
+          hasSyncedFromServer: false,
+          error: msg,
+        });
+      });
     }
   );
 
-  return unsub;
+  return () => {
+    isDisposed = true;
+    clearTimeout(fallbackTimer);
+    unsub();
+  };
 }
 
 export async function fetchWmsEmployeesOnce(): Promise<Employee[]> {
   try {
-    const snap = await getDocs(collection(db, WMS_EMPLOYEES_COLLECTION));
-    const list: Employee[] = snap.docs.map((d) => {
-      const raw = d.data() as Employee;
-      return {
-        ...raw,
-        id: raw.id || d.id,
-        employeeId: (raw.employeeId || d.id).toUpperCase(),
-        allowedSections: resolveEmployeeAllowedSections(raw),
-      };
-    });
+    const snap = await withTimeout(
+      getDocs(collection(db, WMS_EMPLOYEES_COLLECTION)),
+      5000,
+      "getDocs(wms_employees)"
+    );
+    const list: Employee[] = snap.docs.map((d) =>
+      normalizeEmployeeRecord(d.data() as Partial<Employee>, d.id)
+    );
     list.sort((a, b) => a.employeeId.localeCompare(b.employeeId));
     if (list.length > 0) {
       saveStoredEmployees(list);
     }
     return list;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, WMS_EMPLOYEES_COLLECTION);
-    return loadStoredEmployees();
+  } catch (sdkErr) {
+    console.warn("getDocs(wms_employees) failed, trying REST fallback:", sdkErr);
+    const restList = await fetchAllWmsEmployeesViaRest();
+    if (restList) {
+      if (restList.length > 0) {
+        saveStoredEmployees(restList);
+      }
+      return restList;
+    }
+    const cached = loadStoredEmployees();
+    if (cached.length > 0) {
+      return cached;
+    }
+    throw sdkErr;
   }
 }
 
@@ -685,7 +949,8 @@ export async function appendWmsActivityLog(
   try {
     await setDoc(doc(db, WMS_ACTIVITY_LOGS_COLLECTION, docId), stripUndefinedDeep(record));
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `${WMS_ACTIVITY_LOGS_COLLECTION}/${docId}`);
+    // Activity log writes must never crash or block login / operational workflows
+    console.warn("appendWmsActivityLog cloud write skipped:", error);
   }
 
   return record;

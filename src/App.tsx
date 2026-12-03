@@ -111,6 +111,7 @@ import {
 import { unsubscribeAllForkliftFirestoreListeners } from "./services/forkliftDataService";
 import { unsubscribeAllFirestoreListeners as unsubscribeAllSlitFirestoreListeners } from "./services/slitDataService";
 import {
+  fetchWmsEmployeesOnce,
   subscribeToWmsEmployees,
   syncEmployeeRosterDiffToCloud,
   subscribeToWmsVehicles,
@@ -118,6 +119,7 @@ import {
   subscribeToWmsVehicleAssignments,
   syncVehicleAssignmentsDiffToCloud,
   subscribeToWmsActivityLogs,
+  WmsEmployeeSyncStatus,
 } from "./services/authWorkforceService";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { getSectionMeta } from "./utils/sectionPermissions";
@@ -5328,10 +5330,14 @@ function WmsApp({
   employeeRoster,
   onUpdateEmployeeRoster,
   activityLogs,
+  employeeSyncStatus,
+  onRetrySyncEmployees,
 }: {
   employeeRoster: Employee[];
   onUpdateEmployeeRoster: (updated: Employee[]) => void;
   activityLogs: WmsActivityLogRecord[];
+  employeeSyncStatus: WmsEmployeeSyncStatus;
+  onRetrySyncEmployees: () => Promise<void>;
 }) {
   const { language, setLanguage, t, translations } = useLanguage();
   const {
@@ -7151,6 +7157,8 @@ function WmsApp({
 
       <LoginGateModal
         employees={employeeRoster}
+        syncStatus={employeeSyncStatus}
+        onRetrySync={onRetrySyncEmployees}
         onLoginSuccess={(landingMenu) => {
           setActive(landingMenu);
           setSelectedRecord(null);
@@ -7169,12 +7177,22 @@ function WmsApp({
 
 export default function App() {
   const [employeeRoster, setEmployeeRoster] = useState<Employee[]>(() => loadStoredEmployees());
+  const [employeeSyncStatus, setEmployeeSyncStatus] = useState<WmsEmployeeSyncStatus>({
+    isLoading: true,
+    hasSyncedFromServer: false,
+    error: null,
+  });
   const [activityLogs, setActivityLogs] = useState<WmsActivityLogRecord[]>([]);
 
   useEffect(() => {
-    const unsubEmployees = subscribeToWmsEmployees((cloudRoster) => {
-      setEmployeeRoster(cloudRoster);
-    });
+    const unsubEmployees = subscribeToWmsEmployees(
+      (cloudRoster) => {
+        setEmployeeRoster(cloudRoster);
+      },
+      (status) => {
+        setEmployeeSyncStatus(status);
+      }
+    );
     const unsubLogs = subscribeToWmsActivityLogs((logs) => {
       setActivityLogs(logs);
     });
@@ -7183,6 +7201,28 @@ export default function App() {
       unsubLogs();
     };
   }, []);
+
+  const handleRetrySyncEmployees = async () => {
+    setEmployeeSyncStatus((prev) => ({ ...prev, isLoading: true, error: null }));
+    try {
+      const freshList = await fetchWmsEmployeesOnce();
+      setEmployeeRoster(freshList);
+      setEmployeeSyncStatus({
+        isLoading: false,
+        hasSyncedFromServer: true,
+        error: null,
+      });
+    } catch (err) {
+      setEmployeeSyncStatus({
+        isLoading: false,
+        hasSyncedFromServer: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "ไม่สามารถโหลดรายชื่อพนักงานจากฐานข้อมูลกลางได้",
+      });
+    }
+  };
 
   const handleUpdateEmployeeRoster = (updated: Employee[]) => {
     setEmployeeRoster((prev) => {
@@ -7210,6 +7250,8 @@ export default function App() {
           employeeRoster={employeeRoster}
           onUpdateEmployeeRoster={handleUpdateEmployeeRoster}
           activityLogs={activityLogs}
+          employeeSyncStatus={employeeSyncStatus}
+          onRetrySyncEmployees={handleRetrySyncEmployees}
         />
       </AuthProvider>
     </LanguageProvider>

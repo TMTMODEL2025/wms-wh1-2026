@@ -30,6 +30,9 @@ import {
   SlidersHorizontal,
   ArrowUp,
   ArrowDown,
+  List,
+  LayoutGrid,
+  Pencil,
 } from "lucide-react";
 import { Vehicle } from "../types/officer";
 import {
@@ -1019,43 +1022,50 @@ function saveCategoryChecklistTemplates(map: CategoryChecklistTemplateMap): void
   }
 }
 
-// SAP Fiori Design Tokens (aligned with Material Handling & TMT Recheck SAP Fiori standard)
+// SAP Fiori Horizon Enterprise Design Tokens (Unified with Material Handling SAP Fiori standard)
 const FIORI_BTN_BASE =
-  "inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-[4px] border px-3.5 py-1.5 text-[13px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087eaf]/35";
+  "inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-[6px] border px-3.5 py-1.5 text-[12.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6ED1]/35 dark:focus-visible:ring-[#4DB1FF]/40";
 
-const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
+const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#0A6ED1] bg-[#0A6ED1] text-white hover:bg-[#085CAF] hover:border-[#085CAF] active:bg-[#074D93] dark:border-[#1B90FF] dark:bg-[#1B90FF] dark:text-white dark:hover:bg-[#339CFF] dark:hover:border-[#339CFF]`;
 
-const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
+const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#BCC6D0] bg-white text-[#0A6ED1] hover:bg-[#EEF4FA] hover:border-[#0A6ED1] active:bg-[#E2EFFB] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:bg-[#152646] dark:hover:border-[#4DB1FF]`;
 
 const FIORI_BTN_COMPACT_BASE =
-  "inline-flex min-h-[28px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 py-1 text-[12px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087eaf]/35";
+  "inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6ED1]/35 dark:focus-visible:ring-[#4DB1FF]/40";
 
-const FIORI_BTN_COMPACT_PRIMARY = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985]`;
+const FIORI_BTN_COMPACT_PRIMARY = `${FIORI_BTN_COMPACT_BASE} border-[#0A6ED1] bg-[#0A6ED1] text-white hover:bg-[#085CAF] hover:border-[#085CAF] dark:border-[#1B90FF] dark:bg-[#1B90FF] dark:text-white dark:hover:bg-[#339CFF]`;
 
-const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
+const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#BCC6D0] bg-white text-[#0A6ED1] hover:bg-[#EEF4FA] hover:border-[#0A6ED1] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:bg-[#152646] dark:hover:border-[#4DB1FF]`;
 
-const FIORI_BTN_COMPACT_ACTIVE = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#edf7fb] text-[#075985] hover:bg-[#dff1f9] dark:border-[#38bdf8] dark:bg-[#122b4d] dark:text-[#7dd3fc]`;
+const FIORI_BTN_COMPACT_ACTIVE = `${FIORI_BTN_COMPACT_BASE} border-[#0A6ED1] bg-[#EBF5FE] text-[#085CAF] hover:bg-[#DDEEFD] dark:border-[#4DB1FF] dark:bg-[#152D52] dark:text-[#7DD3FC]`;
 
-const FIORI_BTN_COMPACT_NEGATIVE = `${FIORI_BTN_COMPACT_BASE} border-[#f5b7b1] bg-white text-[#bb0000] hover:bg-[#ffebeb] hover:border-[#bb0000] dark:border-rose-800 dark:bg-[#0d1b33] dark:text-rose-300 dark:hover:bg-rose-950/60 dark:hover:border-rose-500`;
+const FIORI_BTN_COMPACT_POSITIVE = `${FIORI_BTN_COMPACT_BASE} border-[#A7E3BE] bg-[#F1FDF6] text-[#107E3E] hover:bg-[#E1FAEA] hover:border-[#107E3E] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/50`;
+
+const FIORI_BTN_COMPACT_NEGATIVE = `${FIORI_BTN_COMPACT_BASE} border-[#F5B7B1] bg-white text-[#BB0000] hover:bg-[#FFF2F2] hover:border-[#BB0000] dark:border-rose-800 dark:bg-[#0C1930] dark:text-rose-300 dark:hover:bg-rose-950/60 dark:hover:border-rose-500`;
+
+const FIORI_BTN_GHOST_COMPACT = `${FIORI_BTN_COMPACT_BASE} border-transparent bg-transparent text-[#0A6ED1] hover:border-[#0A6ED1]/25 hover:bg-[#EBF5FE] dark:text-[#4DB1FF] dark:hover:border-[#1E3A5F] dark:hover:bg-[#152646]`;
 
 const FIORI_BTN_MINI_SECONDARY =
-  "inline-flex min-h-[24px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex min-h-[26px] items-center justify-center gap-1 rounded-[5px] border border-[#BCC6D0] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#0A6ED1] hover:bg-[#EEF4FA] hover:border-[#0A6ED1] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:bg-[#152646] leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_MINI_NEGATIVE =
-  "inline-flex min-h-[24px] items-center justify-center gap-1 rounded-[4px] border border-[#f5b7b1] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#bb0000] hover:bg-[#ffebeb] hover:border-[#bb0000] dark:border-rose-800 dark:bg-[#0d1b33] dark:text-rose-300 dark:hover:bg-rose-950/60 leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex min-h-[26px] items-center justify-center gap-1 rounded-[5px] border border-[#F5B7B1] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#BB0000] hover:bg-[#FFF2F2] hover:border-[#BB0000] dark:border-rose-800 dark:bg-[#0C1930] dark:text-rose-300 dark:hover:bg-rose-950/60 leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_ICON_BASE =
-  "inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[4px] border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087eaf]/35";
+  "inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[6px] border transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0A6ED1]/35";
 
-const FIORI_BTN_ICON_SECONDARY = `${FIORI_BTN_ICON_BASE} border-[#b9c9d2] bg-white text-[#354a5f] hover:bg-[#edf7fb] hover:border-[#087eaf] hover:text-[#075985] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] dark:hover:text-[#38bdf8]`;
+const FIORI_BTN_ICON_SECONDARY = `${FIORI_BTN_ICON_BASE} border-[#BCC6D0] bg-white text-[#475E75] hover:bg-[#EEF4FA] hover:border-[#0A6ED1] hover:text-[#0A6ED1] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-slate-300 dark:hover:bg-[#152646] dark:hover:border-[#4DB1FF] dark:hover:text-[#4DB1FF]`;
 
-const FIORI_BTN_ICON_DANGER = `${FIORI_BTN_ICON_BASE} border-[#d9e2e8] bg-white text-slate-500 hover:border-[#bb0000] hover:bg-[#ffebeb] hover:text-[#bb0000] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-400 dark:hover:border-rose-500 dark:hover:bg-rose-950/50 dark:hover:text-rose-300`;
+const FIORI_BTN_ICON_DANGER = `${FIORI_BTN_ICON_BASE} border-[#DCE2E8] bg-white text-[#556B82] hover:border-[#BB0000] hover:bg-[#FFF2F2] hover:text-[#BB0000] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-slate-400 dark:hover:border-rose-500 dark:hover:bg-rose-950/50 dark:hover:text-rose-300`;
 
 const FIORI_CONTROL_INPUT =
-  "h-[36px] rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 text-[13px] text-[#1d2d3e] placeholder:text-slate-400 focus:border-[#087eaf] focus:outline-none focus:ring-2 focus:ring-[#087eaf]/15 transition-colors dark:border-[#1e3a5f] dark:bg-[#041029] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#38bdf8]";
+  "h-[36px] rounded-[6px] border border-[#BCC6D0] bg-white px-2.5 text-[13px] font-medium text-[#1D2D3E] placeholder:text-[#788FA6] hover:border-[#0A6ED1] focus:border-[#0A6ED1] focus:outline-none focus:ring-2 focus:ring-[#0A6ED1]/15 transition-colors dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:placeholder:text-[#6E86A3] dark:hover:border-[#4DB1FF] dark:focus:border-[#1B90FF]";
 
 const FIORI_CONTROL_COMPACT =
-  "h-[30px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 text-[12px] text-[#1d2d3e] placeholder:text-slate-400 focus:border-[#087eaf] focus:outline-none transition-colors dark:border-[#1e3a5f] dark:bg-[#041029] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+  "h-[32px] rounded-[6px] border border-[#BCC6D0] bg-white px-2.5 text-[12px] font-medium text-[#1D2D3E] placeholder:text-[#788FA6] hover:border-[#0A6ED1] focus:border-[#0A6ED1] focus:outline-none focus:ring-2 focus:ring-[#0A6ED1]/15 transition-colors dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:placeholder:text-[#6E86A3] dark:hover:border-[#4DB1FF] dark:focus:border-[#1B90FF]";
+
+const FIORI_SEGMENT_GROUP =
+  "inline-flex h-[30px] items-stretch overflow-hidden rounded-[6px] border border-[#BCC6D0] bg-white divide-x divide-[#BCC6D0] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:divide-[#1E3A5F]";
 
 interface VehicleCategoryTabMeta {
   key: PreStartVehicleCategoryKey;
@@ -1238,6 +1248,9 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   );
   const [showGuideSectionConfig, setShowGuideSectionConfig] = useState(false);
   const [showModalSectionConfig, setShowModalSectionConfig] = useState(false);
+  const [modalViewMode, setModalViewMode] = useState<"list" | "grid">("list");
+  const [isModalManageMode, setIsModalManageMode] = useState(false);
+  const [modalSectionFilter, setModalSectionFilter] = useState<"all" | DieselSectionKey>("all");
 
   // Per-item photo upload/change state (shared across Visual Guide & Inspection Modal)
   const [editingPhotoTarget, setEditingPhotoTarget] = useState<{
@@ -3452,41 +3465,71 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         </div>
       )}
 
-      {/* New Pre-Start Inspection Dialog (SAP Fiori Enterprise Dialog) */}
+      {/* New Pre-Start Inspection Dialog (SAP Fiori Horizon Enterprise Dialog) */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/65 p-3 sm:p-5">
-          <div className="flex max-h-[92vh] w-full max-w-[1120px] flex-col overflow-hidden rounded-[6px] border border-[#d9e2e8] bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#08152d]">
-            {/* SAP Fiori Dialog Header */}
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#d9e2e8] bg-white px-5 py-3.5 dark:border-[#1e3a5f] dark:bg-[#08152d]">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className={activeModalTabMeta.accentTextClass}>
-                    {renderCategoryIcon(modalCategoryTab, 17)}
-                  </span>
-                  <h3 className="text-[15.5px] font-bold text-[#1d2d3e] dark:text-white">
-                    แบบตรวจสอบรถประจำวันก่อนใช้งาน — {activeModalTabMeta.label}
-                  </h3>
-                  <span className="font-mono tabular-nums text-[12.5px] font-semibold text-[#075985] dark:text-[#38bdf8]">
-                    ({formItems.length} รายการ)
-                  </span>
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#0B1329]/65 p-2.5 sm:p-5 backdrop-blur-[1px]">
+          <div className="flex max-h-[93vh] w-full max-w-[1240px] flex-col overflow-hidden rounded-[8px] border border-[#DCE2E8] bg-[#F5F6F7] shadow-[0_14px_40px_rgba(29,45,62,0.24)] dark:border-[#1E3A5F] dark:bg-[#0B1329]">
+            {/* SAP Fiori Horizon Dialog Header */}
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[#DCE2E8] bg-white px-5 py-3.5 dark:border-[#1E3A5F] dark:bg-[#111E38]">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[6px] border border-[#D4E6F9] bg-[#EBF5FE] text-[#0A6ED1] dark:border-[#1E3A5F] dark:bg-[#152646] dark:text-[#4DB1FF]">
+                  {renderCategoryIcon(modalCategoryTab, 18)}
                 </div>
-                <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
-                  แต่ละชนิดรถใช้หัวข้อตรวจเช็คและรูปภาพแยกกันอิสระ — แก้ไข/เพิ่ม/ลบเฉพาะในหมวดที่เลือก
-                </p>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                    <h3 className="text-[16px] font-bold tracking-tight text-[#1D2D3E] dark:text-[#F5F6F7]">
+                      แบบตรวจสอบรถประจำวันก่อนใช้งาน — {activeModalTabMeta.label}
+                    </h3>
+                    <span className="font-mono tabular-nums text-[12.5px] font-semibold text-[#0A6ED1] dark:text-[#4DB1FF]">
+                      ({formItems.length} รายการ)
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[12px] text-[#556B82] dark:text-[#94A3B8]">
+                    แต่ละชนิดรถแยกหัวข้อตรวจเช็คและรูปภาพอิสระ · ระบบจะเชื่อมโยงเลขไมล์เข้าสู่รอบบำรุงรักษา PM อัตโนมัติ
+                  </p>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsModalOpen(false)}
-                className={FIORI_BTN_ICON_SECONDARY}
-                aria-label="ปิดหน้าต่าง"
-              >
-                <X size={16} />
-              </button>
+
+              <div className="flex shrink-0 items-center gap-3">
+                {formItems.length > 0 && (
+                  <div className="hidden items-center gap-3 border-r border-[#DCE2E8] pr-3 text-right sm:flex dark:border-[#1E3A5F]">
+                    <div>
+                      <div
+                        className={`inline-flex items-center gap-1 text-[12.5px] font-bold ${
+                          hasAnyFail
+                            ? "text-[#BB0000] dark:text-rose-400"
+                            : "text-[#107E3E] dark:text-emerald-400"
+                        }`}
+                      >
+                        {hasAnyFail ? (
+                          <AlertTriangle size={13} className="shrink-0" />
+                        ) : (
+                          <CheckCircle2 size={13} className="shrink-0" />
+                        )}
+                        <span>{hasAnyFail ? `พบชำรุด ${failedFormCount} จุด` : "ผ่านเกณฑ์พร้อมใช้"}</span>
+                      </div>
+                      <div className="font-mono tabular-nums text-[11px] text-[#556B82] dark:text-[#94A3B8]">
+                        ปกติ {passedFormCount}/{applicableFormCount}
+                        {naFormCount > 0 ? ` · ไม่เกี่ยว ${naFormCount}` : ""}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className={FIORI_BTN_ICON_SECONDARY}
+                  aria-label="ปิดหน้าต่าง"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
 
-            {/* SAP Fiori Modal IconTabBar (5 Vehicle Types) */}
-            <div className="shrink-0 border-b border-[#d9e2e8] bg-[#f5f8fa] px-5 pt-1.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
-              <div className="flex items-center gap-1 overflow-x-auto" role="tablist">
+            {/* SAP Fiori Horizon IconTabBar (5 Vehicle Types) */}
+            <div className="shrink-0 border-b border-[#DCE2E8] bg-white dark:border-[#1E3A5F] dark:bg-[#111E38]">
+              <div className="flex items-center gap-1 overflow-x-auto px-5" role="tablist">
                 {VEHICLE_CATEGORY_TABS.map((tab) => {
                   const isActive = modalCategoryTab === tab.key;
                   const unitCount = vehiclesByCategory[tab.key].length;
@@ -3497,33 +3540,44 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      onClick={() => handleSelectModalCategoryTab(tab.key)}
+                      onClick={() => {
+                        handleSelectModalCategoryTab(tab.key);
+                        setModalSectionFilter("all");
+                      }}
                       title={`${tab.label} · หัวข้อตรวจเช็ค ${templateItemCount} รายการ · รถในกลุ่ม ${unitCount} คัน`}
-                      className={`inline-flex items-center gap-1.5 border-b-[2.5px] px-3 py-2 text-[12.5px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`relative inline-flex items-center gap-1.5 px-3.5 py-2.5 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
-                          ? "border-[#087eaf] text-[#087eaf] dark:border-[#38bdf8] dark:text-[#38bdf8]"
-                          : "border-transparent text-[#5b738b] hover:bg-white/70 hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:bg-[#102242]"
+                          ? "text-[#0A6ED1] dark:text-[#4DB1FF]"
+                          : "text-[#556B82] hover:bg-[#F7F8FA] hover:text-[#1D2D3E] dark:text-[#94A3B8] dark:hover:bg-[#152646] dark:hover:text-[#F5F6F7]"
                       }`}
                     >
                       {renderCategoryIcon(tab.key, 14)}
                       <span>{tab.label}</span>
-                      <span className="font-mono tabular-nums text-[11px] opacity-80">
+                      <span className="font-mono tabular-nums text-[11.5px] opacity-80">
                         ({templateItemCount})
                       </span>
+                      {isActive && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute inset-x-2 bottom-0 h-[3px] rounded-t-[2px] bg-[#0A6ED1] dark:bg-[#4DB1FF]"
+                        />
+                      )}
                     </button>
                   );
                 })}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5ecf0] py-1.5 text-[11.5px] text-slate-500 dark:border-[#172b4d] dark:text-slate-400">
-                <span>
-                  <strong className="text-[#1d2d3e] dark:text-slate-100">
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9EE] bg-[#F7F8FA] px-5 py-1.5 text-[11.5px] text-[#556B82] dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#94A3B8]">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
                     หมวดที่เลือก: {activeModalTabMeta.label} ({activeModalTabMeta.shortCode})
-                  </strong>{" "}
-                  · {activeModalTabMeta.helperNote}
-                </span>
-                <span className="font-mono tabular-nums text-[11.5px]">
-                  หัวข้อตรวจ: {activeModalTemplate.length} รายการ · รถในแท็บนี้: {modalTabVehicles.length} คัน
-                </span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{activeModalTabMeta.helperNote}</span>
+                </div>
+                <div className="font-mono tabular-nums">
+                  หัวข้อตรวจ {activeModalTemplate.length} รายการ · รถในกลุ่ม {modalTabVehicles.length} คัน
+                </div>
               </div>
             </div>
 
@@ -3531,170 +3585,260 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
               onSubmit={handleCreateInspection}
               className="flex min-h-0 flex-1 flex-col overflow-hidden"
             >
-              <div className="flex-1 overflow-y-auto p-5">
-                {/* Vehicle & Operator Metadata Inputs (SAP Fiori Form Grid) */}
-                <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                      เลือกรถในกลุ่ม: {activeModalTabMeta.label} *
-                    </label>
-                    <select
-                      value={vehicleId}
-                      onChange={(e) => {
-                        setVehicleId(e.target.value);
-                        setMileageError("");
-                      }}
-                      required
-                      className={`${FIORI_CONTROL_INPUT} w-full`}
-                    >
-                      {modalTabVehicles.length === 0 ? (
-                        <option value="">-- ยังไม่มีข้อมูลรถในกลุ่ม {activeModalTabMeta.label} --</option>
-                      ) : (
-                        <>
-                          <option value="">-- เลือกรถในกลุ่ม {activeModalTabMeta.label} --</option>
-                          {modalTabVehicles.map((v) => (
-                            <option key={v.id} value={v.vehicleId}>
-                              {v.vehicleId} - {activeModalTabMeta.label} (
-                              {v.description || getVehicleTypeDisplayLabel(v.vehicleType, v)})
-                            </option>
-                          ))}
-                        </>
-                      )}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                      ชื่อผู้ตรวจสอบ / พนักงานขับรถ *
-                    </label>
-                    <input
-                      type="text"
-                      value={operatorName}
-                      onChange={(e) => setOperatorName(e.target.value)}
-                      required
-                      className={`${FIORI_CONTROL_INPUT} w-full`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                      กะการทำงาน (Operation Shift) *
-                    </label>
-                    <div
-                      aria-readonly="true"
-                      className="flex h-[36px] w-full items-center gap-2 rounded-[4px] border border-[#d9e2e8] bg-[#f5f8fa] px-2.5 text-[13px] font-medium text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100"
-                    >
-                      <Clock size={14} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
-                      <span className="font-mono tabular-nums">{shift}</span>
+              <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+                {/* SECTION 1: SAP Fiori SimpleForm Object Card — Vehicle & Operator Header */}
+                <div className="overflow-hidden rounded-[8px] border border-[#DCE2E8] bg-white shadow-[0_1px_2px_rgba(29,45,62,0.05)] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
+                    <div className="flex items-center gap-2">
+                      <FileText size={14} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                      <span className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                        1. ข้อมูลรถและผู้ปฏิบัติงาน
+                      </span>
                     </div>
+                    {previousMileageInfo && (
+                      <div className="font-mono tabular-nums text-[12px] text-[#556B82] dark:text-[#94A3B8]">
+                        เลขไมล์ล่าสุดของรถ:{" "}
+                        <strong className="text-[#1D2D3E] dark:text-[#F5F6F7]">
+                          {previousMileageInfo.mileageKm.toLocaleString()} กม.
+                        </strong>
+                        {previousMileageInfo.inspectionDate
+                          ? ` (${previousMileageInfo.inspectionDate})`
+                          : ""}
+                      </div>
+                    )}
                   </div>
 
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                      วันที่ตรวจเช็ค (Inspection Date) *
-                    </label>
-                    <input
-                      type="date"
-                      value={inspectionDate}
-                      onChange={(e) => setInspectionDate(e.target.value)}
-                      required
-                      className={`${FIORI_CONTROL_INPUT} w-full`}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                      <Gauge size={13} className="mr-1 inline text-[#087eaf] dark:text-[#38bdf8]" />
-                      {modalCategoryTab === "trailer"
-                        ? "เลขไมล์ปัจจุบัน (กม. - ไม่บังคับสำหรับหางลาก)"
-                        : "เลขไมล์ปัจจุบัน (กม. / Odometer) *"}
-                    </label>
-                    <input
-                      ref={mileageInputRef}
-                      type="number"
-                      step={1}
-                      min={
-                        modalCategoryTab === "trailer" && !hasEnteredMileage
-                          ? 0
-                          : previousMileageInfo?.mileageKm ?? 0
-                      }
-                      placeholder={
-                        modalCategoryTab === "trailer"
-                          ? "ไม่บังคับสำหรับหางลาก (ใส่ 0 หากไม่มี)"
-                          : previousMileageInfo
-                          ? `ต้องไม่ต่ำกว่า ${previousMileageInfo.mileageKm.toLocaleString()} กม.`
-                          : "เช่น 300 (คำนวณรอบ PM อัตโนมัติ)"
-                      }
-                      value={mileageKm}
-                      onChange={(e) => {
-                        setMileageKm(e.target.value);
-                        if (mileageError) setMileageError("");
-                      }}
-                      required={modalCategoryTab !== "trailer"}
-                      aria-invalid={Boolean(effectiveMileageError)}
-                      className={`${FIORI_CONTROL_INPUT} w-full font-mono tabular-nums ${
-                        effectiveMileageError
-                          ? "!border-[#bb0000] text-[#bb0000] ring-2 ring-[#bb0000]/15 dark:!border-rose-500 dark:text-rose-200"
-                          : ""
-                      }`}
-                    />
-                    {effectiveMileageError ? (
-                      <p className="mt-1 flex items-start gap-1 text-[11.5px] font-medium text-[#bb0000] dark:text-rose-400">
-                        <AlertTriangle size={12} className="mt-0.5 shrink-0" />
-                        <span>{effectiveMileageError}</span>
-                      </p>
-                    ) : previousMileageInfo ? (
-                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-slate-500 dark:text-slate-400">
-                        <span>
-                          เลขไมล์ครั้งก่อน:{" "}
-                          <span className="font-mono font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
-                            {previousMileageInfo.mileageKm.toLocaleString()} กม.
-                          </span>
-                          {previousMileageInfo.inspectionDate
-                            ? ` (${previousMileageInfo.inspectionDate})`
-                            : ""}
-                        </span>
-                        {hasEnteredMileage && !isMileageInvalidNumber && (
-                          <span className="font-mono font-semibold tabular-nums text-[#107e3e] dark:text-emerald-400">
-                            (+{(Math.round(parsedMileageInput) - previousMileageInfo.mileageKm).toLocaleString()} กม.)
-                          </span>
+                  <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 p-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                        เลือกรถในกลุ่ม: {activeModalTabMeta.label}{" "}
+                        <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                      </label>
+                      <select
+                        value={vehicleId}
+                        onChange={(e) => {
+                          setVehicleId(e.target.value);
+                          setMileageError("");
+                        }}
+                        required
+                        className={`${FIORI_CONTROL_INPUT} w-full cursor-pointer`}
+                      >
+                        {modalTabVehicles.length === 0 ? (
+                          <option value="">-- ยังไม่มีข้อมูลรถในกลุ่ม {activeModalTabMeta.label} --</option>
+                        ) : (
+                          <>
+                            <option value="">-- เลือกรถในกลุ่ม {activeModalTabMeta.label} --</option>
+                            {modalTabVehicles.map((v) => (
+                              <option key={v.id} value={v.vehicleId}>
+                                {v.vehicleId} - {activeModalTabMeta.label} (
+                                {v.description || getVehicleTypeDisplayLabel(v.vehicleType, v)})
+                              </option>
+                            ))}
+                          </>
                         )}
-                      </p>
-                    ) : null}
-                  </div>
+                      </select>
+                    </div>
 
-                  <div>
-                    <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                      ชั่วโมงการทำงาน (Operating Hours - ถ้ามี)
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      placeholder="ระบุชั่วโมงทำงาน (ถ้ามี)"
-                      value={operatingHours}
-                      onChange={(e) => setOperatingHours(e.target.value)}
-                      className={`${FIORI_CONTROL_INPUT} w-full font-mono tabular-nums`}
-                    />
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                        ชื่อผู้ตรวจสอบ / พนักงานขับรถ{" "}
+                        <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={operatorName}
+                        onChange={(e) => setOperatorName(e.target.value)}
+                        required
+                        className={`${FIORI_CONTROL_INPUT} w-full`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                        กะการทำงาน (Operation Shift){" "}
+                        <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                      </label>
+                      <div
+                        aria-readonly="true"
+                        className="flex h-[36px] w-full items-center gap-2 rounded-[6px] border border-[#DCE2E8] bg-[#F7F8FA] px-2.5 text-[13px] font-medium text-[#1D2D3E] dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#F5F6F7]"
+                      >
+                        <Clock size={14} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                        <span className="font-mono tabular-nums">{shift}</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                        วันที่ตรวจเช็ค (Inspection Date){" "}
+                        <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={inspectionDate}
+                        onChange={(e) => setInspectionDate(e.target.value)}
+                        required
+                        className={`${FIORI_CONTROL_INPUT} w-full font-mono tabular-nums`}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                        <Gauge size={13} className="mr-1 inline text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                        {modalCategoryTab === "trailer" ? (
+                          "เลขไมล์ปัจจุบัน (กม. - ไม่บังคับสำหรับหางลาก)"
+                        ) : (
+                          <>
+                            เลขไมล์ปัจจุบัน (กม. / Odometer){" "}
+                            <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                          </>
+                        )}
+                      </label>
+                      <input
+                        ref={mileageInputRef}
+                        type="number"
+                        step={1}
+                        min={
+                          modalCategoryTab === "trailer" && !hasEnteredMileage
+                            ? 0
+                            : previousMileageInfo?.mileageKm ?? 0
+                        }
+                        placeholder={
+                          modalCategoryTab === "trailer"
+                            ? "ไม่บังคับสำหรับหางลาก (ใส่ 0 หากไม่มี)"
+                            : previousMileageInfo
+                            ? `ต้องไม่ต่ำกว่า ${previousMileageInfo.mileageKm.toLocaleString()} กม.`
+                            : "เช่น 300 (คำนวณรอบ PM อัตโนมัติ)"
+                        }
+                        value={mileageKm}
+                        onChange={(e) => {
+                          setMileageKm(e.target.value);
+                          if (mileageError) setMileageError("");
+                        }}
+                        required={modalCategoryTab !== "trailer"}
+                        aria-invalid={Boolean(effectiveMileageError)}
+                        className={`${FIORI_CONTROL_INPUT} w-full font-mono tabular-nums ${
+                          effectiveMileageError
+                            ? "!border-[#BB0000] !bg-[#FFF8F8] text-[#BB0000] ring-2 ring-[#BB0000]/15 dark:!border-rose-500 dark:!bg-rose-950/30 dark:text-rose-200"
+                            : ""
+                        }`}
+                      />
+                      {effectiveMileageError ? (
+                        <p className="mt-1 flex items-start gap-1 text-[11.5px] font-semibold text-[#BB0000] dark:text-rose-400">
+                          <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                          <span>{effectiveMileageError}</span>
+                        </p>
+                      ) : previousMileageInfo ? (
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11.5px] text-[#556B82] dark:text-[#94A3B8]">
+                          <span>
+                            ครั้งก่อน:{" "}
+                            <span className="font-mono font-semibold tabular-nums text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              {previousMileageInfo.mileageKm.toLocaleString()} กม.
+                            </span>
+                          </span>
+                          {hasEnteredMileage && !isMileageInvalidNumber && (
+                            <span className="font-mono font-semibold tabular-nums text-[#107E3E] dark:text-emerald-400">
+                              (+{(Math.round(parsedMileageInput) - previousMileageInfo.mileageKm).toLocaleString()} กม.)
+                            </span>
+                          )}
+                        </p>
+                      ) : null}
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                        ชั่วโมงการทำงาน (Operating Hours - ถ้ามี)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="ระบุชั่วโมงทำงาน (ถ้ามี)"
+                        value={operatingHours}
+                        onChange={(e) => setOperatingHours(e.target.value)}
+                        className={`${FIORI_CONTROL_INPUT} w-full font-mono tabular-nums`}
+                      />
+                    </div>
                   </div>
                 </div>
 
-                {/* SAP Fiori Checklist Section Container */}
-                <div className="overflow-hidden rounded-[6px] border border-[#d9e2e8] bg-white dark:border-[#1e3a5f] dark:bg-[#08152d]">
-                  {/* Checklist Toolbar */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e2e8] bg-[#f5f8fa] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-white">
-                        จุดตรวจสอบประจำวัน — {activeModalTabMeta.label}
+                {/* SECTION 2: SAP Fiori Inspection Checklist Object Card */}
+                <div className="overflow-hidden rounded-[8px] border border-[#DCE2E8] bg-white shadow-[0_1px_2px_rgba(29,45,62,0.05)] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none">
+                  {/* SAP Fiori Checklist Primary Toolbar */}
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-3 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                      <span className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                        2. จุดตรวจสอบประจำวัน — {activeModalTabMeta.label}
                       </span>
-                      <span className="font-mono tabular-nums text-[12px] text-slate-500 dark:text-slate-400">
-                        · {formItems.length} รายการ
-                        {formItems.length > 0 ? ` · ปกติ ${passedFormCount}` : ""}
-                        {failedFormCount > 0 ? ` · ชำรุด ${failedFormCount}` : ""}
-                        {naFormCount > 0 ? ` · ไม่เกี่ยว ${naFormCount}` : ""}
+                      <span className="font-mono tabular-nums text-[12px] text-[#556B82] dark:text-[#94A3B8]">
+                        ทั้งหมด {formItems.length}
+                        {formItems.length > 0 && (
+                          <>
+                            {" · "}
+                            <span className="font-semibold text-[#107E3E] dark:text-emerald-400">
+                              ปกติ {passedFormCount}
+                            </span>
+                          </>
+                        )}
+                        {failedFormCount > 0 && (
+                          <>
+                            {" · "}
+                            <span className="font-semibold text-[#BB0000] dark:text-rose-400">
+                              ชำรุด {failedFormCount}
+                            </span>
+                          </>
+                        )}
+                        {naFormCount > 0 && (
+                          <>
+                            {" · "}
+                            <span>ไม่เกี่ยว {naFormCount}</span>
+                          </>
+                        )}
                       </span>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    {/* Uniform SAP Fiori Horizon Toolbar Controls */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {/* SAP Fiori Segmented View Switcher (List / Card Grid) */}
+                      <div className={FIORI_SEGMENT_GROUP} role="group" aria-label="รูปแบบการแสดงผล">
+                        <button
+                          type="button"
+                          onClick={() => setModalViewMode("list")}
+                          className={`inline-flex items-center gap-1.5 px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            modalViewMode === "list"
+                              ? "bg-[#0A6ED1] text-white dark:bg-[#1B90FF] dark:text-white"
+                              : "bg-white text-[#475E75] hover:bg-[#EEF4FA] dark:bg-[#0C1930] dark:text-[#CBD5E1] dark:hover:bg-[#152646]"
+                          }`}
+                          title="มุมมองตารางรายการแบบ SAP Fiori"
+                        >
+                          <List size={13} />
+                          <span>รายการ</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setModalViewMode("grid")}
+                          className={`inline-flex items-center gap-1.5 px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                            modalViewMode === "grid"
+                              ? "bg-[#0A6ED1] text-white dark:bg-[#1B90FF] dark:text-white"
+                              : "bg-white text-[#475E75] hover:bg-[#EEF4FA] dark:bg-[#0C1930] dark:text-[#CBD5E1] dark:hover:bg-[#152646]"
+                          }`}
+                          title="มุมมองการ์ดภาพประกอบ"
+                        >
+                          <LayoutGrid size={13} />
+                          <span>การ์ดภาพ</span>
+                        </button>
+                      </div>
+
+                      {formItems.length > 0 && (failedFormCount > 0 || naFormCount > 0) && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllPass}
+                          className={FIORI_BTN_COMPACT_POSITIVE}
+                          title="ตั้งทุกรายการเป็นปกติ (Pass)"
+                        >
+                          <Check size={13} />
+                          <span>ปกติทั้งหมด</span>
+                        </button>
+                      )}
+
                       {modalCategoryTab === "diesel_tractor" && (
                         <button
                           type="button"
@@ -3706,49 +3850,33 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           }
                           title="กำหนดหัวข้อหลักและช่วงลำดับ (1–17 / 18–21 / 22–27)"
                         >
-                          <SlidersHorizontal size={12} />
-                          <span>ตั้งค่าหัวข้อหลัก (3 กลุ่ม)</span>
+                          <SlidersHorizontal size={13} />
+                          <span>ตั้งค่า 3 กลุ่ม</span>
                         </button>
                       )}
-                      {formItems.length > 0 && (failedFormCount > 0 || naFormCount > 0) && (
-                        <button
-                          type="button"
-                          onClick={handleMarkAllPass}
-                          className={FIORI_BTN_COMPACT_SECONDARY}
-                          title="ตั้งทุกรายการเป็นปกติ (Pass)"
-                        >
-                          <Check size={12} />
-                          <span>ปกติทั้งหมด</span>
-                        </button>
-                      )}
-                      {formItems.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => handleClearCategoryChecklist(modalCategoryTab)}
-                          className={FIORI_BTN_COMPACT_NEGATIVE}
-                          title={`ลบรายการทั้งหมดของ ${activeModalTabMeta.label} (ไม่กระทบชนิดรถอื่น)`}
-                        >
-                          <Trash2 size={12} />
-                          <span>ล้างรายการหมวดนี้</span>
-                        </button>
-                      )}
-                      {getDefaultChecklistTemplateForCategory(modalCategoryTab).length > 0 && (
-                        <button
-                          type="button"
-                          onClick={handleResetDefaultChecklist}
-                          className={FIORI_BTN_COMPACT_SECONDARY}
-                          title={`กู้คืนรายการมาตรฐานเฉพาะ ${activeModalTabMeta.label}`}
-                        >
-                          <RotateCcw size={12} />
-                          <span>คืนค่ามาตรฐาน</span>
-                        </button>
-                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setIsModalManageMode((prev) => !prev)}
+                        className={
+                          isModalManageMode
+                            ? FIORI_BTN_COMPACT_ACTIVE
+                            : FIORI_BTN_COMPACT_SECONDARY
+                        }
+                        title="เปิด/ปิดเครื่องมือเปลี่ยนรูป ลบรูป สลับลำดับ ย้ายกลุ่ม และลบรายการ"
+                      >
+                        <Pencil size={12} />
+                        <span>{isModalManageMode ? "กำลังจัดการหัวข้อ" : "จัดการหัวข้อ/รูป"}</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
                           if (!showAddItemForm && modalCategoryTab === "diesel_tractor") {
                             setNewItemSectionId(
-                              inferDieselSectionByOrder(formItems.length + 1, dieselSections)
+                              modalSectionFilter !== "all"
+                                ? modalSectionFilter
+                                : inferDieselSectionByOrder(formItems.length + 1, dieselSections)
                             );
                           }
                           setShowAddItemForm((prev) => !prev);
@@ -3757,390 +3885,869 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                         className={FIORI_BTN_COMPACT_PRIMARY}
                       >
                         <Plus size={13} />
-                        <span>เพิ่มรายการตรวจสอบ</span>
+                        <span>เพิ่มรายการ</span>
                       </button>
                     </div>
                   </div>
 
-                  <div className="p-4">
-                    {/* Diesel Tractor 3-Section Configuration Panel inside Modal */}
-                    {modalCategoryTab === "diesel_tractor" && showModalSectionConfig && (
-                      <div className="mb-4 rounded-[4px] border border-[#d9e2e8] bg-[#f5f8fa] p-3.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
-                        <div className="mb-2.5 flex items-center justify-between gap-2">
-                          <div>
-                            <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
-                              ตั้งค่าหัวข้อหลักและช่วงลำดับหัวข้อย่อย (รถหัวลากดีเซล)
-                            </div>
-                            <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                              กำหนดช่วงลำดับเริ่มต้น–สิ้นสุดของแต่ละกลุ่มหลัก หรือสลับกลุ่ม/ลำดับโดยตรงบนการ์ดแต่ละรายการ
-                            </div>
-                          </div>
+                  {/* SAP Fiori Manage Template Utility Strip (visible when Manage Mode is active) */}
+                  {isModalManageMode && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#BFDBFE] bg-[#EBF5FE] px-4 py-2 text-[12px] text-[#085CAF] dark:border-[#1E3A5F] dark:bg-[#122645] dark:text-[#93C5FD]">
+                      <div className="flex items-center gap-2 font-medium">
+                        <Pencil size={13} className="shrink-0" />
+                        <span>
+                          โหมดจัดการหัวข้อ/รูปภาพ ({activeModalTabMeta.label}):
+                          สามารถเปลี่ยนรูป ลบรูป สลับลำดับ ย้ายกลุ่ม หรือลบรายการได้เฉพาะหมวดนี้
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {getDefaultChecklistTemplateForCategory(modalCategoryTab).length > 0 && (
                           <button
                             type="button"
-                            onClick={() => setShowModalSectionConfig(false)}
-                            className={FIORI_BTN_ICON_SECONDARY}
-                            aria-label="ปิดตั้งค่าหัวข้อหลัก"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-
-                        <div className="space-y-2">
-                          {dieselSections.map((sec, idx) => (
-                            <div
-                              key={sec.id}
-                              className="grid grid-cols-1 items-end gap-2.5 rounded-[4px] border border-[#d9e2e8] bg-white p-2.5 sm:grid-cols-12 dark:border-[#1e3a5f] dark:bg-[#08152d]"
-                            >
-                              <div className="sm:col-span-7">
-                                <label className="mb-0.5 block text-[11px] font-semibold text-[#5b738b] dark:text-slate-400">
-                                  หัวข้อหลักที่ {idx + 1}
-                                </label>
-                                <input
-                                  type="text"
-                                  value={sec.title}
-                                  onChange={(e) =>
-                                    handleUpdateDieselSectionConfig(sec.id, { title: e.target.value })
-                                  }
-                                  className={`${FIORI_CONTROL_COMPACT} w-full font-semibold`}
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <label className="mb-0.5 block text-[11px] font-semibold text-[#5b738b] dark:text-slate-400">
-                                  ลำดับเริ่มต้น
-                                </label>
-                                <input
-                                  type="number"
-                                  min={1}
-                                  value={sec.startOrder}
-                                  onChange={(e) =>
-                                    handleUpdateDieselSectionConfig(sec.id, {
-                                      startOrder: Number(e.target.value),
-                                    })
-                                  }
-                                  className={`${FIORI_CONTROL_COMPACT} w-full font-mono tabular-nums`}
-                                />
-                              </div>
-                              <div className="sm:col-span-3">
-                                <label className="mb-0.5 block text-[11px] font-semibold text-[#5b738b] dark:text-slate-400">
-                                  ถึงลำดับที่
-                                </label>
-                                <input
-                                  type="number"
-                                  min={sec.startOrder}
-                                  value={sec.endOrder}
-                                  onChange={(e) =>
-                                    handleUpdateDieselSectionConfig(sec.id, {
-                                      endOrder: Number(e.target.value),
-                                    })
-                                  }
-                                  className={`${FIORI_CONTROL_COMPACT} w-full font-mono tabular-nums`}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={handleResetDieselSections}
+                            onClick={handleResetDefaultChecklist}
                             className={FIORI_BTN_COMPACT_SECONDARY}
+                            title={`กู้คืนรายการมาตรฐานเฉพาะ ${activeModalTabMeta.label}`}
                           >
                             <RotateCcw size={12} />
-                            <span>คืนค่าเริ่มต้น (1–17 / 18–21 / 22–27)</span>
+                            <span>คืนค่ามาตรฐาน</span>
                           </button>
-                          <button
-                            type="button"
-                            onClick={handleApplyDieselSectionRanges}
-                            className={FIORI_BTN_COMPACT_PRIMARY}
-                          >
-                            <Check size={12} />
-                            <span>จัดกลุ่มหัวข้อตามช่วงลำดับที่กำหนด</span>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Inline Add Item Panel inside Modal */}
-                    {showAddItemForm && (
-                      <div className="mb-4 rounded-[4px] border border-[#d9e2e8] bg-[#f5f8fa] p-3.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
-                        <div className="mb-2.5 flex items-center justify-between">
-                          <span className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
-                            เพิ่มรายการตรวจสอบใหม่เฉพาะ "{activeModalTabMeta.label}"
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => resetAddItemForm(true)}
-                            className={FIORI_BTN_ICON_SECONDARY}
-                            aria-label="ปิดฟอร์มเพิ่มรายการ"
-                          >
-                            <X size={14} />
-                          </button>
-                        </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          {modalCategoryTab === "diesel_tractor" && (
-                            <div className="sm:col-span-2">
-                              <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                                หัวข้อหลักที่สังกัด (รถหัวลากดีเซล) *
-                              </label>
-                              <select
-                                value={newItemSectionId}
-                                onChange={(e) =>
-                                  setNewItemSectionId(e.target.value as DieselSectionKey)
-                                }
-                                className={`${FIORI_CONTROL_INPUT} w-full font-medium`}
-                              >
-                                {dieselSections.map((sec) => (
-                                  <option key={sec.id} value={sec.id}>
-                                    หัวข้อหลักที่ {sec.title} (ลำดับที่ {sec.startOrder}–{sec.endOrder})
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                          )}
-
-                          <div>
-                            <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                              ชื่อรายการตรวจสอบ (ภาษาไทย) *
-                            </label>
-                            <input
-                              type="text"
-                              value={newItemThai}
-                              onChange={(e) => {
-                                setNewItemThai(e.target.value);
-                                if (addItemError) setAddItemError("");
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleAddChecklistItem();
-                                }
-                              }}
-                              placeholder={`เช่น ${formItems.length + 1}. หัวข้อตรวจเช็คเฉพาะ ${activeModalTabMeta.label}`}
-                              className={`${FIORI_CONTROL_INPUT} w-full`}
-                              autoFocus
-                            />
-                          </div>
-
-                          <div>
-                            <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                              เกณฑ์การตรวจสอบ / รายละเอียด (ถ้ามี)
-                            </label>
-                            <input
-                              type="text"
-                              value={newItemEnglish}
-                              onChange={(e) => setNewItemEnglish(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  handleAddChecklistItem();
-                                }
-                              }}
-                              placeholder="เช่น สภาพสมบูรณ์ ไม่ฉีกขาด ล็อกได้ปกติ"
-                              className={`${FIORI_CONTROL_INPUT} w-full`}
-                            />
-                          </div>
-
-                          <div className="sm:col-span-2">
-                            <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                              รูปภาพประกอบจุดตรวจสอบ (ถ้ามี)
-                            </label>
-                            <input
-                              ref={addItemPhotoInputRef}
-                              type="file"
-                              accept="image/*"
-                              onChange={handleNewItemImageChange}
-                              className="hidden"
-                            />
-
-                            {newItemImageUrl ? (
-                              <div className="flex flex-wrap items-center gap-3 rounded-[4px] border border-[#d9e2e8] bg-white p-2.5 dark:border-[#1e3a5f] dark:bg-[#08152d]">
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setPreviewItem({
-                                      categoryThai: newItemThai.trim() || "ตัวอย่างรูปภาพประกอบ",
-                                      categoryEnglish:
-                                        newItemEnglish.trim() || "เกณฑ์ตรวจสอบเพิ่มเติม",
-                                      imageUrl: newItemImageUrl,
-                                      isCustom: true,
-                                    })
-                                  }
-                                  className="h-16 w-24 shrink-0 overflow-hidden rounded-[4px] border border-[#d9e2e8] bg-slate-100 cursor-zoom-in dark:border-[#1e3a5f] dark:bg-[#0c1930]"
-                                  title="คลิกเพื่อดูภาพขนาดเต็ม"
-                                >
-                                  <img
-                                    src={newItemImageUrl}
-                                    alt="ตัวอย่างรูปภาพประกอบ"
-                                    className="h-full w-full object-cover"
-                                  />
-                                </button>
-
-                                <div className="min-w-0 flex-1">
-                                  <div className="truncate text-[13px] font-semibold text-[#1d2d3e] dark:text-slate-100">
-                                    {newItemImageName || "รูปภาพประกอบที่อัพโหลด"}
-                                  </div>
-                                  <div className="mt-0.5 text-[11.5px] text-[#107e3e] dark:text-emerald-400">
-                                    อัพโหลดและปรับขนาดภาพเรียบร้อยแล้ว (คลิกที่ภาพเพื่อขยาย)
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => addItemPhotoInputRef.current?.click()}
-                                    disabled={isCompressingImage}
-                                    className={FIORI_BTN_COMPACT_SECONDARY}
-                                  >
-                                    <Upload size={12} />
-                                    <span>เปลี่ยนรูป</span>
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={handleClearNewItemImage}
-                                    disabled={isCompressingImage}
-                                    className={FIORI_BTN_COMPACT_NEGATIVE}
-                                  >
-                                    <Trash2 size={12} />
-                                    <span>ลบรูป</span>
-                                  </button>
-                                </div>
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => addItemPhotoInputRef.current?.click()}
-                                disabled={isCompressingImage}
-                                className="flex w-full items-center justify-center gap-2 rounded-[4px] border border-dashed border-[#b9c9d2] bg-white px-3 py-2.5 text-[12.5px] text-[#354a5f] transition hover:border-[#087eaf] hover:bg-[#edf7fb] hover:text-[#075985] disabled:cursor-wait disabled:opacity-60 dark:border-[#1e3a5f] dark:bg-[#08152d] dark:text-slate-300 dark:hover:border-[#38bdf8] cursor-pointer"
-                              >
-                                <Upload size={15} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
-                                <span className="font-semibold">
-                                  {isCompressingImage
-                                    ? "กำลังประมวลผลและปรับขนาดรูปภาพ..."
-                                    : "คลิกเพื่ออัพโหลดรูปภาพประกอบ (JPG, PNG, WebP)"}
-                                </span>
-                                <span className="hidden text-[11.5px] text-slate-400 sm:inline">
-                                  · ย่อขนาดอัตโนมัติ
-                                </span>
-                              </button>
-                            )}
-                          </div>
-                        </div>
-
-                        {addItemError && (
-                          <div className="mt-2.5 text-[12px] font-semibold text-[#bb0000] dark:text-rose-400">
-                            {addItemError}
-                          </div>
                         )}
+                        {formItems.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => handleClearCategoryChecklist(modalCategoryTab)}
+                            className={FIORI_BTN_COMPACT_NEGATIVE}
+                            title={`ลบรายการทั้งหมดของ ${activeModalTabMeta.label} (ไม่กระทบชนิดรถอื่น)`}
+                          >
+                            <Trash2 size={12} />
+                            <span>ล้างรายการหมวดนี้</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setIsModalManageMode(false)}
+                          className={FIORI_BTN_COMPACT_PRIMARY}
+                        >
+                          <Check size={12} />
+                          <span>เสร็จสิ้น</span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                          <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-[#354a5f] select-none dark:text-slate-300">
-                            <input
-                              type="checkbox"
-                              checked={saveAsTemplateItem}
-                              onChange={(e) => setSaveAsTemplateItem(e.target.checked)}
-                              className="h-3.5 w-3.5 rounded border-[#b9c9d2] accent-[#087eaf]"
-                            />
-                            บันทึกเป็นรายการประจำเฉพาะ "{activeModalTabMeta.label}" (ไม่แสดงในชนิดรถอื่น)
-                          </label>
+                  {/* Diesel Tractor 3-Section Quick Filter Bar (SAP Fiori Segmented Navigation) */}
+                  {modalCategoryTab === "diesel_tractor" && (
+                    <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E5E9EE] bg-white px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#111E38]">
+                      <button
+                        type="button"
+                        onClick={() => setModalSectionFilter("all")}
+                        className={`inline-flex h-[28px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                          modalSectionFilter === "all"
+                            ? "border-[#0A6ED1] bg-[#0A6ED1] text-white dark:border-[#1B90FF] dark:bg-[#1B90FF]"
+                            : "border-[#DCE2E8] bg-[#F7F8FA] text-[#475E75] hover:border-[#0A6ED1] hover:text-[#0A6ED1] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#CBD5E1]"
+                        }`}
+                      >
+                        <span>ทุกหัวข้อหลัก</span>
+                        <span className="font-mono tabular-nums text-[11px] opacity-85">
+                          ({formItems.length})
+                        </span>
+                      </button>
 
-                          <div className="flex items-center gap-2">
+                      {dieselSections.map((sec) => {
+                        const secEntries = formItems
+                          .map((item, formIdx) => ({ item, formIdx }))
+                          .filter(
+                            ({ item, formIdx }) =>
+                              resolveDieselItemSection(item, formIdx, dieselSections) === sec.id
+                          );
+                        const secFailCount = secEntries.filter(
+                          ({ item }) => item.status === "Fail"
+                        ).length;
+                        const isSecActive = modalSectionFilter === sec.id;
+                        return (
+                          <button
+                            key={sec.id}
+                            type="button"
+                            onClick={() => setModalSectionFilter(sec.id)}
+                            className={`inline-flex h-[28px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              isSecActive
+                                ? "border-[#0A6ED1] bg-[#EBF5FE] text-[#085CAF] dark:border-[#4DB1FF] dark:bg-[#152D52] dark:text-[#7DD3FC]"
+                                : "border-[#DCE2E8] bg-white text-[#475E75] hover:border-[#0A6ED1] hover:bg-[#F7F8FA] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#CBD5E1]"
+                            }`}
+                          >
+                            <span>{sec.title}</span>
+                            <span className="font-mono tabular-nums text-[11px] opacity-80">
+                              ({sec.startOrder}–{sec.endOrder})
+                            </span>
+                            {secFailCount > 0 && (
+                              <span className="font-mono tabular-nums text-[11px] font-bold text-[#BB0000] dark:text-rose-400">
+                                · ชำรุด {secFailCount}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Inline Configuration / Add Item / Error Strips */}
+                  {(showModalSectionConfig || showAddItemForm || (!showAddItemForm && (addItemError || photoActionError))) && (
+                    <div className="space-y-3 border-b border-[#E5E9EE] bg-[#F7F8FA] p-4 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
+                      {/* Diesel Tractor 3-Section Configuration Panel inside Modal */}
+                      {modalCategoryTab === "diesel_tractor" && showModalSectionConfig && (
+                        <div className="rounded-[8px] border border-[#DCE2E8] bg-white p-4 dark:border-[#1E3A5F] dark:bg-[#111E38]">
+                          <div className="mb-3 flex items-center justify-between gap-2">
+                            <div>
+                              <div className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                                ตั้งค่าหัวข้อหลักและช่วงลำดับหัวข้อย่อย (รถหัวลากดีเซล)
+                              </div>
+                              <div className="text-[12px] text-[#556B82] dark:text-[#94A3B8]">
+                                กำหนดช่วงลำดับเริ่มต้น–สิ้นสุดของแต่ละกลุ่มหลัก หรือเปิด "จัดการหัวข้อ/รูป" เพื่อสลับลำดับและย้ายกลุ่มรายข้อ
+                              </div>
+                            </div>
                             <button
                               type="button"
-                              onClick={() => resetAddItemForm(true)}
+                              onClick={() => setShowModalSectionConfig(false)}
+                              className={FIORI_BTN_ICON_SECONDARY}
+                              aria-label="ปิดตั้งค่าหัวข้อหลัก"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+
+                          <div className="space-y-2">
+                            {dieselSections.map((sec, idx) => (
+                              <div
+                                key={sec.id}
+                                className="grid grid-cols-1 items-end gap-2.5 rounded-[6px] border border-[#E5E9EE] bg-[#F7F8FA] p-3 sm:grid-cols-12 dark:border-[#1E3A5F] dark:bg-[#0C1930]"
+                              >
+                                <div className="sm:col-span-7">
+                                  <label className="mb-1 block text-[11.5px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                    หัวข้อหลักที่ {idx + 1}
+                                  </label>
+                                  <input
+                                    type="text"
+                                    value={sec.title}
+                                    onChange={(e) =>
+                                      handleUpdateDieselSectionConfig(sec.id, { title: e.target.value })
+                                    }
+                                    className={`${FIORI_CONTROL_COMPACT} w-full font-semibold`}
+                                  />
+                                </div>
+                                <div className="sm:col-span-2">
+                                  <label className="mb-1 block text-[11.5px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                    ลำดับเริ่มต้น
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    value={sec.startOrder}
+                                    onChange={(e) =>
+                                      handleUpdateDieselSectionConfig(sec.id, {
+                                        startOrder: Number(e.target.value),
+                                      })
+                                    }
+                                    className={`${FIORI_CONTROL_COMPACT} w-full font-mono tabular-nums`}
+                                  />
+                                </div>
+                                <div className="sm:col-span-3">
+                                  <label className="mb-1 block text-[11.5px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                    ถึงลำดับที่
+                                  </label>
+                                  <input
+                                    type="number"
+                                    min={sec.startOrder}
+                                    value={sec.endOrder}
+                                    onChange={(e) =>
+                                      handleUpdateDieselSectionConfig(sec.id, {
+                                        endOrder: Number(e.target.value),
+                                      })
+                                    }
+                                    className={`${FIORI_CONTROL_COMPACT} w-full font-mono tabular-nums`}
+                                  />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={handleResetDieselSections}
                               className={FIORI_BTN_COMPACT_SECONDARY}
                             >
-                              ยกเลิก
+                              <RotateCcw size={12} />
+                              <span>คืนค่าเริ่มต้น (1–17 / 18–21 / 22–27)</span>
                             </button>
                             <button
                               type="button"
-                              onClick={handleAddChecklistItem}
-                              disabled={isCompressingImage}
+                              onClick={handleApplyDieselSectionRanges}
                               className={FIORI_BTN_COMPACT_PRIMARY}
                             >
                               <Check size={12} />
-                              <span>เพิ่มลงรายการ</span>
+                              <span>จัดกลุ่มหัวข้อตามช่วงลำดับที่กำหนด</span>
                             </button>
                           </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {!showAddItemForm && (addItemError || photoActionError) && (
-                      <div className="mb-3 rounded-[4px] border border-[#f5b7b1] bg-[#ffebeb] px-3 py-2 text-[12px] font-medium text-[#bb0000] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
-                        {addItemError || photoActionError}
-                      </div>
-                    )}
-
-                    {/* Visual Photo-Illustrated Checklist Grid (Grouped into 3 Main Sections for Diesel Tractor) */}
-                    {modalCategoryTab === "diesel_tractor" ? (
-                      <div className="space-y-4">
-                        {dieselSections.map((sec) => {
-                          const sectionEntries = formItems
-                            .map((item, formIdx) => ({ item, formIdx }))
-                            .filter(
-                              ({ item, formIdx }) =>
-                                resolveDieselItemSection(item, formIdx, dieselSections) === sec.id
-                            );
-                          const secPass = sectionEntries.filter(
-                            ({ item }) => item.status === "Pass"
-                          ).length;
-                          const secFail = sectionEntries.filter(
-                            ({ item }) => item.status === "Fail"
-                          ).length;
-                          const sectionAccent =
-                            sec.id === "before_use"
-                              ? "text-[#087eaf] dark:text-[#38bdf8]"
-                              : sec.id === "after_start"
-                              ? "text-[#107e3e] dark:text-emerald-400"
-                              : "text-[#b45309] dark:text-amber-400";
-
-                          return (
-                            <div
-                              key={sec.id}
-                              className="overflow-hidden rounded-[6px] border border-[#d9e2e8] bg-white dark:border-[#1e3a5f] dark:bg-[#08152d]"
+                      {/* Inline Add Item Panel inside Modal */}
+                      {showAddItemForm && (
+                        <div className="rounded-[8px] border border-[#DCE2E8] bg-white p-4 dark:border-[#1E3A5F] dark:bg-[#111E38]">
+                          <div className="mb-3 flex items-center justify-between">
+                            <span className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              เพิ่มรายการตรวจสอบใหม่เฉพาะ "{activeModalTabMeta.label}"
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => resetAddItemForm(true)}
+                              className={FIORI_BTN_ICON_SECONDARY}
+                              aria-label="ปิดฟอร์มเพิ่มรายการ"
                             >
-                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ecf0] bg-[#f7f9fb] px-3.5 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
-                                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                  <span className={`text-[13px] font-bold ${sectionAccent}`}>
-                                    หัวข้อหลักที่ {sec.title}
-                                  </span>
-                                  <span className="text-[12px] text-slate-400" aria-hidden="true">
-                                    ·
-                                  </span>
-                                  <span className="font-mono tabular-nums text-[12px] font-medium text-[#5b738b] dark:text-slate-300">
-                                    ลำดับที่ {sec.startOrder}–{sec.endOrder}
-                                  </span>
-                                  <span className="text-[12px] text-slate-400" aria-hidden="true">
-                                    ·
-                                  </span>
-                                  <span className="font-mono tabular-nums text-[12px] text-slate-500 dark:text-slate-400">
-                                    {sectionEntries.length} รายการ
-                                    {sectionEntries.length > 0 ? ` (ปกติ ${secPass}` : ""}
-                                    {secFail > 0 ? ` · ชำรุด ${secFail}` : ""}
-                                    {sectionEntries.length > 0 ? ")" : ""}
-                                  </span>
+                              <X size={14} />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {modalCategoryTab === "diesel_tractor" && (
+                              <div className="sm:col-span-2">
+                                <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                  หัวข้อหลักที่สังกัด (รถหัวลากดีเซล){" "}
+                                  <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                                </label>
+                                <select
+                                  value={newItemSectionId}
+                                  onChange={(e) =>
+                                    setNewItemSectionId(e.target.value as DieselSectionKey)
+                                  }
+                                  className={`${FIORI_CONTROL_INPUT} w-full cursor-pointer`}
+                                >
+                                  {dieselSections.map((sec) => (
+                                    <option key={sec.id} value={sec.id}>
+                                      หัวข้อหลักที่ {sec.title} (ลำดับที่ {sec.startOrder}–{sec.endOrder})
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            )}
+
+                            <div>
+                              <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                ชื่อรายการตรวจสอบ (ภาษาไทย){" "}
+                                <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                              </label>
+                              <input
+                                type="text"
+                                value={newItemThai}
+                                onChange={(e) => {
+                                  setNewItemThai(e.target.value);
+                                  if (addItemError) setAddItemError("");
+                                }}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleAddChecklistItem();
+                                  }
+                                }}
+                                placeholder={`เช่น ${formItems.length + 1}. หัวข้อตรวจเช็คเฉพาะ ${activeModalTabMeta.label}`}
+                                className={`${FIORI_CONTROL_INPUT} w-full`}
+                                autoFocus
+                              />
+                            </div>
+
+                            <div>
+                              <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                เกณฑ์การตรวจสอบ / รายละเอียด (ถ้ามี)
+                              </label>
+                              <input
+                                type="text"
+                                value={newItemEnglish}
+                                onChange={(e) => setNewItemEnglish(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    handleAddChecklistItem();
+                                  }
+                                }}
+                                placeholder="เช่น สภาพสมบูรณ์ ไม่ฉีกขาด ล็อกได้ปกติ"
+                                className={`${FIORI_CONTROL_INPUT} w-full`}
+                              />
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                รูปภาพประกอบจุดตรวจสอบ (ถ้ามี)
+                              </label>
+                              <input
+                                ref={addItemPhotoInputRef}
+                                type="file"
+                                accept="image/*"
+                                onChange={handleNewItemImageChange}
+                                className="hidden"
+                              />
+
+                              {newItemImageUrl ? (
+                                <div className="flex flex-wrap items-center gap-3 rounded-[6px] border border-[#DCE2E8] bg-[#F7F8FA] p-2.5 dark:border-[#1E3A5F] dark:bg-[#0C1930]">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewItem({
+                                        categoryThai: newItemThai.trim() || "ตัวอย่างรูปภาพประกอบ",
+                                        categoryEnglish:
+                                          newItemEnglish.trim() || "เกณฑ์ตรวจสอบเพิ่มเติม",
+                                        imageUrl: newItemImageUrl,
+                                        isCustom: true,
+                                      })
+                                    }
+                                    className="h-14 w-20 shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] bg-white cursor-zoom-in dark:border-[#1E3A5F]"
+                                    title="คลิกเพื่อดูภาพขนาดเต็ม"
+                                  >
+                                    <img
+                                      src={newItemImageUrl}
+                                      alt="ตัวอย่างรูปภาพประกอบ"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  </button>
+
+                                  <div className="min-w-0 flex-1">
+                                    <div className="truncate text-[13px] font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                                      {newItemImageName || "รูปภาพประกอบที่อัพโหลด"}
+                                    </div>
+                                    <div className="mt-0.5 text-[11.5px] text-[#107E3E] dark:text-emerald-400">
+                                      อัพโหลดและปรับขนาดภาพเรียบร้อยแล้ว (คลิกที่ภาพเพื่อขยาย)
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() => addItemPhotoInputRef.current?.click()}
+                                      disabled={isCompressingImage}
+                                      className={FIORI_BTN_COMPACT_SECONDARY}
+                                    >
+                                      <Upload size={12} />
+                                      <span>เปลี่ยนรูป</span>
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={handleClearNewItemImage}
+                                      disabled={isCompressingImage}
+                                      className={FIORI_BTN_COMPACT_NEGATIVE}
+                                    >
+                                      <Trash2 size={12} />
+                                      <span>ลบรูป</span>
+                                    </button>
+                                  </div>
                                 </div>
+                              ) : (
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setNewItemSectionId(sec.id);
-                                    setShowAddItemForm(true);
-                                    setAddItemError("");
-                                  }}
-                                  className={FIORI_BTN_MINI_SECONDARY}
+                                  onClick={() => addItemPhotoInputRef.current?.click()}
+                                  disabled={isCompressingImage}
+                                  className="flex w-full items-center justify-center gap-2 rounded-[6px] border border-dashed border-[#BCC6D0] bg-[#F7F8FA] px-3 py-2.5 text-[12.5px] text-[#475E75] transition hover:border-[#0A6ED1] hover:bg-[#EBF5FE] hover:text-[#0A6ED1] disabled:cursor-wait disabled:opacity-60 dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#CBD5E1] dark:hover:border-[#4DB1FF] cursor-pointer"
                                 >
-                                  <Plus size={12} />
-                                  <span>เพิ่มในกลุ่มนี้</span>
-                                </button>
-                              </div>
-
-                              {sectionEntries.length === 0 ? (
-                                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12.5px] text-slate-500 dark:text-slate-400">
-                                  <span>
-                                    ยังไม่มีหัวข้อย่อยในกลุ่ม "{sec.title}" (ช่วงลำดับที่ {sec.startOrder}–{sec.endOrder})
+                                  <Upload size={15} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                                  <span className="font-semibold">
+                                    {isCompressingImage
+                                      ? "กำลังประมวลผลและปรับขนาดรูปภาพ..."
+                                      : "คลิกเพื่ออัพโหลดรูปภาพประกอบ (JPG, PNG, WebP)"}
                                   </span>
+                                  <span className="hidden text-[11.5px] text-[#788FA6] sm:inline">
+                                    · ย่อขนาดอัตโนมัติ
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          {addItemError && (
+                            <div className="mt-2.5 text-[12px] font-semibold text-[#BB0000] dark:text-rose-400">
+                              {addItemError}
+                            </div>
+                          )}
+
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9EE] pt-3 dark:border-[#1E3A5F]">
+                            <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[#475E75] select-none dark:text-[#CBD5E1]">
+                              <input
+                                type="checkbox"
+                                checked={saveAsTemplateItem}
+                                onChange={(e) => setSaveAsTemplateItem(e.target.checked)}
+                                className="h-3.5 w-3.5 rounded border-[#BCC6D0] accent-[#0A6ED1]"
+                              />
+                              บันทึกเป็นรายการประจำเฉพาะ "{activeModalTabMeta.label}" (ไม่แสดงในชนิดรถอื่น)
+                            </label>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => resetAddItemForm(true)}
+                                className={FIORI_BTN_COMPACT_SECONDARY}
+                              >
+                                ยกเลิก
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleAddChecklistItem}
+                                disabled={isCompressingImage}
+                                className={FIORI_BTN_COMPACT_PRIMARY}
+                              >
+                                <Check size={12} />
+                                <span>เพิ่มลงรายการ</span>
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {!showAddItemForm && (addItemError || photoActionError) && (
+                        <div className="rounded-[6px] border border-[#F5B7B1] bg-[#FFF2F2] px-3.5 py-2.5 text-[12px] font-semibold text-[#BB0000] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+                          {addItemError || photoActionError}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Checklist Items Area (SAP Fiori List Table OR Visual Card Grid) */}
+                  {(() => {
+                    const renderSegmentedDecision = (
+                      item: ChecklistItem,
+                      formIdx: number,
+                      compactWidth = false
+                    ) => {
+                      const isFail = item.status === "Fail";
+                      const isNa = item.status === "NA";
+                      return (
+                        <div
+                          className={`grid grid-cols-3 overflow-hidden rounded-[6px] border border-[#BCC6D0] divide-x divide-[#BCC6D0] dark:border-[#1E3A5F] dark:divide-[#1E3A5F] ${
+                            compactWidth ? "w-full min-w-[210px]" : "w-full"
+                          }`}
+                          role="group"
+                          aria-label={`ผลการตรวจสอบ ${item.categoryThai}`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => updateItemStatus(formIdx, "Pass")}
+                            className={`h-[32px] px-2 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              item.status === "Pass"
+                                ? "bg-[#107E3E] text-white"
+                                : "bg-white text-[#107E3E] hover:bg-[#F1FDF6] dark:bg-[#0C1930] dark:text-emerald-300 dark:hover:bg-emerald-950/40"
+                            }`}
+                          >
+                            ✓ ปกติ
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateItemStatus(formIdx, "Fail")}
+                            className={`h-[32px] px-2 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              isFail
+                                ? "bg-[#BB0000] text-white"
+                                : "bg-white text-[#BB0000] hover:bg-[#FFF2F2] dark:bg-[#0C1930] dark:text-rose-300 dark:hover:bg-rose-950/40"
+                            }`}
+                          >
+                            ✗ ชำรุด
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => updateItemStatus(formIdx, "NA")}
+                            className={`h-[32px] px-2 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                              isNa
+                                ? "bg-[#556B82] text-white"
+                                : "bg-white text-[#556B82] hover:bg-[#F5F6F7] dark:bg-[#0C1930] dark:text-[#CBD5E1] dark:hover:bg-[#152646]"
+                            }`}
+                          >
+                            — ไม่เกี่ยว
+                          </button>
+                        </div>
+                      );
+                    };
+
+                    const renderManageBar = (
+                      item: ChecklistItem,
+                      resolvedImageUrl: string | undefined,
+                      dieselSec?: {
+                        secId: DieselSectionKey;
+                        posInSection: number;
+                        sectionLength: number;
+                      }
+                    ) => {
+                      if (!isModalManageMode) return null;
+                      return (
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-[6px] border border-[#DCE2E8] bg-[#F7F8FA] p-1.5 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
+                          <button
+                            type="button"
+                            disabled={isUpdatingItemPhoto}
+                            onClick={() => triggerEditItemPhoto(modalCategoryTab, item.id)}
+                            className={FIORI_BTN_MINI_SECONDARY}
+                          >
+                            <Upload size={11} />
+                            <span>{resolvedImageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}</span>
+                          </button>
+                          {resolvedImageUrl && (
+                            <button
+                              type="button"
+                              disabled={isUpdatingItemPhoto}
+                              onClick={() =>
+                                handleClearTemplateItemPhoto(modalCategoryTab, item.id)
+                              }
+                              className={FIORI_BTN_MINI_NEGATIVE}
+                            >
+                              <Trash2 size={11} />
+                              <span>ลบรูป</span>
+                            </button>
+                          )}
+
+                          {dieselSec && (
+                            <>
+                              <select
+                                value={dieselSec.secId}
+                                onChange={(e) =>
+                                  handleChangeDieselItemSection(
+                                    item.id,
+                                    e.target.value as DieselSectionKey
+                                  )
+                                }
+                                title="เปลี่ยนกลุ่มหัวข้อหลักของรายการนี้"
+                                className="h-[26px] rounded-[5px] border border-[#BCC6D0] bg-white px-2 text-[11px] font-semibold text-[#1D2D3E] focus:border-[#0A6ED1] focus:outline-none dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7]"
+                              >
+                                {dieselSections.map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    กลุ่ม: {s.title}
+                                  </option>
+                                ))}
+                              </select>
+                              <button
+                                type="button"
+                                disabled={dieselSec.posInSection === 0}
+                                onClick={() => handleMoveDieselItem(item.id, "up")}
+                                title="สลับขึ้นลำดับก่อนหน้า"
+                                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] border border-[#BCC6D0] bg-white text-[#475E75] hover:border-[#0A6ED1] hover:bg-[#EEF4FA] hover:text-[#0A6ED1] disabled:opacity-35 dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-slate-300 cursor-pointer"
+                              >
+                                <ArrowUp size={11} />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={dieselSec.posInSection === dieselSec.sectionLength - 1}
+                                onClick={() => handleMoveDieselItem(item.id, "down")}
+                                title="สลับลงลำดับถัดไป"
+                                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] border border-[#BCC6D0] bg-white text-[#475E75] hover:border-[#0A6ED1] hover:bg-[#EEF4FA] hover:text-[#0A6ED1] disabled:opacity-35 dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-slate-300 cursor-pointer"
+                              >
+                                <ArrowDown size={11} />
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveChecklistItem(item.id)}
+                            title={`ลบรายการนี้เฉพาะ ${activeModalTabMeta.label}`}
+                            className={`ml-auto ${FIORI_BTN_MINI_NEGATIVE}`}
+                          >
+                            <Trash2 size={11} />
+                            <span>ลบรายการ</span>
+                          </button>
+                        </div>
+                      );
+                    };
+
+                    const renderListRow = (
+                      item: ChecklistItem,
+                      formIdx: number,
+                      displayNumber: number,
+                      dieselSec?: {
+                        secId: DieselSectionKey;
+                        posInSection: number;
+                        sectionLength: number;
+                      }
+                    ) => {
+                      const meta = resolveTemplateMetaForItem(item, activeModalTemplate);
+                      const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
+                      const isFail = item.status === "Fail";
+                      const isNa = item.status === "NA";
+                      const criteriaList = (meta?.criteriaLines || [item.categoryEnglish]).filter(
+                        Boolean
+                      );
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors md:grid-cols-[40px_76px_minmax(0,1fr)_224px_210px] ${
+                            isFail
+                              ? "bg-[#FFF5F5] dark:bg-rose-950/25"
+                              : isNa
+                              ? "bg-[#F7F8FA]/80 opacity-80 dark:bg-[#0D1B33]/60"
+                              : "bg-white hover:bg-[#F5F9FD] dark:bg-[#111E38] dark:hover:bg-[#152646]/70"
+                          }`}
+                        >
+                          {/* Col 1: Tabular Index */}
+                          <div className="hidden font-mono tabular-nums text-[12.5px] font-bold text-[#556B82] md:block dark:text-[#94A3B8]">
+                            {String(displayNumber).padStart(2, "0")}
+                          </div>
+
+                          {/* Col 2: Clickable Photo Thumbnail */}
+                          <div className="flex items-center gap-3 md:block">
+                            <span className="font-mono tabular-nums text-[12px] font-bold text-[#556B82] md:hidden dark:text-[#94A3B8]">
+                              {String(displayNumber).padStart(2, "0")}
+                            </span>
+                            {resolvedImageUrl ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewItem({
+                                    id: item.id,
+                                    categoryThai: item.categoryThai,
+                                    categoryEnglish: item.categoryEnglish,
+                                    criteriaLines: criteriaList,
+                                    imageUrl: resolvedImageUrl,
+                                    isCustom: item.isCustom,
+                                  })
+                                }
+                                className="block h-[52px] w-[72px] shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] bg-[#F7F8FA] cursor-zoom-in group dark:border-[#1E3A5F]"
+                                title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
+                              >
+                                <InspectionThumb
+                                  src={resolvedImageUrl}
+                                  alt={item.categoryThai}
+                                  className="h-full w-full transition-transform duration-200 group-hover:scale-105"
+                                />
+                              </button>
+                            ) : (
+                              <div className="h-[52px] w-[72px] shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] dark:border-[#1E3A5F]">
+                                <InspectionThumb
+                                  src={undefined}
+                                  alt={item.categoryThai}
+                                  className="h-full w-full"
+                                />
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Col 3: Title, Criteria & Optional Manage Bar */}
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-baseline gap-x-2">
+                              <span className="text-[13px] font-bold leading-snug text-[#1D2D3E] dark:text-[#F5F6F7]">
+                                {item.categoryThai}
+                              </span>
+                              {item.isCustom && (
+                                <span className="text-[11px] font-semibold text-[#0A6ED1] dark:text-[#4DB1FF]">
+                                  · รายการเฉพาะหมวด
+                                </span>
+                              )}
+                            </div>
+                            {criteriaList.length > 0 && (
+                              <div className="mt-0.5 space-y-0.5 text-[11.5px] leading-snug text-[#556B82] dark:text-[#94A3B8]">
+                                {criteriaList.map((line, lineIdx) => (
+                                  <div key={lineIdx} className="flex items-start gap-1.5">
+                                    <span className="font-bold text-[#107E3E] dark:text-emerald-400">
+                                      •
+                                    </span>
+                                    <span>{line}</span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                            {renderManageBar(item, resolvedImageUrl, dieselSec)}
+                          </div>
+
+                          {/* Col 4: SAP Fiori Segmented Decision */}
+                          <div>{renderSegmentedDecision(item, formIdx, true)}</div>
+
+                          {/* Col 5: SAP Fiori Inline Remark Input */}
+                          <div>
+                            <input
+                              type="text"
+                              placeholder={
+                                isFail
+                                  ? "ระบุอาการชำรุดที่พบ *"
+                                  : "หมายเหตุเพิ่มเติม (ถ้ามี)..."
+                              }
+                              value={item.remark || ""}
+                              onChange={(e) => updateItemRemark(formIdx, e.target.value)}
+                              className={`${FIORI_CONTROL_COMPACT} w-full ${
+                                isFail
+                                  ? "!border-[#BB0000] bg-white text-[#BB0000] placeholder:text-rose-400 focus:!border-[#BB0000] dark:!border-rose-600 dark:bg-[#1a0f18] dark:text-rose-100"
+                                  : ""
+                              }`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    };
+
+                    const renderGridCard = (
+                      item: ChecklistItem,
+                      formIdx: number,
+                      dieselSec?: {
+                        secId: DieselSectionKey;
+                        posInSection: number;
+                        sectionLength: number;
+                      }
+                    ) => {
+                      const meta = resolveTemplateMetaForItem(item, activeModalTemplate);
+                      const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
+                      const isFail = item.status === "Fail";
+                      const isNa = item.status === "NA";
+                      const criteriaList = (meta?.criteriaLines || [item.categoryEnglish]).filter(
+                        Boolean
+                      );
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`flex flex-col rounded-[8px] border p-3.5 transition-colors ${
+                            isFail
+                              ? "border-[#F5B7B1] bg-[#FFF5F5] dark:border-rose-800 dark:bg-rose-950/25"
+                              : isNa
+                              ? "border-[#E5E9EE] bg-[#F7F8FA] opacity-80 dark:border-[#1E3A5F] dark:bg-[#0D1B33]"
+                              : "border-[#DCE2E8] bg-white hover:border-[#BCC6D0] dark:border-[#1E3A5F] dark:bg-[#0E1C36]"
+                          }`}
+                        >
+                          <div className="mb-2 flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="text-[13px] font-bold leading-snug text-[#1D2D3E] dark:text-[#F5F6F7]">
+                                {item.categoryThai}
+                              </div>
+                              {item.isCustom && (
+                                <div className="mt-0.5 text-[11px] font-semibold text-[#0A6ED1] dark:text-[#4DB1FF]">
+                                  รายการเฉพาะ {activeModalTabMeta.label}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {resolvedImageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewItem({
+                                  id: item.id,
+                                  categoryThai: item.categoryThai,
+                                  categoryEnglish: item.categoryEnglish,
+                                  criteriaLines: criteriaList,
+                                  imageUrl: resolvedImageUrl,
+                                  isCustom: item.isCustom,
+                                })
+                              }
+                              className="mb-2.5 block w-full overflow-hidden rounded-[6px] border border-[#DCE2E8] dark:border-[#1E3A5F] cursor-zoom-in group"
+                              title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
+                            >
+                              <InspectionThumb
+                                src={resolvedImageUrl}
+                                alt={item.categoryThai}
+                                className="aspect-[16/10] w-full transition-transform duration-200 group-hover:scale-[1.03]"
+                              />
+                            </button>
+                          ) : (
+                            <div className="mb-2.5 overflow-hidden rounded-[6px] border border-[#DCE2E8] dark:border-[#1E3A5F]">
+                              <InspectionThumb
+                                src={undefined}
+                                alt={item.categoryThai}
+                                className="aspect-[16/10] w-full"
+                              />
+                            </div>
+                          )}
+
+                          {criteriaList.length > 0 && (
+                            <div className="mb-3 space-y-0.5 text-[11.5px] leading-snug text-[#556B82] dark:text-[#94A3B8]">
+                              {criteriaList.map((line, lineIdx) => (
+                                <div key={lineIdx} className="flex items-start gap-1.5">
+                                  <span className="font-bold text-[#107E3E] dark:text-emerald-400">
+                                    •
+                                  </span>
+                                  <span>{line}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="mt-auto space-y-2">
+                            {renderSegmentedDecision(item, formIdx)}
+                            <input
+                              type="text"
+                              placeholder={
+                                isFail
+                                  ? "ระบุอาการชำรุดที่พบ *"
+                                  : "หมายเหตุเพิ่มเติม (ถ้ามี)..."
+                              }
+                              value={item.remark || ""}
+                              onChange={(e) => updateItemRemark(formIdx, e.target.value)}
+                              className={`${FIORI_CONTROL_COMPACT} w-full ${
+                                isFail
+                                  ? "!border-[#BB0000] bg-white text-[#BB0000] placeholder:text-rose-400 focus:!border-[#BB0000] dark:!border-rose-600 dark:bg-[#1a0f18] dark:text-rose-100"
+                                  : ""
+                              }`}
+                            />
+                            {renderManageBar(item, resolvedImageUrl, dieselSec)}
+                          </div>
+                        </div>
+                      );
+                    };
+
+                    const renderListHeader = () => (
+                      <div className="hidden grid-cols-[40px_76px_minmax(0,1fr)_224px_210px] items-center gap-3 border-b border-[#DCE2E8] bg-[#F7F8FA] px-4 py-2 text-[11.5px] font-bold text-[#475E75] md:grid dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#93C5FD]">
+                        <div>ลำดับ</div>
+                        <div>ภาพอ้างอิง</div>
+                        <div>จุดตรวจสอบและเกณฑ์การประเมิน</div>
+                        <div className="text-center">ผลการตรวจ</div>
+                        <div>หมายเหตุ / อาการชำรุด</div>
+                      </div>
+                    );
+
+                    if (modalCategoryTab === "diesel_tractor") {
+                      const visibleSections =
+                        modalSectionFilter === "all"
+                          ? dieselSections
+                          : dieselSections.filter((s) => s.id === modalSectionFilter);
+
+                      return (
+                        <div className="divide-y divide-[#DCE2E8] dark:divide-[#1E3A5F]">
+                          {visibleSections.map((sec) => {
+                            const sectionEntries = formItems
+                              .map((item, formIdx) => ({ item, formIdx }))
+                              .filter(
+                                ({ item, formIdx }) =>
+                                  resolveDieselItemSection(item, formIdx, dieselSections) === sec.id
+                              );
+                            const secPass = sectionEntries.filter(
+                              ({ item }) => item.status === "Pass"
+                            ).length;
+                            const secFail = sectionEntries.filter(
+                              ({ item }) => item.status === "Fail"
+                            ).length;
+                            const sectionAccent =
+                              sec.id === "before_use"
+                                ? "text-[#0A6ED1] dark:text-[#4DB1FF]"
+                                : sec.id === "after_start"
+                                ? "text-[#107E3E] dark:text-emerald-400"
+                                : "text-[#B45309] dark:text-amber-400";
+
+                            return (
+                              <div key={sec.id}>
+                                {/* SAP Fiori Section Group Header */}
+                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
+                                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                    <span className={`text-[13px] font-bold ${sectionAccent}`}>
+                                      หัวข้อหลักที่ {sec.title}
+                                    </span>
+                                    <span className="text-[12px] text-[#94A3B8]" aria-hidden="true">
+                                      ·
+                                    </span>
+                                    <span className="font-mono tabular-nums text-[12px] font-semibold text-[#475E75] dark:text-[#CBD5E1]">
+                                      ลำดับที่ {sec.startOrder}–{sec.endOrder}
+                                    </span>
+                                    <span className="text-[12px] text-[#94A3B8]" aria-hidden="true">
+                                      ·
+                                    </span>
+                                    <span className="font-mono tabular-nums text-[12px] text-[#556B82] dark:text-[#94A3B8]">
+                                      {sectionEntries.length} รายการ
+                                      {sectionEntries.length > 0 && (
+                                        <>
+                                          {" "}
+                                          (ปกติ {secPass}
+                                          {secFail > 0 ? ` · ชำรุด ${secFail}` : ""})
+                                        </>
+                                      )}
+                                    </span>
+                                  </div>
                                   <button
                                     type="button"
                                     onClick={() => {
@@ -4148,496 +4755,185 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                       setShowAddItemForm(true);
                                       setAddItemError("");
                                     }}
-                                    className={FIORI_BTN_COMPACT_SECONDARY}
+                                    className={FIORI_BTN_GHOST_COMPACT}
                                   >
                                     <Plus size={12} />
-                                    <span>เพิ่มหัวข้อย่อยในกลุ่มนี้</span>
+                                    <span>เพิ่มในกลุ่มนี้</span>
                                   </button>
                                 </div>
-                              ) : (
-                                <div className="grid grid-cols-1 gap-3 p-3.5 sm:grid-cols-2 lg:grid-cols-3">
-                                  {sectionEntries.map(({ item, formIdx }, posInSection) => {
-                                    const meta = resolveTemplateMetaForItem(item, activeModalTemplate);
-                                    const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
-                                    const isFail = item.status === "Fail";
-                                    const isNa = item.status === "NA";
-                                    const criteriaList = meta?.criteriaLines || [item.categoryEnglish];
 
-                                    return (
-                                      <div
-                                        key={item.id}
-                                        className={`flex flex-col rounded-[6px] border p-3 transition-colors ${
-                                          isFail
-                                            ? "border-[#f5b7b1] bg-[#fff5f5] dark:border-rose-800 dark:bg-rose-950/25"
-                                            : isNa
-                                            ? "border-[#e5ecf0] bg-[#f7f9fb] opacity-80 dark:border-[#1e3a5f] dark:bg-[#071124]"
-                                            : "border-[#d9e2e8] bg-white dark:border-[#1e3a5f] dark:bg-[#0a1830]"
-                                        }`}
-                                      >
-                                        <div className="mb-2 flex items-start justify-between gap-2">
-                                          <div className="min-w-0">
-                                            <div className="text-[12.5px] font-bold leading-snug text-[#1d2d3e] dark:text-slate-100">
-                                              {item.categoryThai}
-                                            </div>
-                                            {item.isCustom && (
-                                              <div className="text-[10.5px] font-medium text-[#087eaf] dark:text-[#38bdf8]">
-                                                รายการเฉพาะ {activeModalTabMeta.label}
-                                              </div>
-                                            )}
-                                          </div>
-
-                                          <button
-                                            type="button"
-                                            onClick={() => handleRemoveChecklistItem(item.id)}
-                                            title={`ลบรายการนี้เฉพาะ ${activeModalTabMeta.label}`}
-                                            className={FIORI_BTN_ICON_DANGER}
-                                            aria-label={`ลบรายการ ${item.categoryThai}`}
-                                          >
-                                            <Trash2 size={12} />
-                                          </button>
-                                        </div>
-
-                                        {/* Reference Inspection Photo (click to enlarge) */}
-                                        {resolvedImageUrl ? (
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setPreviewItem({
-                                                id: item.id,
-                                                categoryThai: item.categoryThai,
-                                                categoryEnglish: item.categoryEnglish,
-                                                criteriaLines: meta?.criteriaLines || [
-                                                  item.categoryEnglish,
-                                                ],
-                                                imageUrl: resolvedImageUrl,
-                                                isCustom: item.isCustom,
-                                              })
-                                            }
-                                            className="mb-2 block w-full overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f] cursor-zoom-in group"
-                                            title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
-                                          >
-                                            <InspectionThumb
-                                              src={resolvedImageUrl}
-                                              alt={item.categoryThai}
-                                              className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
-                                            />
-                                          </button>
-                                        ) : (
-                                          <div className="mb-2 overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f]">
-                                            <InspectionThumb
-                                              src={undefined}
-                                              alt={item.categoryThai}
-                                              className="aspect-[4/3] w-full"
-                                            />
-                                          </div>
-                                        )}
-
-                                        {/* Per-Item Photo & Swap Controls */}
-                                        <div className="mb-2 flex flex-wrap items-center gap-1">
-                                          <button
-                                            type="button"
-                                            disabled={isUpdatingItemPhoto}
-                                            onClick={() =>
-                                              triggerEditItemPhoto("diesel_tractor", item.id)
-                                            }
-                                            className={FIORI_BTN_MINI_SECONDARY}
-                                          >
-                                            <Upload size={11} />
-                                            <span>{resolvedImageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}</span>
-                                          </button>
-                                          {resolvedImageUrl && (
-                                            <button
-                                              type="button"
-                                              disabled={isUpdatingItemPhoto}
-                                              onClick={() =>
-                                                handleClearTemplateItemPhoto("diesel_tractor", item.id)
-                                              }
-                                              className={FIORI_BTN_MINI_NEGATIVE}
-                                            >
-                                              <Trash2 size={11} />
-                                              <span>ลบรูป</span>
-                                            </button>
-                                          )}
-                                          <div className="ml-auto flex items-center gap-1">
-                                            <button
-                                              type="button"
-                                              disabled={posInSection === 0}
-                                              onClick={() => handleMoveDieselItem(item.id, "up")}
-                                              title="สลับขึ้นลำดับก่อนหน้า"
-                                              className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#354a5f] hover:border-[#087eaf] hover:bg-[#edf7fb] hover:text-[#075985] disabled:opacity-35 dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 cursor-pointer"
-                                            >
-                                              <ArrowUp size={11} />
-                                            </button>
-                                            <button
-                                              type="button"
-                                              disabled={posInSection === sectionEntries.length - 1}
-                                              onClick={() => handleMoveDieselItem(item.id, "down")}
-                                              title="สลับลงลำดับถัดไป"
-                                              className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#354a5f] hover:border-[#087eaf] hover:bg-[#edf7fb] hover:text-[#075985] disabled:opacity-35 dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 cursor-pointer"
-                                            >
-                                              <ArrowDown size={11} />
-                                            </button>
-                                          </div>
-                                        </div>
-
-                                        {/* Reassign Main Section Selector */}
-                                        <div className="mb-2">
-                                          <select
-                                            value={sec.id}
-                                            onChange={(e) =>
-                                              handleChangeDieselItemSection(
-                                                item.id,
-                                                e.target.value as DieselSectionKey
-                                              )
-                                            }
-                                            title="เปลี่ยนกลุ่มหัวข้อหลักของรายการนี้"
-                                            className={`${FIORI_CONTROL_COMPACT} w-full font-medium`}
-                                          >
-                                            {dieselSections.map((s) => (
-                                              <option key={s.id} value={s.id}>
-                                                กลุ่ม: {s.title}
-                                              </option>
-                                            ))}
-                                          </select>
-                                        </div>
-
-                                        {/* Criteria Guide */}
-                                        <div className="mb-2.5 space-y-0.5 text-[11.5px] leading-snug text-[#354a5f] dark:text-slate-300">
-                                          {criteriaList.filter(Boolean).map((line, lineIdx) => (
-                                            <div key={lineIdx} className="flex items-start gap-1.5">
-                                              <span className="font-bold text-[#107e3e] dark:text-emerald-400">
-                                                •
-                                              </span>
-                                              <span>{line}</span>
-                                            </div>
-                                          ))}
-                                        </div>
-
-                                        {/* SAP Fiori Segmented Button: Pass / Fail / NA */}
-                                        <div className="mt-auto grid grid-cols-3 overflow-hidden rounded-[4px] border border-[#b9c9d2] divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:divide-[#1e3a5f]">
-                                          <button
-                                            type="button"
-                                            onClick={() => updateItemStatus(formIdx, "Pass")}
-                                            className={`px-1.5 py-1.5 text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                                              item.status === "Pass"
-                                                ? "bg-[#107e3e] text-white"
-                                                : "bg-white text-[#107e3e] hover:bg-[#ecfdf5] dark:bg-[#0d1b33] dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-                                            }`}
-                                          >
-                                            ✓ ปกติ
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => updateItemStatus(formIdx, "Fail")}
-                                            className={`px-1.5 py-1.5 text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                                              isFail
-                                                ? "bg-[#bb0000] text-white"
-                                                : "bg-white text-[#bb0000] hover:bg-[#ffebeb] dark:bg-[#0d1b33] dark:text-rose-300 dark:hover:bg-rose-950/40"
-                                            }`}
-                                          >
-                                            ✗ ชำรุด
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => updateItemStatus(formIdx, "NA")}
-                                            className={`px-1.5 py-1.5 text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                                              isNa
-                                                ? "bg-[#5b738b] text-white"
-                                                : "bg-white text-[#5b738b] hover:bg-[#f5f8fa] dark:bg-[#0d1b33] dark:text-slate-300 dark:hover:bg-[#152b4f]"
-                                            }`}
-                                          >
-                                            — ไม่เกี่ยว
-                                          </button>
-                                        </div>
-
-                                        {/* Defect Remark Field */}
-                                        <input
-                                          type="text"
-                                          placeholder={
-                                            isFail
-                                              ? "ระบุอาการชำรุดที่พบ *"
-                                              : "หมายเหตุเพิ่มเติม (ถ้ามี)..."
-                                          }
-                                          value={item.remark || ""}
-                                          onChange={(e) => updateItemRemark(formIdx, e.target.value)}
-                                          className={`${FIORI_CONTROL_COMPACT} mt-2 w-full ${
-                                            isFail
-                                              ? "!border-[#f5b7b1] bg-white text-[#bb0000] placeholder:text-rose-400 focus:!border-[#bb0000] dark:!border-rose-700 dark:bg-[#1a0f18] dark:text-rose-100"
-                                              : ""
-                                          }`}
-                                        />
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : formItems.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center gap-2.5 rounded-[6px] border border-dashed border-[#b9c9d2] bg-[#f7f9fb] px-5 py-8 text-center dark:border-[#1e3a5f] dark:bg-[#0c1930]">
-                        <div className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-white">
-                          ยังไม่มีรายการตรวจสอบสำหรับ "{activeModalTabMeta.label}" (0 รายการ)
+                                {sectionEntries.length === 0 ? (
+                                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-5 text-[12.5px] text-[#556B82] dark:text-[#94A3B8]">
+                                    <span>
+                                      ยังไม่มีหัวข้อย่อยในกลุ่ม "{sec.title}" (ช่วงลำดับที่ {sec.startOrder}–{sec.endOrder})
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setNewItemSectionId(sec.id);
+                                        setShowAddItemForm(true);
+                                        setAddItemError("");
+                                      }}
+                                      className={FIORI_BTN_COMPACT_SECONDARY}
+                                    >
+                                      <Plus size={12} />
+                                      <span>เพิ่มหัวข้อย่อยในกลุ่มนี้</span>
+                                    </button>
+                                  </div>
+                                ) : modalViewMode === "list" ? (
+                                  <div>
+                                    {renderListHeader()}
+                                    <div className="divide-y divide-[#E8EDF2] dark:divide-[#172B4D]">
+                                      {sectionEntries.map(({ item, formIdx }, posInSection) =>
+                                        renderListRow(item, formIdx, formIdx + 1, {
+                                          secId: sec.id,
+                                          posInSection,
+                                          sectionLength: sectionEntries.length,
+                                        })
+                                      )}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="grid grid-cols-1 gap-3.5 bg-[#F5F6F7]/50 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:bg-[#0B1329]/40">
+                                    {sectionEntries.map(({ item, formIdx }, posInSection) =>
+                                      renderGridCard(item, formIdx, {
+                                        secId: sec.id,
+                                        posInSection,
+                                        sectionLength: sectionEntries.length,
+                                      })
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
                         </div>
-                        <div className="max-w-md text-[12px] text-slate-500 dark:text-slate-400">
-                          หมวดนี้แยกข้อมูลอิสระจากชนิดรถอื่น กดปุ่มด้านล่างเพื่อเพิ่มหัวข้อและรูปภาพเฉพาะของ "{activeModalTabMeta.label}"
-                        </div>
-                        <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowAddItemForm(true);
-                              setAddItemError("");
-                            }}
-                            className={FIORI_BTN_COMPACT_PRIMARY}
-                          >
-                            <Plus size={13} />
-                            <span>เพิ่มรายการตรวจสอบให้ {activeModalTabMeta.label}</span>
-                          </button>
-                          {getDefaultChecklistTemplateForCategory(modalCategoryTab).length > 0 && (
+                      );
+                    }
+
+                    if (formItems.length === 0) {
+                      return (
+                        <div className="flex flex-col items-center justify-center gap-2.5 bg-[#F7F8FA] px-5 py-10 text-center dark:bg-[#0D1B33]">
+                          <div className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                            ยังไม่มีรายการตรวจสอบสำหรับ "{activeModalTabMeta.label}" (0 รายการ)
+                          </div>
+                          <div className="max-w-md text-[12.5px] text-[#556B82] dark:text-[#94A3B8]">
+                            หมวดนี้แยกข้อมูลอิสระจากชนิดรถอื่น กดปุ่มด้านล่างเพื่อเพิ่มหัวข้อและรูปภาพเฉพาะของ "{activeModalTabMeta.label}"
+                          </div>
+                          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
                             <button
                               type="button"
-                              onClick={handleResetDefaultChecklist}
-                              className={FIORI_BTN_COMPACT_SECONDARY}
+                              onClick={() => {
+                                setShowAddItemForm(true);
+                                setAddItemError("");
+                              }}
+                              className={FIORI_BTN_COMPACT_PRIMARY}
                             >
-                              <RotateCcw size={12} />
-                              <span>
-                                โหลดชุดมาตรฐาน ({getDefaultChecklistTemplateForCategory(modalCategoryTab).length} รายการ)
-                              </span>
+                              <Plus size={13} />
+                              <span>เพิ่มรายการตรวจสอบให้ {activeModalTabMeta.label}</span>
                             </button>
-                          )}
+                            {getDefaultChecklistTemplateForCategory(modalCategoryTab).length > 0 && (
+                              <button
+                                type="button"
+                                onClick={handleResetDefaultChecklist}
+                                className={FIORI_BTN_COMPACT_SECONDARY}
+                              >
+                                <RotateCcw size={12} />
+                                <span>
+                                  โหลดชุดมาตรฐาน (
+                                  {getDefaultChecklistTemplateForCategory(modalCategoryTab).length}{" "}
+                                  รายการ)
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    return modalViewMode === "list" ? (
+                      <div>
+                        {renderListHeader()}
+                        <div className="divide-y divide-[#E8EDF2] dark:divide-[#172B4D]">
+                          {formItems.map((item, idx) => renderListRow(item, idx, idx + 1))}
                         </div>
                       </div>
                     ) : (
-                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                        {formItems.map((item, idx) => {
-                          const meta = resolveTemplateMetaForItem(item, activeModalTemplate);
-                          const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
-                          const isFail = item.status === "Fail";
-                          const isNa = item.status === "NA";
-                          const criteriaList = meta?.criteriaLines || [item.categoryEnglish];
-
-                          return (
-                            <div
-                              key={item.id}
-                              className={`flex flex-col rounded-[6px] border p-3 transition-colors ${
-                                isFail
-                                  ? "border-[#f5b7b1] bg-[#fff5f5] dark:border-rose-800 dark:bg-rose-950/25"
-                                  : isNa
-                                  ? "border-[#e5ecf0] bg-[#f7f9fb] opacity-80 dark:border-[#1e3a5f] dark:bg-[#071124]"
-                                  : "border-[#d9e2e8] bg-white dark:border-[#1e3a5f] dark:bg-[#0a1830]"
-                              }`}
-                            >
-                              <div className="mb-2 flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="text-[12.5px] font-bold leading-snug text-[#1d2d3e] dark:text-slate-100">
-                                    {item.categoryThai}
-                                  </div>
-                                  {item.isCustom && (
-                                    <div className="text-[10.5px] font-medium text-[#087eaf] dark:text-[#38bdf8]">
-                                      รายการเฉพาะ {activeModalTabMeta.label}
-                                    </div>
-                                  )}
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => handleRemoveChecklistItem(item.id)}
-                                  title={`ลบรายการนี้เฉพาะ ${activeModalTabMeta.label}`}
-                                  className={FIORI_BTN_ICON_DANGER}
-                                  aria-label={`ลบรายการ ${item.categoryThai}`}
-                                >
-                                  <Trash2 size={12} />
-                                </button>
-                              </div>
-
-                              {/* Reference Inspection Photo (click to enlarge) */}
-                              {resolvedImageUrl ? (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    setPreviewItem({
-                                      id: item.id,
-                                      categoryThai: item.categoryThai,
-                                      categoryEnglish: item.categoryEnglish,
-                                      criteriaLines: meta?.criteriaLines || [item.categoryEnglish],
-                                      imageUrl: resolvedImageUrl,
-                                      isCustom: item.isCustom,
-                                    })
-                                  }
-                                  className="mb-2 block w-full overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f] cursor-zoom-in group"
-                                  title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
-                                >
-                                  <InspectionThumb
-                                    src={resolvedImageUrl}
-                                    alt={item.categoryThai}
-                                    className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
-                                  />
-                                </button>
-                              ) : (
-                                <div className="mb-2 overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f]">
-                                  <InspectionThumb
-                                    src={undefined}
-                                    alt={item.categoryThai}
-                                    className="aspect-[4/3] w-full"
-                                  />
-                                </div>
-                              )}
-
-                              {/* Per-Item Photo Controls */}
-                              <div className="mb-2 flex flex-wrap items-center gap-1">
-                                <button
-                                  type="button"
-                                  disabled={isUpdatingItemPhoto}
-                                  onClick={() => triggerEditItemPhoto(modalCategoryTab, item.id)}
-                                  className={FIORI_BTN_MINI_SECONDARY}
-                                >
-                                  <Upload size={11} />
-                                  <span>{resolvedImageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}</span>
-                                </button>
-                                {resolvedImageUrl && (
-                                  <button
-                                    type="button"
-                                    disabled={isUpdatingItemPhoto}
-                                    onClick={() => handleClearTemplateItemPhoto(modalCategoryTab, item.id)}
-                                    className={FIORI_BTN_MINI_NEGATIVE}
-                                  >
-                                    <Trash2 size={11} />
-                                    <span>ลบรูป</span>
-                                  </button>
-                                )}
-                              </div>
-
-                              {/* Criteria Guide */}
-                              <div className="mb-2.5 space-y-0.5 text-[11.5px] leading-snug text-[#354a5f] dark:text-slate-300">
-                                {criteriaList.filter(Boolean).map((line, lineIdx) => (
-                                  <div key={lineIdx} className="flex items-start gap-1.5">
-                                    <span className="font-bold text-[#107e3e] dark:text-emerald-400">
-                                      •
-                                    </span>
-                                    <span>{line}</span>
-                                  </div>
-                                ))}
-                              </div>
-
-                              {/* SAP Fiori Segmented Button: Pass / Fail / NA */}
-                              <div className="mt-auto grid grid-cols-3 overflow-hidden rounded-[4px] border border-[#b9c9d2] divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:divide-[#1e3a5f]">
-                                <button
-                                  type="button"
-                                  onClick={() => updateItemStatus(idx, "Pass")}
-                                  className={`px-1.5 py-1.5 text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                                    item.status === "Pass"
-                                      ? "bg-[#107e3e] text-white"
-                                      : "bg-white text-[#107e3e] hover:bg-[#ecfdf5] dark:bg-[#0d1b33] dark:text-emerald-300 dark:hover:bg-emerald-950/40"
-                                  }`}
-                                >
-                                  ✓ ปกติ
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => updateItemStatus(idx, "Fail")}
-                                  className={`px-1.5 py-1.5 text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                                    isFail
-                                      ? "bg-[#bb0000] text-white"
-                                      : "bg-white text-[#bb0000] hover:bg-[#ffebeb] dark:bg-[#0d1b33] dark:text-rose-300 dark:hover:bg-rose-950/40"
-                                  }`}
-                                >
-                                  ✗ ชำรุด
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => updateItemStatus(idx, "NA")}
-                                  className={`px-1.5 py-1.5 text-[11.5px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                                    isNa
-                                      ? "bg-[#5b738b] text-white"
-                                      : "bg-white text-[#5b738b] hover:bg-[#f5f8fa] dark:bg-[#0d1b33] dark:text-slate-300 dark:hover:bg-[#152b4f]"
-                                  }`}
-                                >
-                                  — ไม่เกี่ยว
-                                </button>
-                              </div>
-
-                              {/* Defect Remark Field */}
-                              <input
-                                type="text"
-                                placeholder={
-                                  isFail
-                                    ? "ระบุอาการชำรุดที่พบ *"
-                                    : "หมายเหตุเพิ่มเติม (ถ้ามี)..."
-                                }
-                                value={item.remark || ""}
-                                onChange={(e) => updateItemRemark(idx, e.target.value)}
-                                className={`${FIORI_CONTROL_COMPACT} mt-2 w-full ${
-                                  isFail
-                                    ? "!border-[#f5b7b1] bg-white text-[#bb0000] placeholder:text-rose-400 focus:!border-[#bb0000] dark:!border-rose-700 dark:bg-[#1a0f18] dark:text-rose-100"
-                                    : ""
-                                }`}
-                              />
-                            </div>
-                          );
-                        })}
+                      <div className="grid grid-cols-1 gap-3.5 bg-[#F5F6F7]/50 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:bg-[#0B1329]/40">
+                        {formItems.map((item, idx) => renderGridCard(item, idx))}
                       </div>
-                    )}
+                    );
+                  })()}
 
-                    {/* SAP Fiori Overall Clearance MessageStrip */}
-                    {formItems.length > 0 && (
+                  {/* SAP Fiori Overall Clearance MessageStrip */}
+                  {formItems.length > 0 && (
+                    <div className="border-t border-[#E5E9EE] bg-white p-4 dark:border-[#1E3A5F] dark:bg-[#111E38]">
                       <div
-                        className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[4px] border px-3.5 py-2.5 ${
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-[6px] border px-4 py-3 ${
                           overallResult.includes("Passed")
-                            ? "border-[#a7f3d0] bg-[#ecfdf5] text-[#107e3e] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-                            : "border-[#f5b7b1] bg-[#ffebeb] text-[#bb0000] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                            ? "border-[#A7E3BE] bg-[#F1FDF6] text-[#107E3E] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+                            : "border-[#F5B7B1] bg-[#FFF2F2] text-[#BB0000] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
                         }`}
                       >
-                        <div className="inline-flex items-center gap-1.5 text-[13px] font-bold">
+                        <div className="inline-flex items-center gap-2 text-[13px] font-bold">
                           {overallResult.includes("Passed") ? (
-                            <CheckCircle2 size={15} className="shrink-0" />
+                            <CheckCircle2 size={16} className="shrink-0" />
                           ) : (
-                            <AlertTriangle size={15} className="shrink-0" />
+                            <AlertTriangle size={16} className="shrink-0" />
                           )}
                           <span>สรุปผลการตรวจเช็ค: {overallResult}</span>
                         </div>
-                        <div className="text-[12px] opacity-90">
+                        <div className="text-[12px] font-medium opacity-90">
                           {hasAnyFail
-                            ? "ตรวจพบจุดชำรุด — ควรงดใช้งานชั่วคราวและแจ้งซ่อมในระบบแจ้งซ่อม"
+                            ? `ตรวจพบจุดชำรุด ${failedFormCount} รายการ — ควรงดใช้งานชั่วคราวและแจ้งซ่อมในระบบแจ้งซ่อม`
                             : "รถผ่านเกณฑ์ความปลอดภัยครบทุกจุด พร้อมปฏิบัติงาน"}
                         </div>
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               </div>
 
-              {/* SAP Fiori Sticky Dialog Footer */}
-              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-[#d9e2e8] bg-[#f5f8fa] px-5 py-3 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
-                {effectiveMileageError && (
-                  <span className="mr-auto flex items-center gap-1.5 text-[12.5px] font-semibold text-[#bb0000] dark:text-rose-400">
-                    <AlertTriangle size={14} className="shrink-0" />
-                    <span>{effectiveMileageError}</span>
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className={FIORI_BTN_SECONDARY}
-                  onClick={() => setIsModalOpen(false)}
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={
-                    formItems.length === 0 || isMileageBelowPrevious || isMileageInvalidNumber
-                  }
-                  title={
-                    formItems.length === 0
-                      ? `กรุณาเพิ่มรายการตรวจสอบสำหรับ ${activeModalTabMeta.label} อย่างน้อย 1 รายการ`
-                      : effectiveMileageError || undefined
-                  }
-                  className={FIORI_BTN_PRIMARY}
-                >
-                  <Check size={15} />
-                  <span>บันทึกผลตรวจเช็ครถประจำวัน</span>
-                </button>
+              {/* SAP Fiori Horizon Sticky Dialog Footer */}
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[#DCE2E8] bg-white px-5 py-3 dark:border-[#1E3A5F] dark:bg-[#111E38]">
+                <div className="min-w-0">
+                  {effectiveMileageError ? (
+                    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[#BB0000] dark:text-rose-400">
+                      <AlertTriangle size={14} className="shrink-0" />
+                      <span>{effectiveMileageError}</span>
+                    </span>
+                  ) : (
+                    <span className="font-mono tabular-nums text-[12px] text-[#556B82] dark:text-[#94A3B8]">
+                      สรุปหน้าฟอร์ม: {formItems.length} รายการ · ปกติ {passedFormCount}
+                      {failedFormCount > 0 ? ` · ชำรุด ${failedFormCount}` : ""}
+                      {naFormCount > 0 ? ` · ไม่เกี่ยว ${naFormCount}` : ""}
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className={FIORI_BTN_SECONDARY}
+                    onClick={() => setIsModalOpen(false)}
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      formItems.length === 0 || isMileageBelowPrevious || isMileageInvalidNumber
+                    }
+                    title={
+                      formItems.length === 0
+                        ? `กรุณาเพิ่มรายการตรวจสอบสำหรับ ${activeModalTabMeta.label} อย่างน้อย 1 รายการ`
+                        : effectiveMileageError || undefined
+                    }
+                    className={FIORI_BTN_PRIMARY}
+                  >
+                    <Check size={15} />
+                    <span>บันทึกผลตรวจเช็ครถประจำวัน</span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>

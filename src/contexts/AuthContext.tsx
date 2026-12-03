@@ -19,6 +19,7 @@ import {
 } from "../types/officer";
 import {
   appendWmsActivityLog,
+  fetchWmsEmployeeByIdFromCloud,
   formatLocalTimestamp,
   getActiveWmsSessionUser,
   LogActivityInput,
@@ -32,6 +33,15 @@ import {
   getSectionMeta,
   resolveEmployeeAllowedSections,
 } from "../utils/sectionPermissions";
+
+export function normalizeEmployeeIdInput(raw: string): string {
+  const thaiDigits = "๐๑๒๓๔๕๖๗๘๙";
+  const ascii = String(raw || "")
+    .replace(/[๐-๙]/g, (ch) => String(thaiDigits.indexOf(ch)))
+    .trim()
+    .toUpperCase();
+  return ascii;
+}
 
 export interface LoginAttemptResult {
   success: boolean;
@@ -49,7 +59,7 @@ interface AuthContextValue {
   loginWithEmployeeId: (
     employeeIdInput: string,
     selectedSection?: WmsSectionId | "all"
-  ) => LoginAttemptResult;
+  ) => Promise<LoginAttemptResult>;
   bootstrapFirstAdmin: (params: {
     employeeId: string;
     employeeName: string;
@@ -98,7 +108,9 @@ export function AuthProvider({
     if (employees.length === 0) return;
 
     const matched = employees.find(
-      (e) => e.employeeId.trim().toUpperCase() === currentUser.employeeId.trim().toUpperCase()
+      (e) =>
+        normalizeEmployeeIdInput(e.employeeId) ===
+        normalizeEmployeeIdInput(currentUser.employeeId)
     );
 
     if (!matched) {
@@ -141,11 +153,11 @@ export function AuthProvider({
   }, [employees, currentUser, onSessionNotice]);
 
   const loginWithEmployeeId = useCallback(
-    (
+    async (
       employeeIdInput: string,
       selectedSection: WmsSectionId | "all" = "all"
-    ): LoginAttemptResult => {
-      const normalizedId = employeeIdInput.trim().toUpperCase();
+    ): Promise<LoginAttemptResult> => {
+      const normalizedId = normalizeEmployeeIdInput(employeeIdInput);
       if (!normalizedId) {
         return {
           success: false,
@@ -153,9 +165,26 @@ export function AuthProvider({
         };
       }
 
-      const matched = employees.find(
-        (e) => e.employeeId.trim().toUpperCase() === normalizedId
-      );
+      let matched =
+        employees.find(
+          (e) =>
+            normalizeEmployeeIdInput(e.employeeId) === normalizedId ||
+            normalizeEmployeeIdInput(e.id) === normalizedId
+        ) || null;
+
+      // Fast direct single-document cloud lookup fallback (~100ms, 1 read)
+      // Ensures login works immediately even before the full roster finishes syncing
+      if (!matched) {
+        try {
+          const cloudMatch = await fetchWmsEmployeeByIdFromCloud(normalizedId);
+          if (cloudMatch) {
+            matched = cloudMatch;
+            onRegisterBootstrapEmployee(cloudMatch);
+          }
+        } catch (err) {
+          console.warn("Direct cloud lookup for employee failed:", err);
+        }
+      }
 
       if (!matched) {
         return {
@@ -185,7 +214,7 @@ export function AuthProvider({
 
       const { timestamp } = formatLocalTimestamp();
       const sessionUser: WmsSessionUser = {
-        employeeId: matched.employeeId.trim().toUpperCase(),
+        employeeId: normalizeEmployeeIdInput(matched.employeeId),
         employeeName: matched.employeeName.trim(),
         department: matched.department,
         jobPosition: matched.jobPosition,
@@ -212,6 +241,8 @@ export function AuthProvider({
         })`,
         status: "Completed",
         userOverride: sessionUser,
+      }).catch(() => {
+        // non-blocking
       });
 
       return {
@@ -220,7 +251,7 @@ export function AuthProvider({
         landingMenu,
       };
     },
-    [employees]
+    [employees, onRegisterBootstrapEmployee]
   );
 
   const bootstrapFirstAdmin = useCallback(
@@ -237,7 +268,7 @@ export function AuthProvider({
         };
       }
 
-      const normalizedId = params.employeeId.trim().toUpperCase();
+      const normalizedId = normalizeEmployeeIdInput(params.employeeId);
       const trimmedName = params.employeeName.trim();
 
       if (!normalizedId || !trimmedName) {
@@ -248,7 +279,7 @@ export function AuthProvider({
       }
 
       const duplicate = employees.some(
-        (e) => e.employeeId.trim().toUpperCase() === normalizedId
+        (e) => normalizeEmployeeIdInput(e.employeeId) === normalizedId
       );
       if (duplicate) {
         return {
@@ -273,8 +304,19 @@ export function AuthProvider({
         updatedAt: timestamp,
       };
 
+      try {
+        await saveWmsEmployeeToCloud(newAdmin);
+      } catch (err) {
+        return {
+          success: false,
+          error:
+            err instanceof Error
+              ? `ไม่สามารถบันทึกผู้ดูแลระบบไปยังฐานข้อมูลกลางได้: ${err.message}`
+              : "ไม่สามารถบันทึกผู้ดูแลระบบไปยังฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง",
+        };
+      }
+
       onRegisterBootstrapEmployee(newAdmin);
-      await saveWmsEmployeeToCloud(newAdmin);
 
       const sessionUser: WmsSessionUser = {
         employeeId: newAdmin.employeeId,
@@ -291,13 +333,15 @@ export function AuthProvider({
       setCurrentUser(sessionUser);
       setIsSwitchModalOpen(false);
 
-      await appendWmsActivityLog({
+      void appendWmsActivityLog({
         module: "Admin & Workforce",
         sectionId: "admin_hr",
         reference: newAdmin.employeeId,
         activity: `ลงทะเบียนผู้ดูแลระบบเริ่มต้น (${newAdmin.employeeName}) และเข้าสู่ระบบ`,
         status: "Completed",
         userOverride: sessionUser,
+      }).catch(() => {
+        // non-blocking
       });
 
       return {
@@ -319,7 +363,7 @@ export function AuthProvider({
         };
       }
 
-      const normalizedId = employeeIdInput.trim().toUpperCase();
+      const normalizedId = normalizeEmployeeIdInput(employeeIdInput);
       if (!normalizedId) {
         return {
           success: false,
@@ -328,7 +372,7 @@ export function AuthProvider({
       }
 
       const matched = employees.find(
-        (e) => e.employeeId.trim().toUpperCase() === normalizedId
+        (e) => normalizeEmployeeIdInput(e.employeeId) === normalizedId
       );
       if (!matched) {
         return {
@@ -351,11 +395,22 @@ export function AuthProvider({
         updatedAt: timestamp,
       };
 
+      try {
+        await saveWmsEmployeeToCloud(updatedEmp);
+      } catch (err) {
+        return {
+          success: false,
+          error:
+            err instanceof Error
+              ? `ไม่สามารถอัปเดตสิทธิ์ผู้ดูแลระบบได้: ${err.message}`
+              : "ไม่สามารถอัปเดตสิทธิ์ผู้ดูแลระบบได้ กรุณาลองใหม่อีกครั้ง",
+        };
+      }
+
       onRegisterBootstrapEmployee(updatedEmp);
-      await saveWmsEmployeeToCloud(updatedEmp);
 
       const sessionUser: WmsSessionUser = {
-        employeeId: updatedEmp.employeeId.trim().toUpperCase(),
+        employeeId: normalizeEmployeeIdInput(updatedEmp.employeeId),
         employeeName: updatedEmp.employeeName.trim(),
         department: updatedEmp.department,
         jobPosition: updatedEmp.jobPosition,
@@ -369,13 +424,15 @@ export function AuthProvider({
       setCurrentUser(sessionUser);
       setIsSwitchModalOpen(false);
 
-      await appendWmsActivityLog({
+      void appendWmsActivityLog({
         module: "Admin & Workforce",
         sectionId: "admin_hr",
         reference: sessionUser.employeeId,
         activity: `มอบสิทธิ์ผู้ดูแลงานบริหารและกำลังพลเริ่มต้นให้ ${sessionUser.employeeId} (${sessionUser.employeeName})`,
         status: "Completed",
         userOverride: sessionUser,
+      }).catch(() => {
+        // non-blocking
       });
 
       return {

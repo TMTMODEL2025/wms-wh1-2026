@@ -72,9 +72,23 @@ export function loadStoredEmployees(): Employee[] {
 
 export function saveStoredEmployees(employees: Employee[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY_EMPLOYEES, JSON.stringify(employees));
+    // Strip heavy base64 photoUrl payloads before writing to localStorage (~2MB+ -> ~45KB)
+    // so localStorage never hits QuotaExceededError or blocks login session persistence.
+    const lightweight: Employee[] = employees.map((emp) => {
+      if (emp.photoUrl && emp.photoUrl.startsWith("data:")) {
+        const { photoUrl: _omitPhoto, ...rest } = emp;
+        return rest;
+      }
+      return emp;
+    });
+    localStorage.setItem(STORAGE_KEY_EMPLOYEES, JSON.stringify(lightweight));
   } catch (err) {
     console.warn("Could not persist employees to localStorage", err);
+    try {
+      localStorage.removeItem(STORAGE_KEY_EMPLOYEES);
+    } catch {
+      // ignore cleanup errors
+    }
   }
 }
 

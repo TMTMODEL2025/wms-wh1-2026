@@ -10,7 +10,9 @@ import {
   ArrowRight,
   CheckCircle2,
   KeyRound,
+  Loader2,
   LogOut,
+  RefreshCw,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -18,7 +20,8 @@ import {
   X,
 } from "lucide-react";
 import { Employee, WmsSectionId } from "../types/officer";
-import { useAuth } from "../contexts/AuthContext";
+import { normalizeEmployeeIdInput, useAuth } from "../contexts/AuthContext";
+import { WmsEmployeeSyncStatus } from "../services/authWorkforceService";
 import {
   getSectionMeta,
   resolveEmployeeAllowedSections,
@@ -27,11 +30,15 @@ import {
 
 interface LoginGateModalProps {
   employees: Employee[];
+  syncStatus?: WmsEmployeeSyncStatus;
+  onRetrySync?: () => Promise<void> | void;
   onLoginSuccess?: (landingMenu: string) => void;
 }
 
 export function LoginGateModal({
   employees,
+  syncStatus,
+  onRetrySync,
   onLoginSuccess,
 }: LoginGateModalProps) {
   const {
@@ -47,11 +54,18 @@ export function LoginGateModal({
 
   const isVisible = !currentUser || isSwitchModalOpen;
   const isSwitchMode = Boolean(currentUser && isSwitchModalOpen);
-  const isRosterEmptyBootstrap = !currentUser && employees.length === 0;
+  const isWaitingInitialSync = Boolean(syncStatus?.isLoading) && employees.length === 0;
+  const hasConfirmedEmptyRoster =
+    Boolean(syncStatus?.hasSyncedFromServer) &&
+    !syncStatus?.isLoading &&
+    !syncStatus?.error &&
+    employees.length === 0;
+  const isRosterEmptyBootstrap = !currentUser && hasConfirmedEmptyRoster;
 
   const [selectedSection, setSelectedSection] = useState<WmsSectionId | "all">("all");
   const [employeeIdInput, setEmployeeIdInput] = useState<string>("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [isRetryingSync, setIsRetryingSync] = useState<boolean>(false);
 
   // Initial Admin & HR setup state (only available when !hasActiveAdmin)
   const [showAdminSetupView, setShowAdminSetupView] = useState<boolean>(false);
@@ -69,19 +83,24 @@ export function LoginGateModal({
     [employees]
   );
 
+  // Reset form ONLY when modal opens or switches between login/switch modes
+  // (never wipe typed input when Firestore delivers roster updates)
   useEffect(() => {
     if (isVisible) {
       setErrorMsg(null);
       setEmployeeIdInput("");
       setShowAdminSetupView(false);
-      if (activeEmployees.length > 0 && !promoteEmployeeId) {
-        setPromoteEmployeeId(activeEmployees[0].employeeId);
-      }
       setTimeout(() => {
         inputRef.current?.focus();
       }, 60);
     }
-  }, [isVisible, isSwitchMode, activeEmployees, promoteEmployeeId]);
+  }, [isVisible, isSwitchMode]);
+
+  useEffect(() => {
+    if (activeEmployees.length > 0 && !promoteEmployeeId) {
+      setPromoteEmployeeId(activeEmployees[0].employeeId);
+    }
+  }, [activeEmployees, promoteEmployeeId]);
 
   useEffect(() => {
     if (hasActiveAdmin && showAdminSetupView) {
@@ -97,10 +116,14 @@ export function LoginGateModal({
   }, [activeEmployees, selectedSection]);
 
   const liveMatchedEmployee = useMemo(() => {
-    const norm = employeeIdInput.trim().toUpperCase();
+    const norm = normalizeEmployeeIdInput(employeeIdInput);
     if (!norm) return null;
     return (
-      employees.find((e) => e.employeeId.trim().toUpperCase() === norm) || null
+      employees.find(
+        (e) =>
+          normalizeEmployeeIdInput(e.employeeId) === norm ||
+          normalizeEmployeeIdInput(e.id) === norm
+      ) || null
     );
   }, [employees, employeeIdInput]);
 
@@ -120,25 +143,52 @@ export function LoginGateModal({
 
   const isInSetupFlow = isRosterEmptyBootstrap || (!hasActiveAdmin && showAdminSetupView);
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleRetrySyncClick = async () => {
+    if (!onRetrySync || isRetryingSync) return;
+    setIsRetryingSync(true);
     setErrorMsg(null);
-
-    const res = loginWithEmployeeId(employeeIdInput, selectedSection);
-    if (!res.success) {
-      setErrorMsg(res.error || "ไม่สามารถเข้าสู่ระบบได้");
-      inputRef.current?.focus();
-      return;
+    try {
+      await onRetrySync();
+    } catch {
+      // handled via syncStatus
+    } finally {
+      setIsRetryingSync(false);
     }
+  };
 
-    setEmployeeIdInput("");
-    if (res.landingMenu && onLoginSuccess) {
-      onLoginSuccess(res.landingMenu);
+  const handleLoginSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setErrorMsg(null);
+    setIsSubmitting(true);
+
+    try {
+      const res = await loginWithEmployeeId(employeeIdInput, selectedSection);
+      if (!res.success) {
+        setErrorMsg(res.error || "ไม่สามารถเข้าสู่ระบบได้");
+        inputRef.current?.focus();
+        return;
+      }
+
+      setEmployeeIdInput("");
+      if (res.landingMenu && onLoginSuccess) {
+        onLoginSuccess(res.landingMenu);
+      }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `เกิดข้อผิดพลาดระหว่างเข้าสู่ระบบ: ${err.message}`
+          : "เกิดข้อผิดพลาดระหว่างเข้าสู่ระบบ กรุณาลองใหม่อีกครั้ง"
+      );
+      inputRef.current?.focus();
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   const handleBootstrapSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
@@ -155,6 +205,12 @@ export function LoginGateModal({
       if (res.landingMenu && onLoginSuccess) {
         onLoginSuccess(res.landingMenu);
       }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `ไม่สามารถสร้างผู้ดูแลระบบได้: ${err.message}`
+          : "ไม่สามารถสร้างผู้ดูแลระบบได้ กรุณาลองใหม่อีกครั้ง"
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -162,6 +218,7 @@ export function LoginGateModal({
 
   const handlePromoteExistingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setErrorMsg(null);
     setIsSubmitting(true);
     try {
@@ -174,6 +231,12 @@ export function LoginGateModal({
       if (res.landingMenu && onLoginSuccess) {
         onLoginSuccess(res.landingMenu);
       }
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error
+          ? `ไม่สามารถมอบสิทธิ์ Admin & HR ได้: ${err.message}`
+          : "ไม่สามารถมอบสิทธิ์ Admin & HR ได้ กรุณาลองใหม่อีกครั้ง"
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -268,6 +331,29 @@ export function LoginGateModal({
             <div className="flex items-start gap-2.5 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200">
               <AlertTriangle size={16} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
               <span className="font-medium leading-relaxed">{errorMsg}</span>
+            </div>
+          )}
+
+          {/* Cloud Sync Warning Banner (with retry button, does not block direct-ID login) */}
+          {syncStatus?.error && employees.length === 0 && (
+            <div className="flex items-center justify-between gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
+              <div className="min-w-0">
+                <div className="font-bold">เชื่อมต่อรายชื่อพนักงานทั้งหมดไม่สำเร็จ</div>
+                <div className="text-[11px] opacity-85">
+                  สามารถพิมพ์รหัสพนักงานเพื่อตรวจสอบตรงกับฐานข้อมูลได้ทันที หรือกดลองโหลดใหม่
+                </div>
+              </div>
+              {onRetrySync && (
+                <button
+                  type="button"
+                  onClick={handleRetrySyncClick}
+                  disabled={isRetryingSync}
+                  className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-700 disabled:opacity-60"
+                >
+                  <RefreshCw size={12} className={isRetryingSync ? "animate-spin" : ""} />
+                  <span>{isRetryingSync ? "กำลังโหลด..." : "ลองโหลดใหม่"}</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -442,8 +528,17 @@ export function LoginGateModal({
                     เลือกส่วนงานที่เข้าปฏิบัติงาน
                   </label>
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                    <Users size={12} />
-                    พร้อมใช้งาน {activeEmployeesInSectionCount} คน
+                    {isWaitingInitialSync ? (
+                      <>
+                        <Loader2 size={12} className="animate-spin text-sky-500" />
+                        <span>กำลังโหลดรายชื่อ...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Users size={12} />
+                        <span>พร้อมใช้งาน {activeEmployeesInSectionCount} คน</span>
+                      </>
+                    )}
                   </span>
                 </div>
                 <select
@@ -482,7 +577,7 @@ export function LoginGateModal({
                     setEmployeeIdInput(e.target.value.toUpperCase());
                     if (errorMsg) setErrorMsg(null);
                   }}
-                  placeholder="พิมพ์หรือสแกนรหัสพนักงาน เช่น EMP-001"
+                  placeholder="พิมพ์หรือสแกนรหัสพนักงาน เช่น 66110003"
                   autoComplete="off"
                   required
                   className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 font-mono text-base font-bold uppercase tracking-wider text-slate-900 outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-100"
@@ -539,6 +634,13 @@ export function LoginGateModal({
                       </div>
                     )}
                 </div>
+              ) : isWaitingInitialSync ? (
+                <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2 text-[11px] text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
+                  <Loader2 size={14} className="shrink-0 animate-spin text-sky-600 dark:text-sky-400" />
+                  <span>
+                    กำลังซิงค์รายชื่อพนักงานจากฐานข้อมูลกลาง (พิมพ์รหัสแล้วกดเข้าสู่ระบบได้ทันที)
+                  </span>
+                </div>
               ) : (
                 <div className="rounded-lg border border-dashed border-slate-200 px-3.5 py-2 text-[11px] text-slate-500 dark:border-[#1e3a5f] dark:text-slate-400">
                   ดึงรายชื่อและสิทธิ์ส่วนงานจากฐานข้อมูลกลาง{" "}
@@ -546,50 +648,62 @@ export function LoginGateModal({
                 </div>
               )}
 
-              {/* Recovery setup option ONLY when zero active employees have admin_hr permission */}
-              {!hasActiveAdmin && (
-                <div className="flex items-center justify-between gap-2.5 rounded-lg border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
-                  <div className="min-w-0">
-                    <div className="font-bold">
-                      ยังไม่มีผู้ดูแลงานบริหารและกำลังพล (Admin & HR)
+              {/* Recovery setup option ONLY when roster has finished loading and zero active employees have admin_hr permission */}
+              {!hasActiveAdmin &&
+                !isWaitingInitialSync &&
+                (employees.length > 0 || Boolean(syncStatus?.hasSyncedFromServer)) && (
+                  <div className="flex items-center justify-between gap-2.5 rounded-lg border border-amber-300 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-200">
+                    <div className="min-w-0">
+                      <div className="font-bold">
+                        ยังไม่มีผู้ดูแลงานบริหารและกำลังพล (Admin & HR)
+                      </div>
+                      <div className="text-[11px] opacity-85">
+                        ตั้งค่าผู้ดูแลคนแรกเพื่อปลดล็อกเมนูเพิ่มพนักงานทุกส่วนงาน
+                      </div>
                     </div>
-                    <div className="text-[11px] opacity-85">
-                      ตั้งค่าผู้ดูแลคนแรกเพื่อปลดล็อกเมนูเพิ่มพนักงานทุกส่วนงาน
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null);
+                        setShowAdminSetupView(true);
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-700"
+                    >
+                      <UserPlus size={13} />
+                      <span>ตั้งค่า Admin</span>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setErrorMsg(null);
-                      setShowAdminSetupView(true);
-                    }}
-                    className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md bg-amber-600 px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-700"
-                  >
-                    <UserPlus size={13} />
-                    <span>ตั้งค่า Admin</span>
-                  </button>
-                </div>
-              )}
+                )}
 
               <div className="flex items-center gap-2 pt-1">
                 {isSwitchMode && (
                   <button
                     type="button"
                     onClick={closeSwitchUserModal}
-                    className="h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-200 dark:hover:bg-slate-800"
+                    disabled={isSubmitting}
+                    className="h-11 rounded-lg border border-slate-300 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-200 dark:hover:bg-slate-800"
                   >
                     ยกเลิก
                   </button>
                 )}
                 <button
                   type="submit"
-                  className="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-sky-600 px-4 text-sm font-bold text-white transition hover:bg-sky-700"
+                  disabled={isSubmitting}
+                  className="flex h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-sky-600 px-4 text-sm font-bold text-white transition hover:bg-sky-700 disabled:opacity-60"
                 >
-                  <UserCheck size={16} />
+                  {isSubmitting ? (
+                    <Loader2 size={16} className="animate-spin" />
+                  ) : (
+                    <UserCheck size={16} />
+                  )}
                   <span>
-                    {isSwitchMode ? "สลับผู้ใช้งาน" : "เข้าสู่ระบบ WMS"}
+                    {isSubmitting
+                      ? "กำลังตรวจสอบรหัสพนักงาน..."
+                      : isSwitchMode
+                      ? "สลับผู้ใช้งาน"
+                      : "เข้าสู่ระบบ WMS"}
                   </span>
-                  <ArrowRight size={15} />
+                  {!isSubmitting && <ArrowRight size={15} />}
                 </button>
               </div>
             </form>
