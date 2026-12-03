@@ -1226,7 +1226,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
     if (forPrint || isCapturingSheet) {
       return (
         <td
-          className={`px-1.5 py-1.5 align-middle text-left font-semibold break-words [overflow-wrap:anywhere] ${
+          className={`align-top text-left font-semibold whitespace-pre-wrap break-words [overflow-wrap:anywhere] ${
             cleanText ? colorClass : ""
           }`}
         >
@@ -1237,7 +1237,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
 
     if (isEditingThis) {
       return (
-        <td className="px-1 py-1 align-middle text-left">
+        <td className="align-top text-left">
           <textarea
             autoFocus
             rows={2}
@@ -1255,7 +1255,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
                 cancelEditingNoteCell();
               }
             }}
-            className="w-full resize-none rounded border border-[#0a6ed1] bg-white px-1.5 py-1 text-[10.5px] font-semibold leading-snug text-slate-900 shadow-2xs focus:outline-none focus:ring-1 focus:ring-[#0a6ed1] dark:border-sky-400 dark:bg-[#041029] dark:text-white"
+            className="w-full resize-none rounded border border-[#0a6ed1] bg-white px-1.5 py-1 text-[11px] font-semibold leading-snug text-slate-900 shadow-2xs focus:outline-none focus:ring-1 focus:ring-[#0a6ed1] dark:border-sky-400 dark:bg-[#041029] dark:text-white"
           />
         </td>
       );
@@ -1273,19 +1273,17 @@ export const ForkliftTractorOperationReportModal: React.FC<
             startEditingNoteCell(scope, teamKey, rowId, cleanText);
           }
         }}
-        className={`group/note cursor-text px-1.5 py-1.5 align-middle text-left font-semibold break-words [overflow-wrap:anywhere] transition-colors hover:bg-sky-50/90 dark:hover:bg-sky-500/15 ${
+        className={`group/note relative cursor-text align-top text-left font-semibold whitespace-pre-wrap break-words [overflow-wrap:anywhere] transition-colors hover:bg-sky-50/90 dark:hover:bg-sky-500/15 ${
           cleanText ? colorClass : "text-slate-400"
         }`}
       >
-        <div className="flex min-h-[16px] items-start justify-between gap-1">
-          <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
-            {cleanText}
-          </span>
-          <Edit3
-            size={10}
-            className="mt-0.5 shrink-0 text-[#0a6ed1] dark:text-sky-300 opacity-0 transition-opacity group-hover/note:opacity-80"
-          />
+        <div className="min-h-[16px] w-full whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+          {cleanText}
         </div>
+        <Edit3
+          size={10}
+          className="pointer-events-none absolute right-1 top-1 text-[#0a6ed1] dark:text-sky-300 opacity-0 transition-opacity group-hover/note:opacity-80"
+        />
       </td>
     );
   };
@@ -1855,23 +1853,23 @@ export const ForkliftTractorOperationReportModal: React.FC<
 
                 {/* Main Team Assignment Table (Full Width, No Horizontal Scrollbar, Auto Line-Wrap) */}
                 <div className="w-full">
-                  <table className="w-full table-fixed border-collapse text-[10.5px] leading-snug">
+                  <table className="mh-team-table w-full table-fixed border-collapse text-[11px] leading-snug">
                     <colgroup>
-                      <col className="w-[19%]" />
-                      <col className="w-[13%]" />
+                      <col className="w-[17%]" />
                       <col className="w-[11%]" />
-                      <col className="w-[24%]" />
-                      <col className="w-[18%]" />
-                      <col className="w-[15%]" />
+                      <col className="w-[10%]" />
+                      <col className="w-[25%]" />
+                      <col className="w-[16%]" />
+                      <col className="w-[21%]" />
                     </colgroup>
                     <thead>
                       <tr className="border-b border-slate-200 dark:border-sky-400/20 bg-slate-100 dark:bg-[#041029] text-slate-700 dark:text-sky-100">
-                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">ทะเบียนรถ</th>
-                        <th className="px-1 py-1.5 text-left font-bold leading-tight break-words">รุ่น</th>
-                        <th className="px-1 py-1.5 text-center font-bold leading-tight break-words">พิกัด</th>
-                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">ชื่อพนักงานขับรถ</th>
-                        <th className="px-1 py-1.5 text-center font-bold leading-tight break-words">สถานที่</th>
-                        <th className="px-1.5 py-1.5 text-left font-bold leading-tight break-words">
+                        <th className="text-left font-bold">ทะเบียนรถ</th>
+                        <th className="text-left font-bold">รุ่น</th>
+                        <th className="text-center font-bold">พิกัด</th>
+                        <th className="text-left font-bold">ชื่อพนักงานขับรถ</th>
+                        <th className="text-center font-bold">สถานที่</th>
+                        <th className="text-left font-bold">
                           <span className="inline-flex items-center gap-0.5">
                             <span>หมายเหตุ</span>
                             {!forPrint && !isCapturingSheet && (
@@ -1907,10 +1905,10 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                   : "hover:bg-slate-50 dark:hover:bg-sky-400/10"
                               }
                             >
-                              <td className="px-1.5 py-1.5 align-middle font-mono font-bold text-slate-900 dark:text-cyan-300 break-words [overflow-wrap:anywhere]">
-                                <div className="flex items-center gap-1 min-w-0">
+                              <td className="align-top font-mono font-bold text-slate-900 dark:text-cyan-300">
+                                <div className="flex items-start gap-1 min-w-0">
                                   {rowVis ? (
-                                    <span className="flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
+                                    <span className="mt-0.5 flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
                                       <img
                                         src={rowVis.src}
                                         alt={rowVis.alt}
@@ -1926,14 +1924,14 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                   <span className="min-w-0 break-words [overflow-wrap:anywhere]">{row.vehicleCode}</span>
                                 </div>
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-left text-slate-600 dark:text-slate-300 break-words [overflow-wrap:anywhere]">
+                              <td className="align-top text-left text-slate-600 dark:text-slate-300">
                                 {row.brand}
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums break-words">
+                              <td className="align-top text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums">
                                 {row.capacity}
                               </td>
                               <td
-                                className={`px-1.5 py-1.5 align-middle font-bold break-words [overflow-wrap:anywhere] ${
+                                className={`align-top font-bold ${
                                   row.isLeave
                                     ? "text-rose-600 dark:text-rose-400"
                                     : "text-slate-900 dark:text-white"
@@ -1941,7 +1939,7 @@ export const ForkliftTractorOperationReportModal: React.FC<
                               >
                                 {row.driverName}
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-center text-slate-800 dark:text-sky-200 break-words [overflow-wrap:anywhere]">
+                              <td className="align-top text-center text-slate-800 dark:text-sky-200">
                                 {row.workArea}
                               </td>
                               {renderEditableNoteCell(
@@ -1969,14 +1967,14 @@ export const ForkliftTractorOperationReportModal: React.FC<
                       <span>รถทดแทน / ใช้รถสำรอง</span>
                       <span className="font-mono tabular-nums">{replacementRows.length} คัน</span>
                     </div>
-                    <table className="w-full table-fixed border-collapse text-[10.5px] leading-snug">
+                    <table className="mh-team-table w-full table-fixed border-collapse text-[11px] leading-snug">
                       <colgroup>
-                        <col className="w-[19%]" />
-                        <col className="w-[13%]" />
+                        <col className="w-[17%]" />
                         <col className="w-[11%]" />
-                        <col className="w-[24%]" />
-                        <col className="w-[18%]" />
-                        <col className="w-[15%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[25%]" />
+                        <col className="w-[16%]" />
+                        <col className="w-[21%]" />
                       </colgroup>
                       <tbody className="divide-y divide-amber-200/70 dark:divide-amber-500/20 bg-amber-50/50 dark:bg-amber-950/20 font-medium">
                         {replacementRows.map((r) => {
@@ -1987,10 +1985,10 @@ export const ForkliftTractorOperationReportModal: React.FC<
                           );
                           return (
                             <tr key={r.id}>
-                              <td className="px-1.5 py-1.5 align-middle font-mono font-bold text-slate-900 dark:text-amber-300 break-words [overflow-wrap:anywhere]">
-                                <div className="flex items-center gap-1 min-w-0">
+                              <td className="align-top font-mono font-bold text-slate-900 dark:text-amber-300">
+                                <div className="flex items-start gap-1 min-w-0">
                                   {repVis && (
-                                    <span className="flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
+                                    <span className="mt-0.5 flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
                                       <img
                                         src={repVis.src}
                                         alt={repVis.alt}
@@ -2002,16 +2000,16 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                   <span className="min-w-0 break-words [overflow-wrap:anywhere]">{r.vehicleCode}</span>
                                 </div>
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-left text-slate-600 dark:text-slate-300 break-words [overflow-wrap:anywhere]">
+                              <td className="align-top text-left text-slate-600 dark:text-slate-300">
                                 {r.brand}
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums break-words">
+                              <td className="align-top text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums">
                                 {r.capacity}
                               </td>
-                              <td className="px-1.5 py-1.5 align-middle font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere]">
+                              <td className="align-top font-bold text-slate-900 dark:text-white">
                                 {r.driverName}
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-center font-semibold text-slate-800 dark:text-amber-200 break-words [overflow-wrap:anywhere]">
+                              <td className="align-top text-center font-semibold text-slate-800 dark:text-amber-200">
                                 {r.workArea}
                               </td>
                               {renderEditableNoteCell(
@@ -2036,14 +2034,14 @@ export const ForkliftTractorOperationReportModal: React.FC<
                       <span>จอดซ่อม</span>
                       <span className="font-mono tabular-nums">{repairRows.length} คัน</span>
                     </div>
-                    <table className="w-full table-fixed border-collapse text-[10.5px] leading-snug">
+                    <table className="mh-team-table w-full table-fixed border-collapse text-[11px] leading-snug">
                       <colgroup>
-                        <col className="w-[19%]" />
-                        <col className="w-[13%]" />
+                        <col className="w-[17%]" />
                         <col className="w-[11%]" />
-                        <col className="w-[24%]" />
-                        <col className="w-[18%]" />
-                        <col className="w-[15%]" />
+                        <col className="w-[10%]" />
+                        <col className="w-[25%]" />
+                        <col className="w-[16%]" />
+                        <col className="w-[21%]" />
                       </colgroup>
                       <tbody className="divide-y divide-rose-200/70 dark:divide-rose-500/20 bg-rose-50/40 dark:bg-rose-950/25 font-medium">
                         {repairRows.map((r) => {
@@ -2054,10 +2052,10 @@ export const ForkliftTractorOperationReportModal: React.FC<
                           );
                           return (
                             <tr key={r.id}>
-                              <td className="px-1.5 py-1.5 align-middle font-mono font-bold text-rose-700 dark:text-rose-300 break-words [overflow-wrap:anywhere]">
-                                <div className="flex items-center gap-1 min-w-0">
+                              <td className="align-top font-mono font-bold text-rose-700 dark:text-rose-300">
+                                <div className="flex items-start gap-1 min-w-0">
                                   {bVis && (
-                                    <span className="flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
+                                    <span className="mt-0.5 flex h-4 w-5 shrink-0 items-center justify-center overflow-hidden rounded border border-slate-200 dark:border-slate-600/70 bg-white p-0.5">
                                       <img
                                         src={bVis.src}
                                         alt={bVis.alt}
@@ -2069,16 +2067,16 @@ export const ForkliftTractorOperationReportModal: React.FC<
                                   <span className="min-w-0 break-words [overflow-wrap:anywhere]">{r.vehicleCode}</span>
                                 </div>
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-left text-slate-600 dark:text-slate-300 break-words [overflow-wrap:anywhere]">
+                              <td className="align-top text-left text-slate-600 dark:text-slate-300">
                                 {r.brand}
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums break-words">
+                              <td className="align-top text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums">
                                 {r.capacity}
                               </td>
-                              <td className="px-1.5 py-1.5 align-middle font-bold text-slate-900 dark:text-white break-words [overflow-wrap:anywhere]">
+                              <td className="align-top font-bold text-slate-900 dark:text-white">
                                 {r.driverName}
                               </td>
-                              <td className="px-1 py-1.5 align-middle text-center font-semibold text-rose-600 dark:text-rose-300 break-words [overflow-wrap:anywhere]">
+                              <td className="align-top text-center font-semibold text-rose-600 dark:text-rose-300">
                                 {r.workArea}
                               </td>
                               {renderEditableNoteCell(
@@ -2708,6 +2706,40 @@ export const ForkliftTractorOperationReportModal: React.FC<
         )}
 
       <style>{`
+        /* Override global unlayered table nowrap & large cell padding for Team A / B / C tables */
+        .report-teams-grid table.mh-team-table {
+          width: 100% !important;
+          table-layout: fixed !important;
+          border-collapse: collapse !important;
+          white-space: normal !important;
+          font-size: 11px !important;
+          line-height: 1.35 !important;
+        }
+        .report-teams-grid table.mh-team-table thead th {
+          padding: 7px 5px !important;
+          white-space: normal !important;
+          word-break: break-word !important;
+          overflow-wrap: anywhere !important;
+          line-height: 1.25 !important;
+          vertical-align: middle !important;
+        }
+        .report-teams-grid table.mh-team-table tbody td {
+          padding: 6px 5px !important;
+          white-space: normal !important;
+          word-break: break-word !important;
+          overflow-wrap: anywhere !important;
+          line-height: 1.35 !important;
+          vertical-align: top !important;
+        }
+        .report-teams-grid table.mh-team-table th:first-child,
+        .report-teams-grid table.mh-team-table td:first-child {
+          padding-left: 8px !important;
+        }
+        .report-teams-grid table.mh-team-table th:last-child,
+        .report-teams-grid table.mh-team-table td:last-child {
+          padding-right: 8px !important;
+        }
+
         @media print {
           @page {
             size: A4 landscape;
