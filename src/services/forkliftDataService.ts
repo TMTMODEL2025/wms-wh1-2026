@@ -625,6 +625,8 @@ export interface MhPreStartChecklistItem {
   remark?: string;
   imageUrl?: string;
   isCustom?: boolean;
+  sectionId?: string;
+  sectionTitle?: string;
 }
 
 export interface MhPreStartInspectionRecord {
