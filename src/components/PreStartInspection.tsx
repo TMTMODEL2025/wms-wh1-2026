@@ -33,8 +33,17 @@ import {
   List,
   LayoutGrid,
   Pencil,
+  RefreshCw,
+  MapPin,
+  Users,
+  Sun,
+  Moon,
+  UserCheck,
+  Info,
+  Loader2,
 } from "lucide-react";
 import { Vehicle } from "../types/officer";
+import { useAuth } from "../contexts/AuthContext";
 import {
   classifyPreStartVehicleCategory,
   getVehicleSearchableText,
@@ -46,9 +55,14 @@ import {
   getActiveRecorderDisplay,
 } from "../services/authWorkforceService";
 import {
+  fetchMhDailyDutiesOnce,
+  loadCachedMhDailyDuties,
+  MH_SHIFTS,
+  MhDailyDutyRecord,
   MhPreStartChecklistItem,
   MhPreStartInspectionRecord,
   saveMhPreStartInspectionToCloud,
+  subscribeToMhDailyDuties,
   subscribeToMhPreStartInspections,
 } from "../services/forkliftDataService";
 
@@ -1214,14 +1228,125 @@ function InspectionThumb({
   );
 }
 
-function formatMorningShiftWithTime(date: Date = new Date()): string {
+type ShiftPeriodValue = "กะเช้า" | "กะดึก";
+
+function getLocalTodayYmd(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate()
+  ).padStart(2, "0")}`;
+}
+
+function inferCurrentShiftPeriod(date: Date = new Date()): ShiftPeriodValue {
+  const hour = date.getHours();
+  return hour >= 6 && hour < 19 ? "กะเช้า" : "กะดึก";
+}
+
+function formatShiftWithCurrentTime(
+  shiftPeriod: ShiftPeriodValue,
+  date: Date = new Date()
+): string {
   const hh = String(date.getHours()).padStart(2, "0");
   const mm = String(date.getMinutes()).padStart(2, "0");
-  return `กะเช้า (${hh}:${mm} น.)`;
+  return `${shiftPeriod} (${hh}:${mm} น.)`;
+}
+
+function normalizeDutyName(name?: string): string {
+  return String(name || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function stripThaiHonorific(normalizedName: string): string {
+  return normalizedName.replace(/^(นางสาว|นาย|นาง|น\.ส\.?)\s*/i, "").trim();
+}
+
+function isValidAssignedVehicleNumber(raw?: string): boolean {
+  const clean = String(raw || "").trim();
+  if (!clean) return false;
+  const lower = clean.toLowerCase();
+  if (
+    clean === "-" ||
+    clean === "--" ||
+    clean === "ไม่มี" ||
+    lower === "n/a" ||
+    lower === "none" ||
+    clean.startsWith("รอใช้งาน") ||
+    clean.startsWith("รอสรรหา") ||
+    clean.startsWith("รอรถ")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function findMatchingDailyDutyForUser(
+  duties: MhDailyDutyRecord[],
+  user: { employeeId?: string; employeeName?: string } | null,
+  targetDate: string,
+  targetShift: ShiftPeriodValue
+): MhDailyDutyRecord | null {
+  if (!user || !targetDate) return null;
+
+  const targetEmpId = String(user.employeeId || "").trim().toUpperCase();
+  const targetNameNorm = normalizeDutyName(user.employeeName);
+  const targetNameBare = stripThaiHonorific(targetNameNorm);
+
+  const scoped = duties.filter(
+    (d) =>
+      String(d.workingDate || "").trim() === targetDate &&
+      String(d.shift || "").trim() === targetShift
+  );
+  if (scoped.length === 0) return null;
+
+  const scoreDuty = (d: MhDailyDutyRecord): number => {
+    const dutyEmpId = String(d.employeeId || "").trim().toUpperCase();
+    const dutyNameNorm = normalizeDutyName(d.employeeName);
+    const dutyNameBare = stripThaiHonorific(dutyNameNorm);
+
+    let matchScore = 0;
+    if (targetEmpId && dutyEmpId && dutyEmpId === targetEmpId) {
+      matchScore = 300;
+    } else if (targetNameNorm && dutyNameNorm && dutyNameNorm === targetNameNorm) {
+      matchScore = 200;
+    } else if (
+      targetNameBare &&
+      dutyNameBare &&
+      targetNameBare.length >= 3 &&
+      dutyNameBare === targetNameBare
+    ) {
+      matchScore = 100;
+    }
+    if (matchScore === 0) return 0;
+    return matchScore + (isValidAssignedVehicleNumber(d.vehicleNumber) ? 50 : 0);
+  };
+
+  let best: MhDailyDutyRecord | null = null;
+  let bestScore = 0;
+  for (const duty of scoped) {
+    const sc = scoreDuty(duty);
+    if (sc === 0) continue;
+    if (
+      sc > bestScore ||
+      (sc === bestScore &&
+        best &&
+        String(duty.updatedAt || "").localeCompare(String(best.updatedAt || "")) > 0)
+    ) {
+      best = duty;
+      bestScore = sc;
+    }
+  }
+  return best;
 }
 
 export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
+  const { currentUser } = useAuth();
   const [inspections, setInspections] = useState<InspectionRecord[]>(INITIAL_INSPECTIONS);
+  const [dailyDuties, setDailyDuties] = useState<MhDailyDutyRecord[]>(() =>
+    loadCachedMhDailyDuties()
+  );
+  const [isLoadingDuties, setIsLoadingDuties] = useState<boolean>(true);
+  const [isRefreshingDuties, setIsRefreshingDuties] = useState<boolean>(false);
   const [activePageTab, setActivePageTab] = useState<"all" | PreStartVehicleCategoryKey>("all");
   const [modalCategoryTab, setModalCategoryTab] =
     useState<PreStartVehicleCategoryKey>("diesel_tractor");
@@ -1318,16 +1443,25 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const [vehicleId, setVehicleId] = useState(
     () => vehiclesByCategory.diesel_tractor[0]?.vehicleId || vehicles[0]?.vehicleId || ""
   );
-  const [operatorName, setOperatorName] = useState(() => getActiveRecorderDisplay("").employeeName);
-  const [shift, setShift] = useState(() => formatMorningShiftWithTime());
+  const [operatorName, setOperatorName] = useState(
+    () => currentUser?.employeeName || getActiveRecorderDisplay("").employeeName
+  );
+  const [shiftPeriod, setShiftPeriod] = useState<ShiftPeriodValue>(() =>
+    inferCurrentShiftPeriod()
+  );
+  const [shift, setShift] = useState(() =>
+    formatShiftWithCurrentTime(inferCurrentShiftPeriod())
+  );
   const [mileageKm, setMileageKm] = useState<string>("");
   const [mileageError, setMileageError] = useState<string>("");
   const mileageInputRef = useRef<HTMLInputElement | null>(null);
   const [operatingHours, setOperatingHours] = useState<string>("");
-  const [inspectionDate, setInspectionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [inspectionDate, setInspectionDate] = useState(() => getLocalTodayYmd());
   const [formItems, setFormItems] = useState<ChecklistItem[]>(() =>
     buildChecklistFormItems(loadCategoryChecklistTemplates().diesel_tractor, "diesel_tractor")
   );
+  const [isManualVehicleOverride, setIsManualVehicleOverride] = useState<boolean>(false);
+  const lastAppliedDutySignatureRef = useRef<string>("");
 
   // Latest recorded odometer reading for the currently selected vehicle
   const previousMileageInfo = useMemo(() => {
@@ -1401,6 +1535,19 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     ).padStart(2, "0")}`;
   }, []);
 
+  const dutyWindowOptions = useMemo(() => {
+    const base = /^\d{4}-\d{2}-\d{2}$/.test(inspectionDate)
+      ? inspectionDate
+      : getLocalTodayYmd();
+    const [y, m, d] = base.split("-").map(Number);
+    const startDt = new Date(y, (m || 1) - 1, (d || 1) - 7);
+    const endDt = new Date(y, (m || 1) - 1, (d || 1) + 3);
+    return {
+      startDate: getLocalTodayYmd(startDt),
+      endDate: getLocalTodayYmd(endDt),
+    };
+  }, [inspectionDate]);
+
   useEffect(() => {
     const unsub = subscribeToMhPreStartInspections(
       (records) => {
@@ -1412,11 +1559,162 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     return () => unsub();
   }, [preStartWindowStart]);
 
+  // Subscribe to Manpower Planning (mh_daily_duty) for the narrow date window around inspectionDate
   useEffect(() => {
+    let active = true;
+    setIsLoadingDuties(true);
+    const unsub = subscribeToMhDailyDuties(
+      (records) => {
+        if (!active) return;
+        setDailyDuties(records);
+        setIsLoadingDuties(false);
+      },
+      () => {
+        if (!active) return;
+        setIsLoadingDuties(false);
+      },
+      dutyWindowOptions
+    );
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [dutyWindowOptions]);
+
+  // Match logged-in employee's Manpower Planning duty for current inspectionDate & shiftPeriod
+  const matchedManpowerDuty = useMemo(
+    () =>
+      findMatchingDailyDutyForUser(
+        dailyDuties,
+        currentUser,
+        inspectionDate,
+        shiftPeriod
+      ),
+    [dailyDuties, currentUser, inspectionDate, shiftPeriod]
+  );
+
+  // Check if the logged-in user has an assignment on the opposite shift of the same date
+  const alternateShiftDuty = useMemo(() => {
+    if (matchedManpowerDuty) return null;
+    const otherShift: ShiftPeriodValue = shiftPeriod === "กะเช้า" ? "กะดึก" : "กะเช้า";
+    return findMatchingDailyDutyForUser(
+      dailyDuties,
+      currentUser,
+      inspectionDate,
+      otherShift
+    );
+  }, [dailyDuties, currentUser, inspectionDate, shiftPeriod, matchedManpowerDuty]);
+
+  // Resolve assigned vehicle & auto-mapped Pre-Start category from Manpower Planning ("2. รถที่ขึ้นขับ")
+  const resolvedDutyAssignment = useMemo(() => {
+    if (!matchedManpowerDuty) return null;
+    const rawVehicleCode = String(matchedManpowerDuty.vehicleNumber || "").trim();
+    const hasAssignedVehicle = isValidAssignedVehicleNumber(rawVehicleCode);
+    if (!hasAssignedVehicle) {
+      return {
+        duty: matchedManpowerDuty,
+        hasAssignedVehicle: false as const,
+        vehicleId: "",
+        matchedVehicle: null as Vehicle | null,
+        category: null as PreStartVehicleCategoryKey | null,
+      };
+    }
+
+    const codeUpper = rawVehicleCode.toUpperCase();
+    const matchedVeh =
+      vehicles.find(
+        (v) =>
+          String(v.vehicleId || "").trim().toUpperCase() === codeUpper ||
+          String(v.number || "").trim().toUpperCase() === codeUpper
+      ) ||
+      (codeUpper === "SC-01" || codeUpper === "SC01" ? BUILTIN_CLAMP_VEHICLE : null);
+
+    const mappedCategory = classifyPreStartVehicleCategory(
+      matchedVeh || { vehicleId: codeUpper }
+    );
+
+    return {
+      duty: matchedManpowerDuty,
+      hasAssignedVehicle: true as const,
+      vehicleId: matchedVeh?.vehicleId || codeUpper,
+      matchedVehicle: matchedVeh,
+      category: mappedCategory,
+    };
+  }, [matchedManpowerDuty, vehicles]);
+
+  const applyResolvedDutyToForm = (
+    assignment: NonNullable<typeof resolvedDutyAssignment>,
+    templatesMap: CategoryChecklistTemplateMap,
+    forceChecklistReload = false
+  ) => {
+    if (!assignment.hasAssignedVehicle || !assignment.category) return;
+    const targetCategory = assignment.category;
+    const targetVehicleId = assignment.vehicleId;
+    const categoryChanged = modalCategoryTab !== targetCategory;
+
+    setModalCategoryTab(targetCategory);
+    setVehicleId(targetVehicleId);
+    if (categoryChanged || forceChecklistReload) {
+      setFormItems(buildChecklistFormItems(templatesMap[targetCategory], targetCategory));
+      setModalSectionFilter("all");
+      if (targetCategory === "trailer") {
+        setMileageKm("");
+      }
+    }
+    setMileageError("");
+    setAddItemError("");
+    setPhotoActionError("");
+    setIsManualVehicleOverride(false);
+  };
+
+  // Auto-apply Manpower Planning assignment when modal is open and user/date/shift/duties resolve
+  useEffect(() => {
+    if (!isModalOpen || isManualVehicleOverride) return;
+    if (!resolvedDutyAssignment?.hasAssignedVehicle || !resolvedDutyAssignment.category) {
+      return;
+    }
+
+    const signature = [
+      currentUser?.employeeId || "",
+      inspectionDate,
+      shiftPeriod,
+      resolvedDutyAssignment.duty.id,
+      resolvedDutyAssignment.vehicleId,
+      resolvedDutyAssignment.category,
+    ].join("|");
+
+    if (lastAppliedDutySignatureRef.current === signature) return;
+    lastAppliedDutySignatureRef.current = signature;
+
+    applyResolvedDutyToForm(resolvedDutyAssignment, categoryTemplates, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isModalOpen,
+    isManualVehicleOverride,
+    resolvedDutyAssignment,
+    currentUser?.employeeId,
+    inspectionDate,
+    shiftPeriod,
+    categoryTemplates,
+  ]);
+
+  // Keep operatorName synced with logged-in user when opening modal
+  useEffect(() => {
+    if (currentUser?.employeeName) {
+      setOperatorName(currentUser.employeeName);
+    }
+  }, [currentUser?.employeeName]);
+
+  useEffect(() => {
+    const isPlannedVehicleSelected =
+      Boolean(resolvedDutyAssignment?.hasAssignedVehicle) &&
+      resolvedDutyAssignment?.category === modalCategoryTab &&
+      resolvedDutyAssignment?.vehicleId === vehicleId;
+    if (isPlannedVehicleSelected) return;
     if (!modalTabVehicles.some((v) => v.vehicleId === vehicleId)) {
       setVehicleId(modalTabVehicles[0]?.vehicleId || "");
     }
-  }, [modalTabVehicles, vehicleId]);
+  }, [modalTabVehicles, vehicleId, resolvedDutyAssignment, modalCategoryTab]);
 
   useEffect(() => {
     if (!pmMileageNotice) return;
@@ -1426,12 +1724,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
 
   useEffect(() => {
     if (!isModalOpen) return;
-    setShift(formatMorningShiftWithTime());
+    setShift(formatShiftWithCurrentTime(shiftPeriod));
     const timer = window.setInterval(() => {
-      setShift(formatMorningShiftWithTime());
+      setShift(formatShiftWithCurrentTime(shiftPeriod));
     }, 10000);
     return () => window.clearInterval(timer);
-  }, [isModalOpen]);
+  }, [isModalOpen, shiftPeriod]);
 
   // Reset guide add form cleanly whenever switching vehicle category tabs
   useEffect(() => {
@@ -1825,9 +2123,15 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   };
 
   const handleSelectModalCategoryTab = (tab: PreStartVehicleCategoryKey) => {
+    setIsManualVehicleOverride(true);
     setModalCategoryTab(tab);
     const nextList = vehiclesByCategory[tab];
-    setVehicleId(nextList[0]?.vehicleId || "");
+    const plannedMatchesTab =
+      resolvedDutyAssignment?.hasAssignedVehicle &&
+      resolvedDutyAssignment.category === tab
+        ? resolvedDutyAssignment.vehicleId
+        : "";
+    setVehicleId(plannedMatchesTab || nextList[0]?.vehicleId || "");
     setFormItems(buildChecklistFormItems(categoryTemplates[tab], tab));
     setAddItemError("");
     setPhotoActionError("");
@@ -1839,19 +2143,78 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
+  const handleRefreshDutiesFromCloud = async () => {
+    if (isRefreshingDuties) return;
+    setIsRefreshingDuties(true);
+    try {
+      const fresh = await fetchMhDailyDutiesOnce({
+        ...dutyWindowOptions,
+        forceRefresh: true,
+      });
+      setDailyDuties(fresh);
+      setIsManualVehicleOverride(false);
+      lastAppliedDutySignatureRef.current = "";
+    } catch {
+      // keep existing duties
+    } finally {
+      setIsRefreshingDuties(false);
+    }
+  };
+
   const openNewChecklistModal = (preferredCategory?: PreStartVehicleCategoryKey) => {
     const freshTemplates = loadCategoryChecklistTemplates();
     setCategoryTemplates(freshTemplates);
     const freshSections = loadDieselSections();
     setDieselSections(freshSections);
 
-    const targetCategory: PreStartVehicleCategoryKey =
+    const todayYmd = getLocalTodayYmd();
+    const currentPeriod = inferCurrentShiftPeriod();
+    const matchedOnOpen = findMatchingDailyDutyForUser(
+      dailyDuties,
+      currentUser,
+      todayYmd,
+      currentPeriod
+    );
+
+    let targetCategory: PreStartVehicleCategoryKey =
       preferredCategory || (activePageTab !== "all" ? activePageTab : "diesel_tractor");
+    let targetVehicleId = vehiclesByCategory[targetCategory][0]?.vehicleId || "";
+    let appliedSignature = "";
+
+    if (matchedOnOpen && isValidAssignedVehicleNumber(matchedOnOpen.vehicleNumber)) {
+      const codeUpper = matchedOnOpen.vehicleNumber.trim().toUpperCase();
+      const matchedVeh =
+        vehicles.find(
+          (v) =>
+            String(v.vehicleId || "").trim().toUpperCase() === codeUpper ||
+            String(v.number || "").trim().toUpperCase() === codeUpper
+        ) ||
+        (codeUpper === "SC-01" || codeUpper === "SC01" ? BUILTIN_CLAMP_VEHICLE : null);
+
+      targetCategory = classifyPreStartVehicleCategory(
+        matchedVeh || { vehicleId: codeUpper }
+      );
+      targetVehicleId = matchedVeh?.vehicleId || codeUpper;
+      appliedSignature = [
+        currentUser?.employeeId || "",
+        todayYmd,
+        currentPeriod,
+        matchedOnOpen.id,
+        targetVehicleId,
+        targetCategory,
+      ].join("|");
+    }
+
+    lastAppliedDutySignatureRef.current = appliedSignature;
+    setIsManualVehicleOverride(false);
     setModalCategoryTab(targetCategory);
-    setVehicleId(vehiclesByCategory[targetCategory][0]?.vehicleId || "");
+    setVehicleId(targetVehicleId);
     setFormItems(buildChecklistFormItems(freshTemplates[targetCategory], targetCategory));
-    setShift(formatMorningShiftWithTime());
-    setInspectionDate(new Date().toISOString().slice(0, 10));
+    setOperatorName(currentUser?.employeeName || getActiveRecorderDisplay("").employeeName);
+    setShiftPeriod(currentPeriod);
+    setShift(formatShiftWithCurrentTime(currentPeriod));
+    setInspectionDate(todayYmd);
+    setModalSectionFilter("all");
     setMileageKm("");
     setMileageError("");
     setOperatingHours("");
@@ -2074,7 +2437,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       : `${vehicleId} - ${activeModalTabMeta.label}`;
 
     const resolvedOperator = operatorName.trim() || getActiveRecorderDisplay("WMS Operator").label;
-    const currentShiftValue = formatMorningShiftWithTime(new Date());
+    const currentShiftValue = formatShiftWithCurrentTime(shiftPeriod, new Date());
     const parsedMileage = hasEnteredMileage ? Math.max(0, Math.round(parsedMileageInput)) : 0;
     const parsedHours = operatingHours.trim()
       ? Math.max(0, Math.round(Number(operatingHours) || 0))
@@ -3586,6 +3949,268 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
               className="flex min-h-0 flex-1 flex-col overflow-hidden"
             >
               <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+                {/* SAP Fiori Horizon Context Strip — Manpower Planning Assignment Integration */}
+                {resolvedDutyAssignment?.hasAssignedVehicle && resolvedDutyAssignment.category ? (
+                  (() => {
+                    const plannedCat = resolvedDutyAssignment.category;
+                    const plannedCatMeta = VEHICLE_CATEGORY_MAP[plannedCat];
+                    const plannedChecklistCount = categoryTemplates[plannedCat].length;
+                    const isUsingPlanned =
+                      modalCategoryTab === plannedCat &&
+                      vehicleId === resolvedDutyAssignment.vehicleId;
+                    const duty = resolvedDutyAssignment.duty;
+                    const displayArea =
+                      duty.workArea && duty.workArea.trim() && duty.workArea.trim() !== "-"
+                        ? duty.workArea.trim()
+                        : "ไม่ระบุพื้นที่";
+
+                    return (
+                      <div className="overflow-hidden rounded-[8px] border border-[#BDE0F7] bg-[#F2F8FD] dark:border-[#1E4470] dark:bg-[#0D1E3A]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6E8F7] px-4 py-2.5 dark:border-[#1E3A5F]">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <UserCheck
+                              size={15}
+                              className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]"
+                            />
+                            <span className="text-[13px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              ข้อมูลการมอบหมายงานจากวางแผนกำลังคน
+                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="text-[#8CA2B8] dark:text-[#475E75]"
+                            >
+                              ·
+                            </span>
+                            {isUsingPlanned ? (
+                              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#107E3E] dark:text-emerald-400">
+                                <CheckCircle2 size={13} className="shrink-0" />
+                                <span>ดึงรถและชนิดรถอัตโนมัติแล้ว</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#B45309] dark:text-amber-300">
+                                <Info size={13} className="shrink-0" />
+                                <span>กำลังเลือกรถเองแทนค่าจากแผน</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            {!isUsingPlanned && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  lastAppliedDutySignatureRef.current = "";
+                                  applyResolvedDutyToForm(
+                                    resolvedDutyAssignment,
+                                    categoryTemplates,
+                                    false
+                                  );
+                                }}
+                                className={FIORI_BTN_COMPACT_ACTIVE}
+                              >
+                                <RotateCcw size={12} />
+                                <span>ใช้รถตามแผน ({resolvedDutyAssignment.vehicleId})</span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={handleRefreshDutiesFromCloud}
+                              disabled={isRefreshingDuties}
+                              className={FIORI_BTN_COMPACT_SECONDARY}
+                            >
+                              <RefreshCw
+                                size={12}
+                                className={isRefreshingDuties ? "animate-spin" : ""}
+                              />
+                              <span>{isRefreshingDuties ? "กำลังซิงค์..." : "ซิงค์แผนล่าสุด"}</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 divide-y divide-[#D6E8F7] sm:grid-cols-3 sm:divide-y-0 sm:divide-x lg:grid-cols-5 dark:divide-[#1E3A5F]">
+                          <div className="px-4 py-2.5">
+                            <div className="text-[11px] font-medium text-[#556B82] dark:text-[#94A3B8]">
+                              พนักงานที่เข้าสู่ระบบ
+                            </div>
+                            <div className="mt-0.5 truncate text-[12.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              {currentUser?.employeeName || duty.employeeName}
+                            </div>
+                            {(currentUser?.employeeId || duty.employeeId) && (
+                              <div className="font-mono tabular-nums text-[11px] text-[#556B82] dark:text-[#94A3B8]">
+                                รหัส {currentUser?.employeeId || duty.employeeId}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="px-4 py-2.5">
+                            <div className="text-[11px] font-medium text-[#556B82] dark:text-[#94A3B8]">
+                              รถที่ขึ้นขับ (ตามแผน)
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-1.5 font-mono tabular-nums text-[14px] font-bold text-[#0A6ED1] dark:text-[#4DB1FF]">
+                              {renderCategoryIcon(plannedCat, 14)}
+                              <span>{resolvedDutyAssignment.vehicleId}</span>
+                            </div>
+                            {resolvedDutyAssignment.matchedVehicle?.description && (
+                              <div className="truncate text-[11px] text-[#556B82] dark:text-[#94A3B8]">
+                                {resolvedDutyAssignment.matchedVehicle.description}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="px-4 py-2.5">
+                            <div className="text-[11px] font-medium text-[#556B82] dark:text-[#94A3B8]">
+                              ชนิดรถ (แมปอัตโนมัติ)
+                            </div>
+                            <div className="mt-0.5 truncate text-[12.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              {plannedCatMeta.label}
+                            </div>
+                            <div className="font-mono tabular-nums text-[11px] text-[#556B82] dark:text-[#94A3B8]">
+                              ชุดตรวจเช็ค {plannedChecklistCount} รายการ
+                            </div>
+                          </div>
+
+                          <div className="px-4 py-2.5">
+                            <div className="text-[11px] font-medium text-[#556B82] dark:text-[#94A3B8]">
+                              ทีม / กะทำงาน
+                            </div>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              <Users size={12} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                              <span>{duty.team || "-"}</span>
+                              <span aria-hidden="true" className="font-normal text-[#8CA2B8]">
+                                ·
+                              </span>
+                              <span>{duty.shift}</span>
+                            </div>
+                            <div className="font-mono tabular-nums text-[11px] text-[#556B82] dark:text-[#94A3B8]">
+                              วันที่ {duty.workingDate}
+                              {duty.endTime ? ` · เลิก ${duty.endTime} น.` : ""}
+                            </div>
+                          </div>
+
+                          <div className="col-span-2 px-4 py-2.5 sm:col-span-1">
+                            <div className="text-[11px] font-medium text-[#556B82] dark:text-[#94A3B8]">
+                              พื้นที่รับผิดชอบ
+                            </div>
+                            <div className="mt-0.5 flex items-center gap-1.5 truncate text-[12.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              <MapPin size={12} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                              <span className="truncate">{displayArea}</span>
+                            </div>
+                            {duty.supervisorName && (
+                              <div className="truncate text-[11px] text-[#556B82] dark:text-[#94A3B8]">
+                                หัวหน้า: {duty.supervisorName}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {duty.notes && duty.notes.trim() && (
+                          <div className="border-t border-[#D6E8F7] bg-[#EBF5FE]/60 px-4 py-1.5 text-[11.5px] text-[#475E75] dark:border-[#1E3A5F] dark:bg-[#0B1931] dark:text-[#A3B8D0]">
+                            <span className="font-semibold">หมายเหตุแผนงาน:</span> {duty.notes.trim()}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()
+                ) : isLoadingDuties ? (
+                  <div className="flex items-center justify-between gap-3 rounded-[8px] border border-[#DCE2E8] bg-white px-4 py-2.5 text-[12.5px] text-[#475E75] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:text-[#A3B8D0]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Loader2
+                        size={14}
+                        className="shrink-0 animate-spin text-[#0A6ED1] dark:text-[#4DB1FF]"
+                      />
+                      <span className="truncate">
+                        กำลังตรวจสอบข้อมูลการมอบหมายรถจากวางแผนกำลังคนสำหรับวันที่{" "}
+                        <span className="font-mono tabular-nums font-semibold">{inspectionDate}</span>{" "}
+                        ({shiftPeriod})...
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2.5 rounded-[8px] border border-[#F5D099] bg-[#FFF9F0] px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-amber-800/70 dark:bg-amber-950/35">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <Info
+                        size={16}
+                        className="mt-0.5 shrink-0 text-[#B45309] dark:text-amber-400"
+                      />
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="text-[13px] font-bold text-[#92400E] dark:text-amber-200">
+                          {resolvedDutyAssignment && !resolvedDutyAssignment.hasAssignedVehicle
+                            ? "พบรายชื่อในวางแผนกำลังคน แต่ยังไม่ได้ระบุรถที่ขึ้นขับสำหรับกะนี้"
+                            : "ยังไม่พบข้อมูลการมอบหมายรถในวางแผนกำลังคนสำหรับวันนี้/กะนี้"}
+                        </div>
+                        <div className="text-[12px] text-[#9A5B13] dark:text-amber-300/90">
+                          {resolvedDutyAssignment && !resolvedDutyAssignment.hasAssignedVehicle ? (
+                            <>
+                              {currentUser?.employeeName || resolvedDutyAssignment.duty.employeeName}{" "}
+                              · {resolvedDutyAssignment.duty.team || "-"} ·{" "}
+                              {resolvedDutyAssignment.duty.shift}
+                              {resolvedDutyAssignment.duty.workArea &&
+                              resolvedDutyAssignment.duty.workArea !== "-"
+                                ? ` · พื้นที่ ${resolvedDutyAssignment.duty.workArea}`
+                                : ""}{" "}
+                              — กรุณาเลือกชนิดรถและรหัส/ทะเบียนรถด้านล่างด้วยตนเองได้ตามปกติ
+                            </>
+                          ) : (
+                            <>
+                              ไม่พบแผนของ{" "}
+                              <strong>
+                                {currentUser?.employeeName || operatorName || "ผู้ใช้งานปัจจุบัน"}
+                              </strong>{" "}
+                              วันที่{" "}
+                              <span className="font-mono tabular-nums font-semibold">
+                                {inspectionDate}
+                              </span>{" "}
+                              · {shiftPeriod} — สามารถเลือกชนิดรถและรหัส/ทะเบียนรถด้วยตนเองได้ตามปกติ
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {alternateShiftDuty && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextShift: ShiftPeriodValue =
+                              alternateShiftDuty.shift === "กะดึก" ? "กะดึก" : "กะเช้า";
+                            setIsManualVehicleOverride(false);
+                            lastAppliedDutySignatureRef.current = "";
+                            setShiftPeriod(nextShift);
+                            setShift(formatShiftWithCurrentTime(nextShift));
+                          }}
+                          className={FIORI_BTN_COMPACT_ACTIVE}
+                        >
+                          {alternateShiftDuty.shift === "กะดึก" ? (
+                            <Moon size={12} />
+                          ) : (
+                            <Sun size={12} />
+                          )}
+                          <span>
+                            พบแผนใน{alternateShiftDuty.shift}
+                            {isValidAssignedVehicleNumber(alternateShiftDuty.vehicleNumber)
+                              ? ` (${alternateShiftDuty.vehicleNumber.trim().toUpperCase()})`
+                              : ""}{" "}
+                            · สลับกะ
+                          </span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleRefreshDutiesFromCloud}
+                        disabled={isRefreshingDuties}
+                        className={FIORI_BTN_COMPACT_SECONDARY}
+                      >
+                        <RefreshCw
+                          size={12}
+                          className={isRefreshingDuties ? "animate-spin" : ""}
+                        />
+                        <span>{isRefreshingDuties ? "กำลังซิงค์..." : "ซิงค์แผนล่าสุด"}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* SECTION 1: SAP Fiori SimpleForm Object Card — Vehicle & Operator Header */}
                 <div className="overflow-hidden rounded-[8px] border border-[#DCE2E8] bg-white shadow-[0_1px_2px_rgba(29,45,62,0.05)] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
@@ -3610,24 +4235,53 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
 
                   <div className="grid grid-cols-1 gap-x-4 gap-y-3.5 p-4 sm:grid-cols-2 lg:grid-cols-3">
                     <div>
-                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-                        เลือกรถในกลุ่ม: {activeModalTabMeta.label}{" "}
-                        <span className="text-[#BB0000] dark:text-rose-400">*</span>
-                      </label>
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <label className="block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                          เลือกรถในกลุ่ม: {activeModalTabMeta.label}{" "}
+                          <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                        </label>
+                        {resolvedDutyAssignment?.hasAssignedVehicle &&
+                          resolvedDutyAssignment.category === modalCategoryTab &&
+                          resolvedDutyAssignment.vehicleId === vehicleId && (
+                            <span className="text-[11px] font-semibold text-[#107E3E] dark:text-emerald-400 whitespace-nowrap shrink-0">
+                              ตามแผนกำลังคน
+                            </span>
+                          )}
+                      </div>
                       <select
                         value={vehicleId}
                         onChange={(e) => {
-                          setVehicleId(e.target.value);
+                          const nextVeh = e.target.value;
+                          setVehicleId(nextVeh);
                           setMileageError("");
+                          if (
+                            resolvedDutyAssignment?.hasAssignedVehicle &&
+                            nextVeh !== resolvedDutyAssignment.vehicleId
+                          ) {
+                            setIsManualVehicleOverride(true);
+                          }
                         }}
                         required
                         className={`${FIORI_CONTROL_INPUT} w-full cursor-pointer`}
                       >
-                        {modalTabVehicles.length === 0 ? (
+                        {modalTabVehicles.length === 0 &&
+                        !(
+                          resolvedDutyAssignment?.hasAssignedVehicle &&
+                          resolvedDutyAssignment.category === modalCategoryTab
+                        ) ? (
                           <option value="">-- ยังไม่มีข้อมูลรถในกลุ่ม {activeModalTabMeta.label} --</option>
                         ) : (
                           <>
                             <option value="">-- เลือกรถในกลุ่ม {activeModalTabMeta.label} --</option>
+                            {resolvedDutyAssignment?.hasAssignedVehicle &&
+                              resolvedDutyAssignment.category === modalCategoryTab &&
+                              !modalTabVehicles.some(
+                                (v) => v.vehicleId === resolvedDutyAssignment.vehicleId
+                              ) && (
+                                <option value={resolvedDutyAssignment.vehicleId}>
+                                  {resolvedDutyAssignment.vehicleId} - {activeModalTabMeta.label} (จากแผนวางแผนกำลังคน)
+                                </option>
+                              )}
                             {modalTabVehicles.map((v) => (
                               <option key={v.id} value={v.vehicleId}>
                                 {v.vehicleId} - {activeModalTabMeta.label} (
@@ -3654,16 +4308,46 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     </div>
 
                     <div>
-                      <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-                        กะการทำงาน (Operation Shift){" "}
-                        <span className="text-[#BB0000] dark:text-rose-400">*</span>
-                      </label>
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <label className="block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                          กะการทำงาน (Operation Shift){" "}
+                          <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                        </label>
+                        <span className="inline-flex items-center gap-1 font-mono tabular-nums text-[11px] text-[#556B82] dark:text-[#94A3B8]">
+                          <Clock size={11} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                          <span>{shift.replace(/^(กะเช้า|กะดึก)\s*/, "")}</span>
+                        </span>
+                      </div>
                       <div
-                        aria-readonly="true"
-                        className="flex h-[36px] w-full items-center gap-2 rounded-[6px] border border-[#DCE2E8] bg-[#F7F8FA] px-2.5 text-[13px] font-medium text-[#1D2D3E] dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#F5F6F7]"
+                        role="group"
+                        aria-label="เลือกกะการทำงาน"
+                        className="grid h-[36px] grid-cols-2 gap-1 rounded-[6px] border border-[#DCE2E8] bg-[#F7F8FA] p-1 dark:border-[#1E3A5F] dark:bg-[#0D1B33]"
                       >
-                        <Clock size={14} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
-                        <span className="font-mono tabular-nums">{shift}</span>
+                        {MH_SHIFTS.map((sOpt) => {
+                          const isSelectedShift = shiftPeriod === sOpt;
+                          return (
+                            <button
+                              key={sOpt}
+                              type="button"
+                              aria-pressed={isSelectedShift}
+                              onClick={() => {
+                                if (shiftPeriod === sOpt) return;
+                                setIsManualVehicleOverride(false);
+                                lastAppliedDutySignatureRef.current = "";
+                                setShiftPeriod(sOpt);
+                                setShift(formatShiftWithCurrentTime(sOpt));
+                              }}
+                              className={`inline-flex items-center justify-center gap-1.5 rounded-[4px] px-2 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                                isSelectedShift
+                                  ? "bg-[#0A6ED1] text-white shadow-2xs dark:bg-[#1B90FF] dark:text-white"
+                                  : "text-[#556B82] hover:bg-white hover:text-[#1D2D3E] dark:text-[#94A3B8] dark:hover:bg-[#152646] dark:hover:text-[#F5F6F7]"
+                              }`}
+                            >
+                              {sOpt === "กะเช้า" ? <Sun size={12} /> : <Moon size={12} />}
+                              <span>{sOpt}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
@@ -3675,7 +4359,11 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       <input
                         type="date"
                         value={inspectionDate}
-                        onChange={(e) => setInspectionDate(e.target.value)}
+                        onChange={(e) => {
+                          setInspectionDate(e.target.value);
+                          setIsManualVehicleOverride(false);
+                          lastAppliedDutySignatureRef.current = "";
+                        }}
                         required
                         className={`${FIORI_CONTROL_INPUT} w-full font-mono tabular-nums`}
                       />
