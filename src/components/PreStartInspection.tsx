@@ -124,19 +124,20 @@ interface PreStartInspectionProps {
 
 const INITIAL_INSPECTIONS: InspectionRecord[] = [];
 
-type DieselSectionKey = "before_use" | "after_start" | "after_use_running";
+type InspectionSectionKey = "before_use" | "after_start" | "after_use_running";
 
-interface DieselSectionConfig {
-  id: DieselSectionKey;
+interface InspectionSectionConfig {
+  id: InspectionSectionKey;
   title: string;
   shortTitle: string;
   startOrder: number;
   endOrder: number;
 }
 
-const DIESEL_SECTIONS_STORAGE_KEY = "tmt_prestart_diesel_sections_v1";
+const LEGACY_DIESEL_SECTIONS_STORAGE_KEY = "tmt_prestart_diesel_sections_v1";
+const CATEGORY_SECTIONS_STORAGE_KEY = "tmt_prestart_category_sections_v1";
 
-const DEFAULT_DIESEL_SECTIONS: DieselSectionConfig[] = [
+const DEFAULT_INSPECTION_SECTIONS: InspectionSectionConfig[] = [
   {
     id: "before_use",
     title: "1. ก่อนการใช้งาน",
@@ -160,50 +161,98 @@ const DEFAULT_DIESEL_SECTIONS: DieselSectionConfig[] = [
   },
 ];
 
-function isDieselSectionKey(value: unknown): value is DieselSectionKey {
+type CategorySectionsMap = Record<PreStartVehicleCategoryKey, InspectionSectionConfig[]>;
+
+function isInspectionSectionKey(value: unknown): value is InspectionSectionKey {
   return value === "before_use" || value === "after_start" || value === "after_use_running";
 }
 
-function loadDieselSections(): DieselSectionConfig[] {
-  try {
-    const raw = window.localStorage.getItem(DIESEL_SECTIONS_STORAGE_KEY);
-    if (!raw) return DEFAULT_DIESEL_SECTIONS.map((s) => ({ ...s }));
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return DEFAULT_DIESEL_SECTIONS.map((s) => ({ ...s }));
-    const byId = new Map<DieselSectionKey, DieselSectionConfig>();
-    for (const entry of parsed) {
-      if (entry && typeof entry === "object" && isDieselSectionKey((entry as DieselSectionConfig).id)) {
-        const cfg = entry as DieselSectionConfig;
-        const fallback = DEFAULT_DIESEL_SECTIONS.find((d) => d.id === cfg.id)!;
-        const startOrder =
-          typeof cfg.startOrder === "number" && Number.isFinite(cfg.startOrder) && cfg.startOrder >= 1
-            ? Math.round(cfg.startOrder)
-            : fallback.startOrder;
-        const endOrder =
-          typeof cfg.endOrder === "number" && Number.isFinite(cfg.endOrder) && cfg.endOrder >= startOrder
-            ? Math.round(cfg.endOrder)
-            : Math.max(startOrder, fallback.endOrder);
-        byId.set(cfg.id, {
-          id: cfg.id,
-          title: typeof cfg.title === "string" && cfg.title.trim() ? cfg.title.trim() : fallback.title,
-          shortTitle:
-            typeof cfg.shortTitle === "string" && cfg.shortTitle.trim()
-              ? cfg.shortTitle.trim()
-              : fallback.shortTitle,
-          startOrder,
-          endOrder,
-        });
-      }
-    }
-    return DEFAULT_DIESEL_SECTIONS.map((fallback) => byId.get(fallback.id) || { ...fallback });
-  } catch {
-    return DEFAULT_DIESEL_SECTIONS.map((s) => ({ ...s }));
-  }
+function getDefaultSectionsForCategory(
+  _category?: PreStartVehicleCategoryKey
+): InspectionSectionConfig[] {
+  return DEFAULT_INSPECTION_SECTIONS.map((s) => ({ ...s }));
 }
 
-function saveDieselSections(sections: DieselSectionConfig[]): void {
+function sanitizeSectionConfigList(rawList: unknown): InspectionSectionConfig[] {
+  if (!Array.isArray(rawList)) return getDefaultSectionsForCategory();
+  const byId = new Map<InspectionSectionKey, InspectionSectionConfig>();
+  for (const entry of rawList) {
+    if (
+      entry &&
+      typeof entry === "object" &&
+      isInspectionSectionKey((entry as InspectionSectionConfig).id)
+    ) {
+      const cfg = entry as InspectionSectionConfig;
+      const fallback = DEFAULT_INSPECTION_SECTIONS.find((d) => d.id === cfg.id)!;
+      const startOrder =
+        typeof cfg.startOrder === "number" &&
+        Number.isFinite(cfg.startOrder) &&
+        cfg.startOrder >= 1
+          ? Math.round(cfg.startOrder)
+          : fallback.startOrder;
+      const endOrder =
+        typeof cfg.endOrder === "number" &&
+        Number.isFinite(cfg.endOrder) &&
+        cfg.endOrder >= startOrder
+          ? Math.round(cfg.endOrder)
+          : Math.max(startOrder, fallback.endOrder);
+      byId.set(cfg.id, {
+        id: cfg.id,
+        title: typeof cfg.title === "string" && cfg.title.trim() ? cfg.title.trim() : fallback.title,
+        shortTitle:
+          typeof cfg.shortTitle === "string" && cfg.shortTitle.trim()
+            ? cfg.shortTitle.trim()
+            : fallback.shortTitle,
+        startOrder,
+        endOrder,
+      });
+    }
+  }
+  return DEFAULT_INSPECTION_SECTIONS.map((fallback) => byId.get(fallback.id) || { ...fallback });
+}
+
+function loadCategorySections(): CategorySectionsMap {
+  const result: CategorySectionsMap = {
+    diesel_tractor: getDefaultSectionsForCategory("diesel_tractor"),
+    ev_tractor: getDefaultSectionsForCategory("ev_tractor"),
+    trailer: getDefaultSectionsForCategory("trailer"),
+    forklift: getDefaultSectionsForCategory("forklift"),
+    clamp_truck: getDefaultSectionsForCategory("clamp_truck"),
+  };
+
   try {
-    window.localStorage.setItem(DIESEL_SECTIONS_STORAGE_KEY, JSON.stringify(sections));
+    const rawMap = window.localStorage.getItem(CATEGORY_SECTIONS_STORAGE_KEY);
+    if (rawMap) {
+      const parsed = JSON.parse(rawMap) as Partial<Record<PreStartVehicleCategoryKey, unknown>>;
+      if (parsed && typeof parsed === "object") {
+        for (const cat of ALL_PRESTART_CATEGORIES) {
+          if (Array.isArray(parsed[cat])) {
+            result[cat] = sanitizeSectionConfigList(parsed[cat]);
+          }
+        }
+        return result;
+      }
+    }
+
+    // Seamless backward-compatibility migration from legacy diesel-only storage key
+    const legacyDieselRaw = window.localStorage.getItem(LEGACY_DIESEL_SECTIONS_STORAGE_KEY);
+    if (legacyDieselRaw) {
+      result.diesel_tractor = sanitizeSectionConfigList(JSON.parse(legacyDieselRaw));
+    }
+  } catch {
+    // Ignore storage read errors and fall back to defaults
+  }
+
+  return result;
+}
+
+function saveCategorySections(map: CategorySectionsMap): void {
+  try {
+    window.localStorage.setItem(CATEGORY_SECTIONS_STORAGE_KEY, JSON.stringify(map));
+    window.localStorage.setItem(
+      LEGACY_DIESEL_SECTIONS_STORAGE_KEY,
+      JSON.stringify(map.diesel_tractor)
+    );
   } catch {
     // Ignore storage restrictions
   }
@@ -225,10 +274,10 @@ function extractItemSequenceNumber(
   return fallbackIndex + 1;
 }
 
-function inferDieselSectionByOrder(
+function inferSectionByOrder(
   orderNum: number,
-  sections: DieselSectionConfig[]
-): DieselSectionKey {
+  sections: InspectionSectionConfig[]
+): InspectionSectionKey {
   for (const sec of sections) {
     if (orderNum >= sec.startOrder && orderNum <= sec.endOrder) {
       return sec.id;
@@ -244,16 +293,16 @@ function inferDieselSectionByOrder(
   return sections[0].id;
 }
 
-function resolveDieselItemSection(
+function resolveItemSection(
   item: { sectionId?: string; categoryThai?: string; orderNo?: number },
   index: number,
-  sections: DieselSectionConfig[]
-): DieselSectionKey {
-  if (isDieselSectionKey(item.sectionId)) {
+  sections: InspectionSectionConfig[]
+): InspectionSectionKey {
+  if (isInspectionSectionKey(item.sectionId)) {
     return item.sectionId;
   }
   const seq = extractItemSequenceNumber(item, index);
-  return inferDieselSectionByOrder(seq, sections);
+  return inferSectionByOrder(seq, sections);
 }
 
 interface ChecklistTemplateItem {
@@ -264,7 +313,7 @@ interface ChecklistTemplateItem {
   criteriaLines?: string[];
   imageUrl?: string;
   isCustom?: boolean;
-  sectionId?: DieselSectionKey;
+  sectionId?: InspectionSectionKey;
 }
 
 const LEGACY_CUSTOM_CHECKLIST_STORAGE_KEY = "tmt_prestart_custom_checklist_items_v1";
@@ -951,7 +1000,7 @@ function sanitizeTemplateList(
         criteriaLines: criteriaLines && criteriaLines.length > 0 ? criteriaLines : undefined,
         imageUrl: rawImage,
         isCustom: Boolean(item.isCustom),
-        sectionId: isDieselSectionKey(item.sectionId) ? item.sectionId : undefined,
+        sectionId: isInspectionSectionKey(item.sectionId) ? item.sectionId : undefined,
       };
     });
 }
@@ -1103,7 +1152,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "ev_tractor",
     label: "หัวลากไฟฟ้า EV",
     shortCode: "TTEV-",
-    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถหัวลากไฟฟ้า EV (แยกอิสระจากชนิดรถอื่น)",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถหัวลากไฟฟ้า EV (แบ่ง 3 หัวข้อหลัก · แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     accentTextClass: "text-[#107e3e] dark:text-emerald-400",
   },
@@ -1111,7 +1160,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "trailer",
     label: "หางลาก",
     shortCode: "TTL-",
-    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะหางลาก (ไม่บังคับกรอกเลขไมล์ · แยกอิสระจากชนิดรถอื่น)",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะหางลาก (แบ่ง 3 หัวข้อหลัก · ไม่บังคับกรอกเลขไมล์ · แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     accentTextClass: "text-[#b45309] dark:text-amber-400",
   },
@@ -1119,7 +1168,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "forklift",
     label: "โฟล์คลิฟท์",
     shortCode: "FL-",
-    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถโฟล์คลิฟท์ (แยกอิสระจากชนิดรถอื่น)",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถโฟล์คลิฟท์ (แบ่ง 3 หัวข้อหลัก · แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     accentTextClass: "text-[#075985] dark:text-sky-400",
   },
@@ -1127,7 +1176,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "clamp_truck",
     label: "รถคีบ (SC-01)",
     shortCode: "SC-01",
-    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถคีบ SC-01 (แยกอิสระจากชนิดรถอื่น)",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถคีบ SC-01 (แบ่ง 3 หัวข้อหลัก · แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     accentTextClass: "text-[#5b738b] dark:text-slate-300",
   },
@@ -1195,10 +1244,12 @@ function InspectionThumb({
   src,
   alt,
   className = "h-28 w-full",
+  imgClassName = "",
 }: {
   src?: string;
   alt: string;
   className?: string;
+  imgClassName?: string;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -1209,7 +1260,7 @@ function InspectionThumb({
   if (!src || failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center rounded-md bg-slate-100 text-slate-400 dark:bg-[#10203a] dark:text-slate-500 ${className}`}
+        className={`flex flex-col items-center justify-center rounded-[4px] bg-[#F5F7FA] text-[#788FA6] dark:bg-[#0C1930] dark:text-slate-500 ${className}`}
       >
         <ImageIcon size={20} />
         <span className="mt-1 text-[10px] font-medium">ยังไม่มีรูปภาพ</span>
@@ -1218,13 +1269,17 @@ function InspectionThumb({
   }
 
   return (
-    <img
-      src={src}
-      alt={alt}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-      className={`rounded-md object-cover bg-slate-900 ${className}`}
-    />
+    <div
+      className={`flex items-center justify-center overflow-hidden rounded-[4px] bg-[#F5F7FA] dark:bg-[#081326] ${className}`}
+    >
+      <img
+        src={src}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className={`h-full w-full object-contain ${imgClassName}`}
+      />
+    </div>
   );
 }
 
@@ -1367,15 +1422,15 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     loadCategoryChecklistTemplates()
   );
 
-  // Configurable 3 Main Sections for Diesel Tractor (1-17 / 18-21 / 22-27)
-  const [dieselSections, setDieselSections] = useState<DieselSectionConfig[]>(() =>
-    loadDieselSections()
+  // Configurable 3 Main Sections per Vehicle Category (strictly isolated per vehicle type)
+  const [categorySections, setCategorySections] = useState<CategorySectionsMap>(() =>
+    loadCategorySections()
   );
   const [showGuideSectionConfig, setShowGuideSectionConfig] = useState(false);
   const [showModalSectionConfig, setShowModalSectionConfig] = useState(false);
   const [modalViewMode, setModalViewMode] = useState<"list" | "grid">("list");
   const [isModalManageMode, setIsModalManageMode] = useState(false);
-  const [modalSectionFilter, setModalSectionFilter] = useState<"all" | DieselSectionKey>("all");
+  const [modalSectionFilter, setModalSectionFilter] = useState<"all" | InspectionSectionKey>("all");
 
   // Per-item photo upload/change state (shared across Visual Guide & Inspection Modal)
   const [editingPhotoTarget, setEditingPhotoTarget] = useState<{
@@ -1390,7 +1445,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const [showGuideAddForm, setShowGuideAddForm] = useState(false);
   const [guideItemThai, setGuideItemThai] = useState("");
   const [guideItemEnglish, setGuideItemEnglish] = useState("");
-  const [guideItemSectionId, setGuideItemSectionId] = useState<DieselSectionKey>("before_use");
+  const [guideItemSectionId, setGuideItemSectionId] = useState<InspectionSectionKey>("before_use");
   const [guideItemImageUrl, setGuideItemImageUrl] = useState("");
   const [guideItemImageName, setGuideItemImageName] = useState("");
   const [isCompressingGuideImage, setIsCompressingGuideImage] = useState(false);
@@ -1432,12 +1487,15 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const modalTabVehicles = vehiclesByCategory[modalCategoryTab];
   const activeModalTabMeta = VEHICLE_CATEGORY_MAP[modalCategoryTab];
   const activeModalTemplate = categoryTemplates[modalCategoryTab];
+  const activeModalSections = categorySections[modalCategoryTab];
   const isEvPageTab = activePageTab === "ev_tractor";
   const isTrailerPageTab = activePageTab === "trailer";
   const isForkliftPageTab = activePageTab === "forklift";
   const isClampPageTab = activePageTab === "clamp_truck";
   const activePageGuideTemplate: ChecklistTemplateItem[] =
     activePageTab === "all" ? [] : categoryTemplates[activePageTab];
+  const activePageSections: InspectionSectionConfig[] =
+    activePageTab === "all" ? DEFAULT_INSPECTION_SECTIONS : categorySections[activePageTab];
 
   // Form State
   const [vehicleId, setVehicleId] = useState(
@@ -1519,7 +1577,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const [showAddItemForm, setShowAddItemForm] = useState(false);
   const [newItemThai, setNewItemThai] = useState("");
   const [newItemEnglish, setNewItemEnglish] = useState("");
-  const [newItemSectionId, setNewItemSectionId] = useState<DieselSectionKey>("before_use");
+  const [newItemSectionId, setNewItemSectionId] = useState<InspectionSectionKey>("before_use");
   const [newItemImageUrl, setNewItemImageUrl] = useState("");
   const [newItemImageName, setNewItemImageName] = useState("");
   const [isCompressingImage, setIsCompressingImage] = useState(false);
@@ -1762,13 +1820,15 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     });
   };
 
-  // --- Diesel Tractor 3-Section Config & Reorder/Reassign Handlers ---
-  const handleUpdateDieselSectionConfig = (
-    sectionId: DieselSectionKey,
-    patch: Partial<Pick<DieselSectionConfig, "title" | "startOrder" | "endOrder">>
+  // --- Per-Category 3-Section Config & Reorder/Reassign Handlers ---
+  const handleUpdateCategorySectionConfig = (
+    category: PreStartVehicleCategoryKey,
+    sectionId: InspectionSectionKey,
+    patch: Partial<Pick<InspectionSectionConfig, "title" | "startOrder" | "endOrder">>
   ) => {
-    setDieselSections((prev) => {
-      const next = prev.map((sec) => {
+    setCategorySections((prev) => {
+      const currentList = prev[category] || getDefaultSectionsForCategory(category);
+      const nextList = currentList.map((sec) => {
         if (sec.id !== sectionId) return sec;
         const startOrder =
           patch.startOrder !== undefined
@@ -1785,37 +1845,48 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           endOrder: Math.max(startOrder, rawEnd),
         };
       });
-      saveDieselSections(next);
-      return next;
+      const nextMap: CategorySectionsMap = {
+        ...prev,
+        [category]: nextList,
+      };
+      saveCategorySections(nextMap);
+      return nextMap;
     });
   };
 
-  const handleApplyDieselSectionRanges = () => {
-    const cleanedSections = dieselSections.map((sec) => {
-      const fallback = DEFAULT_DIESEL_SECTIONS.find((d) => d.id === sec.id)!;
+  const handleApplyCategorySectionRanges = (category: PreStartVehicleCategoryKey) => {
+    const currentList = categorySections[category] || getDefaultSectionsForCategory(category);
+    const cleanedSections = currentList.map((sec) => {
+      const fallback = DEFAULT_INSPECTION_SECTIONS.find((d) => d.id === sec.id)!;
       return {
         ...sec,
         title: sec.title.trim() || fallback.title,
       };
     });
-    setDieselSections(cleanedSections);
-    saveDieselSections(cleanedSections);
+    setCategorySections((prev) => {
+      const nextMap: CategorySectionsMap = {
+        ...prev,
+        [category]: cleanedSections,
+      };
+      saveCategorySections(nextMap);
+      return nextMap;
+    });
 
-    updateCategoryTemplate("diesel_tractor", (items) =>
+    updateCategoryTemplate(category, (items) =>
       items.map((item, idx) => ({
         ...item,
-        sectionId: inferDieselSectionByOrder(
+        sectionId: inferSectionByOrder(
           extractItemSequenceNumber(item, idx),
           cleanedSections
         ),
       }))
     );
 
-    if (isModalOpen && modalCategoryTab === "diesel_tractor") {
+    if (isModalOpen && modalCategoryTab === category) {
       setFormItems((prev) =>
         prev.map((item, idx) => ({
           ...item,
-          sectionId: inferDieselSectionByOrder(
+          sectionId: inferSectionByOrder(
             extractItemSequenceNumber(item, idx),
             cleanedSections
           ),
@@ -1824,19 +1895,25 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
-  const handleResetDieselSections = () => {
-    const defaults = DEFAULT_DIESEL_SECTIONS.map((s) => ({ ...s }));
-    setDieselSections(defaults);
-    saveDieselSections(defaults);
+  const handleResetCategorySections = (category: PreStartVehicleCategoryKey) => {
+    const defaults = getDefaultSectionsForCategory(category);
+    setCategorySections((prev) => {
+      const nextMap: CategorySectionsMap = {
+        ...prev,
+        [category]: defaults,
+      };
+      saveCategorySections(nextMap);
+      return nextMap;
+    });
 
-    updateCategoryTemplate("diesel_tractor", (items) =>
+    updateCategoryTemplate(category, (items) =>
       items.map((item) => {
         const { sectionId: _removed, ...rest } = item;
         return rest;
       })
     );
 
-    if (isModalOpen && modalCategoryTab === "diesel_tractor") {
+    if (isModalOpen && modalCategoryTab === category) {
       setFormItems((prev) =>
         prev.map((item) => {
           const { sectionId: _removed, ...rest } = item;
@@ -1846,13 +1923,17 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
-  const handleChangeDieselItemSection = (itemId: string, nextSectionId: DieselSectionKey) => {
-    updateCategoryTemplate("diesel_tractor", (items) =>
+  const handleChangeItemSection = (
+    category: PreStartVehicleCategoryKey,
+    itemId: string,
+    nextSectionId: InspectionSectionKey
+  ) => {
+    updateCategoryTemplate(category, (items) =>
       items.map((item) =>
         item.id === itemId ? { ...item, sectionId: nextSectionId } : item
       )
     );
-    if (isModalOpen && modalCategoryTab === "diesel_tractor") {
+    if (isModalOpen && modalCategoryTab === category) {
       setFormItems((prev) =>
         prev.map((item) =>
           item.id === itemId ? { ...item, sectionId: nextSectionId } : item
@@ -1861,19 +1942,24 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
-  const handleMoveDieselItem = (itemId: string, direction: "up" | "down") => {
-    const currentList = categoryTemplates.diesel_tractor || [];
+  const handleMoveSectionItem = (
+    category: PreStartVehicleCategoryKey,
+    itemId: string,
+    direction: "up" | "down"
+  ) => {
+    const currentList = categoryTemplates[category] || [];
+    const targetSections = categorySections[category] || getDefaultSectionsForCategory(category);
     const targetIdx = currentList.findIndex((it) => it.id === itemId);
 
     if (targetIdx !== -1) {
-      const targetSection = resolveDieselItemSection(
+      const targetSection = resolveItemSection(
         currentList[targetIdx],
         targetIdx,
-        dieselSections
+        targetSections
       );
       const sectionIndices: number[] = [];
       currentList.forEach((it, idx) => {
-        if (resolveDieselItemSection(it, idx, dieselSections) === targetSection) {
+        if (resolveItemSection(it, idx, targetSections) === targetSection) {
           sectionIndices.push(idx);
         }
       });
@@ -1888,9 +1974,9 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       nextList[swapMasterIdx] = temp;
 
       const normalized = nextList.map((it, idx) => ({ ...it, orderNo: idx + 1 }));
-      updateCategoryTemplate("diesel_tractor", () => normalized);
+      updateCategoryTemplate(category, () => normalized);
 
-      if (isModalOpen && modalCategoryTab === "diesel_tractor") {
+      if (isModalOpen && modalCategoryTab === category) {
         setFormItems((prev) => {
           const byId = new Map(prev.map((it) => [it.id, it]));
           const reordered: ChecklistItem[] = [];
@@ -1911,14 +1997,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
 
     // Fallback for transient items that exist only in modal formItems
-    if (isModalOpen && modalCategoryTab === "diesel_tractor") {
+    if (isModalOpen && modalCategoryTab === category) {
       setFormItems((prev) => {
         const idx = prev.findIndex((it) => it.id === itemId);
         if (idx === -1) return prev;
-        const targetSec = resolveDieselItemSection(prev[idx], idx, dieselSections);
+        const targetSec = resolveItemSection(prev[idx], idx, targetSections);
         const secIndices: number[] = [];
         prev.forEach((it, i) => {
-          if (resolveDieselItemSection(it, i, dieselSections) === targetSec) {
+          if (resolveItemSection(it, i, targetSections) === targetSec) {
             secIndices.push(i);
           }
         });
@@ -2099,7 +2185,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       criteriaLines: [criteriaText],
       imageUrl: safePhoto,
       isCustom: true,
-      sectionId: category === "diesel_tractor" ? guideItemSectionId : undefined,
+      sectionId: guideItemSectionId,
     };
 
     updateCategoryTemplate(category, (items) => [...items, newTemplateItem]);
@@ -2114,7 +2200,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           status: "Pass",
           imageUrl: safePhoto,
           isCustom: true,
-          sectionId: category === "diesel_tractor" ? guideItemSectionId : undefined,
+          sectionId: guideItemSectionId,
         },
       ]);
     }
@@ -2133,6 +2219,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         : "";
     setVehicleId(plannedMatchesTab || nextList[0]?.vehicleId || "");
     setFormItems(buildChecklistFormItems(categoryTemplates[tab], tab));
+    setModalSectionFilter("all");
+    setNewItemSectionId(
+      inferSectionByOrder((categoryTemplates[tab]?.length || 0) + 1, categorySections[tab])
+    );
     setAddItemError("");
     setPhotoActionError("");
     setMileageError("");
@@ -2164,8 +2254,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const openNewChecklistModal = (preferredCategory?: PreStartVehicleCategoryKey) => {
     const freshTemplates = loadCategoryChecklistTemplates();
     setCategoryTemplates(freshTemplates);
-    const freshSections = loadDieselSections();
-    setDieselSections(freshSections);
+    const freshSections = loadCategorySections();
+    setCategorySections(freshSections);
 
     const todayYmd = getLocalTodayYmd();
     const currentPeriod = inferCurrentShiftPeriod();
@@ -2223,7 +2313,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     setNewItemThai("");
     setNewItemEnglish("");
     setNewItemSectionId(
-      inferDieselSectionByOrder(freshTemplates.diesel_tractor.length + 1, freshSections)
+      inferSectionByOrder(
+        (freshTemplates[targetCategory]?.length || 0) + 1,
+        freshSections[targetCategory]
+      )
     );
     setNewItemImageUrl("");
     setNewItemImageName("");
@@ -2313,8 +2406,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     const newId = `${modalCategoryTab}-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const safePhoto = newItemImageUrl || undefined;
     const criteriaText = eng || "เกณฑ์ตรวจสอบเพิ่มเติม";
-    const resolvedDieselSec =
-      modalCategoryTab === "diesel_tractor" ? newItemSectionId : undefined;
+    const resolvedSec = newItemSectionId;
     const newChecklistItem: ChecklistItem = {
       id: newId,
       categoryThai: thai,
@@ -2322,7 +2414,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       status: "Pass",
       imageUrl: safePhoto,
       isCustom: true,
-      sectionId: resolvedDieselSec,
+      sectionId: resolvedSec,
     };
 
     setFormItems((prev) => [...prev, newChecklistItem]);
@@ -2343,7 +2435,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
             criteriaLines: [criteriaText],
             imageUrl: safePhoto,
             isCustom: true,
-            sectionId: resolvedDieselSec,
+            sectionId: resolvedSec,
           },
         ];
       });
@@ -2452,16 +2544,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       operatingHours: parsedHours,
       mileageKm: parsedMileage,
       items: formItems.map((item, idx) => {
-        if (modalCategoryTab === "diesel_tractor") {
-          const secKey = resolveDieselItemSection(item, idx, dieselSections);
-          const secMeta = dieselSections.find((s) => s.id === secKey);
-          return {
-            ...item,
-            sectionId: secKey,
-            sectionTitle: secMeta?.title,
-          };
-        }
-        return { ...item };
+        const secKey = resolveItemSection(item, idx, activeModalSections);
+        const secMeta = activeModalSections.find((s) => s.id === secKey);
+        return {
+          ...item,
+          sectionId: secKey,
+          sectionTitle: secMeta?.title,
+        };
       }),
       overallResult,
       inspectorSignature: resolvedOperator,
@@ -2793,29 +2882,27 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {activePageTab === "diesel_tractor" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowVisualGuide(true);
-                    setShowGuideSectionConfig((prev) => !prev);
-                  }}
-                  className={
-                    showGuideSectionConfig ? FIORI_BTN_COMPACT_ACTIVE : FIORI_BTN_COMPACT_SECONDARY
-                  }
-                  title="กำหนดหัวข้อหลักและช่วงลำดับหัวข้อย่อย (1-17 / 18-21 / 22-27)"
-                >
-                  <SlidersHorizontal size={13} />
-                  <span>ตั้งค่าหัวข้อหลัก (3 กลุ่ม)</span>
-                </button>
-              )}
               <button
                 type="button"
                 onClick={() => {
                   setShowVisualGuide(true);
-                  if (!showGuideAddForm && activePageTab === "diesel_tractor") {
+                  setShowGuideSectionConfig((prev) => !prev);
+                }}
+                className={
+                  showGuideSectionConfig ? FIORI_BTN_COMPACT_ACTIVE : FIORI_BTN_COMPACT_SECONDARY
+                }
+                title={`กำหนดหัวข้อหลักและช่วงลำดับหัวข้อย่อย (${VEHICLE_CATEGORY_MAP[activePageTab].label})`}
+              >
+                <SlidersHorizontal size={13} />
+                <span>ตั้งค่าหัวข้อหลัก (3 กลุ่ม)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowVisualGuide(true);
+                  if (!showGuideAddForm) {
                     setGuideItemSectionId(
-                      inferDieselSectionByOrder(activePageGuideTemplate.length + 1, dieselSections)
+                      inferSectionByOrder(activePageGuideTemplate.length + 1, activePageSections)
                     );
                   }
                   setShowGuideAddForm((prev) => !prev);
@@ -2879,16 +2966,16 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
 
           {showVisualGuide && (
             <>
-              {/* Diesel Tractor Main Section Configuration Panel (SAP Fiori Form Strip) */}
-              {activePageTab === "diesel_tractor" && showGuideSectionConfig && (
+              {/* Per-Category 3-Main-Section Configuration Panel (SAP Fiori Form Strip) */}
+              {showGuideSectionConfig && (
                 <div className="border-b border-[#d9e2e8] bg-[#f5f8fa] p-4 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
-                        ตั้งค่าหัวข้อหลักและช่วงลำดับหัวข้อย่อย — รถหัวลากดีเซล
+                        ตั้งค่าหัวข้อหลักและช่วงลำดับหัวข้อย่อย — {VEHICLE_CATEGORY_MAP[activePageTab].label}
                       </div>
                       <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                        ปรับชื่อกลุ่มหลักหรือช่วงลำดับเริ่มต้น–สิ้นสุดได้ตามต้องการ และสามารถย้าย/สลับลำดับหัวข้อย่อยได้บนการ์ดแต่ละรายการ
+                        ปรับชื่อกลุ่มหลักหรือช่วงลำดับเริ่มต้น–สิ้นสุดได้อิสระเฉพาะชนิดรถนี้ และสามารถย้าย/สลับลำดับหัวข้อย่อยได้บนการ์ดแต่ละรายการ
                       </div>
                     </div>
                     <button
@@ -2902,7 +2989,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   </div>
 
                   <div className="space-y-2">
-                    {dieselSections.map((sec, idx) => (
+                    {activePageSections.map((sec, idx) => (
                       <div
                         key={sec.id}
                         className="grid grid-cols-1 items-end gap-2.5 rounded-[4px] border border-[#d9e2e8] bg-white p-3 sm:grid-cols-12 dark:border-[#1e3a5f] dark:bg-[#08152d]"
@@ -2915,7 +3002,9 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                             type="text"
                             value={sec.title}
                             onChange={(e) =>
-                              handleUpdateDieselSectionConfig(sec.id, { title: e.target.value })
+                              handleUpdateCategorySectionConfig(activePageTab, sec.id, {
+                                title: e.target.value,
+                              })
                             }
                             className={`${FIORI_CONTROL_INPUT} w-full font-semibold`}
                           />
@@ -2929,7 +3018,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                             min={1}
                             value={sec.startOrder}
                             onChange={(e) =>
-                              handleUpdateDieselSectionConfig(sec.id, {
+                              handleUpdateCategorySectionConfig(activePageTab, sec.id, {
                                 startOrder: Number(e.target.value),
                               })
                             }
@@ -2945,7 +3034,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                             min={sec.startOrder}
                             value={sec.endOrder}
                             onChange={(e) =>
-                              handleUpdateDieselSectionConfig(sec.id, {
+                              handleUpdateCategorySectionConfig(activePageTab, sec.id, {
                                 endOrder: Number(e.target.value),
                               })
                             }
@@ -2959,7 +3048,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                     <button
                       type="button"
-                      onClick={handleResetDieselSections}
+                      onClick={() => handleResetCategorySections(activePageTab)}
                       className={FIORI_BTN_COMPACT_SECONDARY}
                     >
                       <RotateCcw size={13} />
@@ -2967,7 +3056,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     </button>
                     <button
                       type="button"
-                      onClick={handleApplyDieselSectionRanges}
+                      onClick={() => handleApplyCategorySectionRanges(activePageTab)}
                       className={FIORI_BTN_COMPACT_PRIMARY}
                     >
                       <Check size={13} />
@@ -2995,24 +3084,24 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {activePageTab === "diesel_tractor" && (
-                      <div className="sm:col-span-2">
-                        <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
-                          หัวข้อหลักที่สังกัด (รถหัวลากดีเซล) *
-                        </label>
-                        <select
-                          value={guideItemSectionId}
-                          onChange={(e) => setGuideItemSectionId(e.target.value as DieselSectionKey)}
-                          className={`${FIORI_CONTROL_INPUT} w-full font-medium`}
-                        >
-                          {dieselSections.map((sec) => (
-                            <option key={sec.id} value={sec.id}>
-                              หัวข้อหลักที่ {sec.title} (ลำดับที่ {sec.startOrder}–{sec.endOrder})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    )}
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
+                        หัวข้อหลักที่สังกัด ({VEHICLE_CATEGORY_MAP[activePageTab].label}) *
+                      </label>
+                      <select
+                        value={guideItemSectionId}
+                        onChange={(e) =>
+                          setGuideItemSectionId(e.target.value as InspectionSectionKey)
+                        }
+                        className={`${FIORI_CONTROL_INPUT} w-full font-medium`}
+                      >
+                        {activePageSections.map((sec) => (
+                          <option key={sec.id} value={sec.id}>
+                            หัวข้อหลักที่ {sec.title} (ลำดับที่ {sec.startOrder}–{sec.endOrder})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
 
                     <div>
                       <label className="mb-1 block text-[12px] font-semibold text-[#354a5f] dark:text-slate-300">
@@ -3078,12 +3167,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                 isCustom: true,
                               })
                             }
-                            className="h-16 w-24 shrink-0 overflow-hidden rounded-[4px] border border-[#d9e2e8] cursor-zoom-in dark:border-[#1e3a5f]"
+                            className="h-16 w-24 shrink-0 overflow-hidden rounded-[4px] border border-[#d9e2e8] bg-[#F5F7FA] p-0.5 cursor-zoom-in dark:border-[#1e3a5f] dark:bg-[#081326]"
                           >
                             <img
                               src={guideItemImageUrl}
                               alt="ตัวอย่างรูปภาพประกอบ"
-                              className="h-full w-full object-cover"
+                              className="h-full w-full object-contain"
                             />
                           </button>
                           <div className="min-w-0 flex-1">
@@ -3160,43 +3249,85 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 </div>
               )}
 
-              {activePageTab === "diesel_tractor" ? (
-                <div className="divide-y divide-[#d9e2e8] bg-white dark:divide-[#1e3a5f] dark:bg-[#08152d]">
-                  {dieselSections.map((sec) => {
-                    const sectionItems = activePageGuideTemplate
-                      .map((item, idx) => ({ item, idx }))
-                      .filter(
-                        ({ item, idx }) =>
-                          resolveDieselItemSection(item, idx, dieselSections) === sec.id
-                      );
-                    const sectionAccent =
-                      sec.id === "before_use"
-                        ? "text-[#087eaf] dark:text-[#38bdf8]"
-                        : sec.id === "after_start"
-                        ? "text-[#107e3e] dark:text-emerald-400"
-                        : "text-[#b45309] dark:text-amber-400";
+              <div className="divide-y divide-[#d9e2e8] bg-white dark:divide-[#1e3a5f] dark:bg-[#08152d]">
+                {activePageGuideTemplate.length === 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#f7f9fb] px-4 py-3 dark:bg-[#0b182e]">
+                    <div className="flex items-center gap-2 text-[12.5px] text-[#354a5f] dark:text-slate-300">
+                      <span className={`shrink-0 ${VEHICLE_CATEGORY_MAP[activePageTab].accentTextClass}`}>
+                        {renderCategoryIcon(activePageTab, 16)}
+                      </span>
+                      <span>
+                        ยังไม่มีหัวข้อตรวจเช็คสำหรับ "{VEHICLE_CATEGORY_MAP[activePageTab].label}" (0 รายการ) — สามารถเพิ่มหัวข้อและรูปภาพลงในแต่ละหัวข้อหลักด้านล่างได้ทันที
+                      </span>
+                    </div>
+                    {getDefaultChecklistTemplateForCategory(activePageTab).length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRestoreCategoryDefaults(activePageTab)}
+                        className={FIORI_BTN_COMPACT_SECONDARY}
+                      >
+                        <RotateCcw size={13} />
+                        <span>
+                          โหลดชุดมาตรฐาน ({getDefaultChecklistTemplateForCategory(activePageTab).length} รายการ)
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                )}
+                {activePageSections.map((sec) => {
+                  const sectionItems = activePageGuideTemplate
+                    .map((item, idx) => ({ item, idx }))
+                    .filter(
+                      ({ item, idx }) =>
+                        resolveItemSection(item, idx, activePageSections) === sec.id
+                    );
+                  const sectionAccent =
+                    sec.id === "before_use"
+                      ? "text-[#087eaf] dark:text-[#38bdf8]"
+                      : sec.id === "after_start"
+                      ? "text-[#107e3e] dark:text-emerald-400"
+                      : "text-[#b45309] dark:text-amber-400";
 
-                    return (
-                      <div key={sec.id}>
-                        {/* SAP Fiori Group Sub-Header */}
-                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ecf0] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0b182e]">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                            <span className={`text-[13px] font-bold ${sectionAccent}`}>
-                              หัวข้อหลักที่ {sec.title}
-                            </span>
-                            <span className="text-[12px] text-slate-400" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="font-mono tabular-nums text-[12px] font-medium text-[#5b738b] dark:text-slate-300">
-                              ลำดับที่ {sec.startOrder}–{sec.endOrder}
-                            </span>
-                            <span className="text-[12px] text-slate-400" aria-hidden="true">
-                              ·
-                            </span>
-                            <span className="font-mono tabular-nums text-[12px] text-slate-500 dark:text-slate-400">
-                              {sectionItems.length} รายการ
-                            </span>
-                          </div>
+                  return (
+                    <div key={sec.id}>
+                      {/* SAP Fiori Group Sub-Header */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5ecf0] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0b182e]">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className={`text-[13px] font-bold ${sectionAccent}`}>
+                            หัวข้อหลักที่ {sec.title}
+                          </span>
+                          <span className="text-[12px] text-slate-400" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="font-mono tabular-nums text-[12px] font-medium text-[#5b738b] dark:text-slate-300">
+                            ลำดับที่ {sec.startOrder}–{sec.endOrder}
+                          </span>
+                          <span className="text-[12px] text-slate-400" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="font-mono tabular-nums text-[12px] text-slate-500 dark:text-slate-400">
+                            {sectionItems.length} รายการ
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGuideItemSectionId(sec.id);
+                            setShowGuideAddForm(true);
+                            setGuideAddError("");
+                          }}
+                          className={FIORI_BTN_MINI_SECONDARY}
+                        >
+                          <Plus size={12} />
+                          <span>เพิ่มในกลุ่มนี้</span>
+                        </button>
+                      </div>
+
+                      {sectionItems.length === 0 ? (
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12.5px] text-slate-500 dark:text-slate-400">
+                          <span>
+                            ยังไม่มีหัวข้อย่อยในกลุ่ม "{sec.title}" (ช่วงลำดับที่ {sec.startOrder}–{sec.endOrder})
+                          </span>
                           <button
                             type="button"
                             onClick={() => {
@@ -3204,288 +3335,152 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               setShowGuideAddForm(true);
                               setGuideAddError("");
                             }}
-                            className={FIORI_BTN_MINI_SECONDARY}
+                            className={FIORI_BTN_COMPACT_SECONDARY}
                           >
                             <Plus size={12} />
-                            <span>เพิ่มในกลุ่มนี้</span>
+                            <span>เพิ่มหัวข้อย่อย</span>
                           </button>
                         </div>
-
-                        {sectionItems.length === 0 ? (
-                          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-4 text-[12.5px] text-slate-500 dark:text-slate-400">
-                            <span>
-                              ยังไม่มีหัวข้อย่อยในกลุ่ม "{sec.title}" (ช่วงลำดับที่ {sec.startOrder}–{sec.endOrder})
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setGuideItemSectionId(sec.id);
-                                setShowGuideAddForm(true);
-                                setGuideAddError("");
-                              }}
-                              className={FIORI_BTN_COMPACT_SECONDARY}
-                            >
-                              <Plus size={12} />
-                              <span>เพิ่มหัวข้อย่อย</span>
-                            </button>
-                          </div>
-                        ) : (
-                          <div className="grid grid-cols-2 divide-x divide-y divide-[#e5ecf0] bg-white sm:grid-cols-3 lg:grid-cols-4 dark:divide-[#1e3a5f] dark:bg-[#08152d]">
-                            {sectionItems.map(({ item, idx }, posInSection) => {
-                              const itemId = item.id || `diesel_tractor-${idx}`;
-                              return (
-                                <div
-                                  key={itemId}
-                                  className="flex flex-col p-3.5 transition-colors hover:bg-[#f7fafc] dark:hover:bg-[#0e203d]"
-                                >
-                                  <div className="mb-2 flex items-start justify-between gap-1.5">
-                                    <div className="min-w-0 text-[12.5px] font-bold leading-snug text-[#1d2d3e] dark:text-slate-100">
-                                      {item.categoryThai}
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        handleRemoveGuideChecklistItem("diesel_tractor", itemId)
-                                      }
-                                      title={`ลบหัวข้อ "${item.categoryThai}" ออกจาก รถหัวลากดีเซล`}
-                                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[#d9e2e8] bg-white text-slate-400 transition hover:border-[#bb0000] hover:bg-[#ffebeb] hover:text-[#bb0000] dark:border-[#1e3a5f] dark:bg-[#0d1b33] cursor-pointer"
-                                      aria-label={`ลบหัวข้อ ${item.categoryThai}`}
-                                    >
-                                      <Trash2 size={12} />
-                                    </button>
+                      ) : (
+                        <div className="grid grid-cols-2 divide-x divide-y divide-[#e5ecf0] bg-white sm:grid-cols-3 lg:grid-cols-4 dark:divide-[#1e3a5f] dark:bg-[#08152d]">
+                          {sectionItems.map(({ item, idx }, posInSection) => {
+                            const itemId = item.id || `${activePageTab}-${idx}`;
+                            return (
+                              <div
+                                key={itemId}
+                                className="flex flex-col p-3.5 transition-colors hover:bg-[#f7fafc] dark:hover:bg-[#0e203d]"
+                              >
+                                <div className="mb-2 flex items-start justify-between gap-1.5">
+                                  <div className="min-w-0 text-[12.5px] font-bold leading-snug text-[#1d2d3e] dark:text-slate-100">
+                                    {item.categoryThai}
                                   </div>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleRemoveGuideChecklistItem(activePageTab, itemId)
+                                    }
+                                    title={`ลบหัวข้อ "${item.categoryThai}" ออกจาก ${VEHICLE_CATEGORY_MAP[activePageTab].label}`}
+                                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[#d9e2e8] bg-white text-slate-400 transition hover:border-[#bb0000] hover:bg-[#ffebeb] hover:text-[#bb0000] dark:border-[#1e3a5f] dark:bg-[#0d1b33] cursor-pointer"
+                                    aria-label={`ลบหัวข้อ ${item.categoryThai}`}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
 
-                                  {item.imageUrl ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => setPreviewItem(item)}
-                                      className="mb-2 block w-full overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f] cursor-zoom-in group"
-                                      title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
-                                    >
-                                      <InspectionThumb
-                                        src={item.imageUrl}
-                                        alt={item.categoryThai}
-                                        className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
-                                      />
-                                    </button>
-                                  ) : (
-                                    <div className="mb-2 overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f]">
-                                      <InspectionThumb
-                                        src={undefined}
-                                        alt={item.categoryThai}
-                                        className="aspect-[4/3] w-full"
-                                      />
-                                    </div>
-                                  )}
+                                {item.imageUrl ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => setPreviewItem(item)}
+                                    className="mb-2 block w-full overflow-hidden rounded-[4px] border border-[#d9e2e8] bg-[#F5F7FA] dark:border-[#1e3a5f] dark:bg-[#081326] cursor-zoom-in group"
+                                    title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
+                                  >
+                                    <InspectionThumb
+                                      src={item.imageUrl}
+                                      alt={item.categoryThai}
+                                      className="aspect-[4/3] w-full p-1"
+                                      imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
+                                    />
+                                  </button>
+                                ) : (
+                                  <div className="mb-2 overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f]">
+                                    <InspectionThumb
+                                      src={undefined}
+                                      alt={item.categoryThai}
+                                      className="aspect-[4/3] w-full"
+                                    />
+                                  </div>
+                                )}
 
-                                  <div className="mb-2 flex flex-wrap items-center gap-1">
+                                <div className="mb-2 flex flex-wrap items-center gap-1">
+                                  <button
+                                    type="button"
+                                    disabled={isUpdatingItemPhoto}
+                                    onClick={() => triggerEditItemPhoto(activePageTab, itemId)}
+                                    className={FIORI_BTN_MINI_SECONDARY}
+                                  >
+                                    <Upload size={11} />
+                                    <span>{item.imageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}</span>
+                                  </button>
+                                  {item.imageUrl && (
                                     <button
                                       type="button"
                                       disabled={isUpdatingItemPhoto}
-                                      onClick={() => triggerEditItemPhoto("diesel_tractor", itemId)}
-                                      className={FIORI_BTN_MINI_SECONDARY}
-                                    >
-                                      <Upload size={11} />
-                                      <span>{item.imageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}</span>
-                                    </button>
-                                    {item.imageUrl && (
-                                      <button
-                                        type="button"
-                                        disabled={isUpdatingItemPhoto}
-                                        onClick={() =>
-                                          handleClearTemplateItemPhoto("diesel_tractor", itemId)
-                                        }
-                                        className={FIORI_BTN_MINI_NEGATIVE}
-                                      >
-                                        <Trash2 size={11} />
-                                        <span>ลบรูป</span>
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  <div className="mb-2.5 space-y-0.5 text-[11.5px] leading-snug text-[#354a5f] dark:text-slate-300">
-                                    {(item.criteriaLines || [item.categoryEnglish])
-                                      .filter(Boolean)
-                                      .map((line, i) => (
-                                        <div key={i} className="flex items-start gap-1.5">
-                                          <span className="mt-0.5 font-bold text-[#107e3e] dark:text-emerald-400">
-                                            •
-                                          </span>
-                                          <span>{line}</span>
-                                        </div>
-                                      ))}
-                                  </div>
-
-                                  {/* Section Reassignment & Order Swap Controls */}
-                                  <div className="mt-auto flex items-center gap-1 border-t border-[#e5ecf0] pt-2 dark:border-[#1e3a5f]">
-                                    <select
-                                      value={sec.id}
-                                      onChange={(e) =>
-                                        handleChangeDieselItemSection(
-                                          itemId,
-                                          e.target.value as DieselSectionKey
-                                        )
+                                      onClick={() =>
+                                        handleClearTemplateItemPhoto(activePageTab, itemId)
                                       }
-                                      title="ย้ายหัวข้อหลัก"
-                                      className="h-[26px] min-w-0 flex-1 rounded-[4px] border border-[#b9c9d2] bg-white px-1.5 text-[11px] font-medium text-[#1d2d3e] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#041029] dark:text-slate-200"
+                                      className={FIORI_BTN_MINI_NEGATIVE}
                                     >
-                                      {dieselSections.map((s) => (
-                                        <option key={s.id} value={s.id}>
-                                          {s.title}
-                                        </option>
-                                      ))}
-                                    </select>
-                                    <button
-                                      type="button"
-                                      disabled={posInSection === 0}
-                                      onClick={() => handleMoveDieselItem(itemId, "up")}
-                                      title="เลื่อนขึ้น"
-                                      className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#354a5f] hover:border-[#087eaf] hover:bg-[#edf7fb] hover:text-[#075985] disabled:opacity-35 dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 cursor-pointer"
-                                    >
-                                      <ArrowUp size={11} />
+                                      <Trash2 size={11} />
+                                      <span>ลบรูป</span>
                                     </button>
-                                    <button
-                                      type="button"
-                                      disabled={posInSection === sectionItems.length - 1}
-                                      onClick={() => handleMoveDieselItem(itemId, "down")}
-                                      title="เลื่อนลง"
-                                      className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#354a5f] hover:border-[#087eaf] hover:bg-[#edf7fb] hover:text-[#075985] disabled:opacity-35 dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 cursor-pointer"
-                                    >
-                                      <ArrowDown size={11} />
-                                    </button>
-                                  </div>
+                                  )}
                                 </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : activePageGuideTemplate.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2.5 bg-white px-6 py-10 text-center dark:bg-[#08152d]">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#d9e2e8] bg-[#f5f8fa] text-[#5b738b] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-400">
-                    {renderCategoryIcon(activePageTab, 20)}
-                  </div>
-                  <div className="text-[14px] font-bold text-[#1d2d3e] dark:text-white">
-                    ยังไม่มีหัวข้อตรวจเช็คสำหรับ "{VEHICLE_CATEGORY_MAP[activePageTab].label}" (0 รายการ)
-                  </div>
-                  <div className="max-w-md text-[12.5px] text-slate-500 dark:text-slate-400">
-                    แต่ละชนิดรถใช้ข้อมูลหัวข้อและรูปภาพแยกกันอิสระ ไม่ดึงข้อมูลจากชนิดรถอื่นมาแสดง สามารถเพิ่มหัวข้อและรูปภาพเฉพาะของ "{VEHICLE_CATEGORY_MAP[activePageTab].label}" ได้ทันที
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setShowGuideAddForm(true)}
-                      className={FIORI_BTN_PRIMARY}
-                    >
-                      <Plus size={14} />
-                      <span>เพิ่มหัวข้อ/รูปตรวจเช็ค ({VEHICLE_CATEGORY_MAP[activePageTab].label})</span>
-                    </button>
-                    {getDefaultChecklistTemplateForCategory(activePageTab).length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRestoreCategoryDefaults(activePageTab)}
-                        className={FIORI_BTN_SECONDARY}
-                      >
-                        <RotateCcw size={14} />
-                        <span>
-                          โหลดชุดมาตรฐาน ({getDefaultChecklistTemplateForCategory(activePageTab).length} รายการ)
-                        </span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div
-                  className={`grid grid-cols-2 divide-x divide-y divide-[#e5ecf0] bg-white sm:grid-cols-3 ${
-                    isEvPageTab ? "lg:grid-cols-3" : "lg:grid-cols-4"
-                  } dark:divide-[#1e3a5f] dark:bg-[#08152d]`}
-                >
-                  {activePageGuideTemplate.map((item, idx) => {
-                    const itemId = item.id || `${activePageTab}-${idx}`;
-                    return (
-                      <div
-                        key={itemId}
-                        className="flex flex-col p-3.5 transition-colors hover:bg-[#f7fafc] dark:hover:bg-[#0e203d]"
-                      >
-                        <div className="mb-2 flex items-start justify-between gap-1.5">
-                          <div className="min-w-0 text-[12.5px] font-bold leading-snug text-[#1d2d3e] dark:text-slate-100">
-                            {item.categoryThai}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveGuideChecklistItem(activePageTab, itemId)}
-                            title={`ลบหัวข้อ "${item.categoryThai}" ออกจาก ${VEHICLE_CATEGORY_MAP[activePageTab].label}`}
-                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[#d9e2e8] bg-white text-slate-400 transition hover:border-[#bb0000] hover:bg-[#ffebeb] hover:text-[#bb0000] dark:border-[#1e3a5f] dark:bg-[#0d1b33] cursor-pointer"
-                            aria-label={`ลบหัวข้อ ${item.categoryThai}`}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
 
-                        {item.imageUrl ? (
-                          <button
-                            type="button"
-                            onClick={() => setPreviewItem(item)}
-                            className="mb-2 block w-full overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f] cursor-zoom-in group"
-                            title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
-                          >
-                            <InspectionThumb
-                              src={item.imageUrl}
-                              alt={item.categoryThai}
-                              className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
-                            />
-                          </button>
-                        ) : (
-                          <div className="mb-2 overflow-hidden rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f]">
-                            <InspectionThumb
-                              src={undefined}
-                              alt={item.categoryThai}
-                              className="aspect-[4/3] w-full"
-                            />
-                          </div>
-                        )}
+                                <div className="mb-2.5 space-y-0.5 text-[11.5px] leading-snug text-[#354a5f] dark:text-slate-300">
+                                  {(item.criteriaLines || [item.categoryEnglish])
+                                    .filter(Boolean)
+                                    .map((line, i) => (
+                                      <div key={i} className="flex items-start gap-1.5">
+                                        <span className="mt-0.5 font-bold text-[#107e3e] dark:text-emerald-400">
+                                          •
+                                        </span>
+                                        <span>{line}</span>
+                                      </div>
+                                    ))}
+                                </div>
 
-                        <div className="mb-2 flex flex-wrap items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={isUpdatingItemPhoto}
-                            onClick={() => triggerEditItemPhoto(activePageTab, itemId)}
-                            className={FIORI_BTN_MINI_SECONDARY}
-                          >
-                            <Upload size={11} />
-                            <span>{item.imageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}</span>
-                          </button>
-                          {item.imageUrl && (
-                            <button
-                              type="button"
-                              disabled={isUpdatingItemPhoto}
-                              onClick={() => handleClearTemplateItemPhoto(activePageTab, itemId)}
-                              className={FIORI_BTN_MINI_NEGATIVE}
-                            >
-                              <Trash2 size={11} />
-                              <span>ลบรูป</span>
-                            </button>
-                          )}
+                                {/* Section Reassignment & Order Swap Controls */}
+                                <div className="mt-auto flex items-center gap-1 border-t border-[#e5ecf0] pt-2 dark:border-[#1e3a5f]">
+                                  <select
+                                    value={sec.id}
+                                    onChange={(e) =>
+                                      handleChangeItemSection(
+                                        activePageTab,
+                                        itemId,
+                                        e.target.value as InspectionSectionKey
+                                      )
+                                    }
+                                    title="ย้ายหัวข้อหลัก"
+                                    className="h-[26px] min-w-0 flex-1 rounded-[4px] border border-[#b9c9d2] bg-white px-1.5 text-[11px] font-medium text-[#1d2d3e] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#041029] dark:text-slate-200"
+                                  >
+                                    {activePageSections.map((s) => (
+                                      <option key={s.id} value={s.id}>
+                                        {s.title}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    disabled={posInSection === 0}
+                                    onClick={() =>
+                                      handleMoveSectionItem(activePageTab, itemId, "up")
+                                    }
+                                    title="เลื่อนขึ้น"
+                                    className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#354a5f] hover:border-[#087eaf] hover:bg-[#edf7fb] hover:text-[#075985] disabled:opacity-35 dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 cursor-pointer"
+                                  >
+                                    <ArrowUp size={11} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={posInSection === sectionItems.length - 1}
+                                    onClick={() =>
+                                      handleMoveSectionItem(activePageTab, itemId, "down")
+                                    }
+                                    title="เลื่อนลง"
+                                    className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#354a5f] hover:border-[#087eaf] hover:bg-[#edf7fb] hover:text-[#075985] disabled:opacity-35 dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 cursor-pointer"
+                                  >
+                                    <ArrowDown size={11} />
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
-
-                        <div className="mt-auto space-y-0.5 text-[11.5px] leading-snug text-[#354a5f] dark:text-slate-300">
-                          {(item.criteriaLines || [item.categoryEnglish]).filter(Boolean).map((line, i) => (
-                            <div key={i} className="flex items-start gap-1.5">
-                              <span className="mt-0.5 font-bold text-[#107e3e] dark:text-emerald-400">
-                                •
-                              </span>
-                              <span>{line}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </>
           )}
         </section>
@@ -3680,7 +3675,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           onMouseDown={() => setPreviewItem(null)}
         >
           <div
-            className="flex max-h-[92vh] w-full max-w-[680px] flex-col overflow-hidden rounded-[6px] border border-[#d9e2e8] bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#08152d]"
+            className="flex max-h-[92vh] w-full max-w-[840px] flex-col overflow-hidden rounded-[6px] border border-[#d9e2e8] bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#08152d]"
             onMouseDown={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 border-b border-[#d9e2e8] bg-[#f5f8fa] px-5 py-3 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
@@ -3701,7 +3696,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 src={previewItem.imageUrl}
                 alt={previewItem.categoryThai}
                 referrerPolicy="no-referrer"
-                className="mx-auto max-h-[68vh] w-full rounded-[4px] border border-[#d9e2e8] object-contain bg-slate-950 dark:border-[#1e3a5f]"
+                className="mx-auto max-h-[74vh] w-full rounded-[4px] border border-[#d9e2e8] bg-[#F5F7FA] p-2 object-contain dark:border-[#1e3a5f] dark:bg-[#060F20]"
               />
               <div className="mt-3 space-y-1 text-[12.5px] text-[#354a5f] dark:text-slate-200">
                 {(previewItem.criteriaLines || [previewItem.categoryEnglish]).map((line, idx) => (
@@ -3821,7 +3816,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     : "จุดตรวจสอบประจำวันก่อนใช้งานทุกครั้ง 12 รายการ"
                 }
                 referrerPolicy="no-referrer"
-                className="mx-auto max-h-[75vh] w-auto rounded-[4px] border border-[#d9e2e8] dark:border-[#1e3a5f]"
+                className="mx-auto max-h-[75vh] max-w-full w-auto object-contain rounded-[4px] border border-[#d9e2e8] bg-[#F5F7FA] dark:border-[#1e3a5f] dark:bg-[#060F20]"
               />
             </div>
           </div>
@@ -4527,21 +4522,19 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                         </button>
                       )}
 
-                      {modalCategoryTab === "diesel_tractor" && (
-                        <button
-                          type="button"
-                          onClick={() => setShowModalSectionConfig((prev) => !prev)}
-                          className={
-                            showModalSectionConfig
-                              ? FIORI_BTN_COMPACT_ACTIVE
-                              : FIORI_BTN_COMPACT_SECONDARY
-                          }
-                          title="กำหนดหัวข้อหลักและช่วงลำดับ (1–17 / 18–21 / 22–27)"
-                        >
-                          <SlidersHorizontal size={13} />
-                          <span>ตั้งค่า 3 กลุ่ม</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => setShowModalSectionConfig((prev) => !prev)}
+                        className={
+                          showModalSectionConfig
+                            ? FIORI_BTN_COMPACT_ACTIVE
+                            : FIORI_BTN_COMPACT_SECONDARY
+                        }
+                        title={`กำหนดหัวข้อหลักและช่วงลำดับ (${activeModalTabMeta.label})`}
+                      >
+                        <SlidersHorizontal size={13} />
+                        <span>ตั้งค่า 3 กลุ่ม</span>
+                      </button>
 
                       <button
                         type="button"
@@ -4560,11 +4553,11 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       <button
                         type="button"
                         onClick={() => {
-                          if (!showAddItemForm && modalCategoryTab === "diesel_tractor") {
+                          if (!showAddItemForm) {
                             setNewItemSectionId(
                               modalSectionFilter !== "all"
                                 ? modalSectionFilter
-                                : inferDieselSectionByOrder(formItems.length + 1, dieselSections)
+                                : inferSectionByOrder(formItems.length + 1, activeModalSections)
                             );
                           }
                           setShowAddItemForm((prev) => !prev);
@@ -4623,74 +4616,72 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     </div>
                   )}
 
-                  {/* Diesel Tractor 3-Section Quick Filter Bar (SAP Fiori Segmented Navigation) */}
-                  {modalCategoryTab === "diesel_tractor" && (
-                    <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E5E9EE] bg-white px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#111E38]">
-                      <button
-                        type="button"
-                        onClick={() => setModalSectionFilter("all")}
-                        className={`inline-flex h-[28px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                          modalSectionFilter === "all"
-                            ? "border-[#0A6ED1] bg-[#0A6ED1] text-white dark:border-[#1B90FF] dark:bg-[#1B90FF]"
-                            : "border-[#DCE2E8] bg-[#F7F8FA] text-[#475E75] hover:border-[#0A6ED1] hover:text-[#0A6ED1] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#CBD5E1]"
-                        }`}
-                      >
-                        <span>ทุกหัวข้อหลัก</span>
-                        <span className="font-mono tabular-nums text-[11px] opacity-85">
-                          ({formItems.length})
-                        </span>
-                      </button>
+                  {/* 3-Main-Section Quick Filter Bar (SAP Fiori Segmented Navigation) */}
+                  <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E5E9EE] bg-white px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#111E38]">
+                    <button
+                      type="button"
+                      onClick={() => setModalSectionFilter("all")}
+                      className={`inline-flex h-[28px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                        modalSectionFilter === "all"
+                          ? "border-[#0A6ED1] bg-[#0A6ED1] text-white dark:border-[#1B90FF] dark:bg-[#1B90FF]"
+                          : "border-[#DCE2E8] bg-[#F7F8FA] text-[#475E75] hover:border-[#0A6ED1] hover:text-[#0A6ED1] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#CBD5E1]"
+                      }`}
+                    >
+                      <span>ทุกหัวข้อหลัก</span>
+                      <span className="font-mono tabular-nums text-[11px] opacity-85">
+                        ({formItems.length})
+                      </span>
+                    </button>
 
-                      {dieselSections.map((sec) => {
-                        const secEntries = formItems
-                          .map((item, formIdx) => ({ item, formIdx }))
-                          .filter(
-                            ({ item, formIdx }) =>
-                              resolveDieselItemSection(item, formIdx, dieselSections) === sec.id
-                          );
-                        const secFailCount = secEntries.filter(
-                          ({ item }) => item.status === "Fail"
-                        ).length;
-                        const isSecActive = modalSectionFilter === sec.id;
-                        return (
-                          <button
-                            key={sec.id}
-                            type="button"
-                            onClick={() => setModalSectionFilter(sec.id)}
-                            className={`inline-flex h-[28px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
-                              isSecActive
-                                ? "border-[#0A6ED1] bg-[#EBF5FE] text-[#085CAF] dark:border-[#4DB1FF] dark:bg-[#152D52] dark:text-[#7DD3FC]"
-                                : "border-[#DCE2E8] bg-white text-[#475E75] hover:border-[#0A6ED1] hover:bg-[#F7F8FA] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#CBD5E1]"
-                            }`}
-                          >
-                            <span>{sec.title}</span>
-                            <span className="font-mono tabular-nums text-[11px] opacity-80">
-                              ({sec.startOrder}–{sec.endOrder})
-                            </span>
-                            {secFailCount > 0 && (
-                              <span className="font-mono tabular-nums text-[11px] font-bold text-[#BB0000] dark:text-rose-400">
-                                · ชำรุด {secFailCount}
-                              </span>
-                            )}
-                          </button>
+                    {activeModalSections.map((sec) => {
+                      const secEntries = formItems
+                        .map((item, formIdx) => ({ item, formIdx }))
+                        .filter(
+                          ({ item, formIdx }) =>
+                            resolveItemSection(item, formIdx, activeModalSections) === sec.id
                         );
-                      })}
-                    </div>
-                  )}
+                      const secFailCount = secEntries.filter(
+                        ({ item }) => item.status === "Fail"
+                      ).length;
+                      const isSecActive = modalSectionFilter === sec.id;
+                      return (
+                        <button
+                          key={sec.id}
+                          type="button"
+                          onClick={() => setModalSectionFilter(sec.id)}
+                          className={`inline-flex h-[28px] items-center gap-1.5 rounded-[6px] border px-2.5 text-[12px] font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+                            isSecActive
+                              ? "border-[#0A6ED1] bg-[#EBF5FE] text-[#085CAF] dark:border-[#4DB1FF] dark:bg-[#152D52] dark:text-[#7DD3FC]"
+                              : "border-[#DCE2E8] bg-white text-[#475E75] hover:border-[#0A6ED1] hover:bg-[#F7F8FA] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#CBD5E1]"
+                          }`}
+                        >
+                          <span>{sec.title}</span>
+                          <span className="font-mono tabular-nums text-[11px] opacity-80">
+                            ({sec.startOrder}–{sec.endOrder})
+                          </span>
+                          {secFailCount > 0 && (
+                            <span className="font-mono tabular-nums text-[11px] font-bold text-[#BB0000] dark:text-rose-400">
+                              · ชำรุด {secFailCount}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
 
                   {/* Inline Configuration / Add Item / Error Strips */}
                   {(showModalSectionConfig || showAddItemForm || (!showAddItemForm && (addItemError || photoActionError))) && (
                     <div className="space-y-3 border-b border-[#E5E9EE] bg-[#F7F8FA] p-4 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
-                      {/* Diesel Tractor 3-Section Configuration Panel inside Modal */}
-                      {modalCategoryTab === "diesel_tractor" && showModalSectionConfig && (
+                      {/* Per-Category 3-Section Configuration Panel inside Modal */}
+                      {showModalSectionConfig && (
                         <div className="rounded-[8px] border border-[#DCE2E8] bg-white p-4 dark:border-[#1E3A5F] dark:bg-[#111E38]">
                           <div className="mb-3 flex items-center justify-between gap-2">
                             <div>
                               <div className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
-                                ตั้งค่าหัวข้อหลักและช่วงลำดับหัวข้อย่อย (รถหัวลากดีเซล)
+                                ตั้งค่าหัวข้อหลักและช่วงลำดับหัวข้อย่อย ({activeModalTabMeta.label})
                               </div>
                               <div className="text-[12px] text-[#556B82] dark:text-[#94A3B8]">
-                                กำหนดช่วงลำดับเริ่มต้น–สิ้นสุดของแต่ละกลุ่มหลัก หรือเปิด "จัดการหัวข้อ/รูป" เพื่อสลับลำดับและย้ายกลุ่มรายข้อ
+                                กำหนดช่วงลำดับเริ่มต้น–สิ้นสุดของแต่ละกลุ่มหลักเฉพาะชนิดรถนี้ หรือเปิด "จัดการหัวข้อ/รูป" เพื่อสลับลำดับและย้ายกลุ่มรายข้อ
                               </div>
                             </div>
                             <button
@@ -4704,7 +4695,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           </div>
 
                           <div className="space-y-2">
-                            {dieselSections.map((sec, idx) => (
+                            {activeModalSections.map((sec, idx) => (
                               <div
                                 key={sec.id}
                                 className="grid grid-cols-1 items-end gap-2.5 rounded-[6px] border border-[#E5E9EE] bg-[#F7F8FA] p-3 sm:grid-cols-12 dark:border-[#1E3A5F] dark:bg-[#0C1930]"
@@ -4717,7 +4708,9 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                     type="text"
                                     value={sec.title}
                                     onChange={(e) =>
-                                      handleUpdateDieselSectionConfig(sec.id, { title: e.target.value })
+                                      handleUpdateCategorySectionConfig(modalCategoryTab, sec.id, {
+                                        title: e.target.value,
+                                      })
                                     }
                                     className={`${FIORI_CONTROL_COMPACT} w-full font-semibold`}
                                   />
@@ -4731,7 +4724,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                     min={1}
                                     value={sec.startOrder}
                                     onChange={(e) =>
-                                      handleUpdateDieselSectionConfig(sec.id, {
+                                      handleUpdateCategorySectionConfig(modalCategoryTab, sec.id, {
                                         startOrder: Number(e.target.value),
                                       })
                                     }
@@ -4747,7 +4740,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                     min={sec.startOrder}
                                     value={sec.endOrder}
                                     onChange={(e) =>
-                                      handleUpdateDieselSectionConfig(sec.id, {
+                                      handleUpdateCategorySectionConfig(modalCategoryTab, sec.id, {
                                         endOrder: Number(e.target.value),
                                       })
                                     }
@@ -4761,7 +4754,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                             <button
                               type="button"
-                              onClick={handleResetDieselSections}
+                              onClick={() => handleResetCategorySections(modalCategoryTab)}
                               className={FIORI_BTN_COMPACT_SECONDARY}
                             >
                               <RotateCcw size={12} />
@@ -4769,7 +4762,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                             </button>
                             <button
                               type="button"
-                              onClick={handleApplyDieselSectionRanges}
+                              onClick={() => handleApplyCategorySectionRanges(modalCategoryTab)}
                               className={FIORI_BTN_COMPACT_PRIMARY}
                             >
                               <Check size={12} />
@@ -4797,27 +4790,25 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           </div>
 
                           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {modalCategoryTab === "diesel_tractor" && (
-                              <div className="sm:col-span-2">
-                                <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-                                  หัวข้อหลักที่สังกัด (รถหัวลากดีเซล){" "}
-                                  <span className="text-[#BB0000] dark:text-rose-400">*</span>
-                                </label>
-                                <select
-                                  value={newItemSectionId}
-                                  onChange={(e) =>
-                                    setNewItemSectionId(e.target.value as DieselSectionKey)
-                                  }
-                                  className={`${FIORI_CONTROL_INPUT} w-full cursor-pointer`}
-                                >
-                                  {dieselSections.map((sec) => (
-                                    <option key={sec.id} value={sec.id}>
-                                      หัวข้อหลักที่ {sec.title} (ลำดับที่ {sec.startOrder}–{sec.endOrder})
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                            )}
+                            <div className="sm:col-span-2">
+                              <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                                หัวข้อหลักที่สังกัด ({activeModalTabMeta.label}){" "}
+                                <span className="text-[#BB0000] dark:text-rose-400">*</span>
+                              </label>
+                              <select
+                                value={newItemSectionId}
+                                onChange={(e) =>
+                                  setNewItemSectionId(e.target.value as InspectionSectionKey)
+                                }
+                                className={`${FIORI_CONTROL_INPUT} w-full cursor-pointer`}
+                              >
+                                {activeModalSections.map((sec) => (
+                                  <option key={sec.id} value={sec.id}>
+                                    หัวข้อหลักที่ {sec.title} (ลำดับที่ {sec.startOrder}–{sec.endOrder})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
 
                             <div>
                               <label className="mb-1.5 block text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
@@ -4887,13 +4878,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                         isCustom: true,
                                       })
                                     }
-                                    className="h-14 w-20 shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] bg-white cursor-zoom-in dark:border-[#1E3A5F]"
+                                    className="h-14 w-20 shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] bg-[#F5F7FA] p-0.5 cursor-zoom-in dark:border-[#1E3A5F] dark:bg-[#081326]"
                                     title="คลิกเพื่อดูภาพขนาดเต็ม"
                                   >
                                     <img
                                       src={newItemImageUrl}
                                       alt="ตัวอย่างรูปภาพประกอบ"
-                                      className="h-full w-full object-cover"
+                                      className="h-full w-full object-contain"
                                     />
                                   </button>
 
@@ -5052,8 +5043,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     const renderManageBar = (
                       item: ChecklistItem,
                       resolvedImageUrl: string | undefined,
-                      dieselSec?: {
-                        secId: DieselSectionKey;
+                      sectionCtx?: {
+                        secId: InspectionSectionKey;
                         posInSection: number;
                         sectionLength: number;
                       }
@@ -5084,20 +5075,21 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                             </button>
                           )}
 
-                          {dieselSec && (
+                          {sectionCtx && (
                             <>
                               <select
-                                value={dieselSec.secId}
+                                value={sectionCtx.secId}
                                 onChange={(e) =>
-                                  handleChangeDieselItemSection(
+                                  handleChangeItemSection(
+                                    modalCategoryTab,
                                     item.id,
-                                    e.target.value as DieselSectionKey
+                                    e.target.value as InspectionSectionKey
                                   )
                                 }
                                 title="เปลี่ยนกลุ่มหัวข้อหลักของรายการนี้"
                                 className="h-[26px] rounded-[5px] border border-[#BCC6D0] bg-white px-2 text-[11px] font-semibold text-[#1D2D3E] focus:border-[#0A6ED1] focus:outline-none dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7]"
                               >
-                                {dieselSections.map((s) => (
+                                {activeModalSections.map((s) => (
                                   <option key={s.id} value={s.id}>
                                     กลุ่ม: {s.title}
                                   </option>
@@ -5105,8 +5097,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               </select>
                               <button
                                 type="button"
-                                disabled={dieselSec.posInSection === 0}
-                                onClick={() => handleMoveDieselItem(item.id, "up")}
+                                disabled={sectionCtx.posInSection === 0}
+                                onClick={() =>
+                                  handleMoveSectionItem(modalCategoryTab, item.id, "up")
+                                }
                                 title="สลับขึ้นลำดับก่อนหน้า"
                                 className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] border border-[#BCC6D0] bg-white text-[#475E75] hover:border-[#0A6ED1] hover:bg-[#EEF4FA] hover:text-[#0A6ED1] disabled:opacity-35 dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-slate-300 cursor-pointer"
                               >
@@ -5114,8 +5108,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               </button>
                               <button
                                 type="button"
-                                disabled={dieselSec.posInSection === dieselSec.sectionLength - 1}
-                                onClick={() => handleMoveDieselItem(item.id, "down")}
+                                disabled={sectionCtx.posInSection === sectionCtx.sectionLength - 1}
+                                onClick={() =>
+                                  handleMoveSectionItem(modalCategoryTab, item.id, "down")
+                                }
                                 title="สลับลงลำดับถัดไป"
                                 className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px] border border-[#BCC6D0] bg-white text-[#475E75] hover:border-[#0A6ED1] hover:bg-[#EEF4FA] hover:text-[#0A6ED1] disabled:opacity-35 dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-slate-300 cursor-pointer"
                               >
@@ -5141,8 +5137,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       item: ChecklistItem,
                       formIdx: number,
                       displayNumber: number,
-                      dieselSec?: {
-                        secId: DieselSectionKey;
+                      sectionCtx?: {
+                        secId: InspectionSectionKey;
                         posInSection: number;
                         sectionLength: number;
                       }
@@ -5158,7 +5154,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       return (
                         <div
                           key={item.id}
-                          className={`grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors md:grid-cols-[40px_76px_minmax(0,1fr)_224px_210px] ${
+                          className={`grid grid-cols-1 items-center gap-3 px-4 py-3 transition-colors md:grid-cols-[40px_96px_minmax(0,1fr)_224px_210px] ${
                             isFail
                               ? "bg-[#FFF5F5] dark:bg-rose-950/25"
                               : isNa
@@ -5189,17 +5185,18 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                     isCustom: item.isCustom,
                                   })
                                 }
-                                className="block h-[52px] w-[72px] shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] bg-[#F7F8FA] cursor-zoom-in group dark:border-[#1E3A5F]"
+                                className="block h-[64px] w-[92px] shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] bg-[#F5F7FA] cursor-zoom-in group dark:border-[#1E3A5F] dark:bg-[#081326]"
                                 title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
                               >
                                 <InspectionThumb
                                   src={resolvedImageUrl}
                                   alt={item.categoryThai}
-                                  className="h-full w-full transition-transform duration-200 group-hover:scale-105"
+                                  className="h-full w-full p-0.5"
+                                  imgClassName="transition-transform duration-200 group-hover:scale-[1.04]"
                                 />
                               </button>
                             ) : (
-                              <div className="h-[52px] w-[72px] shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] dark:border-[#1E3A5F]">
+                              <div className="h-[64px] w-[92px] shrink-0 overflow-hidden rounded-[6px] border border-[#DCE2E8] dark:border-[#1E3A5F]">
                                 <InspectionThumb
                                   src={undefined}
                                   alt={item.categoryThai}
@@ -5233,7 +5230,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                 ))}
                               </div>
                             )}
-                            {renderManageBar(item, resolvedImageUrl, dieselSec)}
+                            {renderManageBar(item, resolvedImageUrl, sectionCtx)}
                           </div>
 
                           {/* Col 4: SAP Fiori Segmented Decision */}
@@ -5264,8 +5261,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     const renderGridCard = (
                       item: ChecklistItem,
                       formIdx: number,
-                      dieselSec?: {
-                        secId: DieselSectionKey;
+                      sectionCtx?: {
+                        secId: InspectionSectionKey;
                         posInSection: number;
                         sectionLength: number;
                       }
@@ -5315,13 +5312,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                   isCustom: item.isCustom,
                                 })
                               }
-                              className="mb-2.5 block w-full overflow-hidden rounded-[6px] border border-[#DCE2E8] dark:border-[#1E3A5F] cursor-zoom-in group"
+                              className="mb-2.5 block w-full overflow-hidden rounded-[6px] border border-[#DCE2E8] bg-[#F5F7FA] dark:border-[#1E3A5F] dark:bg-[#081326] cursor-zoom-in group"
                               title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
                             >
                               <InspectionThumb
                                 src={resolvedImageUrl}
                                 alt={item.categoryThai}
-                                className="aspect-[16/10] w-full transition-transform duration-200 group-hover:scale-[1.03]"
+                                className="aspect-[4/3] w-full p-1"
+                                imgClassName="transition-transform duration-200 group-hover:scale-[1.02]"
                               />
                             </button>
                           ) : (
@@ -5329,7 +5327,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               <InspectionThumb
                                 src={undefined}
                                 alt={item.categoryThai}
-                                className="aspect-[16/10] w-full"
+                                className="aspect-[4/3] w-full"
                               />
                             </div>
                           )}
@@ -5364,14 +5362,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                   : ""
                               }`}
                             />
-                            {renderManageBar(item, resolvedImageUrl, dieselSec)}
+                            {renderManageBar(item, resolvedImageUrl, sectionCtx)}
                           </div>
                         </div>
                       );
                     };
 
                     const renderListHeader = () => (
-                      <div className="hidden grid-cols-[40px_76px_minmax(0,1fr)_224px_210px] items-center gap-3 border-b border-[#DCE2E8] bg-[#F7F8FA] px-4 py-2 text-[11.5px] font-bold text-[#475E75] md:grid dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#93C5FD]">
+                      <div className="hidden grid-cols-[40px_96px_minmax(0,1fr)_224px_210px] items-center gap-3 border-b border-[#DCE2E8] bg-[#F7F8FA] px-4 py-2 text-[11.5px] font-bold text-[#475E75] md:grid dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#93C5FD]">
                         <div>ลำดับ</div>
                         <div>ภาพอ้างอิง</div>
                         <div>จุดตรวจสอบและเกณฑ์การประเมิน</div>
@@ -5380,146 +5378,18 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       </div>
                     );
 
-                    if (modalCategoryTab === "diesel_tractor") {
-                      const visibleSections =
-                        modalSectionFilter === "all"
-                          ? dieselSections
-                          : dieselSections.filter((s) => s.id === modalSectionFilter);
+                    const visibleSections =
+                      modalSectionFilter === "all"
+                        ? activeModalSections
+                        : activeModalSections.filter((s) => s.id === modalSectionFilter);
 
-                      return (
-                        <div className="divide-y divide-[#DCE2E8] dark:divide-[#1E3A5F]">
-                          {visibleSections.map((sec) => {
-                            const sectionEntries = formItems
-                              .map((item, formIdx) => ({ item, formIdx }))
-                              .filter(
-                                ({ item, formIdx }) =>
-                                  resolveDieselItemSection(item, formIdx, dieselSections) === sec.id
-                              );
-                            const secPass = sectionEntries.filter(
-                              ({ item }) => item.status === "Pass"
-                            ).length;
-                            const secFail = sectionEntries.filter(
-                              ({ item }) => item.status === "Fail"
-                            ).length;
-                            const sectionAccent =
-                              sec.id === "before_use"
-                                ? "text-[#0A6ED1] dark:text-[#4DB1FF]"
-                                : sec.id === "after_start"
-                                ? "text-[#107E3E] dark:text-emerald-400"
-                                : "text-[#B45309] dark:text-amber-400";
-
-                            return (
-                              <div key={sec.id}>
-                                {/* SAP Fiori Section Group Header */}
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
-                                  <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                                    <span className={`text-[13px] font-bold ${sectionAccent}`}>
-                                      หัวข้อหลักที่ {sec.title}
-                                    </span>
-                                    <span className="text-[12px] text-[#94A3B8]" aria-hidden="true">
-                                      ·
-                                    </span>
-                                    <span className="font-mono tabular-nums text-[12px] font-semibold text-[#475E75] dark:text-[#CBD5E1]">
-                                      ลำดับที่ {sec.startOrder}–{sec.endOrder}
-                                    </span>
-                                    <span className="text-[12px] text-[#94A3B8]" aria-hidden="true">
-                                      ·
-                                    </span>
-                                    <span className="font-mono tabular-nums text-[12px] text-[#556B82] dark:text-[#94A3B8]">
-                                      {sectionEntries.length} รายการ
-                                      {sectionEntries.length > 0 && (
-                                        <>
-                                          {" "}
-                                          (ปกติ {secPass}
-                                          {secFail > 0 ? ` · ชำรุด ${secFail}` : ""})
-                                        </>
-                                      )}
-                                    </span>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setNewItemSectionId(sec.id);
-                                      setShowAddItemForm(true);
-                                      setAddItemError("");
-                                    }}
-                                    className={FIORI_BTN_GHOST_COMPACT}
-                                  >
-                                    <Plus size={12} />
-                                    <span>เพิ่มในกลุ่มนี้</span>
-                                  </button>
-                                </div>
-
-                                {sectionEntries.length === 0 ? (
-                                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-5 text-[12.5px] text-[#556B82] dark:text-[#94A3B8]">
-                                    <span>
-                                      ยังไม่มีหัวข้อย่อยในกลุ่ม "{sec.title}" (ช่วงลำดับที่ {sec.startOrder}–{sec.endOrder})
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setNewItemSectionId(sec.id);
-                                        setShowAddItemForm(true);
-                                        setAddItemError("");
-                                      }}
-                                      className={FIORI_BTN_COMPACT_SECONDARY}
-                                    >
-                                      <Plus size={12} />
-                                      <span>เพิ่มหัวข้อย่อยในกลุ่มนี้</span>
-                                    </button>
-                                  </div>
-                                ) : modalViewMode === "list" ? (
-                                  <div>
-                                    {renderListHeader()}
-                                    <div className="divide-y divide-[#E8EDF2] dark:divide-[#172B4D]">
-                                      {sectionEntries.map(({ item, formIdx }, posInSection) =>
-                                        renderListRow(item, formIdx, formIdx + 1, {
-                                          secId: sec.id,
-                                          posInSection,
-                                          sectionLength: sectionEntries.length,
-                                        })
-                                      )}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <div className="grid grid-cols-1 gap-3.5 bg-[#F5F6F7]/50 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:bg-[#0B1329]/40">
-                                    {sectionEntries.map(({ item, formIdx }, posInSection) =>
-                                      renderGridCard(item, formIdx, {
-                                        secId: sec.id,
-                                        posInSection,
-                                        sectionLength: sectionEntries.length,
-                                      })
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      );
-                    }
-
-                    if (formItems.length === 0) {
-                      return (
-                        <div className="flex flex-col items-center justify-center gap-2.5 bg-[#F7F8FA] px-5 py-10 text-center dark:bg-[#0D1B33]">
-                          <div className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
-                            ยังไม่มีรายการตรวจสอบสำหรับ "{activeModalTabMeta.label}" (0 รายการ)
-                          </div>
-                          <div className="max-w-md text-[12.5px] text-[#556B82] dark:text-[#94A3B8]">
-                            หมวดนี้แยกข้อมูลอิสระจากชนิดรถอื่น กดปุ่มด้านล่างเพื่อเพิ่มหัวข้อและรูปภาพเฉพาะของ "{activeModalTabMeta.label}"
-                          </div>
-                          <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowAddItemForm(true);
-                                setAddItemError("");
-                              }}
-                              className={FIORI_BTN_COMPACT_PRIMARY}
-                            >
-                              <Plus size={13} />
-                              <span>เพิ่มรายการตรวจสอบให้ {activeModalTabMeta.label}</span>
-                            </button>
+                    return (
+                      <div className="divide-y divide-[#DCE2E8] dark:divide-[#1E3A5F]">
+                        {formItems.length === 0 && (
+                          <div className="flex flex-wrap items-center justify-between gap-2.5 bg-[#F7F8FA] px-4 py-3 dark:bg-[#0D1B33]">
+                            <div className="text-[12.5px] text-[#475E75] dark:text-[#CBD5E1]">
+                              ยังไม่มีรายการตรวจสอบสำหรับ "{activeModalTabMeta.label}" (0 รายการ) — สามารถเพิ่มหัวข้อย่อยลงในแต่ละหัวข้อหลักด้านล่างได้ทันที
+                            </div>
                             {getDefaultChecklistTemplateForCategory(modalCategoryTab).length > 0 && (
                               <button
                                 type="button"
@@ -5535,20 +5405,114 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               </button>
                             )}
                           </div>
-                        </div>
-                      );
-                    }
+                        )}
+                        {visibleSections.map((sec) => {
+                          const sectionEntries = formItems
+                            .map((item, formIdx) => ({ item, formIdx }))
+                            .filter(
+                              ({ item, formIdx }) =>
+                                resolveItemSection(item, formIdx, activeModalSections) === sec.id
+                            );
+                          const secPass = sectionEntries.filter(
+                            ({ item }) => item.status === "Pass"
+                          ).length;
+                          const secFail = sectionEntries.filter(
+                            ({ item }) => item.status === "Fail"
+                          ).length;
+                          const sectionAccent =
+                            sec.id === "before_use"
+                              ? "text-[#0A6ED1] dark:text-[#4DB1FF]"
+                              : sec.id === "after_start"
+                              ? "text-[#107E3E] dark:text-emerald-400"
+                              : "text-[#B45309] dark:text-amber-400";
 
-                    return modalViewMode === "list" ? (
-                      <div>
-                        {renderListHeader()}
-                        <div className="divide-y divide-[#E8EDF2] dark:divide-[#172B4D]">
-                          {formItems.map((item, idx) => renderListRow(item, idx, idx + 1))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-1 gap-3.5 bg-[#F5F6F7]/50 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:bg-[#0B1329]/40">
-                        {formItems.map((item, idx) => renderGridCard(item, idx))}
+                          return (
+                            <div key={sec.id}>
+                              {/* SAP Fiori Section Group Header */}
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#0D1B33]">
+                                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                                  <span className={`text-[13px] font-bold ${sectionAccent}`}>
+                                    หัวข้อหลักที่ {sec.title}
+                                  </span>
+                                  <span className="text-[12px] text-[#94A3B8]" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  <span className="font-mono tabular-nums text-[12px] font-semibold text-[#475E75] dark:text-[#CBD5E1]">
+                                    ลำดับที่ {sec.startOrder}–{sec.endOrder}
+                                  </span>
+                                  <span className="text-[12px] text-[#94A3B8]" aria-hidden="true">
+                                    ·
+                                  </span>
+                                  <span className="font-mono tabular-nums text-[12px] text-[#556B82] dark:text-[#94A3B8]">
+                                    {sectionEntries.length} รายการ
+                                    {sectionEntries.length > 0 && (
+                                      <>
+                                        {" "}
+                                        (ปกติ {secPass}
+                                        {secFail > 0 ? ` · ชำรุด ${secFail}` : ""})
+                                      </>
+                                    )}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setNewItemSectionId(sec.id);
+                                    setShowAddItemForm(true);
+                                    setAddItemError("");
+                                  }}
+                                  className={FIORI_BTN_GHOST_COMPACT}
+                                >
+                                  <Plus size={12} />
+                                  <span>เพิ่มในกลุ่มนี้</span>
+                                </button>
+                              </div>
+
+                              {sectionEntries.length === 0 ? (
+                                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-5 text-[12.5px] text-[#556B82] dark:text-[#94A3B8]">
+                                  <span>
+                                    ยังไม่มีหัวข้อย่อยในกลุ่ม "{sec.title}" (ช่วงลำดับที่ {sec.startOrder}–{sec.endOrder})
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setNewItemSectionId(sec.id);
+                                      setShowAddItemForm(true);
+                                      setAddItemError("");
+                                    }}
+                                    className={FIORI_BTN_COMPACT_SECONDARY}
+                                  >
+                                    <Plus size={12} />
+                                    <span>เพิ่มหัวข้อย่อยในกลุ่มนี้</span>
+                                  </button>
+                                </div>
+                              ) : modalViewMode === "list" ? (
+                                <div>
+                                  {renderListHeader()}
+                                  <div className="divide-y divide-[#E8EDF2] dark:divide-[#172B4D]">
+                                    {sectionEntries.map(({ item, formIdx }, posInSection) =>
+                                      renderListRow(item, formIdx, formIdx + 1, {
+                                        secId: sec.id,
+                                        posInSection,
+                                        sectionLength: sectionEntries.length,
+                                      })
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="grid grid-cols-1 gap-3.5 bg-[#F5F6F7]/50 p-4 sm:grid-cols-2 lg:grid-cols-3 dark:bg-[#0B1329]/40">
+                                  {sectionEntries.map(({ item, formIdx }, posInSection) =>
+                                    renderGridCard(item, formIdx, {
+                                      secId: sec.id,
+                                      posInSection,
+                                      sectionLength: sectionEntries.length,
+                                    })
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     );
                   })()}
@@ -5756,14 +5720,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                                           isCustom: item.isCustom,
                                         })
                                       }
-                                      className="h-10 w-14 shrink-0 overflow-hidden rounded-[4px] border border-[#d9e2e8] cursor-zoom-in dark:border-[#1e3a5f]"
+                                      className="h-12 w-16 shrink-0 overflow-hidden rounded-[4px] border border-[#d9e2e8] bg-[#F5F7FA] p-0.5 cursor-zoom-in dark:border-[#1e3a5f] dark:bg-[#081326]"
                                       title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
                                     >
                                       <img
                                         src={resolvedImageUrl}
                                         alt={item.categoryThai}
                                         referrerPolicy="no-referrer"
-                                        className="h-full w-full object-cover"
+                                        className="h-full w-full object-contain"
                                       />
                                     </button>
                                   )}
@@ -5801,45 +5765,43 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           );
                         };
 
-                        if (inspectionCategory === "diesel_tractor") {
-                          return dieselSections.map((sec) => {
-                            const secRows = selectedInspection.items
-                              .map((item, idx) => ({ item, idx }))
-                              .filter(
-                                ({ item, idx }) =>
-                                  resolveDieselItemSection(item, idx, dieselSections) === sec.id
-                              );
-                            if (secRows.length === 0) return null;
-                            const secAccent =
-                              sec.id === "before_use"
-                                ? "text-[#087eaf] dark:text-[#38bdf8]"
-                                : sec.id === "after_start"
-                                ? "text-[#107e3e] dark:text-emerald-400"
-                                : "text-[#b45309] dark:text-amber-400";
-                            return (
-                              <React.Fragment key={sec.id}>
-                                <tr className="bg-[#f5f8fa] dark:bg-[#0c1930]">
-                                  <td
-                                    colSpan={3}
-                                    className={`px-3.5 py-2 text-[12px] font-bold ${secAccent}`}
-                                  >
-                                    หัวข้อหลักที่ {sec.title}{" "}
-                                    <span className="font-mono font-medium text-slate-500 dark:text-slate-400">
-                                      (ลำดับที่ {sec.startOrder}–{sec.endOrder} · {secRows.length} รายการ)
-                                    </span>
-                                  </td>
-                                </tr>
-                                {secRows.map(({ item, idx }) =>
-                                  renderReportRow(item, `${sec.id}-${idx}`)
-                                )}
-                              </React.Fragment>
-                            );
-                          });
-                        }
+                        const reportSections =
+                          categorySections[inspectionCategory] ||
+                          getDefaultSectionsForCategory(inspectionCategory);
 
-                        return selectedInspection.items.map((item, idx) =>
-                          renderReportRow(item, idx)
-                        );
+                        return reportSections.map((sec) => {
+                          const secRows = selectedInspection.items
+                            .map((item, idx) => ({ item, idx }))
+                            .filter(
+                              ({ item, idx }) =>
+                                resolveItemSection(item, idx, reportSections) === sec.id
+                            );
+                          if (secRows.length === 0) return null;
+                          const secAccent =
+                            sec.id === "before_use"
+                              ? "text-[#087eaf] dark:text-[#38bdf8]"
+                              : sec.id === "after_start"
+                              ? "text-[#107e3e] dark:text-emerald-400"
+                              : "text-[#b45309] dark:text-amber-400";
+                          return (
+                            <React.Fragment key={sec.id}>
+                              <tr className="bg-[#f5f8fa] dark:bg-[#0c1930]">
+                                <td
+                                  colSpan={3}
+                                  className={`px-3.5 py-2 text-[12px] font-bold ${secAccent}`}
+                                >
+                                  หัวข้อหลักที่ {sec.title}{" "}
+                                  <span className="font-mono font-medium text-slate-500 dark:text-slate-400">
+                                    (ลำดับที่ {sec.startOrder}–{sec.endOrder} · {secRows.length} รายการ)
+                                  </span>
+                                </td>
+                              </tr>
+                              {secRows.map(({ item, idx }) =>
+                                renderReportRow(item, `${sec.id}-${idx}`)
+                              )}
+                            </React.Fragment>
+                          );
+                        });
                       })()}
                     </tbody>
                   </table>
