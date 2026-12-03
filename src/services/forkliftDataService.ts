@@ -11,6 +11,7 @@ import {
   QueryConstraint,
 } from "firebase/firestore";
 import { dbForklift, handleFirestoreError, OperationType } from "./firebase";
+import firebaseConfig from "../../firebase-applet-config.json";
 import { resolveVehicleType } from "../utils/vehicleHelpers";
 
 // ============================================================================
@@ -856,38 +857,245 @@ export function invalidateForkliftMemoryCache(keyOrPath?: string): void {
   }
 }
 
+const FIRESTORE_FORKLIFT_REST_BASE = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents`;
+
+async function withForkliftTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`${label} timeout`)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function decodeForkliftRestValue(val: Record<string, unknown> | undefined): unknown {
+  if (!val || typeof val !== "object") return undefined;
+  if ("stringValue" in val) return val.stringValue;
+  if ("integerValue" in val) return Number(val.integerValue);
+  if ("doubleValue" in val) return Number(val.doubleValue);
+  if ("booleanValue" in val) return Boolean(val.booleanValue);
+  if ("nullValue" in val) return null;
+  if ("arrayValue" in val) {
+    const arr = (val.arrayValue as { values?: Record<string, unknown>[] })?.values || [];
+    return arr.map((item) => decodeForkliftRestValue(item));
+  }
+  if ("mapValue" in val) {
+    const fields =
+      (val.mapValue as { fields?: Record<string, Record<string, unknown>> })?.fields || {};
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(fields)) {
+      out[k] = decodeForkliftRestValue(v);
+    }
+    return out;
+  }
+  return undefined;
+}
+
+function encodeForkliftRestValue(val: unknown): Record<string, unknown> {
+  if (val === null || val === undefined) {
+    return { nullValue: null };
+  }
+  if (typeof val === "boolean") {
+    return { booleanValue: val };
+  }
+  if (typeof val === "number") {
+    if (!Number.isFinite(val)) return { integerValue: "0" };
+    if (Number.isInteger(val)) return { integerValue: String(val) };
+    return { doubleValue: val };
+  }
+  if (typeof val === "string") {
+    return { stringValue: val };
+  }
+  if (Array.isArray(val)) {
+    const values = val
+      .filter((item) => item !== undefined)
+      .map((item) => encodeForkliftRestValue(item));
+    return values.length > 0 ? { arrayValue: { values } } : { arrayValue: {} };
+  }
+  if (typeof val === "object") {
+    return {
+      mapValue: {
+        fields: encodeForkliftRestFields(val as Record<string, unknown>),
+      },
+    };
+  }
+  return { stringValue: String(val) };
+}
+
+function encodeForkliftRestFields(
+  obj: Record<string, unknown>
+): Record<string, Record<string, unknown>> {
+  const fields: Record<string, Record<string, unknown>> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) {
+      fields[k] = encodeForkliftRestValue(v);
+    }
+  }
+  return fields;
+}
+
+async function fetchForkliftCollectionViaRest<T>(
+  collectionName: string,
+  timeoutMs = 8000
+): Promise<T[] | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${FIRESTORE_FORKLIFT_REST_BASE}:runQuery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: collectionName }],
+        },
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{
+      document?: { name?: string; fields?: Record<string, Record<string, unknown>> };
+    }>;
+    if (!Array.isArray(rows)) return null;
+    const docs: T[] = [];
+    for (const row of rows) {
+      if (!row.document?.fields) continue;
+      const docId = String(row.document.name || "").split("/").pop() || "";
+      const decoded: Record<string, unknown> = {};
+      for (const [key, val] of Object.entries(row.document.fields)) {
+        decoded[key] = decodeForkliftRestValue(val);
+      }
+      if (!decoded.id && docId) {
+        decoded.id = docId;
+      }
+      docs.push(decoded as T);
+    }
+    return docs;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function upsertForkliftDocViaRest(
+  collectionName: string,
+  docId: string,
+  payload: Record<string, unknown>,
+  timeoutMs = 8000
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const url = `${FIRESTORE_FORKLIFT_REST_BASE}/${encodeURIComponent(
+      collectionName
+    )}/${encodeURIComponent(docId)}`;
+    const res = await fetch(url, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fields: encodeForkliftRestFields(payload),
+      }),
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function deleteForkliftDocViaRest(
+  collectionName: string,
+  docId: string,
+  timeoutMs = 8000
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const url = `${FIRESTORE_FORKLIFT_REST_BASE}/${encodeURIComponent(
+      collectionName
+    )}/${encodeURIComponent(docId)}`;
+    const res = await fetch(url, {
+      method: "DELETE",
+      signal: controller.signal,
+    });
+    return res.ok || res.status === 404;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function runForkliftFirestoreWriteWithGuard(
   writeFn: () => Promise<void>,
   opType: OperationType,
-  path: string
+  path: string,
+  restFallback?: () => Promise<boolean>
 ): Promise<boolean> {
   if (isForkliftWritePaused()) {
+    if (restFallback) {
+      const restOk = await restFallback();
+      if (restOk) {
+        invalidateForkliftMemoryCache(path);
+        return true;
+      }
+    }
     return false;
   }
   try {
-    const timeoutPromise = new Promise<"timeout">((resolve) =>
-      setTimeout(() => resolve("timeout"), 3500)
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeoutPromise = new Promise<"timeout">((resolve) => {
+      timer = setTimeout(() => resolve("timeout"), 5000);
+    });
     const result = await Promise.race([
       writeFn().then(() => "ok" as const),
       timeoutPromise,
     ]);
+    if (timer) clearTimeout(timer);
     if (result === "timeout") {
-      markForkliftWriteExhausted();
+      // Do NOT trip the 10-min quota breaker on a WebChannel stall; fall back to plain HTTPS REST
+      if (restFallback) {
+        const restOk = await restFallback();
+        if (restOk) {
+          invalidateForkliftMemoryCache(path);
+          return true;
+        }
+      }
       return false;
     }
     invalidateForkliftMemoryCache(path);
     return true;
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
-    if (
+    const isQuotaError =
       errMsg.includes("resource-exhausted") ||
       errMsg.includes("RESOURCE_EXHAUSTED") ||
-      errMsg.includes("Quota limit exceeded")
-    ) {
+      errMsg.includes("Quota limit exceeded");
+    if (isQuotaError) {
       markForkliftWriteExhausted();
+    } else if (restFallback) {
+      const restOk = await restFallback();
+      if (restOk) {
+        invalidateForkliftMemoryCache(path);
+        return true;
+      }
     }
-    handleFirestoreError(error, opType, path);
+    try {
+      handleFirestoreError(error, opType, path);
+    } catch {
+      // Surface failure via boolean return value instead of crashing caller UI
+    }
     return false;
   }
 }
@@ -2283,6 +2491,7 @@ export async function fetchMhTireStockOnce(
       }
     }
   }
+
   try {
     const targetQuery = buildMhDateRangeQuery(
       MH_TIRE_STOCK_COLLECTION,
@@ -2290,19 +2499,67 @@ export async function fetchMhTireStockOnce(
       startDate,
       endDate
     );
-    const snap = await getDocs(targetQuery);
+    const snap = await withForkliftTimeout(
+      getDocs(targetQuery),
+      4500,
+      "getDocs(mh_tire_stock)"
+    );
     const records: MhTireStockRecord[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as MhTireStockRecord;
-      if (data && data.id) {
-        records.push(data);
+      if (data && (data.id || docSnap.id)) {
+        records.push(data.id ? data : { ...data, id: docSnap.id });
       }
     });
+    // If SDK returned from local cache (or empty on forced refresh), fetch authoritative data via HTTPS REST
+    if (snap.metadata.fromCache || (records.length === 0 && forceRefresh)) {
+      const restDocs = await fetchForkliftCollectionViaRest<MhTireStockRecord>(
+        MH_TIRE_STOCK_COLLECTION,
+        6500
+      );
+      if (restDocs) {
+        const filteredRest = filterItemsByDateRange(
+          restDocs.filter((d) => Boolean(d && d.id)),
+          (r) => (r.date || r.updatedAt || "").slice(0, 10),
+          startDate,
+          endDate
+        );
+        const sortedRest = sortMhTireStock(filteredRest);
+        if (!startDate && !endDate) {
+          setMhCache(MH_TIRE_STOCK_COLLECTION, sortedRest);
+        }
+        setMhCache(cacheKey, sortedRest);
+        return sortedRest;
+      }
+    }
     const sorted = sortMhTireStock(records);
     setMhCache(cacheKey, sorted);
     return sorted;
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
+    // WebChannel/IndexedDB timeout or failure -> direct HTTPS REST fallback
+    const restDocs = await fetchForkliftCollectionViaRest<MhTireStockRecord>(
+      MH_TIRE_STOCK_COLLECTION,
+      7000
+    );
+    if (restDocs) {
+      const validDocs = restDocs.filter((d) => Boolean(d && d.id));
+      const sortedAll = sortMhTireStock(validDocs);
+      setMhCache(MH_TIRE_STOCK_COLLECTION, sortedAll);
+      const filtered = filterItemsByDateRange(
+        sortedAll,
+        (r) => (r.date || r.updatedAt || "").slice(0, 10),
+        startDate,
+        endDate
+      );
+      setMhCache(cacheKey, filtered);
+      return filtered;
+    }
+
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
+    } catch {
+      // Keep UI responsive with cached fallback when offline/unavailable
+    }
     const fallback = getAnyMhCache<MhTireStockRecord[]>(cacheKey);
     if (fallback) return fallback;
     const fullFallback = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION);
@@ -2334,8 +2591,25 @@ export function subscribeToMhTireStock(
     return () => {};
   }
 
+  let isDisposed = false;
+  let receivedServerData = false;
+
   const warm = getAnyMhCache<MhTireStockRecord[]>(cacheKey);
   if (warm) onData(warm);
+
+  // Watchdog: if Firestore WebChannel stalls > 4s, pull via direct REST fallback so data always loads
+  const watchdogTimer = setTimeout(() => {
+    if (isDisposed || receivedServerData) return;
+    void fetchMhTireStockOnce({ startDate, endDate, forceRefresh: true })
+      .then((records) => {
+        if (isDisposed || receivedServerData) return;
+        receivedServerData = true;
+        onData(records);
+      })
+      .catch((err) => {
+        if (!isDisposed) onError?.(err);
+      });
+  }, 4000);
 
   const targetQuery = buildMhDateRangeQuery(
     MH_TIRE_STOCK_COLLECTION,
@@ -2346,24 +2620,51 @@ export function subscribeToMhTireStock(
   const unsub = onSnapshot(
     targetQuery,
     (snapshot) => {
+      if (isDisposed) return;
       const records: MhTireStockRecord[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as MhTireStockRecord;
-        if (data && data.id) {
-          records.push(data);
+        if (data && (data.id || docSnap.id)) {
+          records.push(data.id ? data : { ...data, id: docSnap.id });
         }
       });
+      // Ignore empty local-cache snapshot while waiting for server/watchdog
+      if (records.length === 0 && snapshot.metadata.fromCache) {
+        return;
+      }
+      if (!snapshot.metadata.fromCache || records.length > 0) {
+        receivedServerData = true;
+        clearTimeout(watchdogTimer);
+      }
       const sorted = sortMhTireStock(records);
       setMhCache(cacheKey, sorted);
       onData(sorted);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
-      onError?.(error);
+      if (isDisposed) return;
+      clearTimeout(watchdogTimer);
+      // Try REST fallback before surfacing error
+      void fetchMhTireStockOnce({ startDate, endDate, forceRefresh: true })
+        .then((records) => {
+          if (!isDisposed) onData(records);
+        })
+        .catch(() => {
+          try {
+            handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
+          } catch {
+            // surfaced via onError
+          }
+          onError?.(error);
+        });
     }
   );
 
-  return registerForkliftFirestoreListener(channelKey, unsub);
+  const unregister = registerForkliftFirestoreListener(channelKey, () => {
+    isDisposed = true;
+    clearTimeout(watchdogTimer);
+    unsub();
+  });
+  return unregister;
 }
 
 export async function saveMhTireTransactionToCloud(
@@ -2371,22 +2672,46 @@ export async function saveMhTireTransactionToCloud(
 ): Promise<boolean> {
   const payload = sanitizeMhTireStockPayload(record);
   const docRef = doc(dbForklift, MH_TIRE_STOCK_COLLECTION, payload.id);
-  return runForkliftFirestoreWriteWithGuard(
+  const ok = await runForkliftFirestoreWriteWithGuard(
     () => setDoc(docRef, payload, { merge: true }),
     OperationType.WRITE,
-    `${MH_TIRE_STOCK_COLLECTION}/${payload.id}`
+    `${MH_TIRE_STOCK_COLLECTION}/${payload.id}`,
+    () =>
+      upsertForkliftDocViaRest(
+        MH_TIRE_STOCK_COLLECTION,
+        payload.id,
+        payload as unknown as Record<string, unknown>
+      )
   );
+  if (ok) {
+    const existing = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION) || [];
+    const next = sortMhTireStock([
+      payload,
+      ...existing.filter((item) => item.id !== payload.id),
+    ]);
+    setMhCache(MH_TIRE_STOCK_COLLECTION, next);
+  }
+  return ok;
 }
 
 export async function deleteMhTireTransactionFromCloud(id: string): Promise<boolean> {
   const cleanId = sanitizeDocId(id);
   if (!cleanId) return false;
   const docRef = doc(dbForklift, MH_TIRE_STOCK_COLLECTION, cleanId);
-  return runForkliftFirestoreWriteWithGuard(
+  const ok = await runForkliftFirestoreWriteWithGuard(
     () => deleteDoc(docRef),
     OperationType.DELETE,
-    `${MH_TIRE_STOCK_COLLECTION}/${cleanId}`
+    `${MH_TIRE_STOCK_COLLECTION}/${cleanId}`,
+    () => deleteForkliftDocViaRest(MH_TIRE_STOCK_COLLECTION, cleanId)
   );
+  if (ok) {
+    const existing = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION) || [];
+    setMhCache(
+      MH_TIRE_STOCK_COLLECTION,
+      existing.filter((item) => item.id !== cleanId)
+    );
+  }
+  return ok;
 }
 
 // ============================================================================
@@ -2506,7 +2831,11 @@ export async function fetchMhTireStockPoliciesOnce(
     if (cached) return cached;
   }
   try {
-    const snap = await getDocs(collection(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION));
+    const snap = await withForkliftTimeout(
+      getDocs(collection(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION)),
+      4500,
+      "getDocs(mh_tire_stock_policies)"
+    );
     const docs: MhTireStockPolicyDoc[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as MhTireStockPolicyDoc;
@@ -2514,10 +2843,38 @@ export async function fetchMhTireStockPoliciesOnce(
         docs.push(data);
       }
     });
+    if (snap.metadata.fromCache || (docs.length === 0 && forceRefresh)) {
+      const restDocs = await fetchForkliftCollectionViaRest<MhTireStockPolicyDoc>(
+        MH_TIRE_STOCK_POLICIES_COLLECTION,
+        6500
+      );
+      if (restDocs) {
+        const validRest = restDocs.filter(
+          (d) => d && d.id && (d.policyScope === "global" || d.policyScope === "sku")
+        );
+        setMhCache(MH_TIRE_STOCK_POLICIES_COLLECTION, validRest);
+        return validRest;
+      }
+    }
     setMhCache(MH_TIRE_STOCK_POLICIES_COLLECTION, docs);
     return docs;
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_POLICIES_COLLECTION);
+    const restDocs = await fetchForkliftCollectionViaRest<MhTireStockPolicyDoc>(
+      MH_TIRE_STOCK_POLICIES_COLLECTION,
+      7000
+    );
+    if (restDocs) {
+      const validRest = restDocs.filter(
+        (d) => d && d.id && (d.policyScope === "global" || d.policyScope === "sku")
+      );
+      setMhCache(MH_TIRE_STOCK_POLICIES_COLLECTION, validRest);
+      return validRest;
+    }
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_POLICIES_COLLECTION);
+    } catch {
+      // fallback to cache
+    }
     return getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION) || [];
   }
 }
@@ -2532,13 +2889,30 @@ export function subscribeToMhTireStockPolicies(
     return () => {};
   }
 
+  let isDisposed = false;
+  let receivedServerData = false;
+
   const warm = getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION);
   if (warm) onData(warm);
+
+  const watchdogTimer = setTimeout(() => {
+    if (isDisposed || receivedServerData) return;
+    void fetchMhTireStockPoliciesOnce(true)
+      .then((docs) => {
+        if (isDisposed || receivedServerData) return;
+        receivedServerData = true;
+        onData(docs);
+      })
+      .catch((err) => {
+        if (!isDisposed) onError?.(err);
+      });
+  }, 4000);
 
   const colRef = collection(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION);
   const unsub = onSnapshot(
     colRef,
     (snapshot) => {
+      if (isDisposed) return;
       const docs: MhTireStockPolicyDoc[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as MhTireStockPolicyDoc;
@@ -2546,16 +2920,39 @@ export function subscribeToMhTireStockPolicies(
           docs.push(data);
         }
       });
+      if (docs.length === 0 && snapshot.metadata.fromCache) {
+        return;
+      }
+      if (!snapshot.metadata.fromCache || docs.length > 0) {
+        receivedServerData = true;
+        clearTimeout(watchdogTimer);
+      }
       setMhCache(MH_TIRE_STOCK_POLICIES_COLLECTION, docs);
       onData(docs);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_POLICIES_COLLECTION);
-      onError?.(error);
+      if (isDisposed) return;
+      clearTimeout(watchdogTimer);
+      void fetchMhTireStockPoliciesOnce(true)
+        .then((docs) => {
+          if (!isDisposed) onData(docs);
+        })
+        .catch(() => {
+          try {
+            handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_POLICIES_COLLECTION);
+          } catch {
+            // surfaced via onError
+          }
+          onError?.(error);
+        });
     }
   );
 
-  return registerForkliftFirestoreListener(channelKey, unsub);
+  return registerForkliftFirestoreListener(channelKey, () => {
+    isDisposed = true;
+    clearTimeout(watchdogTimer);
+    unsub();
+  });
 }
 
 export async function saveMhTireStockPolicyToCloud(
@@ -2566,7 +2963,13 @@ export async function saveMhTireStockPolicyToCloud(
   const ok = await runForkliftFirestoreWriteWithGuard(
     () => setDoc(docRef, payload),
     OperationType.WRITE,
-    `${MH_TIRE_STOCK_POLICIES_COLLECTION}/${payload.id}`
+    `${MH_TIRE_STOCK_POLICIES_COLLECTION}/${payload.id}`,
+    () =>
+      upsertForkliftDocViaRest(
+        MH_TIRE_STOCK_POLICIES_COLLECTION,
+        payload.id,
+        payload as unknown as Record<string, unknown>
+      )
   );
   if (ok) {
     const existing = getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION) || [];
@@ -2583,7 +2986,8 @@ export async function deleteMhTireStockPolicyFromCloud(id: string): Promise<bool
   const ok = await runForkliftFirestoreWriteWithGuard(
     () => deleteDoc(docRef),
     OperationType.DELETE,
-    `${MH_TIRE_STOCK_POLICIES_COLLECTION}/${cleanId}`
+    `${MH_TIRE_STOCK_POLICIES_COLLECTION}/${cleanId}`,
+    () => deleteForkliftDocViaRest(MH_TIRE_STOCK_POLICIES_COLLECTION, cleanId)
   );
   if (ok) {
     const existing = getAnyMhCache<MhTireStockPolicyDoc[]>(MH_TIRE_STOCK_POLICIES_COLLECTION) || [];

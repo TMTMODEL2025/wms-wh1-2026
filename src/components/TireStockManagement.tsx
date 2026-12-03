@@ -21,6 +21,9 @@ import {
   History,
   Check,
   Truck,
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
 } from "lucide-react";
 import { Vehicle } from "../types/officer";
 import {
@@ -39,6 +42,7 @@ import {
   MhTireStockPolicyDoc,
   DEFAULT_TIRE_GLOBAL_POLICY,
   GLOBAL_TIRE_POLICY_DOC_ID,
+  formatForkliftNowTimestamp,
   subscribeToMhTireStock,
   fetchMhTireStockOnce,
   saveMhTireTransactionToCloud,
@@ -124,9 +128,22 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     getForkliftCloudRealtimeEnabled()
   );
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  const [formError, setFormError] = useState<string>("");
+  const [pageFeedback, setPageFeedback] = useState<{
+    tone: "success" | "error" | "info";
+    text: string;
+  } | null>(null);
   const [headingPortalTarget, setHeadingPortalTarget] = useState<HTMLElement | null>(() =>
     typeof document !== "undefined" ? document.getElementById("page-heading-actions") : null
   );
+
+  const showPageFeedback = (tone: "success" | "error" | "info", text: string) => {
+    setPageFeedback({ tone, text });
+    window.setTimeout(() => {
+      setPageFeedback((prev) => (prev?.text === text ? null : prev));
+    }, 6000);
+  };
 
   const getDefaultTechnicianName = () =>
     currentUser?.employeeName || getActiveRecorderDisplay("").employeeName || "";
@@ -204,9 +221,17 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   }, []);
 
   useEffect(() => {
-    const unsubTires = subscribeToMhTireStock((cloudTires) => {
-      setTireRecords(cloudTires);
-    });
+    const unsubTires = subscribeToMhTireStock(
+      (cloudTires) => {
+        setTireRecords(cloudTires);
+      },
+      () => {
+        showPageFeedback(
+          "error",
+          "เชื่อมต่อฐานข้อมูลสต๊อกยางไม่เสถียร กรุณากดปุ่ม 'ดึงข้อมูลล่าสุด' เพื่อลองใหม่อีกครั้ง"
+        );
+      }
+    );
     const unsubPolicies = subscribeToMhTireStockPolicies((cloudPolicies) => {
       setPolicyDocs(cloudPolicies);
     });
@@ -215,6 +240,12 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
       unsubPolicies();
     };
   }, [cloudRealtime]);
+
+  useEffect(() => {
+    if (currentUser?.employeeName && !tireTechnicianName.trim()) {
+      setTireTechnicianName(currentUser.employeeName);
+    }
+  }, [currentUser?.employeeName]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -266,6 +297,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     setTireOperatingHours("");
     setTireTechnicianName(getDefaultTechnicianName());
     setTireNotes("");
+    setFormError("");
     setShowSizeDropdown(false);
     setShowBrandDropdown(false);
     setShowNotesDropdown(false);
@@ -401,15 +433,37 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   };
 
   const handleManualReload = async () => {
+    if (isRefreshing) return;
     setIsRefreshing(true);
+    let safetyTimer: number | undefined;
     try {
-      const [latestTires, latestPolicies] = await Promise.all([
+      const fetchPromise = Promise.all([
         fetchMhTireStockOnce(true),
         fetchMhTireStockPoliciesOnce(true),
       ]);
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        safetyTimer = window.setTimeout(
+          () => reject(new Error("การดึงข้อมูลใช้เวลานานเกินกำหนด")),
+          10000
+        );
+      });
+      const [latestTires, latestPolicies] = await Promise.race([
+        fetchPromise,
+        timeoutPromise,
+      ]);
       setTireRecords(latestTires);
       setPolicyDocs(latestPolicies);
+      showPageFeedback(
+        "success",
+        `ดึงข้อมูลสต๊อกยางล่าสุดเรียบร้อยแล้ว (${latestTires.length.toLocaleString()} รายการ)`
+      );
+    } catch {
+      showPageFeedback(
+        "error",
+        "ไม่สามารถดึงข้อมูลล่าสุดจากฐานข้อมูลได้ในขณะนี้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง"
+      );
     } finally {
+      if (safetyTimer) window.clearTimeout(safetyTimer);
       setIsRefreshing(false);
     }
   };
@@ -1147,27 +1201,39 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
 
   const handleCreateTireTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanTech = tireTechnicianName.trim();
-    if (!cleanTech) return;
+    if (isSubmitting) return;
+    setFormError("");
 
-    const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10);
-    const timeStr = now.toTimeString().slice(0, 5);
+    const cleanTech = tireTechnicianName.trim();
+    if (!cleanTech) {
+      setFormError("กรุณาระบุชื่อผู้บันทึก / ช่างผู้รับผิดชอบก่อนบันทึก");
+      return;
+    }
+
+    const { dateYmd: dateStr, timeHm: timeStr, timestamp: fullTimestamp } =
+      formatForkliftNowTimestamp();
+    const currentYear = Number(dateStr.slice(0, 4)) || new Date().getFullYear();
 
     if (tireTxType === "Inbound") {
       const cleanSize = tireSize.trim();
       const cleanBrand = tireBrand.trim();
-      if (!cleanSize || !cleanBrand) return;
+      if (!cleanSize || !cleanBrand) {
+        setFormError("กรุณาระบุขนาดยางและยี่ห้อ / รุ่นยางให้ครบถ้วน");
+        return;
+      }
 
       if (selectedTireTypes.length === 0) {
         setTireTypeError(true);
+        setFormError("กรุณาติ๊กเลือกประเภทยางอย่างน้อย 1 รายการ (ยางนอก / ยางใน / ยางรอง)");
         return;
       }
       const missingCheckedQty = TIRE_TYPE_QTY_FIELDS.some(
         (f) => selectedTireTypes.includes(f.type) && parsedQtyByType[f.key] < 1
       );
       if (missingCheckedQty || totalInputTireQty < 1) {
-        setTireQtyError("กรุณาระบุจำนวน (เส้น) ให้ครบทุกประเภทยางที่ติ๊กเลือก");
+        const msg = "กรุณาระบุจำนวน (เส้น) ให้ครบทุกประเภทยางที่ติ๊กเลือก";
+        setTireQtyError(msg);
+        setFormError(msg);
         return;
       }
       const missingCheckedCost = TIRE_TYPE_QTY_FIELDS.some((f) => {
@@ -1177,12 +1243,17 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         return raw === "" || isNaN(val) || val < 0;
       });
       if (missingCheckedCost) {
-        setTireUnitCostError("กรุณาระบุราคาต่อเส้น (บาท) ให้ครบทุกประเภทยางที่ติ๊กเลือก");
+        const msg = "กรุณาระบุราคาต่อเส้น (บาท) ให้ครบทุกประเภทยางที่ติ๊กเลือก";
+        setTireUnitCostError(msg);
+        setFormError(msg);
         return;
       }
-      if (!tireSupplierOrInvoice.trim()) return;
+      if (!tireSupplierOrInvoice.trim()) {
+        setFormError("กรุณาระบุผู้จัดจำหน่ายหรือเลขที่ใบส่งของ (Supplier / Invoice No.)");
+        return;
+      }
 
-      const txId = `TIRE-${now.getFullYear()}-${String(tireRecords.length + 1).padStart(3, "0")}-${Date.now().toString().slice(-4)}`;
+      const txId = `TIRE-${currentYear}-${String(tireRecords.length + 1).padStart(3, "0")}-${Date.now().toString().slice(-4)}`;
       const safeQtyByType: MhTireQtyByType = {
         outer: !selectedTireTypes.includes("ยางนอก") ? 0 : parsedQtyByType.outer,
         inner: !selectedTireTypes.includes("ยางใน") ? 0 : parsedQtyByType.inner,
@@ -1233,59 +1304,83 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
             : undefined,
         technicianOrReceiver: cleanTech,
         notes: tireNotes.trim() || undefined,
-        updatedAt: `${dateStr} ${timeStr}`,
+        updatedAt: fullTimestamp,
       };
 
       const linkedPolicyIdToClose = inboundLinkedPolicyDocId;
-      setTireRecords((prev) => [newTireRecord, ...prev]);
-      setIsTireModalOpen(false);
-      resetModalFields();
-      await saveMhTireTransactionToCloud(newTireRecord);
-
-      // Automatically clear active PR/PO status when receiving inbound linked to an open PO
-      if (linkedPolicyIdToClose) {
-        const matchedPolicy = policyDocs.find(
-          (p): p is MhTireSkuPolicy =>
-            p.policyScope === "sku" && p.id === linkedPolicyIdToClose
-        );
-        if (matchedPolicy && matchedPolicy.activeOrder) {
-          const clearedPolicy: MhTireSkuPolicy = {
-            ...matchedPolicy,
-            activeOrder: null,
-            updatedBy: cleanTech,
-            updatedAt: `${dateStr} ${timeStr}`,
-          };
-          setPolicyDocs((prev) => [
-            ...prev.filter((p) => p.id !== clearedPolicy.id),
-            clearedPolicy,
-          ]);
-          await saveMhTireStockPolicyToCloud(clearedPolicy);
+      setIsSubmitting(true);
+      try {
+        const saved = await saveMhTireTransactionToCloud(newTireRecord);
+        if (!saved) {
+          setFormError(
+            "ไม่สามารถบันทึกรายการรับเข้ายางลงฐานข้อมูลได้ กรุณาตรวจสอบการเชื่อมต่อแล้วกดบันทึกใหม่อีกครั้ง"
+          );
+          return;
         }
+
+        setTireRecords((prev) => [
+          newTireRecord,
+          ...prev.filter((item) => item.id !== newTireRecord.id),
+        ]);
+        setIsTireModalOpen(false);
+        resetModalFields();
+        showPageFeedback(
+          "success",
+          `บันทึกรับเข้ายาง ${cleanSize} (${cleanBrand}) รวม ${safeQty.toLocaleString()} เส้น เรียบร้อยแล้ว (${txId})`
+        );
+
+        // Automatically clear active PR/PO status when receiving inbound linked to an open PO
+        if (linkedPolicyIdToClose) {
+          const matchedPolicy = policyDocs.find(
+            (p): p is MhTireSkuPolicy =>
+              p.policyScope === "sku" && p.id === linkedPolicyIdToClose
+          );
+          if (matchedPolicy && matchedPolicy.activeOrder) {
+            const clearedPolicy: MhTireSkuPolicy = {
+              ...matchedPolicy,
+              activeOrder: null,
+              updatedBy: cleanTech,
+              updatedAt: fullTimestamp,
+            };
+            setPolicyDocs((prev) => [
+              ...prev.filter((p) => p.id !== clearedPolicy.id),
+              clearedPolicy,
+            ]);
+            void saveMhTireStockPolicyToCloud(clearedPolicy);
+          }
+        }
+
+        const compatSuffix =
+          newTireRecord.compatibleVehicles && newTireRecord.compatibleVehicles.length > 0
+            ? ` · ใช้กับ: ${newTireRecord.compatibleVehicles.join(", ")}`
+            : "";
+        const qtyBreakdownText = TIRE_TYPE_QTY_FIELDS.filter((f) => safeQtyByType[f.key] > 0)
+          .map((f) => `${f.type} ${safeQtyByType[f.key]}`)
+          .join(", ");
+        const tireTypePrefix = qtyBreakdownText ? `[${qtyBreakdownText}] ` : "";
+
+        void appendWmsActivityLog({
+          module: "สต๊อกยางโฟล์คลิฟท์",
+          sectionId: "fleet_ops",
+          reference: txId,
+          activity: `รับเข้ายาง ${tireTypePrefix}${cleanSize} (${cleanBrand}) รวม ${safeQty} เส้น (${newTireRecord.supplierOrInvoice || "-"}${compatSuffix})`,
+          status: "Completed",
+        }).catch(() => {});
+      } finally {
+        setIsSubmitting(false);
       }
-
-      const compatSuffix =
-        newTireRecord.compatibleVehicles && newTireRecord.compatibleVehicles.length > 0
-          ? ` · ใช้กับ: ${newTireRecord.compatibleVehicles.join(", ")}`
-          : "";
-      const qtyBreakdownText = TIRE_TYPE_QTY_FIELDS.filter((f) => safeQtyByType[f.key] > 0)
-        .map((f) => `${f.type} ${safeQtyByType[f.key]}`)
-        .join(", ");
-      const tireTypePrefix = qtyBreakdownText ? `[${qtyBreakdownText}] ` : "";
-
-      void appendWmsActivityLog({
-        module: "สต๊อกยางโฟล์คลิฟท์",
-        sectionId: "fleet_ops",
-        reference: txId,
-        activity: `รับเข้ายาง ${tireTypePrefix}${cleanSize} (${cleanBrand}) รวม ${safeQty} เส้น (${newTireRecord.supplierOrInvoice || "-"}${compatSuffix})`,
-        status: "Completed",
-      });
       return;
     }
 
     // Outbound: Vehicle-first -> bound tires ticked + per-type quantities
-    if (!tireVehicleId) return;
+    if (!tireVehicleId) {
+      setFormError("กรุณาเลือกเบอร์รถโฟล์คลิฟท์หรือหางลากก่อนบันทึก");
+      return;
+    }
     if (!tireWheelPosition.trim()) {
-      setOutboundSelectionError("กรุณาเลือกตำแหน่งล้อที่ต้องการเปลี่ยนอย่างน้อย 1 ตำแหน่งบนผัง 3D");
+      const msg = "กรุณาเลือกตำแหน่งล้อที่ต้องการเปลี่ยนอย่างน้อย 1 ตำแหน่งบนผัง 3D";
+      setOutboundSelectionError(msg);
+      setFormError(msg);
       return;
     }
 
@@ -1300,7 +1395,9 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
       );
 
     if (selectedEntries.length === 0) {
-      setOutboundSelectionError("กรุณาติ๊กเลือกรายการยางที่ต้องการเบิกอย่างน้อย 1 รายการ");
+      const msg = "กรุณาติ๊กเลือกรายการยางที่ต้องการเบิกอย่างน้อย 1 รายการ";
+      setOutboundSelectionError(msg);
+      setFormError(msg);
       return;
     }
 
@@ -1310,9 +1407,9 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
     for (let idx = 0; idx < selectedEntries.length; idx += 1) {
       const { item, sel } = selectedEntries[idx];
       if (sel.selectedTypes.length === 0) {
-        setOutboundSelectionError(
-          `กรุณาติ๊กเลือกประเภทยาง (ยางนอก / ยางใน / ยางรอง) สำหรับ ${item.tireSize} (${item.brand})`
-        );
+        const msg = `กรุณาติ๊กเลือกประเภทยาง (ยางนอก / ยางใน / ยางรอง) สำหรับ ${item.tireSize} (${item.brand})`;
+        setOutboundSelectionError(msg);
+        setFormError(msg);
         return;
       }
 
@@ -1331,9 +1428,9 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
       );
       const safeQty = safeQtyByType.outer + safeQtyByType.inner + safeQtyByType.flap;
       if (missingQty || safeQty < 1) {
-        setOutboundSelectionError(
-          `กรุณาระบุจำนวน (เส้น) ให้ครบทุกประเภทยางที่ติ๊กเลือกสำหรับ ${item.tireSize} (${item.brand})`
-        );
+        const msg = `กรุณาระบุจำนวน (เส้น) ให้ครบทุกประเภทยางที่ติ๊กเลือกสำหรับ ${item.tireSize} (${item.brand})`;
+        setOutboundSelectionError(msg);
+        setFormError(msg);
         return;
       }
 
@@ -1360,7 +1457,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         (f) => safeQtyByType[f.key] > 0
       ).map((f) => f.type);
 
-      const txId = `TIRE-${now.getFullYear()}-${String(tireRecords.length + 1 + idx).padStart(3, "0")}-${baseSuffix}${selectedEntries.length > 1 ? `-${idx + 1}` : ""}`;
+      const txId = `TIRE-${currentYear}-${String(tireRecords.length + 1 + idx).padStart(3, "0")}-${baseSuffix}${selectedEntries.length > 1 ? `-${idx + 1}` : ""}`;
 
       recordsToCreate.push({
         id: txId,
@@ -1383,38 +1480,84 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
           tireOperatingHours !== "" ? Number(tireOperatingHours) || 0 : undefined,
         technicianOrReceiver: cleanTech,
         notes: tireNotes.trim() || undefined,
-        updatedAt: `${dateStr} ${timeStr}`,
+        updatedAt: fullTimestamp,
       });
     }
 
-    setTireRecords((prev) => [...recordsToCreate, ...prev]);
-    setIsTireModalOpen(false);
-    resetModalFields();
+    const targetVehicleId = tireVehicleId;
+    setIsSubmitting(true);
+    try {
+      const saveResults = await Promise.all(
+        recordsToCreate.map(async (rec) => ({
+          rec,
+          ok: await saveMhTireTransactionToCloud(rec),
+        }))
+      );
+      const succeeded = saveResults.filter((r) => r.ok).map((r) => r.rec);
+      const failed = saveResults.filter((r) => !r.ok).map((r) => r.rec);
 
-    await Promise.all(recordsToCreate.map((rec) => saveMhTireTransactionToCloud(rec)));
+      if (succeeded.length > 0) {
+        const succeededIds = new Set(succeeded.map((r) => r.id));
+        setTireRecords((prev) => [
+          ...succeeded,
+          ...prev.filter((item) => !succeededIds.has(item.id)),
+        ]);
 
-    recordsToCreate.forEach((rec) => {
-      const qtyBreakdownText = TIRE_TYPE_QTY_FIELDS.filter(
-        (f) => (rec.qtyByType?.[f.key] || 0) > 0
-      )
-        .map((f) => `${f.type} ${rec.qtyByType?.[f.key]}`)
-        .join(", ");
-      const tireTypePrefix = qtyBreakdownText ? `[${qtyBreakdownText}] ` : "";
+        succeeded.forEach((rec) => {
+          const qtyBreakdownText = TIRE_TYPE_QTY_FIELDS.filter(
+            (f) => (rec.qtyByType?.[f.key] || 0) > 0
+          )
+            .map((f) => `${f.type} ${rec.qtyByType?.[f.key]}`)
+            .join(", ");
+          const tireTypePrefix = qtyBreakdownText ? `[${qtyBreakdownText}] ` : "";
 
-      void appendWmsActivityLog({
-        module: "สต๊อกยางโฟล์คลิฟท์",
-        sectionId: "fleet_ops",
-        reference: rec.transactionNo,
-        activity: `เบิกเปลี่ยนยาง ${tireTypePrefix}${rec.tireSize} (${rec.brand}) รวม ${rec.qty} เส้น รถ ${rec.vehicleId || "-"}`,
-        status: "Completed",
-      });
-    });
+          void appendWmsActivityLog({
+            module: "สต๊อกยางโฟล์คลิฟท์",
+            sectionId: "fleet_ops",
+            reference: rec.transactionNo,
+            activity: `เบิกเปลี่ยนยาง ${tireTypePrefix}${rec.tireSize} (${rec.brand}) รวม ${rec.qty} เส้น รถ ${rec.vehicleId || "-"}`,
+            status: "Completed",
+          }).catch(() => {});
+        });
+      }
+
+      if (failed.length > 0) {
+        setFormError(
+          succeeded.length > 0
+            ? `บันทึกสำเร็จ ${succeeded.length} รายการ แต่ไม่สำเร็จ ${failed.length} รายการ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง`
+            : "ไม่สามารถบันทึกรายการเบิกเปลี่ยนยางลงฐานข้อมูลได้ กรุณาตรวจสอบการเชื่อมต่อแล้วกดบันทึกใหม่อีกครั้ง"
+        );
+        return;
+      }
+
+      const totalSavedQty = succeeded.reduce((sum, rec) => sum + (Number(rec.qty) || 0), 0);
+      setIsTireModalOpen(false);
+      resetModalFields();
+      showPageFeedback(
+        "success",
+        `บันทึกเบิกเปลี่ยนยางรถ ${targetVehicleId} จำนวน ${succeeded.length} รายการ (รวม ${totalSavedQty.toLocaleString()} เส้น) เรียบร้อยแล้ว`
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleDeleteTireRecord = async (id: string) => {
+    const removed = tireRecords.find((item) => item.id === id);
     setTireRecords((prev) => prev.filter((item) => item.id !== id));
     setConfirmDeleteId(null);
-    await deleteMhTireTransactionFromCloud(id);
+    const ok = await deleteMhTireTransactionFromCloud(id);
+    if (!ok) {
+      if (removed) {
+        setTireRecords((prev) => [removed, ...prev]);
+      }
+      showPageFeedback(
+        "error",
+        "ไม่สามารถลบรายการออกจากฐานข้อมูลได้ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง"
+      );
+      return;
+    }
+    showPageFeedback("info", `ลบรายการ ${removed?.transactionNo || id} เรียบร้อยแล้ว`);
   };
 
   const cloudSyncControls = (
@@ -1433,23 +1576,52 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         <span>{cloudRealtime ? "Cloud: ON" : "Cloud: OFF"}</span>
       </button>
 
-      {!cloudRealtime && (
-        <button
-          type="button"
-          onClick={handleManualReload}
-          disabled={isRefreshing}
-          className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-[#f0f4f8] dark:hover:bg-[#162744] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
-        >
-          <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
-          <span>{isRefreshing ? "กำลังโหลด..." : "ดึงข้อมูลล่าสุด"}</span>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={handleManualReload}
+        disabled={isRefreshing}
+        className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-[#f0f4f8] dark:hover:bg-[#162744] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+        title="ดึงข้อมูลสต๊อกยางล่าสุดจากฐานข้อมูลกลาง"
+      >
+        <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
+        <span>{isRefreshing ? "กำลังโหลด..." : "ดึงข้อมูลล่าสุด"}</span>
+      </button>
     </div>
   );
 
   return (
     <div className="space-y-4">
       {headingPortalTarget ? createPortal(cloudSyncControls, headingPortalTarget) : null}
+
+      {pageFeedback && (
+        <div
+          role="status"
+          className={`px-4 py-2.5 rounded-[6px] border text-xs font-semibold flex items-center justify-between gap-3 ${
+            pageFeedback.tone === "success"
+              ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-200"
+              : pageFeedback.tone === "error"
+              ? "bg-rose-50 border-rose-300 text-rose-800 dark:bg-rose-950/40 dark:border-rose-700 dark:text-rose-200"
+              : "bg-sky-50 border-sky-300 text-sky-800 dark:bg-sky-950/40 dark:border-sky-700 dark:text-sky-200"
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {pageFeedback.tone === "error" ? (
+              <AlertCircle size={15} className="shrink-0" />
+            ) : (
+              <CheckCircle2 size={15} className="shrink-0" />
+            )}
+            <span>{pageFeedback.text}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPageFeedback(null)}
+            className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+            aria-label="ปิดการแจ้งเตือน"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
       {/* SAP Fiori Object Header + 2-Tab Navigation Bar */}
       <section className="bg-white dark:bg-[#111e38] border border-[#d5dce0] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden">
@@ -2871,59 +3043,80 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
 
                 {/* Bottom Action Bar (Step 5 of Progressive Diagonal Reveal) */}
                 <div
-                  className={`shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-3 ${
+                  className={`shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] space-y-2.5 ${
                     isInboundCollapsing
                       ? "animate-diagonal-zone-exit"
                       : "animate-diagonal-reveal-footer"
                   }`}
                 >
-                  <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                    {totalInputTireQty > 0 ? (
-                      <span>
-                        รับเข้ารวม{" "}
-                        <strong className="text-emerald-700 dark:text-emerald-400">
-                          {totalInputTireQty.toLocaleString()} เส้น
-                        </strong>
-                        {totalInputTireCost > 0 && (
-                          <>
-                            {" "}
-                            · มูลค่ารวม{" "}
-                            <strong className="text-slate-900 dark:text-white">
-                              {totalInputTireCost.toLocaleString()} บาท
-                            </strong>
-                          </>
-                        )}
-                        {selectedCompatibleVehicles.length > 0 && (
-                          <>
-                            {" "}
-                            · ผูกกับรถ{" "}
-                            <strong className="text-slate-900 dark:text-white">
-                              {selectedCompatibleVehicles.length} คัน
-                            </strong>
-                          </>
-                        )}
-                      </span>
-                    ) : (
-                      <span>กรุณาระบุขนาดยาง ยี่ห้อ ประเภท และจำนวนยางที่ต้องการรับเข้า</span>
-                    )}
-                  </div>
+                  {formError && (
+                    <div
+                      role="alert"
+                      className="px-3 py-2 rounded-md border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 text-xs font-semibold flex items-center gap-2"
+                    >
+                      <AlertCircle size={14} className="shrink-0" />
+                      <span>{formError}</span>
+                    </div>
+                  )}
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={collapseInboundModal}
-                      className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744]"
-                    >
-                      ยกเลิก
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors"
-                    >
-                      {totalInputTireQty > 0
-                        ? `บันทึกรับเข้าสต๊อกยาง (รวม ${totalInputTireQty.toLocaleString()} เส้น)`
-                        : "บันทึกรายการสต๊อกยาง"}
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                      {totalInputTireQty > 0 ? (
+                        <span>
+                          รับเข้ารวม{" "}
+                          <strong className="text-emerald-700 dark:text-emerald-400">
+                            {totalInputTireQty.toLocaleString()} เส้น
+                          </strong>
+                          {totalInputTireCost > 0 && (
+                            <>
+                              {" "}
+                              · มูลค่ารวม{" "}
+                              <strong className="text-slate-900 dark:text-white">
+                                {totalInputTireCost.toLocaleString()} บาท
+                              </strong>
+                            </>
+                          )}
+                          {selectedCompatibleVehicles.length > 0 && (
+                            <>
+                              {" "}
+                              · ผูกกับรถ{" "}
+                              <strong className="text-slate-900 dark:text-white">
+                                {selectedCompatibleVehicles.length} คัน
+                              </strong>
+                            </>
+                          )}
+                        </span>
+                      ) : (
+                        <span>กรุณาระบุขนาดยาง ยี่ห้อ ประเภท และจำนวนยางที่ต้องการรับเข้า</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={collapseInboundModal}
+                        disabled={isSubmitting}
+                        className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] disabled:opacity-50"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors disabled:opacity-60"
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            <span>กำลังบันทึกข้อมูล...</span>
+                          </>
+                        ) : totalInputTireQty > 0 ? (
+                          `บันทึกรับเข้าสต๊อกยาง (รวม ${totalInputTireQty.toLocaleString()} เส้น)`
+                        ) : (
+                          "บันทึกรายการสต๊อกยาง"
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </form>
@@ -3740,48 +3933,69 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
 
                 {/* Bottom Action Bar (Step 5 of Progressive Diagonal Reveal) */}
                 <div
-                  className={`shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-3 ${
+                  className={`shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] space-y-2.5 ${
                     isOutboundCollapsing
                       ? "animate-diagonal-zone-exit"
                       : "animate-diagonal-reveal-footer"
                   }`}
                 >
-                  <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                    {outboundSummary.selectedItemCount > 0 ? (
-                      <span>
-                        เลือกเบิก{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {outboundSummary.selectedItemCount} รายการ
-                        </strong>{" "}
-                        · รวม{" "}
-                        <strong className="text-[#087eaf] dark:text-sky-300">
-                          {outboundSummary.totalQty.toLocaleString()} เส้น
-                        </strong>
-                        {outboundSummary.totalCost > 0
-                          ? ` · มูลค่ารวม ${outboundSummary.totalCost.toLocaleString()} บาท`
-                          : ""}
-                      </span>
-                    ) : (
-                      <span>กรุณาติ๊กเลือกรายการยางที่ต้องการเบิกและระบุจำนวน</span>
-                    )}
-                  </div>
+                  {formError && (
+                    <div
+                      role="alert"
+                      className="px-3 py-2 rounded-md border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-200 text-xs font-semibold flex items-center gap-2"
+                    >
+                      <AlertCircle size={14} className="shrink-0" />
+                      <span>{formError}</span>
+                    </div>
+                  )}
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={collapseOutboundExpanded}
-                      className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744]"
-                    >
-                      ย้อนกลับ
-                    </button>
-                    <button
-                      type="submit"
-                      className="px-5 py-2 rounded-md bg-[#087eaf] hover:bg-[#075985] text-white font-bold shadow-xs"
-                    >
-                      {outboundSummary.totalQty > 0
-                        ? `บันทึกเบิกเปลี่ยนยาง (รวม ${outboundSummary.totalQty.toLocaleString()} เส้น)`
-                        : "บันทึกเบิกเปลี่ยนยาง"}
-                    </button>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                      {outboundSummary.selectedItemCount > 0 ? (
+                        <span>
+                          เลือกเบิก{" "}
+                          <strong className="text-slate-900 dark:text-white">
+                            {outboundSummary.selectedItemCount} รายการ
+                          </strong>{" "}
+                          · รวม{" "}
+                          <strong className="text-[#087eaf] dark:text-sky-300">
+                            {outboundSummary.totalQty.toLocaleString()} เส้น
+                          </strong>
+                          {outboundSummary.totalCost > 0
+                            ? ` · มูลค่ารวม ${outboundSummary.totalCost.toLocaleString()} บาท`
+                            : ""}
+                        </span>
+                      ) : (
+                        <span>กรุณาติ๊กเลือกรายการยางที่ต้องการเบิกและระบุจำนวน</span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={collapseOutboundExpanded}
+                        disabled={isSubmitting}
+                        className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] disabled:opacity-50"
+                      >
+                        ย้อนกลับ
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmitting}
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-md bg-[#087eaf] hover:bg-[#075985] text-white font-bold shadow-xs disabled:opacity-60"
+                      >
+                        {isSubmitting ? (
+                          <>
+                            <Loader2 size={14} className="animate-spin" />
+                            <span>กำลังบันทึกข้อมูล...</span>
+                          </>
+                        ) : outboundSummary.totalQty > 0 ? (
+                          `บันทึกเบิกเปลี่ยนยาง (รวม ${outboundSummary.totalQty.toLocaleString()} เส้น)`
+                        ) : (
+                          "บันทึกเบิกเปลี่ยนยาง"
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </div>
               </form>
