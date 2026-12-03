@@ -114,7 +114,17 @@ interface ChecklistTemplateItem {
   isCustom?: boolean;
 }
 
-const CUSTOM_CHECKLIST_STORAGE_KEY = "tmt_prestart_custom_checklist_items_v1";
+const LEGACY_CUSTOM_CHECKLIST_STORAGE_KEY = "tmt_prestart_custom_checklist_items_v1";
+const CATEGORY_CHECKLIST_TEMPLATES_STORAGE_KEY =
+  "tmt_prestart_category_checklist_templates_v2";
+const ALL_PRESTART_CATEGORIES: PreStartVehicleCategoryKey[] = [
+  "diesel_tractor",
+  "ev_tractor",
+  "trailer",
+  "forklift",
+  "clamp_truck",
+];
+type CategoryChecklistTemplateMap = Record<PreStartVehicleCategoryKey, ChecklistTemplateItem[]>;
 const FULL_REFERENCE_POSTER_URL = "/assets/aistudio/image_7b6bdcc5.png";
 const EV_REFERENCE_POSTER_URL = "/assets/aistudio/image_08197eb4.png";
 const TRAILER_REFERENCE_POSTER_URL = "/assets/aistudio/image_3d9e8b1f.png";
@@ -635,37 +645,55 @@ const FORKLIFT_CHECKLIST_TEMPLATE: ChecklistTemplateItem[] = [
   },
 ];
 
-const ALL_CHECKLIST_TEMPLATES: ChecklistTemplateItem[] = [
-  ...FORKLIFT_CHECKLIST_TEMPLATE,
-  ...TRAILER_CHECKLIST_TEMPLATE,
-  ...EV_CHECKLIST_TEMPLATE,
-  ...DEFAULT_CHECKLIST_TEMPLATE,
-];
-
-function getChecklistTemplateForCategory(
-  category?: PreStartVehicleCategoryKey | "all"
+function getDefaultChecklistTemplateForCategory(
+  category: PreStartVehicleCategoryKey
 ): ChecklistTemplateItem[] {
-  if (category === "ev_tractor") return EV_CHECKLIST_TEMPLATE;
-  if (category === "trailer") return TRAILER_CHECKLIST_TEMPLATE;
-  if (category === "forklift") return FORKLIFT_CHECKLIST_TEMPLATE;
-  return DEFAULT_CHECKLIST_TEMPLATE;
+  switch (category) {
+    case "diesel_tractor":
+      return DEFAULT_CHECKLIST_TEMPLATE.map((item) => ({
+        ...item,
+        criteriaLines: item.criteriaLines ? [...item.criteriaLines] : undefined,
+      }));
+    case "ev_tractor":
+      return EV_CHECKLIST_TEMPLATE.map((item) => ({
+        ...item,
+        criteriaLines: item.criteriaLines ? [...item.criteriaLines] : undefined,
+      }));
+    case "trailer":
+      return TRAILER_CHECKLIST_TEMPLATE.map((item) => ({
+        ...item,
+        criteriaLines: item.criteriaLines ? [...item.criteriaLines] : undefined,
+      }));
+    case "forklift":
+      return FORKLIFT_CHECKLIST_TEMPLATE.map((item) => ({
+        ...item,
+        criteriaLines: item.criteriaLines ? [...item.criteriaLines] : undefined,
+      }));
+    case "clamp_truck":
+      return [];
+  }
 }
 
 function resolveTemplateMetaForItem(
   item: ChecklistItem,
-  customTemplates: ChecklistTemplateItem[] = []
+  scopedTemplates: ChecklistTemplateItem[],
+  fallbackTemplates: ChecklistTemplateItem[] = []
 ): ChecklistTemplateItem | undefined {
-  const allSources = [...ALL_CHECKLIST_TEMPLATES, ...customTemplates];
-  if (item.id) {
-    const byId = allSources.find((t) => t.id === item.id);
-    if (byId) return byId;
-  }
-  const cleanTitle = (item.categoryThai || "").trim();
-  const exactTitle = allSources.find((t) => t.categoryThai === cleanTitle);
-  if (exactTitle) return exactTitle;
-  return allSources.find((t) =>
-    cleanTitle.includes(t.categoryThai.replace(/^\d+\.\s*/, ""))
-  );
+  const searchIn = (sources: ChecklistTemplateItem[]) => {
+    if (item.id) {
+      const byId = sources.find((t) => t.id === item.id);
+      if (byId) return byId;
+    }
+    const cleanTitle = (item.categoryThai || "").trim();
+    const exactTitle = sources.find((t) => t.categoryThai === cleanTitle);
+    if (exactTitle) return exactTitle;
+    return sources.find((t) => {
+      const stripped = t.categoryThai.replace(/^\d+\.\s*/, "").trim();
+      return stripped.length > 0 && cleanTitle.includes(stripped);
+    });
+  };
+
+  return searchIn(scopedTemplates) ?? (fallbackTemplates.length > 0 ? searchIn(fallbackTemplates) : undefined);
 }
 
 function isSafeImageSrc(value: unknown): value is string {
@@ -735,39 +763,119 @@ async function compressChecklistImageFile(file: File): Promise<string> {
   return compressed;
 }
 
-function loadCustomChecklistTemplate(): ChecklistTemplateItem[] {
+function sanitizeTemplateList(
+  rawList: unknown,
+  category: PreStartVehicleCategoryKey
+): ChecklistTemplateItem[] {
+  if (!Array.isArray(rawList)) return [];
+  const defaults = getDefaultChecklistTemplateForCategory(category);
+  const defaultById = new Map(defaults.map((item) => [item.id, item]));
+
+  return rawList
+    .filter(
+      (item): item is ChecklistTemplateItem =>
+        Boolean(item) &&
+        typeof item === "object" &&
+        typeof (item as ChecklistTemplateItem).categoryThai === "string" &&
+        (item as ChecklistTemplateItem).categoryThai.trim().length > 0
+    )
+    .map((item, idx) => {
+      const id =
+        typeof item.id === "string" && item.id.trim()
+          ? item.id.trim()
+          : `${category}-item-${idx + 1}`;
+      const matchedDefault = defaultById.get(id);
+      const rawImage = isSafeImageSrc(item.imageUrl) ? item.imageUrl.trim() : undefined;
+      const criteriaLines = Array.isArray(item.criteriaLines)
+        ? item.criteriaLines.filter((line): line is string => typeof line === "string" && line.trim().length > 0)
+        : matchedDefault?.criteriaLines;
+      return {
+        id,
+        orderNo: typeof item.orderNo === "number" ? item.orderNo : idx + 1,
+        categoryThai: item.categoryThai.trim(),
+        categoryEnglish:
+          typeof item.categoryEnglish === "string" ? item.categoryEnglish.trim() : "",
+        criteriaLines: criteriaLines && criteriaLines.length > 0 ? criteriaLines : undefined,
+        imageUrl: rawImage,
+        isCustom: Boolean(item.isCustom),
+      };
+    });
+}
+
+function loadLegacyCustomItems(): ChecklistTemplateItem[] {
   try {
-    const raw = window.localStorage.getItem(CUSTOM_CHECKLIST_STORAGE_KEY);
+    const raw = window.localStorage.getItem(LEGACY_CUSTOM_CHECKLIST_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (item): item is ChecklistTemplateItem =>
-          Boolean(item) &&
-          typeof item.categoryThai === "string" &&
-          item.categoryThai.trim().length > 0
-      )
-      .map((item, idx) => ({
-        id: typeof item.id === "string" && item.id ? item.id : `custom-saved-${idx}`,
-        categoryThai: item.categoryThai.trim(),
-        categoryEnglish: typeof item.categoryEnglish === "string" ? item.categoryEnglish.trim() : "",
-        imageUrl: isSafeImageSrc(item.imageUrl) ? item.imageUrl.trim() : undefined,
-        isCustom: true,
-      }));
+    return sanitizeTemplateList(parsed, "diesel_tractor").map((item) => ({
+      ...item,
+      isCustom: true,
+    }));
   } catch {
     return [];
   }
 }
 
-function saveCustomChecklistTemplate(items: ChecklistTemplateItem[]): void {
+function loadCategoryChecklistTemplates(): CategoryChecklistTemplateMap {
+  const defaultsMap: CategoryChecklistTemplateMap = {
+    diesel_tractor: getDefaultChecklistTemplateForCategory("diesel_tractor"),
+    ev_tractor: getDefaultChecklistTemplateForCategory("ev_tractor"),
+    trailer: getDefaultChecklistTemplateForCategory("trailer"),
+    forklift: getDefaultChecklistTemplateForCategory("forklift"),
+    clamp_truck: getDefaultChecklistTemplateForCategory("clamp_truck"),
+  };
+
   try {
-    window.localStorage.setItem(CUSTOM_CHECKLIST_STORAGE_KEY, JSON.stringify(items));
+    const raw = window.localStorage.getItem(CATEGORY_CHECKLIST_TEMPLATES_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        const result = { ...defaultsMap };
+        for (const cat of ALL_PRESTART_CATEGORIES) {
+          if (Array.isArray((parsed as Record<string, unknown>)[cat])) {
+            result[cat] = sanitizeTemplateList((parsed as Record<string, unknown>)[cat], cat);
+          }
+        }
+        return result;
+      }
+    }
   } catch {
-    // Fallback without embedded images if localStorage quota is exceeded
+    // Ignore storage read errors and fall back to defaults
+  }
+
+  // First-time migration from legacy v1 key: attach legacy items ONLY to diesel_tractor
+  const legacyItems = loadLegacyCustomItems();
+  if (legacyItems.length > 0) {
+    const existingTitles = new Set(
+      defaultsMap.diesel_tractor.map((item) => item.categoryThai.trim().toLowerCase())
+    );
+    const dedupedLegacy = legacyItems.filter(
+      (item) => !existingTitles.has(item.categoryThai.trim().toLowerCase())
+    );
+    defaultsMap.diesel_tractor = [...defaultsMap.diesel_tractor, ...dedupedLegacy];
+  }
+
+  return defaultsMap;
+}
+
+function saveCategoryChecklistTemplates(map: CategoryChecklistTemplateMap): void {
+  try {
+    window.localStorage.setItem(CATEGORY_CHECKLIST_TEMPLATES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Fallback: strip large base64 data URLs only if localStorage quota is exceeded
     try {
-      const stripped = items.map(({ imageUrl: _img, ...rest }) => rest);
-      window.localStorage.setItem(CUSTOM_CHECKLIST_STORAGE_KEY, JSON.stringify(stripped));
+      const stripped = {} as CategoryChecklistTemplateMap;
+      for (const cat of ALL_PRESTART_CATEGORIES) {
+        stripped[cat] = map[cat].map((item) => {
+          if (item.imageUrl && item.imageUrl.startsWith("data:image/")) {
+            const { imageUrl: _img, ...rest } = item;
+            return rest;
+          }
+          return item;
+        });
+      }
+      window.localStorage.setItem(CATEGORY_CHECKLIST_TEMPLATES_STORAGE_KEY, JSON.stringify(stripped));
     } catch {
       // Ignore private browsing or storage restrictions
     }
@@ -789,7 +897,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "diesel_tractor",
     label: "รถหัวลากดีเซล",
     shortCode: "TT-",
-    helperNote: "ตรวจสอบครบทั้ง 12 จุดมาตรฐานสำหรับรถหัวลากดีเซล",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถหัวลากดีเซล (แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     activeTabClass:
       "border-[#0b2a5b] bg-[#0b2a5b] text-white shadow-sm dark:border-sky-500 dark:bg-sky-600",
@@ -800,8 +908,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "ev_tractor",
     label: "หัวลากไฟฟ้า EV",
     shortCode: "TTEV-",
-    helperNote:
-      "ตรวจสอบครบทั้ง 9 จุดมาตรฐานเฉพาะรถหัวลากไฟฟ้า EV (เบรก, พวงมาลัย, สัญญาณไฟ/แตร, ล้อ/ยาง, อุปกรณ์ลากจูง, แบตเตอรี่, ของเหลว, หน้าจอ, ความปลอดภัย)",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถหัวลากไฟฟ้า EV (แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     activeTabClass:
       "border-emerald-700 bg-emerald-600 text-white shadow-sm dark:border-emerald-500 dark:bg-emerald-600",
@@ -812,8 +919,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "trailer",
     label: "หางลาก",
     shortCode: "TTL-",
-    helperNote:
-      "ตรวจสอบครบทั้ง 11 จุดมาตรฐานเฉพาะหางลาก (หัวลาก/ห่วงลาก, แกนลาก, สายลม/สายไฟ, พื้นหางลาก, ล้อ/ยาง, ระบบเบรก, แหนบ/ช่วงล่าง, ขาตั้ง, อุปกรณ์ยึดสินค้า, ไฟ/แผ่นสะท้อนแสง, โครงสร้าง — ไม่บังคับกรอกเลขไมล์)",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะหางลาก (ไม่บังคับกรอกเลขไมล์ · แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     activeTabClass:
       "border-amber-700 bg-amber-600 text-white shadow-sm dark:border-amber-500 dark:bg-amber-600",
@@ -824,8 +930,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "forklift",
     label: "โฟล์คลิฟท์",
     shortCode: "FL-",
-    helperNote:
-      "ตรวจสอบครบทั้ง 12 จุดมาตรฐานเฉพาะรถโฟล์คลิฟท์ (ระบบไฟ/สัญญาณ, ยาง/ล้อ, งา/โครงงา, โซ่/สายไฮดรอลิก, น้ำมันไฮดรอลิก, ของเหลว, แบตเตอรี่, เบรก, พวงมาลัย, ที่นั่ง/เข็มขัด, เสายก, โครงหลังคา)",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถโฟล์คลิฟท์ (แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     activeTabClass:
       "border-indigo-700 bg-indigo-600 text-white shadow-sm dark:border-indigo-500 dark:bg-indigo-600",
@@ -836,7 +941,7 @@ const VEHICLE_CATEGORY_TABS: VehicleCategoryTabMeta[] = [
     key: "clamp_truck",
     label: "รถคีบ (SC-01)",
     shortCode: "SC-01",
-    helperNote: "ตรวจสอบครบทั้ง 12 จุดมาตรฐาน รวมการรั่วซึมระบบไฮดรอลิกและชุดคีบ/ข้อต่อ",
+    helperNote: "ชุดหัวข้อตรวจเช็คเฉพาะรถคีบ SC-01 (แยกอิสระจากชนิดรถอื่น)",
     defaultNaItemIds: [],
     activeTabClass:
       "border-purple-700 bg-purple-600 text-white shadow-sm dark:border-purple-500 dark:bg-purple-600",
@@ -885,38 +990,21 @@ function renderCategoryIcon(key: PreStartVehicleCategoryKey, size = 14) {
 }
 
 function buildChecklistFormItems(
-  customItems: ChecklistTemplateItem[],
+  templateItems: ChecklistTemplateItem[],
   category: PreStartVehicleCategoryKey = "diesel_tractor"
 ): ChecklistItem[] {
-  const template = getChecklistTemplateForCategory(category);
   const defaultNaSet = new Set(VEHICLE_CATEGORY_MAP[category]?.defaultNaItemIds || []);
-  const defaults: ChecklistItem[] = template.map((t, idx) => {
-    const idPrefix =
-      category === "ev_tractor"
-        ? "ev"
-        : category === "trailer"
-        ? "trailer"
-        : category === "forklift"
-        ? "forklift"
-        : "daily";
-    const id = t.id || `${idPrefix}-${String(idx + 1).padStart(2, "0")}`;
+  return templateItems.map((t, idx) => {
+    const id = t.id || `${category}-${String(idx + 1).padStart(2, "0")}`;
     return {
       id,
       categoryThai: t.categoryThai,
       categoryEnglish: t.categoryEnglish,
       status: defaultNaSet.has(id) ? "NA" : "Pass",
-      isCustom: false,
+      imageUrl: t.imageUrl,
+      isCustom: Boolean(t.isCustom),
     };
   });
-  const customs: ChecklistItem[] = customItems.map((t, idx) => ({
-    id: t.id || `custom-${Date.now()}-${idx}`,
-    categoryThai: t.categoryThai,
-    categoryEnglish: t.categoryEnglish,
-    status: "Pass",
-    imageUrl: t.imageUrl,
-    isCustom: true,
-  }));
-  return [...defaults, ...customs];
 }
 
 function InspectionThumb({
@@ -930,13 +1018,17 @@ function InspectionThumb({
 }) {
   const [failed, setFailed] = useState(false);
 
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+
   if (!src || failed) {
     return (
       <div
         className={`flex flex-col items-center justify-center rounded-md bg-slate-100 text-slate-400 dark:bg-[#10203a] dark:text-slate-500 ${className}`}
       >
-        <Wrench size={20} />
-        <span className="mt-1 text-[10px] font-medium">รายการเพิ่มเติม</span>
+        <ImageIcon size={20} />
+        <span className="mt-1 text-[10px] font-medium">ยังไม่มีรูปภาพ</span>
       </div>
     );
   }
@@ -975,10 +1067,29 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   );
   const [previewItem, setPreviewItem] = useState<ChecklistTemplateItem | null>(null);
 
-  // Saved Custom Template Items State
-  const [customTemplateItems, setCustomTemplateItems] = useState<ChecklistTemplateItem[]>(() =>
-    loadCustomChecklistTemplate()
+  // Saved Per-Vehicle-Category Checklist Templates (strictly isolated per vehicle type)
+  const [categoryTemplates, setCategoryTemplates] = useState<CategoryChecklistTemplateMap>(() =>
+    loadCategoryChecklistTemplates()
   );
+
+  // Per-item photo upload/change state (shared across Visual Guide & Inspection Modal)
+  const [editingPhotoTarget, setEditingPhotoTarget] = useState<{
+    category: PreStartVehicleCategoryKey;
+    itemId: string;
+  } | null>(null);
+  const [isUpdatingItemPhoto, setIsUpdatingItemPhoto] = useState(false);
+  const [photoActionError, setPhotoActionError] = useState("");
+  const editItemPhotoInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Visual Guide Inline Add-Item Form State (scoped strictly to activePageTab)
+  const [showGuideAddForm, setShowGuideAddForm] = useState(false);
+  const [guideItemThai, setGuideItemThai] = useState("");
+  const [guideItemEnglish, setGuideItemEnglish] = useState("");
+  const [guideItemImageUrl, setGuideItemImageUrl] = useState("");
+  const [guideItemImageName, setGuideItemImageName] = useState("");
+  const [isCompressingGuideImage, setIsCompressingGuideImage] = useState(false);
+  const [guideAddError, setGuideAddError] = useState("");
+  const guidePhotoInputRef = useRef<HTMLInputElement | null>(null);
 
   // Group vehicles cleanly into the 5 requested categories (naturally sorted by vehicleId)
   const vehiclesByCategory = useMemo(() => {
@@ -1004,7 +1115,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       );
     });
 
-    // Ensure หแ-01 (รถคีบ) is always available for inspection even if not yet registered in Vehicle Management
+    // Ensure SC-01 (รถคีบ) is always available for inspection even if not yet registered in Vehicle Management
     if (grouped.clamp_truck.length === 0) {
       grouped.clamp_truck.push(BUILTIN_CLAMP_VEHICLE);
     }
@@ -1014,11 +1125,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
 
   const modalTabVehicles = vehiclesByCategory[modalCategoryTab];
   const activeModalTabMeta = VEHICLE_CATEGORY_MAP[modalCategoryTab];
-  const activeModalTemplate = getChecklistTemplateForCategory(modalCategoryTab);
+  const activeModalTemplate = categoryTemplates[modalCategoryTab];
   const isEvPageTab = activePageTab === "ev_tractor";
   const isTrailerPageTab = activePageTab === "trailer";
   const isForkliftPageTab = activePageTab === "forklift";
-  const activePageGuideTemplate = getChecklistTemplateForCategory(activePageTab);
+  const isClampPageTab = activePageTab === "clamp_truck";
+  const activePageGuideTemplate: ChecklistTemplateItem[] =
+    activePageTab === "all" ? [] : categoryTemplates[activePageTab];
 
   // Form State
   const [vehicleId, setVehicleId] = useState(
@@ -1032,7 +1145,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const [operatingHours, setOperatingHours] = useState<string>("");
   const [inspectionDate, setInspectionDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [formItems, setFormItems] = useState<ChecklistItem[]>(() =>
-    buildChecklistFormItems(loadCustomChecklistTemplate(), "diesel_tractor")
+    buildChecklistFormItems(loadCategoryChecklistTemplates().diesel_tractor, "diesel_tractor")
   );
 
   // Latest recorded odometer reading for the currently selected vehicle
@@ -1087,7 +1200,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       ? "กรุณาระบุเลขไมล์เป็นตัวเลขที่ถูกต้อง (0 ขึ้นไป)"
       : mileageError;
 
-  // Add New Inspection Item UI State
+  // Add New Inspection Item UI State (inside Modal)
   const [showAddItemForm, setShowAddItemForm] = useState(false);
   const [newItemThai, setNewItemThai] = useState("");
   const [newItemEnglish, setNewItemEnglish] = useState("");
@@ -1138,27 +1251,243 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     return () => window.clearInterval(timer);
   }, [isModalOpen]);
 
+  // Reset guide add form cleanly whenever switching vehicle category tabs
+  useEffect(() => {
+    setShowGuideAddForm(false);
+    setGuideItemThai("");
+    setGuideItemEnglish("");
+    setGuideItemImageUrl("");
+    setGuideItemImageName("");
+    setGuideAddError("");
+    setPhotoActionError("");
+    if (guidePhotoInputRef.current) {
+      guidePhotoInputRef.current.value = "";
+    }
+  }, [activePageTab]);
+
+  const updateCategoryTemplate = (
+    category: PreStartVehicleCategoryKey,
+    updater: (prevItems: ChecklistTemplateItem[]) => ChecklistTemplateItem[]
+  ) => {
+    setCategoryTemplates((prev) => {
+      const nextList = updater(prev[category] || []);
+      const nextMap: CategoryChecklistTemplateMap = {
+        ...prev,
+        [category]: nextList,
+      };
+      saveCategoryChecklistTemplates(nextMap);
+      return nextMap;
+    });
+  };
+
+  const triggerEditItemPhoto = (category: PreStartVehicleCategoryKey, itemId: string) => {
+    setPhotoActionError("");
+    setEditingPhotoTarget({ category, itemId });
+    if (editItemPhotoInputRef.current) {
+      editItemPhotoInputRef.current.value = "";
+      editItemPhotoInputRef.current.click();
+    }
+  };
+
+  const handleEditItemPhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const target = editingPhotoTarget;
+    if (!file || !target) return;
+    setPhotoActionError("");
+    setIsUpdatingItemPhoto(true);
+    try {
+      const compressedDataUrl = await compressChecklistImageFile(file);
+      updateCategoryTemplate(target.category, (items) =>
+        items.map((item) =>
+          item.id === target.itemId ? { ...item, imageUrl: compressedDataUrl } : item
+        )
+      );
+      if (isModalOpen && modalCategoryTab === target.category) {
+        setFormItems((prev) =>
+          prev.map((item) =>
+            item.id === target.itemId ? { ...item, imageUrl: compressedDataUrl } : item
+          )
+        );
+      }
+    } catch (err) {
+      setPhotoActionError(
+        err instanceof Error ? err.message : "ไม่สามารถอัพโหลดรูปภาพได้ กรุณาลองใหม่อีกครั้ง"
+      );
+    } finally {
+      setIsUpdatingItemPhoto(false);
+      setEditingPhotoTarget(null);
+      if (editItemPhotoInputRef.current) {
+        editItemPhotoInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleClearTemplateItemPhoto = (category: PreStartVehicleCategoryKey, itemId: string) => {
+    setPhotoActionError("");
+    updateCategoryTemplate(category, (items) =>
+      items.map((item) =>
+        item.id === itemId ? { ...item, imageUrl: undefined } : item
+      )
+    );
+    if (isModalOpen && modalCategoryTab === category) {
+      setFormItems((prev) =>
+        prev.map((item) =>
+          item.id === itemId ? { ...item, imageUrl: undefined } : item
+        )
+      );
+    }
+  };
+
+  const handleRemoveGuideChecklistItem = (
+    category: PreStartVehicleCategoryKey,
+    itemId: string
+  ) => {
+    setGuideAddError("");
+    setPhotoActionError("");
+    updateCategoryTemplate(category, (items) => items.filter((item) => item.id !== itemId));
+    if (isModalOpen && modalCategoryTab === category) {
+      setFormItems((prev) => prev.filter((item) => item.id !== itemId));
+    }
+  };
+
+  const handleClearCategoryChecklist = (category: PreStartVehicleCategoryKey) => {
+    setGuideAddError("");
+    setAddItemError("");
+    setPhotoActionError("");
+    updateCategoryTemplate(category, () => []);
+    if (isModalOpen && modalCategoryTab === category) {
+      setFormItems([]);
+    }
+  };
+
+  const handleRestoreCategoryDefaults = (category: PreStartVehicleCategoryKey) => {
+    const defaults = getDefaultChecklistTemplateForCategory(category);
+    setGuideAddError("");
+    setAddItemError("");
+    setPhotoActionError("");
+    updateCategoryTemplate(category, () => defaults);
+    if (isModalOpen && modalCategoryTab === category) {
+      setFormItems(buildChecklistFormItems(defaults, category));
+    }
+  };
+
+  const resetGuideAddForm = (closeForm = false) => {
+    setGuideItemThai("");
+    setGuideItemEnglish("");
+    setGuideItemImageUrl("");
+    setGuideItemImageName("");
+    setIsCompressingGuideImage(false);
+    setGuideAddError("");
+    if (guidePhotoInputRef.current) {
+      guidePhotoInputRef.current.value = "";
+    }
+    if (closeForm) {
+      setShowGuideAddForm(false);
+    }
+  };
+
+  const handleGuideItemImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setGuideAddError("");
+    setIsCompressingGuideImage(true);
+    try {
+      const compressedDataUrl = await compressChecklistImageFile(file);
+      setGuideItemImageUrl(compressedDataUrl);
+      setGuideItemImageName(file.name);
+    } catch (err) {
+      setGuideAddError(
+        err instanceof Error ? err.message : "ไม่สามารถอัพโหลดรูปภาพได้ กรุณาลองใหม่อีกครั้ง"
+      );
+      if (guidePhotoInputRef.current) {
+        guidePhotoInputRef.current.value = "";
+      }
+    } finally {
+      setIsCompressingGuideImage(false);
+    }
+  };
+
+  const handleClearGuideItemImage = () => {
+    setGuideItemImageUrl("");
+    setGuideItemImageName("");
+    if (guidePhotoInputRef.current) {
+      guidePhotoInputRef.current.value = "";
+    }
+  };
+
+  const handleAddGuideChecklistItem = (category: PreStartVehicleCategoryKey) => {
+    if (isCompressingGuideImage) return;
+    const thai = guideItemThai.trim();
+    const eng = guideItemEnglish.trim();
+    if (!thai) {
+      setGuideAddError("กรุณาระบุชื่อหัวข้อตรวจสอบ (ภาษาไทย)");
+      return;
+    }
+
+    const currentItems = categoryTemplates[category] || [];
+    const exists = currentItems.some(
+      (item) => item.categoryThai.trim().toLowerCase() === thai.toLowerCase()
+    );
+    if (exists) {
+      setGuideAddError(`มีหัวข้อตรวจสอบนี้อยู่ในชุด "${VEHICLE_CATEGORY_MAP[category].label}" แล้ว`);
+      return;
+    }
+
+    const newId = `${category}-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const safePhoto = guideItemImageUrl || undefined;
+    const criteriaText = eng || "เกณฑ์ตรวจสอบเพิ่มเติม";
+    const newTemplateItem: ChecklistTemplateItem = {
+      id: newId,
+      orderNo: currentItems.length + 1,
+      categoryThai: thai,
+      categoryEnglish: criteriaText,
+      criteriaLines: [criteriaText],
+      imageUrl: safePhoto,
+      isCustom: true,
+    };
+
+    updateCategoryTemplate(category, (items) => [...items, newTemplateItem]);
+
+    if (isModalOpen && modalCategoryTab === category) {
+      setFormItems((prev) => [
+        ...prev,
+        {
+          id: newId,
+          categoryThai: thai,
+          categoryEnglish: criteriaText,
+          status: "Pass",
+          imageUrl: safePhoto,
+          isCustom: true,
+        },
+      ]);
+    }
+
+    resetGuideAddForm(true);
+  };
+
   const handleSelectModalCategoryTab = (tab: PreStartVehicleCategoryKey) => {
     setModalCategoryTab(tab);
     const nextList = vehiclesByCategory[tab];
     setVehicleId(nextList[0]?.vehicleId || "");
-    setFormItems(buildChecklistFormItems(customTemplateItems, tab));
+    setFormItems(buildChecklistFormItems(categoryTemplates[tab], tab));
     setAddItemError("");
+    setPhotoActionError("");
     setMileageError("");
+    setShowAddItemForm(false);
     if (tab === "trailer") {
       setMileageKm("");
     }
   };
 
   const openNewChecklistModal = (preferredCategory?: PreStartVehicleCategoryKey) => {
-    const savedCustoms = loadCustomChecklistTemplate();
-    setCustomTemplateItems(savedCustoms);
+    const freshTemplates = loadCategoryChecklistTemplates();
+    setCategoryTemplates(freshTemplates);
 
     const targetCategory: PreStartVehicleCategoryKey =
       preferredCategory || (activePageTab !== "all" ? activePageTab : "diesel_tractor");
     setModalCategoryTab(targetCategory);
     setVehicleId(vehiclesByCategory[targetCategory][0]?.vehicleId || "");
-    setFormItems(buildChecklistFormItems(savedCustoms, targetCategory));
+    setFormItems(buildChecklistFormItems(freshTemplates[targetCategory], targetCategory));
     setShift(formatMorningShiftWithTime());
     setInspectionDate(new Date().toISOString().slice(0, 10));
     setMileageKm("");
@@ -1175,6 +1504,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
     setSaveAsTemplateItem(true);
     setAddItemError("");
+    setPhotoActionError("");
     setIsModalOpen(true);
   };
 
@@ -1251,12 +1581,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       return;
     }
 
-    const newId = `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const newId = `${modalCategoryTab}-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const safePhoto = newItemImageUrl || undefined;
+    const criteriaText = eng || "เกณฑ์ตรวจสอบเพิ่มเติม";
     const newChecklistItem: ChecklistItem = {
       id: newId,
       categoryThai: thai,
-      categoryEnglish: eng || "เกณฑ์ตรวจสอบเพิ่มเติม",
+      categoryEnglish: criteriaText,
       status: "Pass",
       imageUrl: safePhoto,
       isCustom: true,
@@ -1265,46 +1596,40 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     setFormItems((prev) => [...prev, newChecklistItem]);
 
     if (saveAsTemplateItem) {
-      const alreadyInTemplate = customTemplateItems.some(
-        (t) => t.categoryThai.trim().toLowerCase() === thai.toLowerCase()
-      );
-      if (!alreadyInTemplate) {
-        const nextTemplate = [
-          ...customTemplateItems,
+      updateCategoryTemplate(modalCategoryTab, (prevCatItems) => {
+        const alreadyInTemplate = prevCatItems.some(
+          (t) => t.categoryThai.trim().toLowerCase() === thai.toLowerCase()
+        );
+        if (alreadyInTemplate) return prevCatItems;
+        return [
+          ...prevCatItems,
           {
             id: newId,
+            orderNo: prevCatItems.length + 1,
             categoryThai: thai,
-            categoryEnglish: eng || "เกณฑ์ตรวจสอบเพิ่มเติม",
+            categoryEnglish: criteriaText,
+            criteriaLines: [criteriaText],
             imageUrl: safePhoto,
             isCustom: true,
           },
         ];
-        setCustomTemplateItems(nextTemplate);
-        saveCustomChecklistTemplate(nextTemplate);
-      }
+      });
     }
 
     resetAddItemForm(true);
   };
 
   const handleRemoveChecklistItem = (itemId: string) => {
-    if (formItems.length <= 1) {
-      setAddItemError("ต้องมีรายการตรวจสอบอย่างน้อย 1 รายการ");
-      return;
-    }
     setAddItemError("");
+    setPhotoActionError("");
     setFormItems((prev) => prev.filter((item) => item.id !== itemId));
-
-    const nextTemplate = customTemplateItems.filter((item) => item.id !== itemId);
-    if (nextTemplate.length !== customTemplateItems.length) {
-      setCustomTemplateItems(nextTemplate);
-      saveCustomChecklistTemplate(nextTemplate);
-    }
+    updateCategoryTemplate(modalCategoryTab, (prevCatItems) =>
+      prevCatItems.filter((item) => item.id !== itemId)
+    );
   };
 
   const handleResetDefaultChecklist = () => {
-    setFormItems(buildChecklistFormItems(customTemplateItems, modalCategoryTab));
-    setAddItemError("");
+    handleRestoreCategoryDefaults(modalCategoryTab);
   };
 
   const handleMarkAllPass = () => {
@@ -1335,6 +1660,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   const handleCreateInspection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!vehicleId) return;
+
+    if (formItems.length === 0) {
+      setAddItemError(
+        `ยังไม่มีรายการตรวจสอบสำหรับ "${activeModalTabMeta.label}" กรุณาเพิ่มรายการตรวจสอบอย่างน้อย 1 รายการก่อนบันทึก`
+      );
+      return;
+    }
 
     if (modalCategoryTab !== "trailer" && !trimmedMileageInput) {
       setMileageError("กรุณาระบุเลขไมล์ปัจจุบัน");
@@ -1491,57 +1823,58 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         </div>
       )}
 
+      {/* Shared hidden file input for updating individual item reference photos */}
+      <input
+        ref={editItemPhotoInputRef}
+        type="file"
+        accept="image/*"
+        onChange={handleEditItemPhotoFileChange}
+        className="hidden"
+      />
+
       {/* Top Header */}
       <div className="prestart-header-card mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-5 py-3 dark:border-[#1e3a5f] dark:bg-[#0d1d35]">
         <div>
           <div className="prestart-modal-title text-base font-bold text-[#1e3648] dark:text-slate-100">
             {activePageTab === "all"
               ? "ประวัติตรวจเช็ครถประจำวัน"
-              : isEvPageTab
-              ? "ตรวจเช็ครถประจำวัน — หัวลากไฟฟ้า EV (9 รายการมาตรฐาน)"
-              : isTrailerPageTab
-              ? "ตรวจเช็ครถประจำวัน — หางลาก (11 รายการมาตรฐาน)"
-              : isForkliftPageTab
-              ? "ตรวจเช็ครถประจำวัน — โฟล์คลิฟท์ (12 รายการมาตรฐาน)"
-              : "ตรวจเช็ครถประจำวัน — จุดตรวจสอบก่อนใช้งานทุกครั้ง (12 รายการมาตรฐาน)"}
+              : `ตรวจเช็ครถประจำวัน — ${VEHICLE_CATEGORY_MAP[activePageTab].label} (${activePageGuideTemplate.length} รายการ)`}
           </div>
           <div className="prestart-modal-sub mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Pre-Start Safety Inspection Checklist · บันทึกผลตรวจพร้อมเลขไมล์เชื่อมโยงรอบ PM อัตโนมัติ
+            Pre-Start Safety Inspection Checklist · บันทึกผลตรวจพร้อมเลขไมล์เชื่อมโยงรอบ PM อัตโนมัติ (แยกชุดหัวข้อและรูปภาพตามชนิดรถอิสระ)
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            className="button secondary whitespace-nowrap shrink-0"
-            onClick={() => {
-              setPosterVariant(
-                isEvPageTab
-                  ? "ev"
-                  : isTrailerPageTab
-                  ? "trailer"
-                  : isForkliftPageTab
-                  ? "forklift"
-                  : "standard"
-              );
-              setShowPosterModal(true);
-            }}
-          >
-            <ImageIcon size={14} /> ดูผังภาพต้นฉบับ
-          </button>
+          {!isClampPageTab && (
+            <button
+              type="button"
+              className="button secondary whitespace-nowrap shrink-0"
+              onClick={() => {
+                setPosterVariant(
+                  isEvPageTab
+                    ? "ev"
+                    : isTrailerPageTab
+                    ? "trailer"
+                    : isForkliftPageTab
+                    ? "forklift"
+                    : "standard"
+                );
+                setShowPosterModal(true);
+              }}
+            >
+              <ImageIcon size={14} /> ดูผังภาพต้นฉบับ
+            </button>
+          )}
           <button
             type="button"
             className="button primary whitespace-nowrap shrink-0"
             onClick={() => openNewChecklistModal()}
           >
             <Plus size={14} />{" "}
-            {isEvPageTab
-              ? "ตรวจสภาพรถ EV (9 รายการ)"
-              : isTrailerPageTab
-              ? "ตรวจสภาพหางลาก (11 รายการ)"
-              : isForkliftPageTab
-              ? "ตรวจสภาพโฟล์คลิฟท์ (12 รายการ)"
-              : "ตรวจสภาพรถ (12 รายการ)"}
+            {activePageTab === "all"
+              ? `ตรวจสภาพรถ (${categoryTemplates.diesel_tractor.length} รายการ)`
+              : `ตรวจสภาพ${VEHICLE_CATEGORY_MAP[activePageTab].label} (${activePageGuideTemplate.length} รายการ)`}
           </button>
         </div>
       </div>
@@ -1566,6 +1899,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           const isActive = activePageTab === tab.key;
           const recordCount = inspectionCountsByCategory[tab.key];
           const unitCount = vehiclesByCategory[tab.key].length;
+          const templateItemCount = categoryTemplates[tab.key].length;
           return (
             <button
               key={tab.key}
@@ -1576,11 +1910,11 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   ? tab.activeTabClass
                   : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-200 dark:hover:bg-[#112645]"
               }`}
-              title={`${tab.label} · มีรถในกลุ่ม ${unitCount} คัน · ผลตรวจ ${recordCount} รายการ`}
+              title={`${tab.label} · หัวข้อตรวจเช็ค ${templateItemCount} รายการ · มีรถในกลุ่ม ${unitCount} คัน · ผลตรวจ ${recordCount} รายการ`}
             >
               {renderCategoryIcon(tab.key, 14)}
               <span>{tab.label}</span>
-              <span className="font-mono text-[10px] opacity-80">({recordCount})</span>
+              <span className="font-mono text-[10px] opacity-80">({templateItemCount})</span>
             </button>
           );
         })}
@@ -1628,7 +1962,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         </div>
       </div>
 
-      {/* Visual Daily Pre-Start Inspection Guide Grid (Hidden on History tab; shown on vehicle category tabs) */}
+      {/* Visual Daily Pre-Start Inspection Guide Grid (Per-Category Isolated Checklist & Photos) */}
       {activePageTab !== "all" && (
         <section className="panel mb-4 overflow-hidden">
         <div
@@ -1639,18 +1973,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
               ? "bg-amber-700 dark:bg-amber-950"
               : isForkliftPageTab
               ? "bg-indigo-800 dark:bg-indigo-950"
+              : isClampPageTab
+              ? "bg-purple-800 dark:bg-purple-950"
               : "bg-[#0b2a5b] dark:bg-[#0a234c]"
           }`}
         >
           <div className="flex flex-wrap items-center gap-2 text-sm font-bold tracking-tight">
             <span>
-              {isEvPageTab
-                ? "1. การตรวจสอบประจำวัน (ก่อนใช้งานทุกครั้ง) — หัวลากไฟฟ้า EV"
-                : isTrailerPageTab
-                ? "1. จุดตรวจสอบประจำวัน (ก่อนใช้งานทุกครั้ง) — หางลาก"
-                : isForkliftPageTab
-                ? "1. จุดตรวจสอบประจำวัน (ก่อนใช้งานทุกครั้ง) — โฟล์คลิฟท์"
-                : "1. จุดตรวจสอบประจำวัน (ก่อนใช้งานทุกครั้ง)"}
+              จุดตรวจสอบประจำวัน (ก่อนใช้งานทุกครั้ง) — {VEHICLE_CATEGORY_MAP[activePageTab].label}
             </span>
             <span
               className={`text-xs font-normal ${
@@ -1660,26 +1990,49 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   ? "text-amber-100"
                   : isForkliftPageTab
                   ? "text-indigo-200"
+                  : isClampPageTab
+                  ? "text-purple-200"
                   : "text-sky-200"
               }`}
             >
-              · {activePageGuideTemplate.length} รายการมาตรฐานพร้อมรูปภาพประกอบ
+              · {activePageGuideTemplate.length} รายการที่กำหนดเฉพาะชนิดรถนี้
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
-              onClick={() =>
-                openNewChecklistModal(
-                  isEvPageTab
-                    ? "ev_tractor"
-                    : isTrailerPageTab
-                    ? "trailer"
-                    : isForkliftPageTab
-                    ? "forklift"
-                    : undefined
-                )
-              }
+              onClick={() => {
+                setShowVisualGuide(true);
+                setShowGuideAddForm((prev) => !prev);
+                setGuideAddError("");
+              }}
+              className="inline-flex items-center gap-1 rounded-md border border-white/30 bg-white/15 px-2.5 py-1 text-xs font-semibold text-white transition-colors hover:bg-white/25 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus size={13} /> เพิ่มหัวข้อ/รูปตรวจเช็ค
+            </button>
+            {activePageGuideTemplate.length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleClearCategoryChecklist(activePageTab)}
+                className="inline-flex items-center gap-1 rounded-md border border-white/25 px-2.5 py-1 text-xs font-medium text-white/90 transition-colors hover:bg-rose-600/80 hover:border-rose-400 whitespace-nowrap shrink-0 cursor-pointer"
+                title={`ลบหัวข้อตรวจเช็คทั้งหมดของ ${VEHICLE_CATEGORY_MAP[activePageTab].label} (ไม่กระทบชนิดรถอื่น)`}
+              >
+                <Trash2 size={12} /> ล้างทั้งหมด
+              </button>
+            )}
+            {getDefaultChecklistTemplateForCategory(activePageTab).length > 0 && (
+              <button
+                type="button"
+                onClick={() => handleRestoreCategoryDefaults(activePageTab)}
+                className="inline-flex items-center gap-1 rounded-md border border-white/25 px-2.5 py-1 text-xs font-medium text-white/90 transition-colors hover:bg-white/15 whitespace-nowrap shrink-0 cursor-pointer"
+                title={`กู้คืนชุดมาตรฐานเฉพาะ ${VEHICLE_CATEGORY_MAP[activePageTab].label}`}
+              >
+                <RotateCcw size={12} /> คืนค่ามาตรฐาน
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openNewChecklistModal(activePageTab)}
               className={`rounded-md px-3 py-1 text-xs font-semibold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isEvPageTab
                   ? "bg-emerald-600 hover:bg-emerald-500"
@@ -1687,16 +2040,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   ? "bg-amber-500 hover:bg-amber-400"
                   : isForkliftPageTab
                   ? "bg-indigo-600 hover:bg-indigo-500"
+                  : isClampPageTab
+                  ? "bg-purple-600 hover:bg-purple-500"
                   : "bg-sky-500 hover:bg-sky-400"
               }`}
             >
-              {isEvPageTab
-                ? "เริ่มบันทึกตรวจเช็ค EV (9 ข้อ)"
-                : isTrailerPageTab
-                ? "เริ่มบันทึกตรวจเช็คหางลาก (11 ข้อ)"
-                : isForkliftPageTab
-                ? "เริ่มบันทึกตรวจเช็คโฟล์คลิฟท์ (12 ข้อ)"
-                : "เริ่มบันทึกตรวจเช็ค"}
+              เริ่มบันทึกตรวจเช็ค ({activePageGuideTemplate.length} ข้อ)
             </button>
             <button
               type="button"
@@ -1706,50 +2055,295 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
               {showVisualGuide ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               {showVisualGuide
                 ? "ย่อคู่มือภาพ"
-                : `แสดงคู่มือภาพ ${activePageGuideTemplate.length} จุด`}
+                : `แสดงคู่มือภาพ (${activePageGuideTemplate.length})`}
             </button>
           </div>
         </div>
 
+        {photoActionError && (
+          <div className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
+            {photoActionError}
+          </div>
+        )}
+
         {showVisualGuide && (
-          <div
-            className={`grid grid-cols-2 divide-x divide-y divide-slate-200 bg-white sm:grid-cols-3 ${
-              isEvPageTab ? "lg:grid-cols-3" : "lg:grid-cols-4"
-            } dark:divide-[#1e3a5f] dark:bg-[#0d1d35]`}
-          >
-            {activePageGuideTemplate.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col p-3 transition-colors hover:bg-slate-50/80 dark:hover:bg-[#112645]"
-              >
-                <div className="mb-2 text-xs font-bold text-slate-900 dark:text-slate-100">
-                  {item.categoryThai}
+          <>
+            {showGuideAddForm && (
+              <div className="border-b border-slate-200 bg-slate-50/90 p-4 dark:border-[#1e3a5f] dark:bg-[#091529]">
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                    เพิ่มหัวข้อและรูปภาพตรวจเช็คเฉพาะ "{VEHICLE_CATEGORY_MAP[activePageTab].label}" (ไม่แสดงในชนิดรถอื่น)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => resetGuideAddForm(true)}
+                    className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                    aria-label="ปิดฟอร์มเพิ่มหัวข้อ"
+                  >
+                    <X size={15} />
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setPreviewItem(item)}
-                  className="mb-2 block w-full overflow-hidden rounded-md border border-slate-200 dark:border-[#22406d] cursor-zoom-in group"
-                  title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
-                >
-                  <InspectionThumb
-                    src={item.imageUrl}
-                    alt={item.categoryThai}
-                    className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
-                  />
-                </button>
-                <div className="mt-auto space-y-0.5 text-[11px] leading-snug text-slate-700 dark:text-slate-300">
-                  {(item.criteriaLines || [item.categoryEnglish]).map((line, i) => (
-                    <div key={i} className="flex items-start gap-1.5">
-                      <span className="mt-0.5 font-bold text-emerald-600 dark:text-emerald-400">
-                        •
-                      </span>
-                      <span>{line}</span>
-                    </div>
-                  ))}
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      ชื่อหัวข้อตรวจสอบ (ภาษาไทย) *
+                    </label>
+                    <input
+                      type="text"
+                      value={guideItemThai}
+                      onChange={(e) => {
+                        setGuideItemThai(e.target.value);
+                        if (guideAddError) setGuideAddError("");
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddGuideChecklistItem(activePageTab);
+                        }
+                      }}
+                      placeholder={`เช่น ${activePageGuideTemplate.length + 1}. ตรวจสอบสภาพอุปกรณ์เฉพาะ ${VEHICLE_CATEGORY_MAP[activePageTab].label}`}
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-[#1e3a5f] dark:bg-[#0d1d35] dark:text-slate-100"
+                      autoFocus
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      เกณฑ์การตรวจสอบ / รายละเอียด (ถ้ามี)
+                    </label>
+                    <input
+                      type="text"
+                      value={guideItemEnglish}
+                      onChange={(e) => setGuideItemEnglish(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddGuideChecklistItem(activePageTab);
+                        }
+                      }}
+                      placeholder="เช่น สภาพสมบูรณ์ ไม่มีรอยรั่วซึม ใช้งานได้ปกติ"
+                      className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-[#1e3a5f] dark:bg-[#0d1d35] dark:text-slate-100"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      รูปภาพประกอบหัวข้อตรวจสอบ (ถ้ามี)
+                    </label>
+                    <input
+                      ref={guidePhotoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleGuideItemImageChange}
+                      className="hidden"
+                    />
+                    {guideItemImageUrl ? (
+                      <div className="flex flex-wrap items-center gap-3 rounded-md border border-slate-200 bg-white p-2 dark:border-[#1e3a5f] dark:bg-[#0d1d35]">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewItem({
+                              categoryThai: guideItemThai.trim() || "ตัวอย่างรูปภาพประกอบ",
+                              categoryEnglish: guideItemEnglish.trim() || "เกณฑ์ตรวจสอบเพิ่มเติม",
+                              imageUrl: guideItemImageUrl,
+                              isCustom: true,
+                            })
+                          }
+                          className="h-16 w-24 shrink-0 overflow-hidden rounded border border-slate-200 cursor-zoom-in dark:border-[#1e3a5f]"
+                        >
+                          <img
+                            src={guideItemImageUrl}
+                            alt="ตัวอย่างรูปภาพประกอบ"
+                            className="h-full w-full object-cover"
+                          />
+                        </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                            {guideItemImageName || "รูปภาพประกอบที่อัพโหลด"}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-emerald-600 dark:text-emerald-400">
+                            พร้อมบันทึกเฉพาะ "{VEHICLE_CATEGORY_MAP[activePageTab].label}"
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => guidePhotoInputRef.current?.click()}
+                            disabled={isCompressingGuideImage}
+                            className="button secondary whitespace-nowrap shrink-0 !px-2.5 !py-1 !text-[11px]"
+                          >
+                            <Upload size={12} /> เปลี่ยนรูป
+                          </button>
+                          <button
+                            type="button"
+                            onClick={handleClearGuideItemImage}
+                            disabled={isCompressingGuideImage}
+                            className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-2 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-50 dark:border-rose-800 dark:bg-[#0d1d35] dark:text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 size={12} /> ลบรูป
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => guidePhotoInputRef.current?.click()}
+                        disabled={isCompressingGuideImage}
+                        className="flex w-full items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-white px-3 py-2.5 text-xs text-slate-600 transition hover:border-sky-400 hover:bg-sky-50/50 hover:text-sky-700 disabled:cursor-wait disabled:opacity-60 dark:border-[#1e3a5f] dark:bg-[#0d1d35] dark:text-slate-300 cursor-pointer"
+                      >
+                        <Upload size={15} className="shrink-0 text-sky-600 dark:text-sky-400" />
+                        <span className="font-semibold">
+                          {isCompressingGuideImage
+                            ? "กำลังประมวลผลและปรับขนาดรูปภาพ..."
+                            : "คลิกเพื่ออัพโหลดรูปภาพประกอบ (JPG, PNG, WebP)"}
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {guideAddError && (
+                  <div className="mt-2 text-[11px] font-semibold text-rose-600">{guideAddError}</div>
+                )}
+
+                <div className="mt-3 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => resetGuideAddForm(true)}
+                    className="button secondary whitespace-nowrap shrink-0 !px-2.5 !py-1 !text-[11px]"
+                  >
+                    ยกเลิก
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAddGuideChecklistItem(activePageTab)}
+                    disabled={isCompressingGuideImage}
+                    className="button primary whitespace-nowrap shrink-0 !px-3 !py-1 !text-[11px] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Check size={12} /> บันทึกหัวข้อเข้าชุด {VEHICLE_CATEGORY_MAP[activePageTab].label}
+                  </button>
                 </div>
               </div>
-            ))}
-          </div>
+            )}
+
+            {activePageGuideTemplate.length === 0 ? (
+              <div className="flex flex-col items-center justify-center gap-2.5 bg-white px-6 py-10 text-center dark:bg-[#0d1d35]">
+                <div className="flex h-11 w-11 items-center justify-center rounded-full bg-slate-100 text-slate-400 dark:bg-[#10203a] dark:text-slate-500">
+                  {renderCategoryIcon(activePageTab, 20)}
+                </div>
+                <div className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  ยังไม่มีหัวข้อตรวจเช็คสำหรับ "{VEHICLE_CATEGORY_MAP[activePageTab].label}" (0 รายการ)
+                </div>
+                <div className="max-w-md text-xs text-slate-500 dark:text-slate-400">
+                  แต่ละชนิดรถใช้ข้อมูลหัวข้อและรูปภาพแยกกันอิสระ ไม่ดึงข้อมูลจากชนิดรถอื่นมาแสดง สามารถเพิ่มหัวข้อและรูปภาพเฉพาะของ "{VEHICLE_CATEGORY_MAP[activePageTab].label}" ได้ทันที
+                </div>
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowGuideAddForm(true)}
+                    className="button primary whitespace-nowrap shrink-0"
+                  >
+                    <Plus size={14} /> เพิ่มหัวข้อ/รูปตรวจเช็ค ({VEHICLE_CATEGORY_MAP[activePageTab].label})
+                  </button>
+                  {getDefaultChecklistTemplateForCategory(activePageTab).length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => handleRestoreCategoryDefaults(activePageTab)}
+                      className="button secondary whitespace-nowrap shrink-0"
+                    >
+                      <RotateCcw size={13} /> โหลดชุดมาตรฐาน ({getDefaultChecklistTemplateForCategory(activePageTab).length} รายการ)
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div
+                className={`grid grid-cols-2 divide-x divide-y divide-slate-200 bg-white sm:grid-cols-3 ${
+                  isEvPageTab ? "lg:grid-cols-3" : "lg:grid-cols-4"
+                } dark:divide-[#1e3a5f] dark:bg-[#0d1d35]`}
+              >
+                {activePageGuideTemplate.map((item, idx) => {
+                  const itemId = item.id || `${activePageTab}-${idx}`;
+                  return (
+                    <div
+                      key={itemId}
+                      className="flex flex-col p-3 transition-colors hover:bg-slate-50/80 dark:hover:bg-[#112645]"
+                    >
+                      <div className="mb-2 flex items-start justify-between gap-1.5">
+                        <div className="min-w-0 text-xs font-bold text-slate-900 dark:text-slate-100">
+                          {item.categoryThai}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveGuideChecklistItem(activePageTab, itemId)}
+                          title={`ลบหัวข้อ "${item.categoryThai}" ออกจาก ${VEHICLE_CATEGORY_MAP[activePageTab].label}`}
+                          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-200 text-slate-400 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-[#1e3a5f] cursor-pointer"
+                          aria-label={`ลบหัวข้อ ${item.categoryThai}`}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+
+                      {item.imageUrl ? (
+                        <button
+                          type="button"
+                          onClick={() => setPreviewItem(item)}
+                          className="mb-2 block w-full overflow-hidden rounded-md border border-slate-200 dark:border-[#22406d] cursor-zoom-in group"
+                          title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
+                        >
+                          <InspectionThumb
+                            src={item.imageUrl}
+                            alt={item.categoryThai}
+                            className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
+                          />
+                        </button>
+                      ) : (
+                        <div className="mb-2 overflow-hidden rounded-md border border-slate-200 dark:border-[#22406d]">
+                          <InspectionThumb
+                            src={undefined}
+                            alt={item.categoryThai}
+                            className="aspect-[4/3] w-full"
+                          />
+                        </div>
+                      )}
+
+                      <div className="mb-2 flex flex-wrap items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={isUpdatingItemPhoto}
+                          onClick={() => triggerEditItemPhoto(activePageTab, itemId)}
+                          className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-300 cursor-pointer"
+                        >
+                          <Upload size={10} /> {item.imageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}
+                        </button>
+                        {item.imageUrl && (
+                          <button
+                            type="button"
+                            disabled={isUpdatingItemPhoto}
+                            onClick={() => handleClearTemplateItemPhoto(activePageTab, itemId)}
+                            className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:bg-[#091529] dark:text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 size={10} /> ลบรูป
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="mt-auto space-y-0.5 text-[11px] leading-snug text-slate-700 dark:text-slate-300">
+                        {(item.criteriaLines || [item.categoryEnglish]).filter(Boolean).map((line, i) => (
+                          <div key={i} className="flex items-start gap-1.5">
+                            <span className="mt-0.5 font-bold text-emerald-600 dark:text-emerald-400">
+                              •
+                            </span>
+                            <span>{line}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
         </section>
       )}
@@ -2061,7 +2655,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         </div>
       )}
 
-      {/* New Pre-Start Inspection Modal (Visual Photo Cards — 9 EV / 11 Trailer / 12 Forklift / 12 Standard) */}
+      {/* New Pre-Start Inspection Modal (Per-Category Isolated Visual Photo Cards) */}
       {isModalOpen && (
         <div className="prestart-modal-backdrop fixed inset-0 z-[1000] flex items-center justify-center bg-slate-900/65 p-3 sm:p-5">
           <div className="prestart-modal-card flex max-h-[92vh] w-full max-w-[1080px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#0d1d35]">
@@ -2073,18 +2667,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   ? "bg-amber-700"
                   : modalCategoryTab === "forklift"
                   ? "bg-indigo-800"
+                  : modalCategoryTab === "clamp_truck"
+                  ? "bg-purple-800"
                   : "bg-[#0b2a5b]"
               }`}
             >
               <div>
                 <div className="text-base font-bold">
-                  {modalCategoryTab === "ev_tractor"
-                    ? "แบบตรวจสอบรถประจำวันก่อนใช้งาน — หัวลากไฟฟ้า EV (9 จุดตรวจสอบมาตรฐาน)"
-                    : modalCategoryTab === "trailer"
-                    ? "แบบตรวจสอบรถประจำวันก่อนใช้งาน — หางลาก (11 จุดตรวจสอบมาตรฐาน)"
-                    : modalCategoryTab === "forklift"
-                    ? "แบบตรวจสอบรถประจำวันก่อนใช้งาน — โฟล์คลิฟท์ (12 จุดตรวจสอบมาตรฐาน)"
-                    : "แบบตรวจสอบรถประจำวันก่อนใช้งาน — 12 จุดตรวจสอบมาตรฐาน"}
+                  แบบตรวจสอบรถประจำวันก่อนใช้งาน — {activeModalTabMeta.label} ({formItems.length} รายการ)
                 </div>
                 <div
                   className={`mt-0.5 text-xs ${
@@ -2094,10 +2684,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       ? "text-amber-100"
                       : modalCategoryTab === "forklift"
                       ? "text-indigo-100"
+                      : modalCategoryTab === "clamp_truck"
+                      ? "text-purple-100"
                       : "text-sky-200"
                   }`}
                 >
-                  เลือกแท็บประเภทรถด้านล่าง เพื่อแยกตรวจระหว่างรถหัวลากดีเซล หัวลากไฟฟ้า EV (9 ข้อ) หางลาก (11 ข้อ) โฟล์คลิฟท์ (12 ข้อ) และรถคีบ (SC-01)
+                  แต่ละชนิดรถใช้หัวข้อตรวจเช็คและรูปภาพแยกกันอิสระ — แก้ไข/เพิ่ม/ลบเฉพาะในหมวดที่เลือก
                 </div>
               </div>
               <button
@@ -2116,11 +2708,13 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 {VEHICLE_CATEGORY_TABS.map((tab) => {
                   const isActive = modalCategoryTab === tab.key;
                   const unitCount = vehiclesByCategory[tab.key].length;
+                  const templateItemCount = categoryTemplates[tab.key].length;
                   return (
                     <button
                       key={tab.key}
                       type="button"
                       onClick={() => handleSelectModalCategoryTab(tab.key)}
+                      title={`${tab.label} · หัวข้อตรวจเช็ค ${templateItemCount} รายการ · รถในกลุ่ม ${unitCount} คัน`}
                       className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         isActive
                           ? tab.activeTabClass
@@ -2129,7 +2723,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     >
                       {renderCategoryIcon(tab.key, 14)}
                       <span>{tab.label}</span>
-                      <span className="font-mono text-[10px] opacity-80">({unitCount})</span>
+                      <span className="font-mono text-[10px] opacity-80">({templateItemCount})</span>
                     </button>
                   );
                 })}
@@ -2142,7 +2736,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   · {activeModalTabMeta.helperNote}
                 </span>
                 <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                  จำนวนรถในแท็บนี้: {modalTabVehicles.length} คัน
+                  หัวข้อตรวจ: {activeModalTemplate.length} รายการ · รถในแท็บนี้: {modalTabVehicles.length} คัน
                 </span>
               </div>
             </div>
@@ -2297,7 +2891,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 </div>
               </div>
 
-              {/* 12-Item Visual Photo Checklist Section */}
+              {/* Per-Category Visual Photo Checklist Section */}
               <div className="prestart-item-box rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-[#1e3a5f] dark:bg-[#091529]">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
@@ -2305,14 +2899,15 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                       จุดตรวจสอบประจำวัน — {activeModalTabMeta.label}
                     </span>
                     <span className="prestart-modal-sub font-mono tabular-nums text-xs text-slate-500 dark:text-slate-400">
-                      · {formItems.length} รายการ · ปกติ {passedFormCount}
+                      · {formItems.length} รายการ
+                      {formItems.length > 0 ? ` · ปกติ ${passedFormCount}` : ""}
                       {failedFormCount > 0 ? ` · ชำรุด ${failedFormCount}` : ""}
                       {naFormCount > 0 ? ` · ไม่เกี่ยว ${naFormCount}` : ""}
                     </span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    {(failedFormCount > 0 || naFormCount > 0) && (
+                    {formItems.length > 0 && (failedFormCount > 0 || naFormCount > 0) && (
                       <button
                         type="button"
                         onClick={handleMarkAllPass}
@@ -2322,14 +2917,24 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                         <Check size={12} /> ปกติทั้งหมด
                       </button>
                     )}
-                    {formItems.length < activeModalTemplate.length + customTemplateItems.length && (
+                    {formItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleClearCategoryChecklist(modalCategoryTab)}
+                        className="button secondary whitespace-nowrap shrink-0 !px-2.5 !py-1 !text-[11px] !text-rose-600"
+                        title={`ลบรายการทั้งหมดของ ${activeModalTabMeta.label} (ไม่กระทบชนิดรถอื่น)`}
+                      >
+                        <Trash2 size={12} /> ล้างรายการหมวดนี้
+                      </button>
+                    )}
+                    {getDefaultChecklistTemplateForCategory(modalCategoryTab).length > 0 && (
                       <button
                         type="button"
                         onClick={handleResetDefaultChecklist}
                         className="button secondary whitespace-nowrap shrink-0 !px-2.5 !py-1 !text-[11px]"
-                        title="กู้คืนรายการตรวจสอบที่นำออก"
+                        title={`กู้คืนรายการมาตรฐานเฉพาะ ${activeModalTabMeta.label}`}
                       >
-                        <RotateCcw size={12} /> กู้คืนรายการทั้งหมด
+                        <RotateCcw size={12} /> คืนค่ามาตรฐาน
                       </button>
                     )}
                     <button
@@ -2349,7 +2954,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   <div className="prestart-item-box mb-4 rounded-md border border-sky-200 bg-white p-3 dark:border-sky-800 dark:bg-[#0d1d35]">
                     <div className="mb-2 flex items-center justify-between">
                       <span className="prestart-item-title text-xs font-bold text-slate-800 dark:text-slate-100">
-                        เพิ่มรายการตรวจสอบความปลอดภัยใหม่
+                        เพิ่มรายการตรวจสอบใหม่เฉพาะ "{activeModalTabMeta.label}"
                       </span>
                       <button
                         type="button"
@@ -2379,15 +2984,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               handleAddChecklistItem();
                             }
                           }}
-                          placeholder={
-                            modalCategoryTab === "ev_tractor"
-                              ? "เช่น 10. ตรวจสอบหัวชาร์จ / สายชาร์จไฟแรงสูง"
-                              : modalCategoryTab === "trailer"
-                              ? "เช่น 12. ตรวจสอบผ้าใบคลุมสินค้า / เชือกรัด"
-                              : modalCategoryTab === "forklift"
-                              ? "เช่น 13. ตรวจสอบถังดับเพลิง / ไฟส่องพื้นสีฟ้า (Blue Spot)"
-                              : "เช่น 13. ตรวจสอบสายชาร์จแบตเตอรี่ / เข็มขัดนิรภัย"
-                          }
+                          placeholder={`เช่น ${formItems.length + 1}. หัวข้อตรวจเช็คเฉพาะ ${activeModalTabMeta.label}`}
                           className="prestart-form-input w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs outline-none dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-100"
                           autoFocus
                         />
@@ -2510,7 +3107,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                           onChange={(e) => setSaveAsTemplateItem(e.target.checked)}
                           className="h-3.5 w-3.5 rounded border-slate-300 accent-sky-600"
                         />
-                        บันทึกเป็นรายการประจำสำหรับตรวจเช็คครั้งถัดไป
+                        บันทึกเป็นรายการประจำเฉพาะ "{activeModalTabMeta.label}" (ไม่แสดงในชนิดรถอื่น)
                       </label>
 
                       <div className="flex items-center gap-2">
@@ -2534,174 +3131,231 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                   </div>
                 )}
 
-                {!showAddItemForm && addItemError && (
-                  <div className="mb-2 text-[11px] font-semibold text-rose-600">{addItemError}</div>
+                {!showAddItemForm && (addItemError || photoActionError) && (
+                  <div className="mb-2 text-[11px] font-semibold text-rose-600">
+                    {addItemError || photoActionError}
+                  </div>
                 )}
 
-                {/* Visual Photo-Illustrated 12-Item Checklist Grid */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {formItems.map((item, idx) => {
-                    const meta = resolveTemplateMetaForItem(item, customTemplateItems);
-                    const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
-                    const isFail = item.status === "Fail";
-                    const isNa = item.status === "NA";
-                    const criteriaList = meta?.criteriaLines || [item.categoryEnglish];
-
-                    return (
-                      <div
-                        key={item.id}
-                        className={`prestart-item-box flex flex-col rounded-lg border p-3 transition-colors ${
-                          isFail
-                            ? "border-rose-300 bg-rose-50/60 dark:border-rose-800 dark:bg-rose-950/30"
-                            : isNa
-                            ? "border-slate-200 bg-slate-100/70 opacity-75 dark:border-[#1e3a5f] dark:bg-[#081223]"
-                            : "border-slate-200 bg-white dark:border-[#1e3a5f] dark:bg-[#0d1d35]"
-                        }`}
+                {/* Visual Photo-Illustrated Checklist Grid (Strictly Scoped to Active Vehicle Category) */}
+                {formItems.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-5 py-8 text-center dark:border-[#1e3a5f] dark:bg-[#0d1d35]">
+                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                      ยังไม่มีรายการตรวจสอบสำหรับ "{activeModalTabMeta.label}" (0 รายการ)
+                    </div>
+                    <div className="max-w-md text-[11px] text-slate-500 dark:text-slate-400">
+                      หมวดนี้แยกข้อมูลอิสระจากชนิดรถอื่น กดปุ่มด้านล่างเพื่อเพิ่มหัวข้อและรูปภาพเฉพาะของ "{activeModalTabMeta.label}"
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAddItemForm(true);
+                          setAddItemError("");
+                        }}
+                        className="button primary whitespace-nowrap shrink-0 !px-3 !py-1.5 !text-xs"
                       >
-                        <div className="mb-2 flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <div className="prestart-item-title text-xs font-bold text-slate-900 dark:text-slate-100">
-                              {item.categoryThai}
-                            </div>
-                            {item.isCustom && (
-                              <div className="text-[10px] font-medium text-sky-600 dark:text-sky-400">
-                                รายการเพิ่มเติม
+                        <Plus size={13} /> เพิ่มรายการตรวจสอบให้ {activeModalTabMeta.label}
+                      </button>
+                      {getDefaultChecklistTemplateForCategory(modalCategoryTab).length > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleResetDefaultChecklist}
+                          className="button secondary whitespace-nowrap shrink-0 !px-3 !py-1.5 !text-xs"
+                        >
+                          <RotateCcw size={12} /> โหลดชุดมาตรฐาน ({getDefaultChecklistTemplateForCategory(modalCategoryTab).length} รายการ)
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {formItems.map((item, idx) => {
+                      const meta = resolveTemplateMetaForItem(item, activeModalTemplate);
+                      const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
+                      const isFail = item.status === "Fail";
+                      const isNa = item.status === "NA";
+                      const criteriaList = meta?.criteriaLines || [item.categoryEnglish];
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`prestart-item-box flex flex-col rounded-lg border p-3 transition-colors ${
+                            isFail
+                              ? "border-rose-300 bg-rose-50/60 dark:border-rose-800 dark:bg-rose-950/30"
+                              : isNa
+                              ? "border-slate-200 bg-slate-100/70 opacity-75 dark:border-[#1e3a5f] dark:bg-[#081223]"
+                              : "border-slate-200 bg-white dark:border-[#1e3a5f] dark:bg-[#0d1d35]"
+                          }`}
+                        >
+                          <div className="mb-2 flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="prestart-item-title text-xs font-bold text-slate-900 dark:text-slate-100">
+                                {item.categoryThai}
                               </div>
+                              {item.isCustom && (
+                                <div className="text-[10px] font-medium text-sky-600 dark:text-sky-400">
+                                  รายการเฉพาะ {activeModalTabMeta.label}
+                                </div>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveChecklistItem(item.id)}
+                              title={`ลบรายการนี้เฉพาะ ${activeModalTabMeta.label}`}
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-200 text-slate-400 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-[#1e3a5f] cursor-pointer"
+                              aria-label={`ลบรายการ ${item.categoryThai}`}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+
+                          {/* Reference Inspection Photo (click to enlarge) */}
+                          {resolvedImageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewItem({
+                                  id: item.id,
+                                  categoryThai: item.categoryThai,
+                                  categoryEnglish: item.categoryEnglish,
+                                  criteriaLines: meta?.criteriaLines || [item.categoryEnglish],
+                                  imageUrl: resolvedImageUrl,
+                                  isCustom: item.isCustom,
+                                })
+                              }
+                              className="mb-2 block w-full overflow-hidden rounded-md border border-slate-200 dark:border-[#1e3a5f] cursor-zoom-in group"
+                              title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
+                            >
+                              <InspectionThumb
+                                src={resolvedImageUrl}
+                                alt={item.categoryThai}
+                                className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
+                              />
+                            </button>
+                          ) : (
+                            <div className="mb-2 overflow-hidden rounded-md border border-slate-200 dark:border-[#1e3a5f]">
+                              <InspectionThumb
+                                src={undefined}
+                                alt={item.categoryThai}
+                                className="aspect-[4/3] w-full"
+                              />
+                            </div>
+                          )}
+
+                          {/* Per-Item Photo Controls */}
+                          <div className="mb-2 flex flex-wrap items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={isUpdatingItemPhoto}
+                              onClick={() => triggerEditItemPhoto(modalCategoryTab, item.id)}
+                              className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700 disabled:opacity-50 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-300 cursor-pointer"
+                            >
+                              <Upload size={10} /> {resolvedImageUrl ? "เปลี่ยนรูป" : "เพิ่มรูป"}
+                            </button>
+                            {resolvedImageUrl && (
+                              <button
+                                type="button"
+                                disabled={isUpdatingItemPhoto}
+                                onClick={() => handleClearTemplateItemPhoto(modalCategoryTab, item.id)}
+                                className="inline-flex items-center gap-1 rounded border border-rose-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900 dark:bg-[#091529] dark:text-rose-400 cursor-pointer"
+                              >
+                                <Trash2 size={10} /> ลบรูป
+                              </button>
                             )}
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveChecklistItem(item.id)}
-                            disabled={formItems.length <= 1}
-                            title={formItems.length <= 1 ? "ต้องมีอย่างน้อย 1 รายการ" : "ลบรายการนี้"}
-                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded border border-slate-200 text-slate-400 transition hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#1e3a5f] cursor-pointer"
-                            aria-label={`ลบรายการ ${item.categoryThai}`}
-                          >
-                            <Trash2 size={12} />
-                          </button>
-                        </div>
-
-                        {/* Reference Inspection Photo (click to enlarge) */}
-                        {resolvedImageUrl ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setPreviewItem({
-                                id: item.id,
-                                categoryThai: item.categoryThai,
-                                categoryEnglish: item.categoryEnglish,
-                                criteriaLines: meta?.criteriaLines || [item.categoryEnglish],
-                                imageUrl: resolvedImageUrl,
-                                isCustom: item.isCustom,
-                              })
-                            }
-                            className="mb-2 block w-full overflow-hidden rounded-md border border-slate-200 dark:border-[#1e3a5f] cursor-zoom-in group"
-                            title={`คลิกเพื่อขยายภาพ ${item.categoryThai}`}
-                          >
-                            <InspectionThumb
-                              src={resolvedImageUrl}
-                              alt={item.categoryThai}
-                              className="aspect-[4/3] w-full transition-transform duration-200 group-hover:scale-[1.03]"
-                            />
-                          </button>
-                        ) : (
-                          <div className="mb-2 overflow-hidden rounded-md border border-slate-200 dark:border-[#1e3a5f]">
-                            <InspectionThumb
-                              src={undefined}
-                              alt={item.categoryThai}
-                              className="aspect-[4/3] w-full"
-                            />
+                          {/* Criteria Guide */}
+                          <div className="mb-2.5 space-y-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+                            {criteriaList.filter(Boolean).map((line, lineIdx) => (
+                              <div key={lineIdx} className="flex items-start gap-1.5">
+                                <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                                  •
+                                </span>
+                                <span>{line}</span>
+                              </div>
+                            ))}
                           </div>
-                        )}
 
-                        {/* Criteria Guide */}
-                        <div className="mb-2.5 space-y-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
-                          {criteriaList.filter(Boolean).map((line, lineIdx) => (
-                            <div key={lineIdx} className="flex items-start gap-1.5">
-                              <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                                •
-                              </span>
-                              <span>{line}</span>
-                            </div>
-                          ))}
-                        </div>
+                          {/* Pass / Fail / NA Controls */}
+                          <div className="mt-auto grid grid-cols-3 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => updateItemStatus(idx, "Pass")}
+                              className={`rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                                item.status === "Pass"
+                                  ? "border-emerald-700 bg-emerald-600 text-white"
+                                  : "border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-[#091529] dark:text-emerald-300"
+                              }`}
+                            >
+                              ✓ ปกติ
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateItemStatus(idx, "Fail")}
+                              className={`rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                                isFail
+                                  ? "border-rose-700 bg-rose-600 text-white"
+                                  : "border-rose-300 bg-white text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-[#091529] dark:text-rose-300"
+                              }`}
+                            >
+                              ✗ ชำรุด
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateItemStatus(idx, "NA")}
+                              className={`rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                                isNa
+                                  ? "border-slate-600 bg-slate-600 text-white dark:border-slate-500 dark:bg-slate-600"
+                                  : "border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-300"
+                              }`}
+                            >
+                              — ไม่เกี่ยว
+                            </button>
+                          </div>
 
-                        {/* Pass / Fail / NA Controls */}
-                        <div className="mt-auto grid grid-cols-3 gap-1">
-                          <button
-                            type="button"
-                            onClick={() => updateItemStatus(idx, "Pass")}
-                            className={`rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                              item.status === "Pass"
-                                ? "border-emerald-700 bg-emerald-600 text-white"
-                                : "border-emerald-300 bg-white text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:bg-[#091529] dark:text-emerald-300"
-                            }`}
-                          >
-                            ✓ ปกติ
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateItemStatus(idx, "Fail")}
-                            className={`rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
+                          {/* Defect Remark Field */}
+                          <input
+                            type="text"
+                            placeholder={
                               isFail
-                                ? "border-rose-700 bg-rose-600 text-white"
-                                : "border-rose-300 bg-white text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-[#091529] dark:text-rose-300"
+                                ? "ระบุอาการชำรุดที่พบ *"
+                                : "หมายเหตุเพิ่มเติม (ถ้ามี)..."
+                            }
+                            value={item.remark || ""}
+                            onChange={(e) => updateItemRemark(idx, e.target.value)}
+                            className={`prestart-form-input mt-2 w-full rounded border px-2 py-1.5 text-[11px] outline-none ${
+                              isFail
+                                ? "border-rose-300 bg-white text-rose-900 placeholder:text-rose-400 dark:border-rose-700 dark:bg-[#1a0f18] dark:text-rose-100"
+                                : "border-slate-200 bg-slate-50/70 text-slate-700 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-200"
                             }`}
-                          >
-                            ✗ ชำรุด
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateItemStatus(idx, "NA")}
-                            className={`rounded-md border px-1.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap cursor-pointer ${
-                              isNa
-                                ? "border-slate-600 bg-slate-600 text-white dark:border-slate-500 dark:bg-slate-600"
-                                : "border-slate-300 bg-white text-slate-600 hover:bg-slate-100 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-300"
-                            }`}
-                          >
-                            — ไม่เกี่ยว
-                          </button>
+                          />
                         </div>
-
-                        {/* Defect Remark Field */}
-                        <input
-                          type="text"
-                          placeholder={
-                            isFail
-                              ? "ระบุอาการชำรุดที่พบ *"
-                              : "หมายเหตุเพิ่มเติม (ถ้ามี)..."
-                          }
-                          value={item.remark || ""}
-                          onChange={(e) => updateItemRemark(idx, e.target.value)}
-                          className={`prestart-form-input mt-2 w-full rounded border px-2 py-1.5 text-[11px] outline-none ${
-                            isFail
-                              ? "border-rose-300 bg-white text-rose-900 placeholder:text-rose-400 dark:border-rose-700 dark:bg-[#1a0f18] dark:text-rose-100"
-                              : "border-slate-200 bg-slate-50/70 text-slate-700 dark:border-[#1e3a5f] dark:bg-[#091529] dark:text-slate-200"
-                          }`}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Overall Clearance Banner */}
-                <div
-                  className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 ${
-                    overallResult.includes("Passed")
-                      ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
-                      : "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
-                  }`}
-                >
-                  <div className="text-xs font-bold">
-                    สรุปผลการตรวจเช็ค: {overallResult}
+                {formItems.length > 0 && (
+                  <div
+                    className={`mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 ${
+                      overallResult.includes("Passed")
+                        ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200"
+                        : "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"
+                    }`}
+                  >
+                    <div className="text-xs font-bold">
+                      สรุปผลการตรวจเช็ค: {overallResult}
+                    </div>
+                    <div className="text-[11px] opacity-85">
+                      {hasAnyFail
+                        ? "ตรวจพบจุดชำรุด — ควรงดใช้งานชั่วคราวและแจ้งซ่อมในระบบแจ้งซ่อม"
+                        : "รถผ่านเกณฑ์ความปลอดภัยครบทุกจุด พร้อมปฏิบัติงาน"}
+                    </div>
                   </div>
-                  <div className="text-[11px] opacity-85">
-                    {hasAnyFail
-                      ? "ตรวจพบจุดชำรุด — ควรงดใช้งานชั่วคราวและแจ้งซ่อมในระบบแจ้งซ่อม"
-                      : "รถผ่านเกณฑ์ความปลอดภัยครบทุกจุด พร้อมปฏิบัติงาน"}
-                  </div>
-                </div>
+                )}
               </div>
 
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2.5">
@@ -2720,8 +3374,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 </button>
                 <button
                   type="submit"
-                  disabled={isMileageBelowPrevious || isMileageInvalidNumber}
-                  title={effectiveMileageError || undefined}
+                  disabled={
+                    formItems.length === 0 || isMileageBelowPrevious || isMileageInvalidNumber
+                  }
+                  title={
+                    formItems.length === 0
+                      ? `กรุณาเพิ่มรายการตรวจสอบสำหรับ ${activeModalTabMeta.label} อย่างน้อย 1 รายการ`
+                      : effectiveMileageError || undefined
+                  }
                   className="button primary whitespace-nowrap shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Check size={14} /> บันทึกผลตรวจเช็ครถประจำวัน
@@ -2818,7 +3478,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     </thead>
                     <tbody>
                       {selectedInspection.items.map((item, idx) => {
-                        const meta = resolveTemplateMetaForItem(item, customTemplateItems);
+                        const inspectionCategory = getInspectionCategory(selectedInspection);
+                        const meta = resolveTemplateMetaForItem(
+                          item,
+                          categoryTemplates[inspectionCategory],
+                          getDefaultChecklistTemplateForCategory(inspectionCategory)
+                        );
                         const resolvedImageUrl = item.imageUrl || meta?.imageUrl;
                         return (
                           <tr
