@@ -4941,6 +4941,14 @@ function sanitizeMhPreStartTemplatePayload(
   });
 }
 
+function extractLeadingTemplateNumber(title?: string): number | null {
+  const clean = String(title || "").trim();
+  const match = clean.match(/^(\d+)\s*(?:[.):\-]|\s|$)/);
+  if (!match) return null;
+  const num = Number(match[1]);
+  return Number.isFinite(num) && num >= 1 ? num : null;
+}
+
 function sortMhPreStartTemplates(
   docs: MhPreStartTemplateDoc[]
 ): MhPreStartTemplateDoc[] {
@@ -4949,7 +4957,16 @@ function sortMhPreStartTemplates(
     if (a.recordKind !== b.recordKind) {
       return a.recordKind === "category_config" ? -1 : 1;
     }
-    return (a.orderNo || 0) - (b.orderNo || 0);
+    const orderDiff = (a.orderNo || 0) - (b.orderNo || 0);
+    if (orderDiff !== 0) return orderDiff;
+    const numA = extractLeadingTemplateNumber(a.categoryThai);
+    const numB = extractLeadingTemplateNumber(b.categoryThai);
+    if (numA !== null && numB !== null && numA !== numB) return numA - numB;
+    if (numA !== null && numB === null) return -1;
+    if (numA === null && numB !== null) return 1;
+    const timeDiff = String(a.updatedAt || "").localeCompare(String(b.updatedAt || ""));
+    if (timeDiff !== 0) return timeDiff;
+    return String(a.id || "").localeCompare(String(b.id || ""));
   });
 }
 
@@ -4971,9 +4988,20 @@ const preStartTemplateLocalSubscribers = new Set<
   (docs: MhPreStartTemplateDoc[]) => void
 >();
 
-function broadcastMhPreStartTemplates(docs: MhPreStartTemplateDoc[]): void {
+// Durable in-memory mirror of mh_prestart_templates that is NOT cleared by
+// invalidateForkliftMemoryCache(path) during single-doc writes.
+const preStartTemplateStore = new Map<string, MhPreStartTemplateDoc>();
+
+function replacePreStartTemplateStore(docs: MhPreStartTemplateDoc[]): MhPreStartTemplateDoc[] {
   const sorted = sortMhPreStartTemplates(docs);
+  preStartTemplateStore.clear();
+  sorted.forEach((d) => preStartTemplateStore.set(d.id, d));
   setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, sorted);
+  return sorted;
+}
+
+function broadcastMhPreStartTemplates(docs: MhPreStartTemplateDoc[]): void {
+  const sorted = replacePreStartTemplateStore(docs);
   preStartTemplateLocalSubscribers.forEach((cb) => {
     try {
       cb(sorted);
@@ -4987,13 +5015,14 @@ function applyPreStartTemplateCacheMutation(
   upserts: MhPreStartTemplateDoc[],
   deleteIds: string[]
 ): void {
-  const current =
-    getAnyMhCache<MhPreStartTemplateDoc[]>(MH_PRESTART_TEMPLATES_COLLECTION) || [];
-  const map = new Map<string, MhPreStartTemplateDoc>();
-  current.forEach((d) => map.set(d.id, d));
-  deleteIds.forEach((id) => map.delete(id));
-  upserts.forEach((d) => map.set(d.id, d));
-  broadcastMhPreStartTemplates(Array.from(map.values()));
+  if (preStartTemplateStore.size === 0) {
+    const cached =
+      getAnyMhCache<MhPreStartTemplateDoc[]>(MH_PRESTART_TEMPLATES_COLLECTION) || [];
+    cached.forEach((d) => preStartTemplateStore.set(d.id, d));
+  }
+  deleteIds.forEach((id) => preStartTemplateStore.delete(id));
+  upserts.forEach((d) => preStartTemplateStore.set(d.id, d));
+  broadcastMhPreStartTemplates(Array.from(preStartTemplateStore.values()));
 }
 
 export async function fetchMhPreStartTemplatesOnce(
@@ -5029,14 +5058,11 @@ export async function fetchMhPreStartTemplatesOnce(
         docs.push(data);
       }
     });
-    const sorted = sortMhPreStartTemplates(docs);
-    setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, sorted);
-    return sorted;
+    return replacePreStartTemplateStore(docs);
   } catch (error) {
     const restResult = await tryRest();
     if (restResult !== null) {
-      setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, restResult);
-      return restResult;
+      return replacePreStartTemplateStore(restResult);
     }
     try {
       handleFirestoreError(
@@ -5048,7 +5074,8 @@ export async function fetchMhPreStartTemplatesOnce(
       // swallow so UI doesn't crash
     }
     return (
-      getAnyMhCache<MhPreStartTemplateDoc[]>(MH_PRESTART_TEMPLATES_COLLECTION) || []
+      getAnyMhCache<MhPreStartTemplateDoc[]>(MH_PRESTART_TEMPLATES_COLLECTION) ||
+      sortMhPreStartTemplates(Array.from(preStartTemplateStore.values()))
     );
   }
 }
@@ -5068,9 +5095,11 @@ export function subscribeToMhPreStartTemplates(
   };
   preStartTemplateLocalSubscribers.add(localCb);
 
-  const warm = getAnyMhCache<MhPreStartTemplateDoc[]>(
-    MH_PRESTART_TEMPLATES_COLLECTION
-  );
+  const warm =
+    getAnyMhCache<MhPreStartTemplateDoc[]>(MH_PRESTART_TEMPLATES_COLLECTION) ||
+    (preStartTemplateStore.size > 0
+      ? sortMhPreStartTemplates(Array.from(preStartTemplateStore.values()))
+      : null);
   if (warm) {
     onData(warm, true);
   }
@@ -5082,10 +5111,9 @@ export function subscribeToMhPreStartTemplates(
     )
       .then((restDocs) => {
         if (disposed || !restDocs) return;
-        const valid = sortMhPreStartTemplates(
+        const valid = replacePreStartTemplateStore(
           restDocs.filter(isValidPreStartTemplateDocShape)
         );
-        setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, valid);
         onData(valid, true);
       })
       .catch((err) => {
@@ -5132,7 +5160,7 @@ export function subscribeToMhPreStartTemplates(
       });
       const sorted = sortMhPreStartTemplates(docs);
       if (sorted.length > 0 || !snapshot.metadata.fromCache) {
-        setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, sorted);
+        replacePreStartTemplateStore(sorted);
         onData(sorted, !snapshot.metadata.fromCache || sorted.length > 0);
       }
     },

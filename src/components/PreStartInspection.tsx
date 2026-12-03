@@ -30,6 +30,7 @@ import {
   SlidersHorizontal,
   ArrowUp,
   ArrowDown,
+  ArrowUpDown,
   List,
   LayoutGrid,
   Pencil,
@@ -265,20 +266,63 @@ function saveCategorySections(map: CategorySectionsMap): void {
   }
 }
 
+function extractLeadingItemNumber(title?: string): number | null {
+  const clean = (title || "").trim();
+  const match = clean.match(/^(\d+)\s*(?:[.):\-]|\s|$)/);
+  if (!match) return null;
+  const num = Number(match[1]);
+  return Number.isFinite(num) && num >= 1 ? num : null;
+}
+
 function extractItemSequenceNumber(
   item: { categoryThai?: string; orderNo?: number },
   fallbackIndex: number
 ): number {
-  const title = (item.categoryThai || "").trim();
-  const match = title.match(/^(\d+)\s*(?:[.):\-]|\s)/);
-  if (match) {
-    const num = Number(match[1]);
-    if (Number.isFinite(num) && num >= 1) return num;
-  }
+  const leading = extractLeadingItemNumber(item.categoryThai);
+  if (leading !== null) return leading;
   if (typeof item.orderNo === "number" && Number.isFinite(item.orderNo) && item.orderNo >= 1) {
     return Math.round(item.orderNo);
   }
   return fallbackIndex + 1;
+}
+
+function insertTemplateItemInOrder(
+  currentItems: ChecklistTemplateItem[],
+  newItem: ChecklistTemplateItem
+): { nextList: ChecklistTemplateItem[]; insertedAtEnd: boolean } {
+  const newNum = extractLeadingItemNumber(newItem.categoryThai);
+  if (newNum !== null) {
+    const insertIdx = currentItems.findIndex((existing) => {
+      const existingNum = extractLeadingItemNumber(existing.categoryThai);
+      return existingNum !== null && existingNum > newNum;
+    });
+    if (insertIdx !== -1) {
+      const nextList = [...currentItems];
+      nextList.splice(insertIdx, 0, newItem);
+      return { nextList, insertedAtEnd: false };
+    }
+  }
+  return { nextList: [...currentItems, newItem], insertedAtEnd: true };
+}
+
+function sortTemplateItemsByLeadingNumber(
+  items: ChecklistTemplateItem[]
+): ChecklistTemplateItem[] {
+  return items
+    .map((item, idx) => ({
+      item,
+      idx,
+      num: extractLeadingItemNumber(item.categoryThai),
+    }))
+    .sort((a, b) => {
+      if (a.num !== null && b.num !== null && a.num !== b.num) {
+        return a.num - b.num;
+      }
+      if (a.num !== null && b.num === null) return -1;
+      if (a.num === null && b.num !== null) return 1;
+      return a.idx - b.idx;
+    })
+    .map(({ item }, idx) => ({ ...item, orderNo: idx + 1 }));
 }
 
 function inferSectionByOrder(
@@ -1706,7 +1750,18 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         const defaults = getDefaultChecklistTemplateForCategory(cat);
         const defaultById = new Map(defaults.map((it) => [it.id, it]));
 
-        const sortedDocs = [...catItemDocs].sort((a, b) => (a.orderNo || 0) - (b.orderNo || 0));
+        const sortedDocs = [...catItemDocs].sort((a, b) => {
+          const orderDiff = (a.orderNo || 0) - (b.orderNo || 0);
+          if (orderDiff !== 0) return orderDiff;
+          const numA = extractLeadingItemNumber(a.categoryThai);
+          const numB = extractLeadingItemNumber(b.categoryThai);
+          if (numA !== null && numB !== null && numA !== numB) return numA - numB;
+          if (numA !== null && numB === null) return -1;
+          if (numA === null && numB !== null) return 1;
+          const timeDiff = String(a.updatedAt || "").localeCompare(String(b.updatedAt || ""));
+          if (timeDiff !== 0) return timeDiff;
+          return String(a.id || "").localeCompare(String(b.id || ""));
+        });
         const hydratedItems: ChecklistTemplateItem[] = sortedDocs.map((docItem, idx) => {
           const itemId = docItem.itemId || docItem.id || `${cat}-item-${idx + 1}`;
           const matchedDefault = defaultById.get(itemId);
@@ -1721,7 +1776,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
               : matchedDefault?.criteriaLines;
           return {
             id: itemId,
-            orderNo: typeof docItem.orderNo === "number" && docItem.orderNo > 0 ? docItem.orderNo : idx + 1,
+            orderNo: idx + 1,
             categoryThai: String(docItem.categoryThai || matchedDefault?.categoryThai || "หัวข้อตรวจเช็ค").trim(),
             categoryEnglish:
               typeof docItem.categoryEnglish === "string"
@@ -1995,7 +2050,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
 
     return {
       itemId,
-      orderNo: typeof item.orderNo === "number" && item.orderNo > 0 ? item.orderNo : index + 1,
+      orderNo: index + 1,
       categoryThai: item.categoryThai,
       categoryEnglish: item.categoryEnglish,
       criteriaLines: item.criteriaLines,
@@ -2574,6 +2629,37 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
+  const handleSortCategoryItemsByNumber = async (category: PreStartVehicleCategoryKey) => {
+    if (isSavingTemplate) return;
+    const currentItems = categoryTemplatesRef.current[category] || [];
+    if (currentItems.length <= 1) return;
+    const sorted = sortTemplateItemsByLeadingNumber(currentItems);
+    const nextItems = applyLocalCategoryTemplateChange(category, sorted);
+    if (isModalOpen && modalCategoryTab === category) {
+      setFormItems((prev) => {
+        const byId = new Map(prev.map((it) => [it.id, it]));
+        const reordered: ChecklistItem[] = [];
+        for (const tpl of nextItems) {
+          const existing = tpl.id ? byId.get(tpl.id) : undefined;
+          if (existing) {
+            reordered.push({ ...existing, sectionId: tpl.sectionId });
+            byId.delete(tpl.id!);
+          }
+        }
+        for (const remaining of byId.values()) {
+          reordered.push(remaining);
+        }
+        return reordered;
+      });
+    }
+    await persistFullCategoryToCloud(
+      category,
+      nextItems,
+      undefined,
+      `เรียงลำดับหัวข้อตรวจเช็คของ "${VEHICLE_CATEGORY_MAP[category].label}" ตามเลขข้อเรียบร้อยแล้ว`
+    );
+  };
+
   const handleAddGuideChecklistItem = async (category: PreStartVehicleCategoryKey) => {
     if (isCompressingGuideImage || isSavingTemplate) return;
     const thai = guideItemThai.trim();
@@ -2606,15 +2692,14 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       sectionId: guideItemSectionId,
     };
 
-    const nextItems = applyLocalCategoryTemplateChange(category, [
-      ...currentItems,
-      newTemplateItem,
-    ]);
+    const { nextList, insertedAtEnd } = insertTemplateItemInOrder(currentItems, newTemplateItem);
+    const nextItems = applyLocalCategoryTemplateChange(category, nextList);
+    const savedItem = nextItems.find((it) => it.id === newId) || newTemplateItem;
 
     if (isModalOpen && modalCategoryTab === category) {
-      setFormItems((prev) => [
-        ...prev,
-        {
+      setFormItems((prev) => {
+        const byId = new Map(prev.map((it) => [it.id, it]));
+        byId.set(newId, {
           id: newId,
           categoryThai: thai,
           categoryEnglish: criteriaText,
@@ -2622,16 +2707,26 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           imageUrl: safePhoto,
           isCustom: true,
           sectionId: guideItemSectionId,
-        },
-      ]);
+        });
+        const reordered: ChecklistItem[] = [];
+        for (const tpl of nextItems) {
+          const existing = tpl.id ? byId.get(tpl.id) : undefined;
+          if (existing) {
+            reordered.push(existing);
+            byId.delete(tpl.id!);
+          }
+        }
+        for (const remaining of byId.values()) {
+          reordered.push(remaining);
+        }
+        return reordered;
+      });
     }
 
-    const ok = await persistSingleItemUpsertToCloud(
-      category,
-      newTemplateItem,
-      nextItems,
-      `บันทึกหัวข้อ "${thai}" เข้าชุด "${VEHICLE_CATEGORY_MAP[category].label}" ลงฐานข้อมูลเรียบร้อยแล้ว`
-    );
+    const successMsg = `บันทึกหัวข้อ "${thai}" เข้าชุด "${VEHICLE_CATEGORY_MAP[category].label}" ลงฐานข้อมูลเรียบร้อยแล้ว`;
+    const ok = insertedAtEnd
+      ? await persistSingleItemUpsertToCloud(category, savedItem, nextItems, successMsg)
+      : await persistFullCategoryToCloud(category, nextItems, undefined, successMsg);
 
     if (ok) {
       resetGuideAddForm(true);
@@ -2870,16 +2965,35 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           isCustom: true,
           sectionId: resolvedSec,
         };
-        const nextItems = applyLocalCategoryTemplateChange(modalCategoryTab, [
-          ...prevCatItems,
-          newTemplateItem,
-        ]);
-        const ok = await persistSingleItemUpsertToCloud(
-          modalCategoryTab,
-          newTemplateItem,
-          nextItems,
-          `บันทึกหัวข้อ "${thai}" เข้าชุด "${VEHICLE_CATEGORY_MAP[modalCategoryTab].label}" ลงฐานข้อมูลเรียบร้อยแล้ว`
+        const { nextList, insertedAtEnd } = insertTemplateItemInOrder(
+          prevCatItems,
+          newTemplateItem
         );
+        const nextItems = applyLocalCategoryTemplateChange(modalCategoryTab, nextList);
+        const savedItem = nextItems.find((it) => it.id === newId) || newTemplateItem;
+
+        if (!insertedAtEnd) {
+          setFormItems((prev) => {
+            const byId = new Map(prev.map((it) => [it.id, it]));
+            const reordered: ChecklistItem[] = [];
+            for (const tpl of nextItems) {
+              const existing = tpl.id ? byId.get(tpl.id) : undefined;
+              if (existing) {
+                reordered.push(existing);
+                byId.delete(tpl.id!);
+              }
+            }
+            for (const remaining of byId.values()) {
+              reordered.push(remaining);
+            }
+            return reordered;
+          });
+        }
+
+        const successMsg = `บันทึกหัวข้อ "${thai}" เข้าชุด "${VEHICLE_CATEGORY_MAP[modalCategoryTab].label}" ลงฐานข้อมูลเรียบร้อยแล้ว`;
+        const ok = insertedAtEnd
+          ? await persistSingleItemUpsertToCloud(modalCategoryTab, savedItem, nextItems, successMsg)
+          : await persistFullCategoryToCloud(modalCategoryTab, nextItems, undefined, successMsg);
         if (!ok) {
           setAddItemError(
             "เพิ่มในแบบฟอร์มแล้ว แต่ไม่สามารถบันทึกเข้าชุดหัวข้อบนฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง"
@@ -3372,10 +3486,23 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                 <Plus size={13} />
                 <span>เพิ่มหัวข้อ/รูปตรวจเช็ค</span>
               </button>
+              {activePageGuideTemplate.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => handleSortCategoryItemsByNumber(activePageTab)}
+                  disabled={isSavingTemplate}
+                  className={FIORI_BTN_COMPACT_SECONDARY}
+                  title={`เรียงลำดับหัวข้อตรวจเช็คตามเลขข้อ (1→N) เฉพาะ ${VEHICLE_CATEGORY_MAP[activePageTab].label}`}
+                >
+                  <ArrowUpDown size={13} />
+                  <span>เรียงเลขข้อ</span>
+                </button>
+              )}
               {activePageGuideTemplate.length > 0 && (
                 <button
                   type="button"
                   onClick={() => handleClearCategoryChecklist(activePageTab)}
+                  disabled={isSavingTemplate}
                   className={FIORI_BTN_COMPACT_NEGATIVE}
                   title={`ลบหัวข้อตรวจเช็คทั้งหมดของ ${VEHICLE_CATEGORY_MAP[activePageTab].label} (ไม่กระทบชนิดรถอื่น)`}
                 >
