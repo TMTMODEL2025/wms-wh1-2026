@@ -569,6 +569,216 @@ export async function fetchWmsEmployeesOnce(): Promise<Employee[]> {
 // Centralized Vehicle Fleet Cloud Sync (wms_vehicles) - Shared across warehouse
 // ============================================================================
 let hasSyncedLocalVehiclesToCloud = false;
+const wmsVehicleSubscribers = new Set<(vehicles: Vehicle[]) => void>();
+
+function encodeWmsRestValue(val: unknown): Record<string, unknown> {
+  if (val === null || val === undefined) return { nullValue: null };
+  if (typeof val === "boolean") return { booleanValue: val };
+  if (typeof val === "number") {
+    if (!Number.isFinite(val)) return { integerValue: "0" };
+    return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+  }
+  if (typeof val === "string") return { stringValue: val };
+  if (Array.isArray(val)) {
+    return {
+      arrayValue: {
+        values: val.filter((item) => item !== undefined).map((item) => encodeWmsRestValue(item)),
+      },
+    };
+  }
+  if (typeof val === "object") {
+    const fields: Record<string, Record<string, unknown>> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>)) {
+      if (v !== undefined) {
+        fields[k] = encodeWmsRestValue(v);
+      }
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(val) };
+}
+
+async function upsertWmsDocViaRest(
+  collectionName: string,
+  docId: string,
+  payload: Record<string, unknown>,
+  timeoutMs = 8000
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const fields: Record<string, Record<string, unknown>> = {};
+    for (const [k, v] of Object.entries(payload)) {
+      if (v !== undefined) fields[k] = encodeWmsRestValue(v);
+    }
+    const res = await fetch(
+      `${FIRESTORE_REST_BASE}/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields }),
+        signal: controller.signal,
+      }
+    );
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function deleteWmsDocViaRest(
+  collectionName: string,
+  docId: string,
+  timeoutMs = 8000
+): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(
+      `${FIRESTORE_REST_BASE}/${encodeURIComponent(collectionName)}/${encodeURIComponent(docId)}`,
+      {
+        method: "DELETE",
+        signal: controller.signal,
+      }
+    );
+    return res.ok || res.status === 404;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function normalizeVehicleRecord(raw: Partial<Vehicle>, fallbackDocId: string): Vehicle {
+  const normalizedVehicleId = String(raw.vehicleId || raw.number || fallbackDocId || "")
+    .trim()
+    .toUpperCase();
+  const resolvedType = resolveVehicleType({
+    ...raw,
+    vehicleId: normalizedVehicleId,
+    vehicleType: raw.vehicleType || "Forklift",
+  });
+  return {
+    ...(raw as Vehicle),
+    id: String(raw.id || fallbackDocId || normalizedVehicleId),
+    vehicleId: normalizedVehicleId,
+    number: String(raw.number || normalizedVehicleId),
+    vehicleType: resolvedType,
+    type:
+      resolvedType === "ElectricTractor"
+        ? `หัวลากไฟฟ้า ${raw.capacityTon ? `${raw.capacityTon}T` : ""}`.trim()
+        : raw.type || resolvedType,
+    description: String(raw.description || ""),
+    registrationNumber: raw.registrationNumber || `TMT-${normalizedVehicleId}`,
+    activeStatus: raw.activeStatus || "Active",
+    operationalStatus: raw.operationalStatus || "Available",
+    department: raw.department || "Material Handling - Fleet",
+    status:
+      raw.status ||
+      (raw.operationalStatus === "Maintenance"
+        ? "Maintenance"
+        : raw.activeStatus === "Inactive"
+        ? "Inactive"
+        : "Available"),
+    createdAt: String(raw.createdAt || ""),
+    updatedAt: String(raw.updatedAt || ""),
+  };
+}
+
+function parseFirestoreRestVehicleDoc(docObj: {
+  name?: string;
+  fields?: Record<string, Record<string, unknown>>;
+}): Vehicle | null {
+  if (!docObj?.fields) return null;
+  const docId = String(docObj.name || "").split("/").pop() || "";
+  const raw: Record<string, unknown> = {};
+  for (const [key, val] of Object.entries(docObj.fields)) {
+    raw[key] = decodeFirestoreRestValue(val);
+  }
+  if (!raw.vehicleId && !raw.number && !docId) return null;
+  return normalizeVehicleRecord(raw as Partial<Vehicle>, docId);
+}
+
+async function fetchAllWmsVehiclesViaRest(): Promise<Vehicle[] | null> {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`${FIRESTORE_REST_BASE}:runQuery`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId: WMS_VEHICLES_COLLECTION }],
+        },
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{
+      document?: { name?: string; fields?: Record<string, Record<string, unknown>> };
+    }>;
+    if (!Array.isArray(rows)) return null;
+    const list: Vehicle[] = [];
+    for (const row of rows) {
+      if (row.document) {
+        const veh = parseFirestoreRestVehicleDoc(row.document);
+        if (veh) list.push(veh);
+      }
+    }
+    list.sort((a, b) => a.vehicleId.localeCompare(b.vehicleId, undefined, { numeric: true }));
+    return list;
+  } catch {
+    return null;
+  }
+}
+
+function broadcastWmsVehicles(list: Vehicle[]): void {
+  saveStoredVehicles(list);
+  wmsVehicleSubscribers.forEach((cb) => {
+    try {
+      cb(list);
+    } catch {
+      // ignore subscriber callback error
+    }
+  });
+}
+
+export async function fetchWmsVehiclesOnce(forceRefresh = false): Promise<Vehicle[]> {
+  try {
+    const snap = await withTimeout(
+      getDocs(collection(db, WMS_VEHICLES_COLLECTION)),
+      4500,
+      "getDocs(wms_vehicles)"
+    );
+    const list: Vehicle[] = snap.docs.map((d) =>
+      normalizeVehicleRecord(d.data() as Partial<Vehicle>, d.id)
+    );
+    if (snap.metadata.fromCache || (list.length === 0 && forceRefresh)) {
+      const restList = await fetchAllWmsVehiclesViaRest();
+      if (restList && restList.length > 0) {
+        broadcastWmsVehicles(restList);
+        return restList;
+      }
+    }
+    list.sort((a, b) => a.vehicleId.localeCompare(b.vehicleId, undefined, { numeric: true }));
+    if (list.length > 0) {
+      broadcastWmsVehicles(list);
+    }
+    return list;
+  } catch {
+    const restList = await fetchAllWmsVehiclesViaRest();
+    if (restList) {
+      if (restList.length > 0) {
+        broadcastWmsVehicles(restList);
+      }
+      return restList;
+    }
+    return loadStoredVehicles().map((raw) => normalizeVehicleRecord(raw, raw.id));
+  }
+}
 
 export async function saveWmsVehicleToCloud(vehicle: Vehicle): Promise<void> {
   const normalizedVehicleId = String(vehicle.vehicleId || vehicle.number || vehicle.id || "")
@@ -586,9 +796,20 @@ export async function saveWmsVehicleToCloud(vehicle: Vehicle): Promise<void> {
   });
 
   try {
-    await setDoc(doc(db, WMS_VEHICLES_COLLECTION, docId), payload, { merge: true });
+    await withTimeout(
+      setDoc(doc(db, WMS_VEHICLES_COLLECTION, docId), payload, { merge: true }),
+      5000,
+      `setDoc(wms_vehicles/${docId})`
+    );
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `${WMS_VEHICLES_COLLECTION}/${docId}`);
+    const restOk = await upsertWmsDocViaRest(
+      WMS_VEHICLES_COLLECTION,
+      docId,
+      payload as unknown as Record<string, unknown>
+    );
+    if (!restOk) {
+      handleFirestoreError(error, OperationType.WRITE, `${WMS_VEHICLES_COLLECTION}/${docId}`);
+    }
   }
 }
 
@@ -610,9 +831,16 @@ export async function deleteWmsVehicleFromCloud(vehicle: Vehicle): Promise<void>
 
   for (const docId of candidateDocIds) {
     try {
-      await deleteDoc(doc(db, WMS_VEHICLES_COLLECTION, docId));
+      await withTimeout(
+        deleteDoc(doc(db, WMS_VEHICLES_COLLECTION, docId)),
+        5000,
+        `deleteDoc(wms_vehicles/${docId})`
+      );
     } catch (error) {
-      handleFirestoreError(error, OperationType.DELETE, `${WMS_VEHICLES_COLLECTION}/${docId}`);
+      const restOk = await deleteWmsDocViaRest(WMS_VEHICLES_COLLECTION, docId);
+      if (!restOk) {
+        handleFirestoreError(error, OperationType.DELETE, `${WMS_VEHICLES_COLLECTION}/${docId}`);
+      }
     }
   }
 }
@@ -669,16 +897,23 @@ export async function syncVehicleFleetDiffToCloud(
     deletedIds.forEach((docId) => {
       batch.delete(doc(db, WMS_VEHICLES_COLLECTION, docId));
     });
-    await batch.commit();
+    await withTimeout(batch.commit(), 5000, "batch.commit(wms_vehicles)");
   } catch (error) {
     for (const v of upserts) {
       await saveWmsVehicleToCloud(v);
     }
     for (const docId of deletedIds) {
       try {
-        await deleteDoc(doc(db, WMS_VEHICLES_COLLECTION, docId));
+        await withTimeout(
+          deleteDoc(doc(db, WMS_VEHICLES_COLLECTION, docId)),
+          5000,
+          `deleteDoc(wms_vehicles/${docId})`
+        );
       } catch (delErr) {
-        handleFirestoreError(delErr, OperationType.DELETE, `${WMS_VEHICLES_COLLECTION}/${docId}`);
+        const restOk = await deleteWmsDocViaRest(WMS_VEHICLES_COLLECTION, docId);
+        if (!restOk) {
+          handleFirestoreError(delErr, OperationType.DELETE, `${WMS_VEHICLES_COLLECTION}/${docId}`);
+        }
       }
     }
     if (upserts.length === 0 && deletedIds.length === 0) {
@@ -690,54 +925,52 @@ export async function syncVehicleFleetDiffToCloud(
 export function subscribeToWmsVehicles(
   onUpdate: (vehicles: Vehicle[]) => void
 ): () => void {
-  const cached = loadStoredVehicles().map((raw) => ({
-    ...raw,
-    vehicleType: resolveVehicleType(raw),
-  }));
+  let isDisposed = false;
+  let receivedServerData = false;
+
+  const localCb = (list: Vehicle[]) => {
+    if (!isDisposed) onUpdate(list);
+  };
+  wmsVehicleSubscribers.add(localCb);
+
+  const cached = loadStoredVehicles().map((raw) => normalizeVehicleRecord(raw, raw.id));
   if (cached.length > 0) {
     onUpdate(cached);
   }
+
+  // Safety watchdog: if Firestore WebChannel stalls > 3.5s, hydrate directly via HTTPS REST
+  const fallbackTimer = setTimeout(() => {
+    if (isDisposed || receivedServerData) return;
+    void fetchAllWmsVehiclesViaRest().then((restList) => {
+      if (isDisposed || receivedServerData || !restList) return;
+      receivedServerData = true;
+      hasSyncedLocalVehiclesToCloud = true;
+      if (restList.length > 0) {
+        saveStoredVehicles(restList);
+        onUpdate(restList);
+      }
+    });
+  }, 3500);
 
   const colRef = collection(db, WMS_VEHICLES_COLLECTION);
   const unsub = onSnapshot(
     colRef,
     (snapshot) => {
-      const cloudList: Vehicle[] = snapshot.docs.map((d) => {
-        const raw = d.data() as Vehicle;
-        const normalizedVehicleId = String(raw.vehicleId || raw.number || d.id)
-          .trim()
-          .toUpperCase();
-        const resolvedType = resolveVehicleType({
-          ...raw,
-          vehicleId: normalizedVehicleId,
-          vehicleType: raw.vehicleType || "Forklift",
-        });
-        return {
-          ...raw,
-          id: raw.id || d.id,
-          vehicleId: normalizedVehicleId,
-          number: raw.number || normalizedVehicleId,
-          vehicleType: resolvedType,
-          type:
-            resolvedType === "ElectricTractor"
-              ? `หัวลากไฟฟ้า ${raw.capacityTon ? `${raw.capacityTon}T` : ""}`.trim()
-              : raw.type || resolvedType,
-          description: raw.description || "",
-          registrationNumber: raw.registrationNumber || `TMT-${normalizedVehicleId}`,
-          activeStatus: raw.activeStatus || "Active",
-          operationalStatus: raw.operationalStatus || "Available",
-          department: raw.department || "Material Handling - Fleet",
-          status:
-            raw.status ||
-            (raw.operationalStatus === "Maintenance"
-              ? "Maintenance"
-              : raw.activeStatus === "Inactive"
-              ? "Inactive"
-              : "Available"),
-          createdAt: raw.createdAt || "",
-          updatedAt: raw.updatedAt || "",
-        };
-      });
+      if (isDisposed) return;
+
+      const cloudList: Vehicle[] = snapshot.docs.map((d) =>
+        normalizeVehicleRecord(d.data() as Partial<Vehicle>, d.id)
+      );
+
+      // Do NOT overwrite vehicles with an empty IndexedDB cache snapshot while waiting for server
+      if (cloudList.length === 0 && snapshot.metadata.fromCache) {
+        return;
+      }
+
+      if (!snapshot.metadata.fromCache || cloudList.length > 0) {
+        receivedServerData = true;
+        clearTimeout(fallbackTimer);
+      }
 
       if (cloudList.length === 0 && !hasSyncedLocalVehiclesToCloud) {
         hasSyncedLocalVehiclesToCloud = true;
@@ -757,11 +990,28 @@ export function subscribeToWmsVehicles(
       onUpdate(cloudList);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, WMS_VEHICLES_COLLECTION);
+      if (isDisposed) return;
+      clearTimeout(fallbackTimer);
+      void fetchAllWmsVehiclesViaRest().then((restList) => {
+        if (isDisposed) return;
+        if (restList && restList.length > 0) {
+          receivedServerData = true;
+          hasSyncedLocalVehiclesToCloud = true;
+          saveStoredVehicles(restList);
+          onUpdate(restList);
+          return;
+        }
+        handleFirestoreError(error, OperationType.LIST, WMS_VEHICLES_COLLECTION);
+      });
     }
   );
 
-  return unsub;
+  return () => {
+    isDisposed = true;
+    clearTimeout(fallbackTimer);
+    wmsVehicleSubscribers.delete(localCb);
+    unsub();
+  };
 }
 
 // ============================================================================

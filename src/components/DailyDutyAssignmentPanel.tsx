@@ -44,6 +44,7 @@ import {
 } from "../services/forkliftDataService";
 import {
   appendWmsActivityLog,
+  fetchWmsVehiclesOnce,
   getActiveRecorderDisplay,
 } from "../services/authWorkforceService";
 
@@ -152,7 +153,23 @@ export function DailyDutyAssignmentPanel({
   const [internalDuties, setInternalDuties] = useState<MhDailyDutyRecord[]>(() =>
     loadCachedMhDailyDuties()
   );
+  const [fallbackVehicles, setFallbackVehicles] = useState<Vehicle[]>([]);
+  const effectiveVehicles = vehicles.length > 0 ? vehicles : fallbackVehicles;
   const allDuties = externalDuties ?? internalDuties;
+
+  // Ensure vehicle fleet (for column 2: รถที่ขึ้นขับ and column 3: พื้นที่รับผิดชอบ) is loaded from cloud
+  useEffect(() => {
+    if (vehicles.length > 0) return;
+    let active = true;
+    void fetchWmsVehiclesOnce(true).then((fetched) => {
+      if (active && fetched.length > 0) {
+        setFallbackVehicles(fetched);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [vehicles.length]);
 
   const setAllDuties = (
     updater: MhDailyDutyRecord[] | ((prev: MhDailyDutyRecord[]) => MhDailyDutyRecord[])
@@ -259,26 +276,40 @@ export function DailyDutyAssignmentPanel({
 
   const activeVehicles = useMemo(
     () =>
-      vehicles.filter((v) => {
-        if (v.activeStatus !== "Active") return false;
-        const code = String(v.vehicleId || v.number || "").trim().toUpperCase();
-        if (!code || isTrailerVehicle(v)) {
-          return false;
-        }
-        return (
-          isElectricTractorVehicle(v) ||
-          code.startsWith("TT-") ||
-          code.startsWith("FL-") ||
-          code.startsWith("SC")
-        );
-      }),
-    [vehicles]
+      effectiveVehicles
+        .filter((v) => {
+          if (v.activeStatus === "Inactive") return false;
+          const code = String(v.vehicleId || v.number || "").trim().toUpperCase();
+          if (!code || isTrailerVehicle(v)) {
+            return false;
+          }
+          return (
+            isElectricTractorVehicle(v) ||
+            code.startsWith("TT-") ||
+            code.startsWith("TTEV") ||
+            code.startsWith("FL-") ||
+            code.startsWith("SC") ||
+            v.vehicleType === "Tractor" ||
+            v.vehicleType === "ElectricTractor" ||
+            v.vehicleType === "Forklift" ||
+            v.vehicleType === "Tugger" ||
+            String(v.vehicleType || "") === "ReachTruck"
+          );
+        })
+        .sort((a, b) =>
+          String(a.vehicleId || a.number || "").localeCompare(
+            String(b.vehicleId || b.number || ""),
+            undefined,
+            { numeric: true, sensitivity: "base" }
+          )
+        ),
+    [effectiveVehicles]
   );
 
   // Pull Vehicle Description group headers from trailers (หางลาก TTL-) matching VehicleManagement grouping
   const trailerDescriptionGroups = useMemo(() => {
     const groupMap = new Map<string, string>();
-    vehicles.forEach((v) => {
+    effectiveVehicles.forEach((v) => {
       if (!isTrailerVehicle(v)) return;
       const cleanDesc = (v.description || "").trim().replace(/\s+/g, " ");
       if (!cleanDesc || cleanDesc === "-") return;
@@ -290,7 +321,7 @@ export function DailyDutyAssignmentPanel({
     return Array.from(groupMap.values()).sort((a, b) =>
       a.localeCompare(b, "th", { numeric: true, sensitivity: "base" })
     );
-  }, [vehicles]);
+  }, [effectiveVehicles]);
 
   // Unified work area options: trailer Vehicle Description groups + manually added custom areas (excluding hidden)
   const workAreaOptions = useMemo(() => {
@@ -528,7 +559,13 @@ export function DailyDutyAssignmentPanel({
       return [updatedRecord, ...remaining];
     });
 
-    await saveMhDailyDutyToCloud(updatedRecord);
+    const savedOk = await saveMhDailyDutyToCloud(updatedRecord);
+    if (!savedOk) {
+      setFeedback({
+        type: "error",
+        text: `ไม่สามารถบันทึกการเปลี่ยนแปลงของ ${row.employeeName} ลงฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง`,
+      });
+    }
     void appendWmsActivityLog({
       module: "Manpower Planning",
       sectionId: "fleet_ops",
@@ -751,12 +788,21 @@ export function DailyDutyAssignmentPanel({
   const handleRefreshCloud = async () => {
     setIsRefreshing(true);
     try {
-      const latest = await fetchMhDailyDutiesOnce({
-        ...dutyWindowOptions,
-        forceRefresh: true,
+      const [latestDuties, latestVehicles] = await Promise.all([
+        fetchMhDailyDutiesOnce({
+          ...dutyWindowOptions,
+          forceRefresh: true,
+        }),
+        fetchWmsVehiclesOnce(true),
+      ]);
+      setAllDuties(latestDuties);
+      if (latestVehicles.length > 0) {
+        setFallbackVehicles(latestVehicles);
+      }
+      setFeedback({
+        type: "success",
+        text: `ซิงค์ข้อมูลมอบหมายงานและตัวเลือกรถ/พื้นที่ล่าสุดแล้ว (${latestVehicles.length} คัน)`,
       });
-      setAllDuties(latest);
-      setFeedback({ type: "success", text: "ซิงค์ข้อมูลมอบหมายงานล่าสุดแล้ว" });
     } finally {
       setIsRefreshing(false);
     }
@@ -1528,6 +1574,15 @@ export function DailyDutyAssignmentPanel({
                               }`}
                             >
                               <option value="-">-- ไม่ระบุรถ --</option>
+                              {row.vehicleNumber &&
+                                row.vehicleNumber !== "-" &&
+                                !activeVehicles.some(
+                                  (v) => v.vehicleId === row.vehicleNumber
+                                ) && (
+                                  <option value={row.vehicleNumber}>
+                                    {row.vehicleNumber}
+                                  </option>
+                                )}
                               {activeVehicles.map((v) => (
                                 <option key={v.id} value={v.vehicleId}>
                                   {v.vehicleId}

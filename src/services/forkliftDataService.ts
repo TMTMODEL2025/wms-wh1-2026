@@ -3101,6 +3101,31 @@ export async function fetchMhDailyDutiesOnce(
       }
     }
   }
+  const fetchViaRest = async (): Promise<MhDailyDutyRecord[] | null> => {
+    const restDocs = await fetchForkliftCollectionViaRest<MhDailyDutyRecord>(
+      MH_DAILY_DUTY_COLLECTION,
+      10000
+    );
+    if (!restDocs) return null;
+    const valid = sortMhDailyDuties(restDocs.filter((d) => Boolean(d && d.id)));
+    if (valid.length > 0) {
+      saveCachedMhDailyDuties(valid);
+      setMhCache(MH_DAILY_DUTY_COLLECTION, valid);
+    }
+    const scoped = isScoped
+      ? filterItemsByDateRange(
+          valid,
+          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
+          startDate,
+          endDate
+        )
+      : valid;
+    if (isScoped) {
+      setMhCache(cacheKey, scoped);
+    }
+    return scoped;
+  };
+
   try {
     const targetQuery = buildMhDateRangeQuery(
       MH_DAILY_DUTY_COLLECTION,
@@ -3108,7 +3133,11 @@ export async function fetchMhDailyDutiesOnce(
       startDate,
       endDate
     );
-    const snap = await getDocs(targetQuery);
+    const snap = await withForkliftTimeout(
+      getDocs(targetQuery),
+      4500,
+      "getDocs(mh_daily_duty)"
+    );
     const records: MhDailyDutyRecord[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as MhDailyDutyRecord;
@@ -3116,6 +3145,12 @@ export async function fetchMhDailyDutiesOnce(
         records.push(data);
       }
     });
+    if (snap.metadata.fromCache || (records.length === 0 && forceRefresh)) {
+      const restResult = await fetchViaRest();
+      if (restResult !== null) {
+        return restResult;
+      }
+    }
     const sorted = sortMhDailyDuties(records);
     if (isScoped) {
       setMhCache(cacheKey, sorted);
@@ -3130,7 +3165,15 @@ export async function fetchMhDailyDutiesOnce(
     setMhCache(MH_DAILY_DUTY_COLLECTION, fallback);
     return fallback;
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
+    const restResult = await fetchViaRest();
+    if (restResult !== null) {
+      return restResult;
+    }
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
+    } catch {
+      // swallow so UI falls back cleanly to local cache
+    }
     const fallback = loadCachedMhDailyDuties();
     return isScoped
       ? filterItemsByDateRange(
@@ -3160,6 +3203,9 @@ export function subscribeToMhDailyDuties(
     return () => {};
   }
 
+  let isDisposed = false;
+  let receivedServerData = false;
+
   const warm = getAnyMhCache<MhDailyDutyRecord[]>(cacheKey);
   if (warm) {
     onData(warm);
@@ -3177,6 +3223,19 @@ export function subscribeToMhDailyDuties(
     }
   }
 
+  const watchdogTimer = setTimeout(() => {
+    if (isDisposed || receivedServerData) return;
+    void fetchMhDailyDutiesOnce({ startDate, endDate, forceRefresh: true })
+      .then((records) => {
+        if (isDisposed || receivedServerData) return;
+        receivedServerData = true;
+        onData(records);
+      })
+      .catch((err) => {
+        if (!isDisposed) onError?.(err);
+      });
+  }, 3500);
+
   const targetQuery = buildMhDateRangeQuery(
     MH_DAILY_DUTY_COLLECTION,
     "workingDate",
@@ -3186,6 +3245,7 @@ export function subscribeToMhDailyDuties(
   const unsub = onSnapshot(
     targetQuery,
     (snapshot) => {
+      if (isDisposed) return;
       const records: MhDailyDutyRecord[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as MhDailyDutyRecord;
@@ -3193,6 +3253,13 @@ export function subscribeToMhDailyDuties(
           records.push(data);
         }
       });
+      if (records.length === 0 && snapshot.metadata.fromCache) {
+        return;
+      }
+      if (!snapshot.metadata.fromCache || records.length > 0) {
+        receivedServerData = true;
+        clearTimeout(watchdogTimer);
+      }
       const sorted = sortMhDailyDuties(records);
       if (isScoped) {
         setMhCache(cacheKey, sorted);
@@ -3203,12 +3270,28 @@ export function subscribeToMhDailyDuties(
       onData(sorted);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
-      onError?.(error);
+      if (isDisposed) return;
+      clearTimeout(watchdogTimer);
+      void fetchMhDailyDutiesOnce({ startDate, endDate, forceRefresh: true })
+        .then((records) => {
+          if (!isDisposed) onData(records);
+        })
+        .catch(() => {
+          try {
+            handleFirestoreError(error, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
+          } catch {
+            // surfaced via onError
+          }
+          onError?.(error);
+        });
     }
   );
 
-  return registerForkliftFirestoreListener(channelKey, unsub);
+  return registerForkliftFirestoreListener(channelKey, () => {
+    isDisposed = true;
+    clearTimeout(watchdogTimer);
+    unsub();
+  });
 }
 
 export async function saveMhDailyDutyToCloud(
@@ -3223,7 +3306,13 @@ export async function saveMhDailyDutyToCloud(
   return runForkliftFirestoreWriteWithGuard(
     () => setDoc(docRef, payload, { merge: true }),
     OperationType.WRITE,
-    `${MH_DAILY_DUTY_COLLECTION}/${payload.id}`
+    `${MH_DAILY_DUTY_COLLECTION}/${payload.id}`,
+    () =>
+      upsertForkliftDocViaRest(
+        MH_DAILY_DUTY_COLLECTION,
+        payload.id,
+        payload as unknown as Record<string, unknown>
+      )
   );
 }
 
@@ -3242,7 +3331,13 @@ export async function saveMhDailyDutiesBatchToCloud(
     return runForkliftFirestoreWriteWithGuard(
       () => setDoc(docRef, payloads[0], { merge: true }),
       OperationType.WRITE,
-      `${MH_DAILY_DUTY_COLLECTION}/${payloads[0].id}`
+      `${MH_DAILY_DUTY_COLLECTION}/${payloads[0].id}`,
+      () =>
+        upsertForkliftDocViaRest(
+          MH_DAILY_DUTY_COLLECTION,
+          payloads[0].id,
+          payloads[0] as unknown as Record<string, unknown>
+        )
     );
   }
 
@@ -3256,7 +3351,19 @@ export async function saveMhDailyDutiesBatchToCloud(
       await batch.commit();
     },
     OperationType.WRITE,
-    MH_DAILY_DUTY_COLLECTION
+    MH_DAILY_DUTY_COLLECTION,
+    async () => {
+      const results = await Promise.all(
+        payloads.map((payload) =>
+          upsertForkliftDocViaRest(
+            MH_DAILY_DUTY_COLLECTION,
+            payload.id,
+            payload as unknown as Record<string, unknown>
+          )
+        )
+      );
+      return results.every(Boolean);
+    }
   );
 }
 
@@ -3270,7 +3377,8 @@ export async function deleteMhDailyDutyFromCloud(id: string): Promise<boolean> {
   return runForkliftFirestoreWriteWithGuard(
     () => deleteDoc(docRef),
     OperationType.DELETE,
-    `${MH_DAILY_DUTY_COLLECTION}/${cleanId}`
+    `${MH_DAILY_DUTY_COLLECTION}/${cleanId}`,
+    () => deleteForkliftDocViaRest(MH_DAILY_DUTY_COLLECTION, cleanId)
   );
 }
 
