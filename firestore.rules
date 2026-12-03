@@ -227,6 +227,25 @@ service cloud.firestore {
         && (!('items' in data) || (data.items is list && data.items.size() <= 100));
     }
 
+    function isValidMhPreStartTemplate(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.recordKind in ['item', 'category_config']
+        && data.category in ['diesel_tractor', 'ev_tractor', 'trailer', 'forklift', 'clamp_truck']
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('itemId' in data) || (data.itemId is string && data.itemId.size() <= 128))
+        && (!('orderNo' in data) || (data.orderNo is number && data.orderNo >= 0 && data.orderNo <= 500))
+        && (!('categoryThai' in data) || (data.categoryThai is string && data.categoryThai.size() <= 300))
+        && (!('categoryEnglish' in data) || (data.categoryEnglish is string && data.categoryEnglish.size() <= 500))
+        && (!('criteriaLines' in data) || (data.criteriaLines is list && data.criteriaLines.size() <= 20))
+        && (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 450000))
+        && (!('photoCleared' in data) || data.photoCleared is bool)
+        && (!('isCustom' in data) || data.isCustom is bool)
+        && (!('sectionId' in data) || data.sectionId in ['before_use', 'after_start', 'after_use_running'])
+        && (!('initialized' in data) || data.initialized is bool)
+        && (!('sections' in data) || (data.sections is list && data.sections.size() <= 10))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
     function isValidMhEquipmentCheck(data) {
       return data.id is string && data.id.size() > 0 && data.id.size() <= 128
         && data.checkDate is string && data.checkDate.size() > 0 && data.checkDate.size() <= 32
@@ -516,6 +535,12 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(inspectionId) && isValidMhPreStartInspection(request.resource.data);
       allow delete: if isValidId(inspectionId);
+    }
+
+    match /mh_prestart_templates/{templateDocId} {
+      allow read: if true;
+      allow create, update: if isValidId(templateDocId) && isValidMhPreStartTemplate(request.resource.data);
+      allow delete: if isValidId(templateDocId);
     }
 
     match /mh_equipment_checks/{checkId} {

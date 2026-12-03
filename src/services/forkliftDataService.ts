@@ -28,6 +28,7 @@ export const MH_DELIVERY_POINTS_COLLECTION = "mh_delivery_points";
 export const MH_PM_SCHEDULES_COLLECTION = "mh_pm_schedules";
 export const MH_PM_MATRIX_COLLECTION = "mh_pm_matrix";
 export const MH_PRESTART_INSPECTIONS_COLLECTION = "mh_prestart_inspections";
+export const MH_PRESTART_TEMPLATES_COLLECTION = "mh_prestart_templates";
 export const MH_EQUIPMENT_CHECKS_COLLECTION = "mh_equipment_checks";
 
 // ============================================================================
@@ -4774,6 +4775,559 @@ export async function deleteMhEquipmentCheckFromCloud(id: string): Promise<boole
     `${MH_EQUIPMENT_CHECKS_COLLECTION}/${cleanId}`
   );
 }
+
+// ============================================================================
+// 11. mh_prestart_templates (Per-Vehicle-Category Pre-Start Checklist Templates)
+// 1 doc per checklist item + 1 config doc per vehicle category (avoids 1MB doc limit)
+// ============================================================================
+export type MhPreStartCategoryKey =
+  | "diesel_tractor"
+  | "ev_tractor"
+  | "trailer"
+  | "forklift"
+  | "clamp_truck";
+
+export type MhPreStartSectionId =
+  | "before_use"
+  | "after_start"
+  | "after_use_running";
+
+export interface MhPreStartSectionConfigDoc {
+  id: MhPreStartSectionId;
+  code: string;
+  title: string;
+  startOrder: number;
+  endOrder: number;
+}
+
+export interface MhPreStartTemplateDoc {
+  id: string;
+  recordKind: "item" | "category_config";
+  category: MhPreStartCategoryKey;
+  // For recordKind === "item"
+  itemId?: string;
+  orderNo?: number;
+  categoryThai?: string;
+  categoryEnglish?: string;
+  criteriaLines?: string[];
+  imageUrl?: string;
+  photoCleared?: boolean;
+  isCustom?: boolean;
+  sectionId?: MhPreStartSectionId;
+  // For recordKind === "category_config"
+  initialized?: boolean;
+  sections?: MhPreStartSectionConfigDoc[];
+  // Audit
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+const VALID_PRESTART_CATEGORIES: ReadonlySet<string> = new Set([
+  "diesel_tractor",
+  "ev_tractor",
+  "trailer",
+  "forklift",
+  "clamp_truck",
+]);
+
+const VALID_PRESTART_SECTIONS: ReadonlySet<string> = new Set([
+  "before_use",
+  "after_start",
+  "after_use_running",
+]);
+
+export function buildPreStartTemplateItemDocId(
+  category: MhPreStartCategoryKey,
+  itemId: string
+): string {
+  const safeItem = sanitizeDocId(itemId || `item_${Date.now()}`).slice(0, 88);
+  return sanitizeDocId(`ITEM_${category}_${safeItem}`).slice(0, 128);
+}
+
+export function buildPreStartCategoryConfigDocId(
+  category: MhPreStartCategoryKey
+): string {
+  return sanitizeDocId(`CFG_${category}`).slice(0, 128);
+}
+
+function sanitizeMhPreStartTemplatePayload(
+  raw: Partial<MhPreStartTemplateDoc> & {
+    recordKind: "item" | "category_config";
+    category: MhPreStartCategoryKey;
+  }
+): MhPreStartTemplateDoc {
+  const { timestamp } = formatForkliftNowTimestamp();
+  const category: MhPreStartCategoryKey = VALID_PRESTART_CATEGORIES.has(raw.category)
+    ? raw.category
+    : "diesel_tractor";
+  const recordKind: "item" | "category_config" =
+    raw.recordKind === "category_config" ? "category_config" : "item";
+
+  const cleanUpdatedAt = String(raw.updatedAt || timestamp).trim().slice(0, 64);
+  const cleanUpdatedBy = raw.updatedBy
+    ? String(raw.updatedBy).trim().slice(0, 128)
+    : undefined;
+
+  if (recordKind === "category_config") {
+    const docId = sanitizeDocId(
+      raw.id || buildPreStartCategoryConfigDocId(category)
+    ).slice(0, 128);
+    const cleanSections: MhPreStartSectionConfigDoc[] | undefined = Array.isArray(raw.sections)
+      ? raw.sections
+          .slice(0, 10)
+          .filter(
+            (s): s is MhPreStartSectionConfigDoc =>
+              Boolean(s && typeof s === "object" && VALID_PRESTART_SECTIONS.has(s.id))
+          )
+          .map((s) => ({
+            id: s.id,
+            code: String(s.code || "").trim().slice(0, 16),
+            title: String(s.title || "").trim().slice(0, 200),
+            startOrder: Math.max(1, Math.min(500, Number(s.startOrder) || 1)),
+            endOrder: Math.max(1, Math.min(500, Number(s.endOrder) || 1)),
+          }))
+      : undefined;
+
+    return stripUndefinedDeep({
+      id: docId,
+      recordKind: "category_config",
+      category,
+      initialized: raw.initialized !== false,
+      sections: cleanSections,
+      updatedAt: cleanUpdatedAt,
+      updatedBy: cleanUpdatedBy,
+    });
+  }
+
+  const cleanItemId = sanitizeDocId(
+    raw.itemId || raw.id || `custom_${Date.now()}`
+  ).slice(0, 128);
+  const docId = sanitizeDocId(
+    raw.id || buildPreStartTemplateItemDocId(category, cleanItemId)
+  ).slice(0, 128);
+  const cleanCriteria = Array.isArray(raw.criteriaLines)
+    ? raw.criteriaLines
+        .map((line) => String(line || "").trim().slice(0, 300))
+        .filter(Boolean)
+        .slice(0, 20)
+    : undefined;
+  const cleanImageUrl =
+    typeof raw.imageUrl === "string" && raw.imageUrl.trim().length > 0
+      ? raw.imageUrl.trim().slice(0, 450000)
+      : undefined;
+  const cleanSectionId =
+    raw.sectionId && VALID_PRESTART_SECTIONS.has(raw.sectionId)
+      ? raw.sectionId
+      : undefined;
+
+  return stripUndefinedDeep({
+    id: docId,
+    recordKind: "item",
+    category,
+    itemId: cleanItemId,
+    orderNo: Math.max(0, Math.min(500, Number(raw.orderNo) || 0)),
+    categoryThai: String(raw.categoryThai || "หัวข้อตรวจเช็ค").trim().slice(0, 300),
+    categoryEnglish:
+      typeof raw.categoryEnglish === "string" && raw.categoryEnglish.trim()
+        ? raw.categoryEnglish.trim().slice(0, 500)
+        : undefined,
+    criteriaLines: cleanCriteria && cleanCriteria.length > 0 ? cleanCriteria : undefined,
+    imageUrl: cleanImageUrl,
+    photoCleared: raw.photoCleared === true ? true : undefined,
+    isCustom: raw.isCustom === true ? true : undefined,
+    sectionId: cleanSectionId,
+    updatedAt: cleanUpdatedAt,
+    updatedBy: cleanUpdatedBy,
+  });
+}
+
+function sortMhPreStartTemplates(
+  docs: MhPreStartTemplateDoc[]
+): MhPreStartTemplateDoc[] {
+  return [...docs].sort((a, b) => {
+    if (a.category !== b.category) return a.category.localeCompare(b.category);
+    if (a.recordKind !== b.recordKind) {
+      return a.recordKind === "category_config" ? -1 : 1;
+    }
+    return (a.orderNo || 0) - (b.orderNo || 0);
+  });
+}
+
+function isValidPreStartTemplateDocShape(
+  data: unknown
+): data is MhPreStartTemplateDoc {
+  if (!data || typeof data !== "object") return false;
+  const d = data as Partial<MhPreStartTemplateDoc>;
+  return (
+    typeof d.id === "string" &&
+    d.id.length > 0 &&
+    (d.recordKind === "item" || d.recordKind === "category_config") &&
+    typeof d.category === "string" &&
+    VALID_PRESTART_CATEGORIES.has(d.category)
+  );
+}
+
+const preStartTemplateLocalSubscribers = new Set<
+  (docs: MhPreStartTemplateDoc[]) => void
+>();
+
+function broadcastMhPreStartTemplates(docs: MhPreStartTemplateDoc[]): void {
+  const sorted = sortMhPreStartTemplates(docs);
+  setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, sorted);
+  preStartTemplateLocalSubscribers.forEach((cb) => {
+    try {
+      cb(sorted);
+    } catch {
+      // ignore subscriber callback error
+    }
+  });
+}
+
+function applyPreStartTemplateCacheMutation(
+  upserts: MhPreStartTemplateDoc[],
+  deleteIds: string[]
+): void {
+  const current =
+    getAnyMhCache<MhPreStartTemplateDoc[]>(MH_PRESTART_TEMPLATES_COLLECTION) || [];
+  const map = new Map<string, MhPreStartTemplateDoc>();
+  current.forEach((d) => map.set(d.id, d));
+  deleteIds.forEach((id) => map.delete(id));
+  upserts.forEach((d) => map.set(d.id, d));
+  broadcastMhPreStartTemplates(Array.from(map.values()));
+}
+
+export async function fetchMhPreStartTemplatesOnce(
+  forceRefresh = false
+): Promise<MhPreStartTemplateDoc[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhPreStartTemplateDoc[]>(
+      MH_PRESTART_TEMPLATES_COLLECTION
+    );
+    if (cached) return cached;
+  }
+
+  // Try REST directly if WebChannel SDK is slow or stalled, or SDK with short timeout
+  const tryRest = async (): Promise<MhPreStartTemplateDoc[] | null> => {
+    const restDocs = await fetchForkliftCollectionViaRest<MhPreStartTemplateDoc>(
+      MH_PRESTART_TEMPLATES_COLLECTION,
+      15000
+    );
+    if (!restDocs) return null;
+    return sortMhPreStartTemplates(restDocs.filter(isValidPreStartTemplateDocShape));
+  };
+
+  try {
+    const snap = await withForkliftTimeout(
+      getDocs(collection(dbForklift, MH_PRESTART_TEMPLATES_COLLECTION)),
+      4500,
+      MH_PRESTART_TEMPLATES_COLLECTION
+    );
+    const docs: MhPreStartTemplateDoc[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data();
+      if (isValidPreStartTemplateDocShape(data)) {
+        docs.push(data);
+      }
+    });
+    const sorted = sortMhPreStartTemplates(docs);
+    setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, sorted);
+    return sorted;
+  } catch (error) {
+    const restResult = await tryRest();
+    if (restResult !== null) {
+      setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, restResult);
+      return restResult;
+    }
+    try {
+      handleFirestoreError(
+        error,
+        OperationType.LIST,
+        MH_PRESTART_TEMPLATES_COLLECTION
+      );
+    } catch {
+      // swallow so UI doesn't crash
+    }
+    return (
+      getAnyMhCache<MhPreStartTemplateDoc[]>(MH_PRESTART_TEMPLATES_COLLECTION) || []
+    );
+  }
+}
+
+export function subscribeToMhPreStartTemplates(
+  onData: (docs: MhPreStartTemplateDoc[], fromCloud: boolean) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const channelKey = "mh_prestart_templates_listener";
+  let disposed = false;
+  let receivedServerSnapshot = false;
+
+  const localCb = (docs: MhPreStartTemplateDoc[]) => {
+    if (!disposed) {
+      onData(docs, true);
+    }
+  };
+  preStartTemplateLocalSubscribers.add(localCb);
+
+  const warm = getAnyMhCache<MhPreStartTemplateDoc[]>(
+    MH_PRESTART_TEMPLATES_COLLECTION
+  );
+  if (warm) {
+    onData(warm, true);
+  }
+
+  const runRestHydration = () => {
+    fetchForkliftCollectionViaRest<MhPreStartTemplateDoc>(
+      MH_PRESTART_TEMPLATES_COLLECTION,
+      15000
+    )
+      .then((restDocs) => {
+        if (disposed || !restDocs) return;
+        const valid = sortMhPreStartTemplates(
+          restDocs.filter(isValidPreStartTemplateDocShape)
+        );
+        setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, valid);
+        onData(valid, true);
+      })
+      .catch((err) => {
+        if (!disposed) onError?.(err);
+      });
+  };
+
+  if (!forkliftCloudRealtimeEnabled) {
+    fetchMhPreStartTemplatesOnce(true)
+      .then((docs) => {
+        if (!disposed) onData(docs, true);
+      })
+      .catch((err) => {
+        if (!disposed) onError?.(err);
+      });
+    return () => {
+      disposed = true;
+      preStartTemplateLocalSubscribers.delete(localCb);
+    };
+  }
+
+  // Watchdog: if Firestore WebChannel onSnapshot does not deliver server data in 3.5s,
+  // hydrate immediately via HTTPS REST so custom items & photos always load reliably.
+  const watchdogTimer = setTimeout(() => {
+    if (!receivedServerSnapshot && !disposed) {
+      runRestHydration();
+    }
+  }, 3500);
+
+  const unsubSnapshot = onSnapshot(
+    collection(dbForklift, MH_PRESTART_TEMPLATES_COLLECTION),
+    (snapshot) => {
+      if (disposed) return;
+      if (!snapshot.metadata.fromCache) {
+        receivedServerSnapshot = true;
+        clearTimeout(watchdogTimer);
+      }
+      const docs: MhPreStartTemplateDoc[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        if (isValidPreStartTemplateDocShape(data)) {
+          docs.push(data);
+        }
+      });
+      const sorted = sortMhPreStartTemplates(docs);
+      if (sorted.length > 0 || !snapshot.metadata.fromCache) {
+        setMhCache(MH_PRESTART_TEMPLATES_COLLECTION, sorted);
+        onData(sorted, !snapshot.metadata.fromCache || sorted.length > 0);
+      }
+    },
+    (error) => {
+      if (disposed) return;
+      clearTimeout(watchdogTimer);
+      runRestHydration();
+      onError?.(error);
+    }
+  );
+
+  const registeredUnsub = registerForkliftFirestoreListener(channelKey, () => {
+    disposed = true;
+    clearTimeout(watchdogTimer);
+    preStartTemplateLocalSubscribers.delete(localCb);
+    unsubSnapshot();
+  });
+
+  return registeredUnsub;
+}
+
+export async function saveMhPreStartTemplateDocToCloud(
+  docInput: Partial<MhPreStartTemplateDoc> & {
+    recordKind: "item" | "category_config";
+    category: MhPreStartCategoryKey;
+  }
+): Promise<boolean> {
+  const payload = sanitizeMhPreStartTemplatePayload(docInput);
+  const docRef = doc(dbForklift, MH_PRESTART_TEMPLATES_COLLECTION, payload.id);
+  const ok = await runForkliftFirestoreWriteWithGuard(
+    () => setDoc(docRef, payload, { merge: false }),
+    OperationType.WRITE,
+    `${MH_PRESTART_TEMPLATES_COLLECTION}/${payload.id}`,
+    () =>
+      upsertForkliftDocViaRest(
+        MH_PRESTART_TEMPLATES_COLLECTION,
+        payload.id,
+        payload as unknown as Record<string, unknown>,
+        15000
+      )
+  );
+  if (ok) {
+    applyPreStartTemplateCacheMutation([payload], []);
+  }
+  return ok;
+}
+
+export async function deleteMhPreStartTemplateDocFromCloud(
+  docId: string
+): Promise<boolean> {
+  const cleanId = sanitizeDocId(docId);
+  if (!cleanId) return false;
+  const docRef = doc(dbForklift, MH_PRESTART_TEMPLATES_COLLECTION, cleanId);
+  const ok = await runForkliftFirestoreWriteWithGuard(
+    () => deleteDoc(docRef),
+    OperationType.DELETE,
+    `${MH_PRESTART_TEMPLATES_COLLECTION}/${cleanId}`,
+    () => deleteForkliftDocViaRest(MH_PRESTART_TEMPLATES_COLLECTION, cleanId, 12000)
+  );
+  if (ok) {
+    applyPreStartTemplateCacheMutation([], [cleanId]);
+  }
+  return ok;
+}
+
+/**
+ * Syncs an entire category's checklist items + section config doc to Firestore.
+ * Uses chunked concurrency with SDK + REST fallback so every document is reliably written
+ * without hitting Firestore's 1MB single-document limit or stalling on WebChannel timeouts.
+ */
+export async function syncMhPreStartCategoryTemplatesToCloud(params: {
+  category: MhPreStartCategoryKey;
+  items: Array<{
+    itemId: string;
+    orderNo: number;
+    categoryThai: string;
+    categoryEnglish?: string;
+    criteriaLines?: string[];
+    imageUrl?: string;
+    photoCleared?: boolean;
+    isCustom?: boolean;
+    sectionId?: MhPreStartSectionId;
+  }>;
+  sections?: MhPreStartSectionConfigDoc[];
+  existingCloudItemDocIds: string[];
+  updatedBy?: string;
+}): Promise<{ ok: boolean; savedCount: number; failedCount: number }> {
+  const { category, items, sections, existingCloudItemDocIds, updatedBy } = params;
+  const { timestamp } = formatForkliftNowTimestamp();
+
+  const itemPayloads: MhPreStartTemplateDoc[] = items.map((item, idx) =>
+    sanitizeMhPreStartTemplatePayload({
+      id: buildPreStartTemplateItemDocId(category, item.itemId),
+      recordKind: "item",
+      category,
+      itemId: item.itemId,
+      orderNo: typeof item.orderNo === "number" ? item.orderNo : idx + 1,
+      categoryThai: item.categoryThai,
+      categoryEnglish: item.categoryEnglish,
+      criteriaLines: item.criteriaLines,
+      imageUrl: item.imageUrl,
+      photoCleared: item.photoCleared,
+      isCustom: item.isCustom,
+      sectionId: item.sectionId,
+      updatedAt: timestamp,
+      updatedBy,
+    })
+  );
+
+  const configPayload = sanitizeMhPreStartTemplatePayload({
+    id: buildPreStartCategoryConfigDocId(category),
+    recordKind: "category_config",
+    category,
+    initialized: true,
+    sections,
+    updatedAt: timestamp,
+    updatedBy,
+  });
+
+  const keepItemDocIds = new Set(itemPayloads.map((d) => d.id));
+  const toDeleteDocIds = existingCloudItemDocIds.filter(
+    (docId) => docId && !keepItemDocIds.has(docId)
+  );
+
+  // Write all item docs + config doc in controlled parallel chunks (6 at a time)
+  const allUpserts: MhPreStartTemplateDoc[] = [...itemPayloads, configPayload];
+  const savedPayloads: MhPreStartTemplateDoc[] = [];
+  const deletedDocIds: string[] = [];
+  let failedCount = 0;
+
+  const CHUNK_SIZE = 6;
+  for (let i = 0; i < allUpserts.length; i += CHUNK_SIZE) {
+    const chunk = allUpserts.slice(i, i + CHUNK_SIZE);
+    const results = await Promise.all(
+      chunk.map(async (payload) => {
+        // Use direct REST if write is paused or try SDK with REST fallback
+        const docRef = doc(dbForklift, MH_PRESTART_TEMPLATES_COLLECTION, payload.id);
+        const ok = await runForkliftFirestoreWriteWithGuard(
+          () => setDoc(docRef, payload, { merge: false }),
+          OperationType.WRITE,
+          `${MH_PRESTART_TEMPLATES_COLLECTION}/${payload.id}`,
+          () =>
+            upsertForkliftDocViaRest(
+              MH_PRESTART_TEMPLATES_COLLECTION,
+              payload.id,
+              payload as unknown as Record<string, unknown>,
+              15000
+            )
+        );
+        return { payload, ok };
+      })
+    );
+    results.forEach(({ payload, ok }) => {
+      if (ok) {
+        savedPayloads.push(payload);
+      } else {
+        failedCount += 1;
+      }
+    });
+  }
+
+  for (let i = 0; i < toDeleteDocIds.length; i += CHUNK_SIZE) {
+    const chunk = toDeleteDocIds.slice(i, i + CHUNK_SIZE);
+    const results = await Promise.all(
+      chunk.map(async (docId) => {
+        const docRef = doc(dbForklift, MH_PRESTART_TEMPLATES_COLLECTION, docId);
+        const ok = await runForkliftFirestoreWriteWithGuard(
+          () => deleteDoc(docRef),
+          OperationType.DELETE,
+          `${MH_PRESTART_TEMPLATES_COLLECTION}/${docId}`,
+          () => deleteForkliftDocViaRest(MH_PRESTART_TEMPLATES_COLLECTION, docId, 12000)
+        );
+        return { docId, ok };
+      })
+    );
+    results.forEach(({ docId, ok }) => {
+      if (ok) {
+        deletedDocIds.push(docId);
+      } else {
+        failedCount += 1;
+      }
+    });
+  }
+
+  if (savedPayloads.length > 0 || deletedDocIds.length > 0) {
+    applyPreStartTemplateCacheMutation(savedPayloads, deletedDocIds);
+  }
+
+  return {
+    ok: failedCount === 0,
+    savedCount: savedPayloads.length,
+    failedCount,
+  };
+}
+
 
 
 

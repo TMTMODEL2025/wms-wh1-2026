@@ -55,15 +55,22 @@ import {
   getActiveRecorderDisplay,
 } from "../services/authWorkforceService";
 import {
+  buildPreStartTemplateItemDocId,
+  deleteMhPreStartTemplateDocFromCloud,
   fetchMhDailyDutiesOnce,
   loadCachedMhDailyDuties,
   MH_SHIFTS,
   MhDailyDutyRecord,
   MhPreStartChecklistItem,
   MhPreStartInspectionRecord,
+  MhPreStartSectionConfigDoc,
+  MhPreStartTemplateDoc,
   saveMhPreStartInspectionToCloud,
+  saveMhPreStartTemplateDocToCloud,
   subscribeToMhDailyDuties,
   subscribeToMhPreStartInspections,
+  subscribeToMhPreStartTemplates,
+  syncMhPreStartCategoryTemplatesToCloud,
 } from "../services/forkliftDataService";
 
 import check01Img from "../assets/images/prestart_engine_oil_1795685531654.jpg";
@@ -312,6 +319,7 @@ interface ChecklistTemplateItem {
   categoryEnglish: string;
   criteriaLines?: string[];
   imageUrl?: string;
+  photoCleared?: boolean;
   isCustom?: boolean;
   sectionId?: InspectionSectionKey;
 }
@@ -998,7 +1006,8 @@ function sanitizeTemplateList(
         categoryEnglish:
           typeof item.categoryEnglish === "string" ? item.categoryEnglish.trim() : "",
         criteriaLines: criteriaLines && criteriaLines.length > 0 ? criteriaLines : undefined,
-        imageUrl: rawImage,
+        imageUrl: item.photoCleared ? undefined : rawImage,
+        photoCleared: item.photoCleared === true ? true : undefined,
         isCustom: Boolean(item.isCustom),
         sectionId: isInspectionSectionKey(item.sectionId) ? item.sectionId : undefined,
       };
@@ -1417,15 +1426,31 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   );
   const [previewItem, setPreviewItem] = useState<ChecklistTemplateItem | null>(null);
 
-  // Saved Per-Vehicle-Category Checklist Templates (strictly isolated per vehicle type)
+  // Saved Per-Vehicle-Category Checklist Templates (synced with Firestore + cached locally, strictly isolated per vehicle type)
   const [categoryTemplates, setCategoryTemplates] = useState<CategoryChecklistTemplateMap>(() =>
     loadCategoryChecklistTemplates()
   );
 
-  // Configurable 3 Main Sections per Vehicle Category (strictly isolated per vehicle type)
+  // Configurable 3 Main Sections per Vehicle Category (synced with Firestore + cached locally)
   const [categorySections, setCategorySections] = useState<CategorySectionsMap>(() =>
     loadCategorySections()
   );
+  const categoryTemplatesRef = useRef<CategoryChecklistTemplateMap>(categoryTemplates);
+  const categorySectionsRef = useRef<CategorySectionsMap>(categorySections);
+  const cloudInitializedCategoriesRef = useRef<Set<PreStartVehicleCategoryKey>>(new Set());
+  const cloudItemDocIdsByCatRef = useRef<Record<PreStartVehicleCategoryKey, string[]>>({
+    diesel_tractor: [],
+    ev_tractor: [],
+    trailer: [],
+    forklift: [],
+    clamp_truck: [],
+  });
+  const [isSavingTemplate, setIsSavingTemplate] = useState(false);
+  const [templateSyncNotice, setTemplateSyncNotice] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
+
   const [showGuideSectionConfig, setShowGuideSectionConfig] = useState(false);
   const [showModalSectionConfig, setShowModalSectionConfig] = useState(false);
   const [modalViewMode, setModalViewMode] = useState<"list" | "grid">("list");
@@ -1617,6 +1642,129 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     return () => unsub();
   }, [preStartWindowStart]);
 
+  // Keep refs synchronized with latest template & section state
+  useEffect(() => {
+    categoryTemplatesRef.current = categoryTemplates;
+  }, [categoryTemplates]);
+
+  useEffect(() => {
+    categorySectionsRef.current = categorySections;
+  }, [categorySections]);
+
+  // Auto-dismiss success template sync notice after 5 seconds
+  useEffect(() => {
+    if (!templateSyncNotice || templateSyncNotice.type !== "success") return;
+    const timer = window.setTimeout(() => setTemplateSyncNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [templateSyncNotice]);
+
+  // Subscribe to cloud Pre-Start Checklist Templates (mh_prestart_templates)
+  // Hydrates per-category custom items, reference photos, and 3-section configs across devices
+  useEffect(() => {
+    let active = true;
+    const unsub = subscribeToMhPreStartTemplates((docs: MhPreStartTemplateDoc[], fromCloud) => {
+      if (!active || !fromCloud) return;
+
+      const configByCat = new Map<PreStartVehicleCategoryKey, MhPreStartTemplateDoc>();
+      const itemsByCat: Record<PreStartVehicleCategoryKey, MhPreStartTemplateDoc[]> = {
+        diesel_tractor: [],
+        ev_tractor: [],
+        trailer: [],
+        forklift: [],
+        clamp_truck: [],
+      };
+      const docIdsByCat: Record<PreStartVehicleCategoryKey, string[]> = {
+        diesel_tractor: [],
+        ev_tractor: [],
+        trailer: [],
+        forklift: [],
+        clamp_truck: [],
+      };
+
+      for (const d of docs) {
+        if (d.recordKind === "category_config") {
+          configByCat.set(d.category, d);
+        } else if (d.recordKind === "item") {
+          itemsByCat[d.category].push(d);
+          docIdsByCat[d.category].push(d.id);
+        }
+      }
+
+      const nextInitSet = new Set<PreStartVehicleCategoryKey>();
+      const nextTemplates: CategoryChecklistTemplateMap = { ...categoryTemplatesRef.current };
+      const nextSections: CategorySectionsMap = { ...categorySectionsRef.current };
+      let templatesChanged = false;
+      let sectionsChanged = false;
+
+      for (const cat of ALL_PRESTART_CATEGORIES) {
+        const cfgDoc = configByCat.get(cat);
+        const catItemDocs = itemsByCat[cat];
+        const hasCloudData = Boolean(cfgDoc && cfgDoc.initialized !== false) || catItemDocs.length > 0;
+        if (!hasCloudData) continue;
+
+        nextInitSet.add(cat);
+        const defaults = getDefaultChecklistTemplateForCategory(cat);
+        const defaultById = new Map(defaults.map((it) => [it.id, it]));
+
+        const sortedDocs = [...catItemDocs].sort((a, b) => (a.orderNo || 0) - (b.orderNo || 0));
+        const hydratedItems: ChecklistTemplateItem[] = sortedDocs.map((docItem, idx) => {
+          const itemId = docItem.itemId || docItem.id || `${cat}-item-${idx + 1}`;
+          const matchedDefault = defaultById.get(itemId);
+          const resolvedImage = docItem.photoCleared
+            ? undefined
+            : isSafeImageSrc(docItem.imageUrl)
+            ? docItem.imageUrl!.trim()
+            : matchedDefault?.imageUrl;
+          const criteriaLines =
+            Array.isArray(docItem.criteriaLines) && docItem.criteriaLines.length > 0
+              ? docItem.criteriaLines
+              : matchedDefault?.criteriaLines;
+          return {
+            id: itemId,
+            orderNo: typeof docItem.orderNo === "number" && docItem.orderNo > 0 ? docItem.orderNo : idx + 1,
+            categoryThai: String(docItem.categoryThai || matchedDefault?.categoryThai || "หัวข้อตรวจเช็ค").trim(),
+            categoryEnglish:
+              typeof docItem.categoryEnglish === "string"
+                ? docItem.categoryEnglish.trim()
+                : matchedDefault?.categoryEnglish || "",
+            criteriaLines,
+            imageUrl: resolvedImage,
+            photoCleared: docItem.photoCleared === true ? true : undefined,
+            isCustom: Boolean(docItem.isCustom),
+            sectionId: isInspectionSectionKey(docItem.sectionId) ? docItem.sectionId : undefined,
+          };
+        });
+
+        nextTemplates[cat] = hydratedItems;
+        templatesChanged = true;
+
+        if (cfgDoc && Array.isArray(cfgDoc.sections) && cfgDoc.sections.length > 0) {
+          nextSections[cat] = sanitizeSectionConfigList(cfgDoc.sections);
+          sectionsChanged = true;
+        }
+      }
+
+      cloudInitializedCategoriesRef.current = nextInitSet;
+      cloudItemDocIdsByCatRef.current = docIdsByCat;
+
+      if (templatesChanged) {
+        categoryTemplatesRef.current = nextTemplates;
+        setCategoryTemplates(nextTemplates);
+        saveCategoryChecklistTemplates(nextTemplates);
+      }
+      if (sectionsChanged) {
+        categorySectionsRef.current = nextSections;
+        setCategorySections(nextSections);
+        saveCategorySections(nextSections);
+      }
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, []);
+
   // Subscribe to Manpower Planning (mh_daily_duty) for the narrow date window around inspectionDate
   useEffect(() => {
     let active = true;
@@ -1805,19 +1953,199 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   }, [activePageTab]);
 
-  const updateCategoryTemplate = (
+  const getTemplateUpdatedBy = (): string => {
+    return (
+      currentUser?.employeeName ||
+      getActiveRecorderDisplay("").employeeName ||
+      "System"
+    );
+  };
+
+  const toCloudSectionsPayload = (
+    sections: InspectionSectionConfig[]
+  ): MhPreStartSectionConfigDoc[] =>
+    sections.map((s, idx) => ({
+      id: s.id,
+      code: String(idx + 1),
+      title: s.title,
+      startOrder: s.startOrder,
+      endOrder: s.endOrder,
+    }));
+
+  const toCloudItemPayload = (
     category: PreStartVehicleCategoryKey,
-    updater: (prevItems: ChecklistTemplateItem[]) => ChecklistTemplateItem[]
+    item: ChecklistTemplateItem,
+    index: number
   ) => {
-    setCategoryTemplates((prev) => {
-      const nextList = updater(prev[category] || []);
-      const nextMap: CategoryChecklistTemplateMap = {
-        ...prev,
-        [category]: nextList,
-      };
-      saveCategoryChecklistTemplates(nextMap);
-      return nextMap;
-    });
+    const defaults = getDefaultChecklistTemplateForCategory(category);
+    const itemId = item.id || `${category}-item-${index + 1}`;
+    const matchedDefault = defaults.find((d) => d.id === itemId);
+    const rawImg = typeof item.imageUrl === "string" ? item.imageUrl.trim() : "";
+    // Only persist custom uploaded data URLs or external HTTPS URLs to Firestore.
+    // Built-in Vite /assets/... paths are re-resolved automatically from defaults on hydration.
+    const isCustomStoredPhoto =
+      rawImg.startsWith("data:image/") ||
+      rawImg.startsWith("https://") ||
+      rawImg.startsWith("http://");
+    const cloudImageUrl = item.photoCleared
+      ? undefined
+      : isCustomStoredPhoto && rawImg !== matchedDefault?.imageUrl
+      ? rawImg
+      : undefined;
+
+    return {
+      itemId,
+      orderNo: typeof item.orderNo === "number" && item.orderNo > 0 ? item.orderNo : index + 1,
+      categoryThai: item.categoryThai,
+      categoryEnglish: item.categoryEnglish,
+      criteriaLines: item.criteriaLines,
+      imageUrl: cloudImageUrl,
+      photoCleared: item.photoCleared === true ? true : undefined,
+      isCustom: item.isCustom === true ? true : undefined,
+      sectionId: item.sectionId,
+    };
+  };
+
+  const applyLocalCategoryTemplateChange = (
+    category: PreStartVehicleCategoryKey,
+    nextList: ChecklistTemplateItem[]
+  ): ChecklistTemplateItem[] => {
+    const normalized = nextList.map((it, idx) => ({
+      ...it,
+      id: it.id || `${category}-item-${idx + 1}`,
+      orderNo: idx + 1,
+    }));
+    const nextMap: CategoryChecklistTemplateMap = {
+      ...categoryTemplatesRef.current,
+      [category]: normalized,
+    };
+    categoryTemplatesRef.current = nextMap;
+    setCategoryTemplates(nextMap);
+    saveCategoryChecklistTemplates(nextMap);
+    return normalized;
+  };
+
+  const persistFullCategoryToCloud = async (
+    category: PreStartVehicleCategoryKey,
+    nextItems: ChecklistTemplateItem[],
+    nextSections?: InspectionSectionConfig[],
+    successMessage?: string
+  ): Promise<boolean> => {
+    const sectionsToSave =
+      nextSections || categorySectionsRef.current[category] || getDefaultSectionsForCategory(category);
+    setIsSavingTemplate(true);
+    try {
+      const result = await syncMhPreStartCategoryTemplatesToCloud({
+        category,
+        items: nextItems.map((it, idx) => toCloudItemPayload(category, it, idx)),
+        sections: toCloudSectionsPayload(sectionsToSave),
+        existingCloudItemDocIds: cloudItemDocIdsByCatRef.current[category] || [],
+        updatedBy: getTemplateUpdatedBy(),
+      });
+      if (result.ok) {
+        cloudInitializedCategoriesRef.current.add(category);
+        cloudItemDocIdsByCatRef.current = {
+          ...cloudItemDocIdsByCatRef.current,
+          [category]: nextItems.map((it, idx) =>
+            buildPreStartTemplateItemDocId(category, it.id || `${category}-item-${idx + 1}`)
+          ),
+        };
+        if (successMessage) {
+          setTemplateSyncNotice({ type: "success", message: successMessage });
+        }
+        return true;
+      }
+      setTemplateSyncNotice({
+        type: "error",
+        message: "ไม่สามารถบันทึกการเปลี่ยนแปลงบางส่วนลงฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง",
+      });
+      return false;
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
+
+  const persistSingleItemUpsertToCloud = async (
+    category: PreStartVehicleCategoryKey,
+    item: ChecklistTemplateItem,
+    nextFullList: ChecklistTemplateItem[],
+    successMessage?: string
+  ): Promise<boolean> => {
+    // First cloud customization for this category: materialize all items + category_config so defaults stay intact
+    if (!cloudInitializedCategoriesRef.current.has(category)) {
+      return persistFullCategoryToCloud(category, nextFullList, undefined, successMessage);
+    }
+
+    const idx = Math.max(
+      0,
+      nextFullList.findIndex((it) => it.id === item.id)
+    );
+    const payload = toCloudItemPayload(category, item, idx);
+    const docId = buildPreStartTemplateItemDocId(category, payload.itemId);
+    setIsSavingTemplate(true);
+    try {
+      const ok = await saveMhPreStartTemplateDocToCloud({
+        id: docId,
+        recordKind: "item",
+        category,
+        ...payload,
+        updatedBy: getTemplateUpdatedBy(),
+      });
+      if (ok) {
+        const existingIds = new Set(cloudItemDocIdsByCatRef.current[category] || []);
+        existingIds.add(docId);
+        cloudItemDocIdsByCatRef.current = {
+          ...cloudItemDocIdsByCatRef.current,
+          [category]: Array.from(existingIds),
+        };
+        if (successMessage) {
+          setTemplateSyncNotice({ type: "success", message: successMessage });
+        }
+        return true;
+      }
+      setTemplateSyncNotice({
+        type: "error",
+        message: "ไม่สามารถบันทึกหัวข้อลงฐานข้อมูลกลางได้ กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง",
+      });
+      return false;
+    } finally {
+      setIsSavingTemplate(false);
+    }
+  };
+
+  const persistSingleItemDeleteToCloud = async (
+    category: PreStartVehicleCategoryKey,
+    itemId: string,
+    nextFullList: ChecklistTemplateItem[],
+    successMessage?: string
+  ): Promise<boolean> => {
+    if (!cloudInitializedCategoriesRef.current.has(category)) {
+      return persistFullCategoryToCloud(category, nextFullList, undefined, successMessage);
+    }
+    const docId = buildPreStartTemplateItemDocId(category, itemId);
+    setIsSavingTemplate(true);
+    try {
+      const ok = await deleteMhPreStartTemplateDocFromCloud(docId);
+      if (ok) {
+        cloudItemDocIdsByCatRef.current = {
+          ...cloudItemDocIdsByCatRef.current,
+          [category]: (cloudItemDocIdsByCatRef.current[category] || []).filter(
+            (id) => id !== docId
+          ),
+        };
+        if (successMessage) {
+          setTemplateSyncNotice({ type: "success", message: successMessage });
+        }
+        return true;
+      }
+      setTemplateSyncNotice({
+        type: "error",
+        message: "ไม่สามารถลบหัวข้อจากฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง",
+      });
+      return false;
+    } finally {
+      setIsSavingTemplate(false);
+    }
   };
 
   // --- Per-Category 3-Section Config & Reorder/Reassign Handlers ---
@@ -1849,13 +2177,15 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         ...prev,
         [category]: nextList,
       };
+      categorySectionsRef.current = nextMap;
       saveCategorySections(nextMap);
       return nextMap;
     });
   };
 
-  const handleApplyCategorySectionRanges = (category: PreStartVehicleCategoryKey) => {
-    const currentList = categorySections[category] || getDefaultSectionsForCategory(category);
+  const handleApplyCategorySectionRanges = async (category: PreStartVehicleCategoryKey) => {
+    const currentList =
+      categorySectionsRef.current[category] || getDefaultSectionsForCategory(category);
     const cleanedSections = currentList.map((sec) => {
       const fallback = DEFAULT_INSPECTION_SECTIONS.find((d) => d.id === sec.id)!;
       return {
@@ -1863,17 +2193,17 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         title: sec.title.trim() || fallback.title,
       };
     });
-    setCategorySections((prev) => {
-      const nextMap: CategorySectionsMap = {
-        ...prev,
-        [category]: cleanedSections,
-      };
-      saveCategorySections(nextMap);
-      return nextMap;
-    });
+    const nextSectionsMap: CategorySectionsMap = {
+      ...categorySectionsRef.current,
+      [category]: cleanedSections,
+    };
+    categorySectionsRef.current = nextSectionsMap;
+    setCategorySections(nextSectionsMap);
+    saveCategorySections(nextSectionsMap);
 
-    updateCategoryTemplate(category, (items) =>
-      items.map((item, idx) => ({
+    const nextItems = applyLocalCategoryTemplateChange(
+      category,
+      (categoryTemplatesRef.current[category] || []).map((item, idx) => ({
         ...item,
         sectionId: inferSectionByOrder(
           extractItemSequenceNumber(item, idx),
@@ -1893,21 +2223,28 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         }))
       );
     }
+
+    await persistFullCategoryToCloud(
+      category,
+      nextItems,
+      cleanedSections,
+      `บันทึกการจัดกลุ่มหัวข้อหลักของ "${VEHICLE_CATEGORY_MAP[category].label}" เรียบร้อยแล้ว`
+    );
   };
 
-  const handleResetCategorySections = (category: PreStartVehicleCategoryKey) => {
+  const handleResetCategorySections = async (category: PreStartVehicleCategoryKey) => {
     const defaults = getDefaultSectionsForCategory(category);
-    setCategorySections((prev) => {
-      const nextMap: CategorySectionsMap = {
-        ...prev,
-        [category]: defaults,
-      };
-      saveCategorySections(nextMap);
-      return nextMap;
-    });
+    const nextSectionsMap: CategorySectionsMap = {
+      ...categorySectionsRef.current,
+      [category]: defaults,
+    };
+    categorySectionsRef.current = nextSectionsMap;
+    setCategorySections(nextSectionsMap);
+    saveCategorySections(nextSectionsMap);
 
-    updateCategoryTemplate(category, (items) =>
-      items.map((item) => {
+    const nextItems = applyLocalCategoryTemplateChange(
+      category,
+      (categoryTemplatesRef.current[category] || []).map((item) => {
         const { sectionId: _removed, ...rest } = item;
         return rest;
       })
@@ -1921,15 +2258,23 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         })
       );
     }
+
+    await persistFullCategoryToCloud(
+      category,
+      nextItems,
+      defaults,
+      `คืนค่าช่วงหัวข้อหลักเริ่มต้นของ "${VEHICLE_CATEGORY_MAP[category].label}" เรียบร้อยแล้ว`
+    );
   };
 
-  const handleChangeItemSection = (
+  const handleChangeItemSection = async (
     category: PreStartVehicleCategoryKey,
     itemId: string,
     nextSectionId: InspectionSectionKey
   ) => {
-    updateCategoryTemplate(category, (items) =>
-      items.map((item) =>
+    const nextItems = applyLocalCategoryTemplateChange(
+      category,
+      (categoryTemplatesRef.current[category] || []).map((item) =>
         item.id === itemId ? { ...item, sectionId: nextSectionId } : item
       )
     );
@@ -1940,15 +2285,25 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         )
       );
     }
+    const updatedItem = nextItems.find((item) => item.id === itemId);
+    if (updatedItem) {
+      await persistSingleItemUpsertToCloud(
+        category,
+        updatedItem,
+        nextItems,
+        `ย้ายกลุ่มหัวข้อ "${updatedItem.categoryThai}" เรียบร้อยแล้ว`
+      );
+    }
   };
 
-  const handleMoveSectionItem = (
+  const handleMoveSectionItem = async (
     category: PreStartVehicleCategoryKey,
     itemId: string,
     direction: "up" | "down"
   ) => {
-    const currentList = categoryTemplates[category] || [];
-    const targetSections = categorySections[category] || getDefaultSectionsForCategory(category);
+    const currentList = categoryTemplatesRef.current[category] || [];
+    const targetSections =
+      categorySectionsRef.current[category] || getDefaultSectionsForCategory(category);
     const targetIdx = currentList.findIndex((it) => it.id === itemId);
 
     if (targetIdx !== -1) {
@@ -1973,8 +2328,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       nextList[targetIdx] = nextList[swapMasterIdx];
       nextList[swapMasterIdx] = temp;
 
-      const normalized = nextList.map((it, idx) => ({ ...it, orderNo: idx + 1 }));
-      updateCategoryTemplate(category, () => normalized);
+      const normalized = applyLocalCategoryTemplateChange(category, nextList);
 
       if (isModalOpen && modalCategoryTab === category) {
         setFormItems((prev) => {
@@ -1992,6 +2346,16 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           }
           return reordered;
         });
+      }
+
+      if (!cloudInitializedCategoriesRef.current.has(category)) {
+        await persistFullCategoryToCloud(category, normalized);
+      } else {
+        // Update the two swapped items' orderNo in Firestore
+        const itemA = normalized[targetIdx];
+        const itemB = normalized[swapMasterIdx];
+        if (itemA) await persistSingleItemUpsertToCloud(category, itemA, normalized);
+        if (itemB) await persistSingleItemUpsertToCloud(category, itemB, normalized);
       }
       return;
     }
@@ -2038,9 +2402,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     setIsUpdatingItemPhoto(true);
     try {
       const compressedDataUrl = await compressChecklistImageFile(file);
-      updateCategoryTemplate(target.category, (items) =>
-        items.map((item) =>
-          item.id === target.itemId ? { ...item, imageUrl: compressedDataUrl } : item
+      const nextItems = applyLocalCategoryTemplateChange(
+        target.category,
+        (categoryTemplatesRef.current[target.category] || []).map((item) =>
+          item.id === target.itemId
+            ? { ...item, imageUrl: compressedDataUrl, photoCleared: undefined }
+            : item
         )
       );
       if (isModalOpen && modalCategoryTab === target.category) {
@@ -2049,6 +2416,18 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
             item.id === target.itemId ? { ...item, imageUrl: compressedDataUrl } : item
           )
         );
+      }
+      const updatedItem = nextItems.find((item) => item.id === target.itemId);
+      if (updatedItem) {
+        const ok = await persistSingleItemUpsertToCloud(
+          target.category,
+          updatedItem,
+          nextItems,
+          `บันทึกรูปภาพประกอบหัวข้อ "${updatedItem.categoryThai}" ลงฐานข้อมูลเรียบร้อยแล้ว`
+        );
+        if (!ok) {
+          setPhotoActionError("ไม่สามารถบันทึกรูปภาพลงฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง");
+        }
       }
     } catch (err) {
       setPhotoActionError(
@@ -2063,11 +2442,15 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
-  const handleClearTemplateItemPhoto = (category: PreStartVehicleCategoryKey, itemId: string) => {
+  const handleClearTemplateItemPhoto = async (
+    category: PreStartVehicleCategoryKey,
+    itemId: string
+  ) => {
     setPhotoActionError("");
-    updateCategoryTemplate(category, (items) =>
-      items.map((item) =>
-        item.id === itemId ? { ...item, imageUrl: undefined } : item
+    const nextItems = applyLocalCategoryTemplateChange(
+      category,
+      (categoryTemplatesRef.current[category] || []).map((item) =>
+        item.id === itemId ? { ...item, imageUrl: undefined, photoCleared: true } : item
       )
     );
     if (isModalOpen && modalCategoryTab === category) {
@@ -2077,39 +2460,74 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         )
       );
     }
+    const updatedItem = nextItems.find((item) => item.id === itemId);
+    if (updatedItem) {
+      await persistSingleItemUpsertToCloud(
+        category,
+        updatedItem,
+        nextItems,
+        `ลบรูปภาพประกอบหัวข้อ "${updatedItem.categoryThai}" เรียบร้อยแล้ว`
+      );
+    }
   };
 
-  const handleRemoveGuideChecklistItem = (
+  const handleRemoveGuideChecklistItem = async (
     category: PreStartVehicleCategoryKey,
     itemId: string
   ) => {
     setGuideAddError("");
     setPhotoActionError("");
-    updateCategoryTemplate(category, (items) => items.filter((item) => item.id !== itemId));
+    const removedTitle =
+      (categoryTemplatesRef.current[category] || []).find((it) => it.id === itemId)
+        ?.categoryThai || "";
+    const nextItems = applyLocalCategoryTemplateChange(
+      category,
+      (categoryTemplatesRef.current[category] || []).filter((item) => item.id !== itemId)
+    );
     if (isModalOpen && modalCategoryTab === category) {
       setFormItems((prev) => prev.filter((item) => item.id !== itemId));
     }
+    await persistSingleItemDeleteToCloud(
+      category,
+      itemId,
+      nextItems,
+      removedTitle
+        ? `ลบหัวข้อ "${removedTitle}" ออกจากชุด "${VEHICLE_CATEGORY_MAP[category].label}" เรียบร้อยแล้ว`
+        : "ลบหัวข้อตรวจเช็คเรียบร้อยแล้ว"
+    );
   };
 
-  const handleClearCategoryChecklist = (category: PreStartVehicleCategoryKey) => {
+  const handleClearCategoryChecklist = async (category: PreStartVehicleCategoryKey) => {
     setGuideAddError("");
     setAddItemError("");
     setPhotoActionError("");
-    updateCategoryTemplate(category, () => []);
+    const nextItems = applyLocalCategoryTemplateChange(category, []);
     if (isModalOpen && modalCategoryTab === category) {
       setFormItems([]);
     }
+    await persistFullCategoryToCloud(
+      category,
+      nextItems,
+      undefined,
+      `ล้างรายการตรวจเช็คทั้งหมดของ "${VEHICLE_CATEGORY_MAP[category].label}" เรียบร้อยแล้ว`
+    );
   };
 
-  const handleRestoreCategoryDefaults = (category: PreStartVehicleCategoryKey) => {
+  const handleRestoreCategoryDefaults = async (category: PreStartVehicleCategoryKey) => {
     const defaults = getDefaultChecklistTemplateForCategory(category);
     setGuideAddError("");
     setAddItemError("");
     setPhotoActionError("");
-    updateCategoryTemplate(category, () => defaults);
+    const nextItems = applyLocalCategoryTemplateChange(category, defaults);
     if (isModalOpen && modalCategoryTab === category) {
-      setFormItems(buildChecklistFormItems(defaults, category));
+      setFormItems(buildChecklistFormItems(nextItems, category));
     }
+    await persistFullCategoryToCloud(
+      category,
+      nextItems,
+      undefined,
+      `กู้คืนชุดมาตรฐานของ "${VEHICLE_CATEGORY_MAP[category].label}" (${nextItems.length} รายการ) เรียบร้อยแล้ว`
+    );
   };
 
   const resetGuideAddForm = (closeForm = false) => {
@@ -2156,8 +2574,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
-  const handleAddGuideChecklistItem = (category: PreStartVehicleCategoryKey) => {
-    if (isCompressingGuideImage) return;
+  const handleAddGuideChecklistItem = async (category: PreStartVehicleCategoryKey) => {
+    if (isCompressingGuideImage || isSavingTemplate) return;
     const thai = guideItemThai.trim();
     const eng = guideItemEnglish.trim();
     if (!thai) {
@@ -2165,7 +2583,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       return;
     }
 
-    const currentItems = categoryTemplates[category] || [];
+    const currentItems = categoryTemplatesRef.current[category] || [];
     const exists = currentItems.some(
       (item) => item.categoryThai.trim().toLowerCase() === thai.toLowerCase()
     );
@@ -2188,7 +2606,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       sectionId: guideItemSectionId,
     };
 
-    updateCategoryTemplate(category, (items) => [...items, newTemplateItem]);
+    const nextItems = applyLocalCategoryTemplateChange(category, [
+      ...currentItems,
+      newTemplateItem,
+    ]);
 
     if (isModalOpen && modalCategoryTab === category) {
       setFormItems((prev) => [
@@ -2205,7 +2626,20 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
       ]);
     }
 
-    resetGuideAddForm(true);
+    const ok = await persistSingleItemUpsertToCloud(
+      category,
+      newTemplateItem,
+      nextItems,
+      `บันทึกหัวข้อ "${thai}" เข้าชุด "${VEHICLE_CATEGORY_MAP[category].label}" ลงฐานข้อมูลเรียบร้อยแล้ว`
+    );
+
+    if (ok) {
+      resetGuideAddForm(true);
+    } else {
+      setGuideAddError(
+        "เพิ่มหัวข้อบนหน้าจอแล้ว แต่ไม่สามารถบันทึกลงฐานข้อมูลกลางได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้ง"
+      );
+    }
   };
 
   const handleSelectModalCategoryTab = (tab: PreStartVehicleCategoryKey) => {
@@ -2218,10 +2652,12 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
         ? resolvedDutyAssignment.vehicleId
         : "";
     setVehicleId(plannedMatchesTab || nextList[0]?.vehicleId || "");
-    setFormItems(buildChecklistFormItems(categoryTemplates[tab], tab));
+    const liveTemplate = categoryTemplatesRef.current[tab] || [];
+    const liveSections = categorySectionsRef.current[tab] || getDefaultSectionsForCategory(tab);
+    setFormItems(buildChecklistFormItems(liveTemplate, tab));
     setModalSectionFilter("all");
     setNewItemSectionId(
-      inferSectionByOrder((categoryTemplates[tab]?.length || 0) + 1, categorySections[tab])
+      inferSectionByOrder(liveTemplate.length + 1, liveSections)
     );
     setAddItemError("");
     setPhotoActionError("");
@@ -2252,10 +2688,9 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   };
 
   const openNewChecklistModal = (preferredCategory?: PreStartVehicleCategoryKey) => {
-    const freshTemplates = loadCategoryChecklistTemplates();
-    setCategoryTemplates(freshTemplates);
-    const freshSections = loadCategorySections();
-    setCategorySections(freshSections);
+    // Always use latest cloud-synced in-memory templates & sections (never overwrite with stale localStorage)
+    const freshTemplates = categoryTemplatesRef.current;
+    const freshSections = categorySectionsRef.current;
 
     const todayYmd = getLocalTodayYmd();
     const currentPeriod = inferCurrentShiftPeriod();
@@ -2386,8 +2821,8 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     );
   };
 
-  const handleAddChecklistItem = () => {
-    if (isCompressingImage) return;
+  const handleAddChecklistItem = async () => {
+    if (isCompressingImage || isSavingTemplate) return;
     const thai = newItemThai.trim();
     const eng = newItemEnglish.trim();
     if (!thai) {
@@ -2420,37 +2855,61 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     setFormItems((prev) => [...prev, newChecklistItem]);
 
     if (saveAsTemplateItem) {
-      updateCategoryTemplate(modalCategoryTab, (prevCatItems) => {
-        const alreadyInTemplate = prevCatItems.some(
-          (t) => t.categoryThai.trim().toLowerCase() === thai.toLowerCase()
-        );
-        if (alreadyInTemplate) return prevCatItems;
-        return [
+      const prevCatItems = categoryTemplatesRef.current[modalCategoryTab] || [];
+      const alreadyInTemplate = prevCatItems.some(
+        (t) => t.categoryThai.trim().toLowerCase() === thai.toLowerCase()
+      );
+      if (!alreadyInTemplate) {
+        const newTemplateItem: ChecklistTemplateItem = {
+          id: newId,
+          orderNo: prevCatItems.length + 1,
+          categoryThai: thai,
+          categoryEnglish: criteriaText,
+          criteriaLines: [criteriaText],
+          imageUrl: safePhoto,
+          isCustom: true,
+          sectionId: resolvedSec,
+        };
+        const nextItems = applyLocalCategoryTemplateChange(modalCategoryTab, [
           ...prevCatItems,
-          {
-            id: newId,
-            orderNo: prevCatItems.length + 1,
-            categoryThai: thai,
-            categoryEnglish: criteriaText,
-            criteriaLines: [criteriaText],
-            imageUrl: safePhoto,
-            isCustom: true,
-            sectionId: resolvedSec,
-          },
-        ];
-      });
+          newTemplateItem,
+        ]);
+        const ok = await persistSingleItemUpsertToCloud(
+          modalCategoryTab,
+          newTemplateItem,
+          nextItems,
+          `บันทึกหัวข้อ "${thai}" เข้าชุด "${VEHICLE_CATEGORY_MAP[modalCategoryTab].label}" ลงฐานข้อมูลเรียบร้อยแล้ว`
+        );
+        if (!ok) {
+          setAddItemError(
+            "เพิ่มในแบบฟอร์มแล้ว แต่ไม่สามารถบันทึกเข้าชุดหัวข้อบนฐานข้อมูลกลางได้ กรุณาลองใหม่อีกครั้ง"
+          );
+          return;
+        }
+      }
     }
 
     resetAddItemForm(true);
   };
 
-  const handleRemoveChecklistItem = (itemId: string) => {
+  const handleRemoveChecklistItem = async (itemId: string) => {
     setAddItemError("");
     setPhotoActionError("");
     setFormItems((prev) => prev.filter((item) => item.id !== itemId));
-    updateCategoryTemplate(modalCategoryTab, (prevCatItems) =>
-      prevCatItems.filter((item) => item.id !== itemId)
-    );
+    const prevCatItems = categoryTemplatesRef.current[modalCategoryTab] || [];
+    const existsInTemplate = prevCatItems.some((item) => item.id === itemId);
+    if (existsInTemplate) {
+      const nextItems = applyLocalCategoryTemplateChange(
+        modalCategoryTab,
+        prevCatItems.filter((item) => item.id !== itemId)
+      );
+      await persistSingleItemDeleteToCloud(
+        modalCategoryTab,
+        itemId,
+        nextItems,
+        "ลบหัวข้อออกจากชุดตรวจเช็คเรียบร้อยแล้ว"
+      );
+    }
   };
 
   const handleResetDefaultChecklist = () => {
@@ -2964,6 +3423,33 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
             </div>
           )}
 
+          {templateSyncNotice && (
+            <div
+              className={`flex items-center justify-between gap-2 border-b px-4 py-2 text-[12.5px] font-medium ${
+                templateSyncNotice.type === "success"
+                  ? "border-[#a7e3be] bg-[#f1fdf6] text-[#107e3e] dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  : "border-[#f5b7b1] bg-[#ffebeb] text-[#bb0000] dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {templateSyncNotice.type === "success" ? (
+                  <CheckCircle2 size={14} className="shrink-0" />
+                ) : (
+                  <AlertTriangle size={14} className="shrink-0" />
+                )}
+                <span>{templateSyncNotice.message}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTemplateSyncNotice(null)}
+                className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+                aria-label="ปิดการแจ้งเตือน"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+
           {showVisualGuide && (
             <>
               {/* Per-Category 3-Main-Section Configuration Panel (SAP Fiori Form Strip) */}
@@ -3232,6 +3718,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     <button
                       type="button"
                       onClick={() => resetGuideAddForm(true)}
+                      disabled={isSavingTemplate}
                       className={FIORI_BTN_COMPACT_SECONDARY}
                     >
                       ยกเลิก
@@ -3239,11 +3726,19 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                     <button
                       type="button"
                       onClick={() => handleAddGuideChecklistItem(activePageTab)}
-                      disabled={isCompressingGuideImage}
+                      disabled={isCompressingGuideImage || isSavingTemplate}
                       className={FIORI_BTN_COMPACT_PRIMARY}
                     >
-                      <Check size={13} />
-                      <span>บันทึกหัวข้อเข้าชุด {VEHICLE_CATEGORY_MAP[activePageTab].label}</span>
+                      {isSavingTemplate ? (
+                        <Loader2 size={13} className="animate-spin" />
+                      ) : (
+                        <Check size={13} />
+                      )}
+                      <span>
+                        {isSavingTemplate
+                          ? "กำลังบันทึกลงฐานข้อมูล..."
+                          : `บันทึกหัวข้อเข้าชุด ${VEHICLE_CATEGORY_MAP[activePageTab].label}`}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -4960,6 +5455,7 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               <button
                                 type="button"
                                 onClick={() => resetAddItemForm(true)}
+                                disabled={isSavingTemplate}
                                 className={FIORI_BTN_COMPACT_SECONDARY}
                               >
                                 ยกเลิก
@@ -4967,11 +5463,17 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
                               <button
                                 type="button"
                                 onClick={handleAddChecklistItem}
-                                disabled={isCompressingImage}
+                                disabled={isCompressingImage || isSavingTemplate}
                                 className={FIORI_BTN_COMPACT_PRIMARY}
                               >
-                                <Check size={12} />
-                                <span>เพิ่มลงรายการ</span>
+                                {isSavingTemplate ? (
+                                  <Loader2 size={12} className="animate-spin" />
+                                ) : (
+                                  <Check size={12} />
+                                )}
+                                <span>
+                                  {isSavingTemplate ? "กำลังบันทึก..." : "เพิ่มลงรายการ"}
+                                </span>
                               </button>
                             </div>
                           </div>

@@ -811,6 +811,30 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "chunkIndex"]
+    },
+    "MhPreStartTemplateDoc": {
+      "title": "Material Handling Pre-Start Checklist Template Document",
+      "description": "Per-vehicle-category inspection checklist template item or category section config synced across devices",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "recordKind": { "type": "string", "enum": ["item", "category_config"] },
+        "category": { "type": "string", "enum": ["diesel_tractor", "ev_tractor", "trailer", "forklift", "clamp_truck"] },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "orderNo": { "type": "number" },
+        "categoryThai": { "type": "string", "maxLength": 300 },
+        "categoryEnglish": { "type": "string", "maxLength": 500 },
+        "criteriaLines": { "type": "array", "items": { "type": "string" } },
+        "imageUrl": { "type": "string", "maxLength": 450000 },
+        "photoCleared": { "type": "boolean" },
+        "isCustom": { "type": "boolean" },
+        "sectionId": { "type": "string", "enum": ["before_use", "after_start", "after_use_running"] },
+        "initialized": { "type": "boolean" },
+        "sections": { "type": "array", "items": { "type": "object" } },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "recordKind", "category", "updatedAt"]
     }
   },
   "firestore": {
@@ -913,6 +937,10 @@
     "/mh_prestart_inspections/{inspectionId}": {
       "schema": "MhPreStartInspectionRecord",
       "description": "Dedicated collection for Material Handling daily pre-start inspection checklists and mileage readings"
+    },
+    "/mh_prestart_templates/{templateDocId}": {
+      "schema": "MhPreStartTemplateDoc",
+      "description": "Dedicated collection for per-vehicle-category pre-start inspection checklist items, reference photos, and 3-section grouping configs"
     },
     "/mh_equipment_checks/{checkId}": {
       "schema": "MhEquipmentCheckRecord",
