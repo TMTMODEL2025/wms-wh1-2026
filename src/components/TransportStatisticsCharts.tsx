@@ -99,13 +99,13 @@ const PALETTE = [
 ];
 
 const FIORI_CHART_PANEL =
-  "overflow-hidden rounded-[8px] border border-[#DCE2E8] bg-white shadow-[0_1px_2px_rgba(29,45,62,0.05)] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none";
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38]";
 const FIORI_CHART_HEADER =
-  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-3 dark:border-[#1E3A5F] dark:bg-[#0D1B33]";
+  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
 const FIORI_SEGMENT_GROUP =
-  "inline-flex h-[34px] items-stretch overflow-hidden rounded-[6px] border border-[#BCC6D0] bg-white divide-x divide-[#BCC6D0] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:divide-[#1E3A5F]";
+  "inline-flex h-[34px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-white divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:divide-[#1e3a5f]";
 const FIORI_SEGMENT_ITEM_BASE =
-  "inline-flex items-center justify-center px-3 text-[12.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A6ED1] dark:focus-visible:ring-[#4DB1FF]";
+  "inline-flex items-center justify-center px-3 !text-[12.5px] !font-semibold !leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A6ED1] dark:focus-visible:ring-[#4DB1FF]";
 const FIORI_SEGMENT_ITEM_ACTIVE =
   "bg-[#0A6ED1] text-white dark:bg-[#1B90FF] dark:text-white";
 const FIORI_SEGMENT_ITEM_INACTIVE =
@@ -365,20 +365,20 @@ export function TransportStatisticsCharts({
   const slaTotalForBar = Math.max(1, onTimeCount + overdueCount + statusSummary.inTransit + statusSummary.pending);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Shared SAP Fiori Chart Metric Control Bar */}
-      <div className={`${FIORI_CHART_PANEL} flex flex-wrap items-center justify-between gap-3 px-4 py-3`}>
+      <div className={`${FIORI_CHART_PANEL} flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5`}>
         <div className="flex min-w-0 items-center gap-2">
-          <BarChart3 size={16} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
-          <span className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+          <BarChart3 size={15} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+          <span className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
             กราฟวิเคราะห์สถิติการย้ายงาน
           </span>
-          <span className="hidden text-[12px] text-[#5B738B] md:inline dark:text-[#8D99A6]">
+          <span className="hidden text-[11.5px] text-[#5B738B] md:inline dark:text-[#8D99A6]">
             · แสดงผลตามตัวกรองปัจจุบัน
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="text-[12px] font-semibold text-[#475E75] whitespace-nowrap dark:text-[#A3B1BF]">
             แกนเปรียบเทียบ:
           </span>
@@ -409,17 +409,17 @@ export function TransportStatisticsCharts({
 
       {/* OVERVIEW MODE: Trend + Product Donut + Vehicle Bar + Driver Bar + SLA/TransferType */}
       {mode === "overview" && (
-        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-12">
           {/* 1. Time Series Bar Chart (7 cols) */}
           <div className={`xl:col-span-7 ${FIORI_CHART_PANEL} flex flex-col`}>
             <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
                   {isHourlyMode
                     ? `ปริมาณงานย้ายสินค้ารายชั่วโมง (${getMetricUnitName(metric)})`
                     : `แนวโน้มการขนย้ายรายวัน (${getMetricUnitName(metric)})`}
                 </h3>
-                <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
+                <p className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                   {isHourlyMode
                     ? "แสดงช่วงเวลาที่มีการจ่ายงานหนาแน่นตลอดวัน"
                     : `เปรียบเทียบปริมาณงาน ${timeSeriesPoints.length} วันตามลำดับเวลา`}
@@ -539,16 +539,16 @@ export function TransportStatisticsCharts({
           <div className={`xl:col-span-5 ${FIORI_CHART_PANEL} flex flex-col`}>
             <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
                   สัดส่วนแยกตามสินค้า ({getMetricUnitName(metric)})
                 </h3>
-                <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
+                <p className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                   ชี้ที่กราฟหรือชื่อสินค้าเพื่อดูรายละเอียดแต่ละรายการ
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-1 flex-col items-center gap-5 p-4 sm:flex-row">
+            <div className="flex flex-1 flex-col items-center gap-4 p-3.5 sm:flex-row">
               {/* SVG Donut */}
               <div className="relative h-40 w-40 shrink-0">
                 <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
@@ -647,16 +647,16 @@ export function TransportStatisticsCharts({
           <div className={`xl:col-span-6 ${FIORI_CHART_PANEL}`}>
             <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
                   อันดับผลงานรายรถโฟล์คลิฟท์ ({getMetricUnitName(metric)})
                 </h3>
-                <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
+                <p className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                   เปรียบเทียบปริมาณการขนย้ายแยกตามรหัสรถ (สูงสุด 8 อันดับแรก)
                 </p>
               </div>
             </div>
 
-            <div className="space-y-3 p-4">
+            <div className="space-y-2.5 p-3.5">
               {sortedVehicles.map((v) => {
                 const val = getMetricValue(v, metric);
                 const pct = maxVehicleVal > 0 ? (val / maxVehicleVal) * 100 : 0;
@@ -691,16 +691,16 @@ export function TransportStatisticsCharts({
           <div className={`xl:col-span-6 ${FIORI_CHART_PANEL}`}>
             <div className={FIORI_CHART_HEADER}>
               <div>
-                <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
                   อันดับผลงานรายพนักงานขับรถ ({getMetricUnitName(metric)})
                 </h3>
-                <p className="text-[12px] text-[#5B738B] dark:text-[#8D99A6]">
+                <p className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
                   เปรียบเทียบปริมาณงานของพนักงานขับรถแต่ละคน (สูงสุด 8 อันดับแรก)
                 </p>
               </div>
             </div>
 
-            <div className="space-y-3 p-4">
+            <div className="space-y-2.5 p-3.5">
               {sortedDrivers.map((d) => {
                 const val = getMetricValue(d, metric);
                 const pct = maxDriverVal > 0 ? (val / maxDriverVal) * 100 : 0;
@@ -839,11 +839,11 @@ export function TransportStatisticsCharts({
       {mode === "vehicles" && (
         <div className={FIORI_CHART_PANEL}>
           <div className={FIORI_CHART_HEADER}>
-            <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+            <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
               กราฟเปรียบเทียบปริมาณงานรายรถโฟล์คลิฟท์ ({getMetricUnitName(metric)})
             </h3>
           </div>
-          <div className="space-y-3 p-4">
+          <div className="space-y-2.5 p-3.5">
             {sortedVehicles.map((v) => {
               const val = getMetricValue(v, metric);
               const pct = maxVehicleVal > 0 ? (val / maxVehicleVal) * 100 : 0;
@@ -880,11 +880,11 @@ export function TransportStatisticsCharts({
       {mode === "drivers" && (
         <div className={FIORI_CHART_PANEL}>
           <div className={FIORI_CHART_HEADER}>
-            <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+            <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
               กราฟเปรียบเทียบผลงานพนักงานขับรถ ({getMetricUnitName(metric)})
             </h3>
           </div>
-          <div className="space-y-3 p-4">
+          <div className="space-y-2.5 p-3.5">
             {sortedDrivers.map((d) => {
               const val = getMetricValue(d, metric);
               const pct = maxDriverVal > 0 ? (val / maxDriverVal) * 100 : 0;
@@ -916,14 +916,14 @@ export function TransportStatisticsCharts({
 
       {/* PRODUCTS & ROUTES TAB CHARTS */}
       {mode === "products" && (
-        <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-2">
+        <div className="grid grid-cols-1 items-stretch gap-3 xl:grid-cols-2">
           <div className={FIORI_CHART_PANEL}>
             <div className={FIORI_CHART_HEADER}>
-              <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+              <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
                 กราฟเปรียบเทียบสินค้าที่ย้าย ({getMetricUnitName(metric)})
               </h3>
             </div>
-            <div className="space-y-3 p-4">
+            <div className="space-y-2.5 p-3.5">
               {donutProducts.items.map((item) => {
                 const pct = donutProducts.total > 0 ? (item.value / donutProducts.total) * 100 : 0;
                 return (
@@ -956,11 +956,11 @@ export function TransportStatisticsCharts({
 
           <div className={FIORI_CHART_PANEL}>
             <div className={FIORI_CHART_HEADER}>
-              <h3 className="text-[13.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+              <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
                 กราฟเส้นทางขนย้ายยอดนิยม ({getMetricUnitName(metric)})
               </h3>
             </div>
-            <div className="space-y-3 p-4">
+            <div className="space-y-2.5 p-3.5">
               {topRoutes.map((rt) => {
                 const val = getMetricValue(rt, metric);
                 const pct = maxRouteVal > 0 ? (val / maxRouteVal) * 100 : 0;
