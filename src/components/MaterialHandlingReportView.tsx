@@ -1319,27 +1319,41 @@ export function MaterialHandlingReportView({
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(driverSheetRows), "Manpower_Drivers");
     }
 
-    // Sheet 6: Monthly Moving Cost (12 Months - Baht/Ton)
-    const monthlyMovingRows = annualMovingSummary.months.map((m) => ({
-      Month: isEn ? `${m.enShort} ${annualMovingSummary.year}` : `${m.thShort} ${annualMovingSummary.year + 543}`,
-      Scope: movingScope.toUpperCase(),
-      Moving_Weight_Ton: Number(m.scopedTon.toFixed(2)),
-      Repair_Cost_THB: Math.round(m.totalRepairCost),
-      PM_Cost_THB: Math.round(m.totalPmCost),
-      Repair_Plus_PM_THB: Math.round(m.totalRepairPmCost),
-      Fuel_Cost_THB: Math.round(m.totalFuelCost),
-      Tire_Cost_THB: Math.round(m.totalTireCost),
-      Total_Moving_Cost_THB: Math.round(m.totalCost),
-      TT_SC_Baht_Per_Ton:
-        m.groups.tt_sc.costPerTon !== null ? Number(m.groups.tt_sc.costPerTon.toFixed(2)) : "-",
-      TTEV_Status: isEn ? "Reserved (Pending EV System)" : "เว้นไว้ก่อน (รอระบบค่าไฟฟ้า)",
-      FL_Baht_Per_Ton:
-        m.groups.fl.costPerTon !== null ? Number(m.groups.fl.costPerTon.toFixed(2)) : "-",
-      TTL_Baht_Per_Ton:
-        m.groups.ttl.costPerTon !== null ? Number(m.groups.ttl.costPerTon.toFixed(2)) : "-",
-      Total_Baht_Per_Ton:
-        m.totalCostPerTon !== null ? Number(m.totalCostPerTon.toFixed(2)) : "-",
-    }));
+    // Sheet 6: Monthly Moving Cost (12 Months - Baht/Ton + MoM Variance)
+    const monthlyMovingRows = annualMovingSummary.months.map((m, idx) => {
+      const prevRow = idx > 0 ? annualMovingSummary.months[idx - 1] : null;
+      const prevRate = prevRow ? prevRow.totalCostPerTon : null;
+      const currRate = m.totalCostPerTon;
+      const diffRate =
+        prevRate !== null && currRate !== null ? Number((currRate - prevRate).toFixed(2)) : "-";
+      const pctRate =
+        prevRate !== null && prevRate > 0 && currRate !== null
+          ? Number((((currRate - prevRate) / prevRate) * 100).toFixed(1))
+          : "-";
+
+      return {
+        Month: isEn ? `${m.enShort} ${annualMovingSummary.year}` : `${m.thShort} ${annualMovingSummary.year + 543}`,
+        Scope: movingScope.toUpperCase(),
+        Moving_Weight_Ton: Number(m.scopedTon.toFixed(2)),
+        Repair_Cost_THB: Math.round(m.totalRepairCost),
+        PM_Cost_THB: Math.round(m.totalPmCost),
+        Repair_Plus_PM_THB: Math.round(m.totalRepairPmCost),
+        Fuel_Cost_THB: Math.round(m.totalFuelCost),
+        Tire_Cost_THB: Math.round(m.totalTireCost),
+        Total_Moving_Cost_THB: Math.round(m.totalCost),
+        TT_SC_Baht_Per_Ton:
+          m.groups.tt_sc.costPerTon !== null ? Number(m.groups.tt_sc.costPerTon.toFixed(2)) : "-",
+        TTEV_Status: isEn ? "Reserved (Pending EV System)" : "เว้นไว้ก่อน (รอระบบค่าไฟฟ้า)",
+        FL_Baht_Per_Ton:
+          m.groups.fl.costPerTon !== null ? Number(m.groups.fl.costPerTon.toFixed(2)) : "-",
+        TTL_Baht_Per_Ton:
+          m.groups.ttl.costPerTon !== null ? Number(m.groups.ttl.costPerTon.toFixed(2)) : "-",
+        Total_Baht_Per_Ton:
+          m.totalCostPerTon !== null ? Number(m.totalCostPerTon.toFixed(2)) : "-",
+        vs_Prev_Month_Baht_Per_Ton: diffRate,
+        vs_Prev_Month_Change_Pct: pctRate,
+      };
+    });
     monthlyMovingRows.push({
       Month: isEn ? `Annual Total ${annualMovingSummary.year}` : `รวม/เฉลี่ยทั้งปี ${annualMovingSummary.year + 543}`,
       Scope: movingScope.toUpperCase(),
@@ -1367,6 +1381,8 @@ export function MaterialHandlingReportView({
         annualMovingSummary.annual.totalCostPerTon !== null
           ? Number(annualMovingSummary.annual.totalCostPerTon.toFixed(2))
           : "-",
+      vs_Prev_Month_Baht_Per_Ton: "-",
+      vs_Prev_Month_Change_Pct: "-",
     });
     XLSX.utils.book_append_sheet(
       wb,

@@ -3,8 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
+  ArrowLeftRight,
   Calculator,
   Scale,
   TrendingUp,
@@ -16,6 +17,7 @@ import {
 import {
   AnnualMovingCostSummary,
   MOVING_GROUP_ORDER,
+  MonthlyMovingCostRow,
   MovingScope,
   MovingVehicleGroupId,
   getMovingGroupDisplayMeta,
@@ -44,6 +46,8 @@ const FIORI_LABEL =
   "mb-1 block truncate text-[12px] font-semibold leading-tight whitespace-nowrap text-[#32363a] dark:text-slate-200";
 const FIORI_CONTROL_SELECT =
   "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] !font-medium !leading-none text-[#1d2d3e] transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
+const FIORI_CONTROL_SELECT_COMPACT =
+  "h-[28px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[12px] !font-semibold !leading-none text-[#1d2d3e] transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
 const FIORI_SEGMENT_GROUP =
   "inline-flex h-[34px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-white divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:divide-[#1e3a5f]";
 const FIORI_SEGMENT_ITEM_BASE =
@@ -71,6 +75,33 @@ function formatRate(rate: number | null): string {
   return formatNumber(rate, 2);
 }
 
+interface VarianceMetric {
+  diff: number | null;
+  pct: number | null;
+  direction: "up" | "down" | "same" | "na";
+}
+
+function computeVariance(prevVal: number | null, currVal: number | null): VarianceMetric {
+  if (
+    prevVal === null ||
+    currVal === null ||
+    !isFinite(prevVal) ||
+    !isFinite(currVal)
+  ) {
+    return { diff: null, pct: null, direction: "na" };
+  }
+  const diff = currVal - prevVal;
+  if (Math.abs(diff) < 0.005) {
+    return { diff: 0, pct: prevVal > 0 ? 0 : null, direction: "same" };
+  }
+  const pct = prevVal > 0 ? (diff / prevVal) * 100 : null;
+  return {
+    diff,
+    pct,
+    direction: diff > 0 ? "up" : "down",
+  };
+}
+
 export function MonthlyMovingCostTab({
   summary,
   selectedYear,
@@ -83,6 +114,65 @@ export function MonthlyMovingCostTab({
   isEn,
   onExportExcel,
 }: MonthlyMovingCostTabProps) {
+  // Determine sensible default Current vs Previous month pair
+  const defaultMonthPair = useMemo(() => {
+    const now = new Date();
+    const realCurrentMonth =
+      selectedYear === now.getFullYear() ? now.getMonth() + 1 : 12;
+
+    if (typeof selectedMonth === "number") {
+      const curr = selectedMonth;
+      const prev = curr > 1 ? curr - 1 : 1;
+      return { prev, curr };
+    }
+
+    const activeMonths = summary.months
+      .filter((m) => m.hasAnyData)
+      .map((m) => m.monthIndex);
+
+    if (activeMonths.length >= 2) {
+      const curr = activeMonths[activeMonths.length - 1];
+      const prev = activeMonths[activeMonths.length - 2];
+      return { prev, curr };
+    }
+    if (activeMonths.length === 1) {
+      const curr = activeMonths[0];
+      const prev = curr > 1 ? curr - 1 : Math.min(12, curr + 1);
+      return { prev, curr };
+    }
+
+    const curr = realCurrentMonth;
+    const prev = curr > 1 ? curr - 1 : 1;
+    return { prev, curr };
+  }, [summary.months, selectedMonth, selectedYear]);
+
+  const [comparePrevMonth, setComparePrevMonth] = useState<number>(
+    () => defaultMonthPair.prev
+  );
+  const [compareCurrMonth, setCompareCurrMonth] = useState<number>(
+    () => defaultMonthPair.curr
+  );
+
+  // Sync comparison pair when user clicks/selects a specific month or changes year
+  useEffect(() => {
+    setComparePrevMonth(defaultMonthPair.prev);
+    setCompareCurrMonth(defaultMonthPair.curr);
+  }, [defaultMonthPair.prev, defaultMonthPair.curr]);
+
+  const prevMonthRow: MonthlyMovingCostRow = useMemo(() => {
+    return (
+      summary.months.find((m) => m.monthIndex === comparePrevMonth) ||
+      summary.months[0]
+    );
+  }, [summary.months, comparePrevMonth]);
+
+  const currMonthRow: MonthlyMovingCostRow = useMemo(() => {
+    return (
+      summary.months.find((m) => m.monthIndex === compareCurrMonth) ||
+      summary.months[summary.months.length - 1]
+    );
+  }, [summary.months, compareCurrMonth]);
+
   const activePeriod = useMemo(() => {
     if (selectedMonth === "all") {
       return {
@@ -178,6 +268,18 @@ export function MonthlyMovingCostTab({
     return base;
   }, [activePeriod.groups.unassigned]);
 
+  // Visible rows for MoM Comparison Table: 4 core groups + conditional Unassigned if > 0 in either compared month
+  const momVisibleGroupIds = useMemo<MovingVehicleGroupId[]>(() => {
+    const base = [...MOVING_GROUP_ORDER];
+    if (
+      (prevMonthRow.groups.unassigned?.totalCost || 0) > 0 ||
+      (currMonthRow.groups.unassigned?.totalCost || 0) > 0
+    ) {
+      base.push("unassigned");
+    }
+    return base;
+  }, [prevMonthRow.groups.unassigned, currMonthRow.groups.unassigned]);
+
   const showUnassignedColInMonthly = useMemo(() => {
     return summary.months.some((m) => (m.groups.unassigned?.totalCost || 0) > 0);
   }, [summary.months]);
@@ -194,6 +296,67 @@ export function MonthlyMovingCostTab({
     () => summary.months.filter((m) => m.hasAnyData).length,
     [summary.months]
   );
+
+  // MoM Headline variances (Previous Month vs Current Month)
+  const momSummary = useMemo(() => {
+    return {
+      rateVar: computeVariance(
+        prevMonthRow.totalCostPerTon,
+        currMonthRow.totalCostPerTon
+      ),
+      costVar: computeVariance(prevMonthRow.totalCost, currMonthRow.totalCost),
+      tonVar: computeVariance(prevMonthRow.scopedTon, currMonthRow.scopedTon),
+      repairPmVar: computeVariance(
+        prevMonthRow.totalRepairPmCost,
+        currMonthRow.totalRepairPmCost
+      ),
+      fuelVar: computeVariance(
+        prevMonthRow.totalFuelCost,
+        currMonthRow.totalFuelCost
+      ),
+      tireVar: computeVariance(
+        prevMonthRow.totalTireCost,
+        currMonthRow.totalTireCost
+      ),
+    };
+  }, [prevMonthRow, currMonthRow]);
+
+  // Helper to render semantic MoM delta text (for cost metrics, decrease is green/favorable, increase is red/unfavorable; for tonnage, increase is green)
+  const renderVarianceText = (
+    v: VarianceMetric,
+    formatDiffFn: (absVal: number) => string,
+    invertPolarity = false
+  ) => {
+    if (v.direction === "na" || v.diff === null) {
+      return <span className="text-[#94a3b8] dark:text-slate-500">—</span>;
+    }
+    if (v.direction === "same") {
+      return (
+        <span className="text-[#556b82] dark:text-slate-400">
+          0 ({isEn ? "No change" : "คงที่"})
+        </span>
+      );
+    }
+    const isUp = v.direction === "up";
+    const isGood = invertPolarity ? isUp : !isUp;
+    const colorClass = isGood
+      ? "text-[#107e3e] dark:text-emerald-400"
+      : "text-[#bb0000] dark:text-rose-400";
+    const sign = isUp ? "+" : "-";
+    const arrow = isUp ? "▲" : "▼";
+    const pctText =
+      v.pct !== null && isFinite(v.pct)
+        ? ` (${sign}${Math.abs(v.pct).toFixed(1)}%)`
+        : "";
+
+    return (
+      <span className={`font-semibold tabular-nums ${colorClass}`}>
+        {arrow} {sign}
+        {formatDiffFn(Math.abs(v.diff))}
+        {pctText}
+      </span>
+    );
+  };
 
   return (
     <div className="space-y-3">
@@ -448,6 +611,350 @@ export function MonthlyMovingCostTab({
               </span>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 2B. Month-over-Month (MoM) Comparison: Previous vs Current Month      */}
+      {/* ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex items-center gap-2">
+            <ArrowLeftRight size={15} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            <div>
+              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
+                {isEn
+                  ? `Month-over-Month (MoM) Moving Cost Comparison — ${prevMonthRow.enFull} vs ${currMonthRow.enFull} ${selectedYear}`
+                  : `เปรียบเทียบต้นทุน Moving เดือนที่ผ่านมา vs เดือนปัจจุบัน — ${prevMonthRow.thFull} เทียบกับ ${currMonthRow.thFull} ${selectedYear + 543}`}
+              </h3>
+              <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                {isEn
+                  ? "Compares Moving Cost per Ton (THB/t), total expenditure, and tonnage between any two months."
+                  : "วิเคราะห์การเปลี่ยนแปลงต้นทุน (บาท/ตัน), ค่าใช้จ่ายรวม และน้ำหนักการย้าย ระหว่างเดือนก่อนหน้ากับเดือนปัจจุบัน"}
+              </p>
+            </div>
+          </div>
+
+          {/* Month Pair Selectors */}
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="mom-prev-month"
+                className="text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300 whitespace-nowrap"
+              >
+                {isEn ? "Previous:" : "เดือนก่อนหน้า:"}
+              </label>
+              <select
+                id="mom-prev-month"
+                value={comparePrevMonth}
+                onChange={(e) => setComparePrevMonth(Number(e.target.value))}
+                className={FIORI_CONTROL_SELECT_COMPACT}
+              >
+                {summary.months.map((m) => (
+                  <option key={m.monthIndex} value={m.monthIndex}>
+                    {isEn ? m.enFull : m.thFull}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <span className="text-[11.5px] font-bold text-[#6a6d70] dark:text-slate-400">vs</span>
+
+            <div className="flex items-center gap-1.5">
+              <label
+                htmlFor="mom-curr-month"
+                className="text-[11.5px] font-semibold text-[#075985] dark:text-[#7dd3fc] whitespace-nowrap"
+              >
+                {isEn ? "Current:" : "เดือนปัจจุบัน:"}
+              </label>
+              <select
+                id="mom-curr-month"
+                value={compareCurrMonth}
+                onChange={(e) => setCompareCurrMonth(Number(e.target.value))}
+                className={FIORI_CONTROL_SELECT_COMPACT}
+              >
+                {summary.months.map((m) => (
+                  <option key={m.monthIndex} value={m.monthIndex}>
+                    {isEn ? m.enFull : m.thFull}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* 4-Column MoM Variance Summary Strip */}
+        <div className="grid grid-cols-2 border-b border-[#d9e0e5] bg-white lg:grid-cols-4 dark:border-[#1e3a5f] dark:bg-[#111e38] [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0">
+          {/* MoM 1: Cost per Ton Delta */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              {isEn ? "Moving Rate (THB/Ton)" : "อัตราต้นทุน Moving (บาท/ตัน)"}
+            </div>
+            <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+              <span className="text-[13px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {formatRate(prevMonthRow.totalCostPerTon)}
+              </span>
+              <span className="text-[11px] text-[#94a3b8]">→</span>
+              <span className="text-[16px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                {formatRate(currMonthRow.totalCostPerTon)}
+              </span>
+            </div>
+            <div className="mt-1 text-[11.5px]">
+              {renderVarianceText(momSummary.rateVar, (v) => `${formatNumber(v, 2)}`, false)}
+            </div>
+          </div>
+
+          {/* MoM 2: Total Moving Cost Delta */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              {isEn ? "Total Moving Cost (THB)" : "ค่าใช้จ่าย Moving รวม (บาท)"}
+            </div>
+            <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+              <span className="text-[13px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {formatCurrency(prevMonthRow.totalCost)}
+              </span>
+              <span className="text-[11px] text-[#94a3b8]">→</span>
+              <span className="text-[16px] font-bold text-[#1d2d3e] dark:text-white">
+                {formatCurrency(currMonthRow.totalCost)}
+              </span>
+            </div>
+            <div className="mt-1 text-[11.5px]">
+              {renderVarianceText(momSummary.costVar, (v) => formatCurrency(v), false)}
+            </div>
+          </div>
+
+          {/* MoM 3: Moving Weight (Ton) Delta */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              {isEn ? "Moving Weight (Ton)" : "น้ำหนักการย้ายรวม (ตัน)"}
+            </div>
+            <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+              <span className="text-[13px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {formatNumber(prevMonthRow.scopedTon, 2)}
+              </span>
+              <span className="text-[11px] text-[#94a3b8]">→</span>
+              <span className="text-[16px] font-bold text-[#107e3e] dark:text-emerald-400">
+                {formatNumber(currMonthRow.scopedTon, 2)}
+              </span>
+            </div>
+            <div className="mt-1 text-[11.5px]">
+              {renderVarianceText(
+                momSummary.tonVar,
+                (v) => `${formatNumber(v, 2)} ${isEn ? "t" : "ตัน"}`,
+                true
+              )}
+            </div>
+          </div>
+
+          {/* MoM 4: Expense Category Shift */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+              {isEn ? "Category Cost Shift" : "ส่วนต่างแยกตามหมวดค่าใช้จ่าย"}
+            </div>
+            <div className="mt-1 space-y-0.5 text-[11px] tabular-nums">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "Repair+PM:" : "ซ่อม+PM:"}
+                </span>
+                {renderVarianceText(momSummary.repairPmVar, (v) => formatCurrency(v), false)}
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "Fuel:" : "น้ำมัน:"}
+                </span>
+                {renderVarianceText(momSummary.fuelVar, (v) => formatCurrency(v), false)}
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "Tires:" : "ยาง:"}
+                </span>
+                {renderVarianceText(momSummary.tireVar, (v) => formatCurrency(v), false)}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* MoM Comparison Table by 4 Fleet Categories */}
+        <div className="overflow-x-auto">
+          <table className="ts-stats-table w-full min-w-[820px] border-collapse text-[12.5px]">
+            <colgroup>
+              <col className="w-[32%]" />
+              <col className="w-[12%]" />
+              <col className="w-[12%]" />
+              <col className="w-[11%]" />
+              <col className="w-[11%]" />
+              <col className="w-[11%]" />
+              <col className="w-[11%]" />
+            </colgroup>
+            <thead>
+              <tr>
+                <th className="ts-left text-left">
+                  {isEn ? "Fleet Category" : "ชนิดรถ (กลุ่มฟลีท)"}
+                </th>
+                <th className="ts-right text-right">
+                  {isEn
+                    ? `Cost ${prevMonthRow.enShort} (฿)`
+                    : `ค่าใช้จ่าย ${prevMonthRow.thShort} (฿)`}
+                </th>
+                <th className="ts-right text-right">
+                  {isEn
+                    ? `Cost ${currMonthRow.enShort} (฿)`
+                    : `ค่าใช้จ่าย ${currMonthRow.thShort} (฿)`}
+                </th>
+                <th className="ts-right text-right">
+                  {isEn
+                    ? `${prevMonthRow.enShort} (฿/Ton)`
+                    : `${prevMonthRow.thShort} (บาท/ตัน)`}
+                </th>
+                <th className="ts-right text-right">
+                  {isEn
+                    ? `${currMonthRow.enShort} (฿/Ton)`
+                    : `${currMonthRow.thShort} (บาท/ตัน)`}
+                </th>
+                <th className="ts-right text-right">
+                  {isEn ? "Diff (฿/Ton)" : "ส่วนต่าง (บาท/ตัน)"}
+                </th>
+                <th className="ts-right text-right">
+                  {isEn ? "Change (%)" : "เปลี่ยนแปลง (%)"}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {momVisibleGroupIds.map((gid, idx) => {
+                const prevB = prevMonthRow.groups[gid];
+                const currB = currMonthRow.groups[gid];
+                const meta = getMovingGroupDisplayMeta(gid, summary.fleetCounts, isEn);
+
+                if (currB.isReservedPlaceholder) {
+                  return (
+                    <tr
+                      key={gid}
+                      className="bg-[#f7f9fb]/70 text-[#6a6d70] dark:bg-[#0c1930]/60 dark:text-slate-400"
+                    >
+                      <td className="ts-left text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="tabular-nums text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                            {idx + 1}.
+                          </span>
+                          <div className="flex items-center gap-1.5 font-semibold text-[#556b82] dark:text-slate-300">
+                            <Zap size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+                            <span>{meta.name}</span>
+                            <span className="text-[11px] font-normal text-[#6a6d70] dark:text-slate-400">
+                              ({isEn ? "Reserved" : "เว้นไว้ก่อน"})
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                      <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                      <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                      <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                      <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                      <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                    </tr>
+                  );
+                }
+
+                const v = computeVariance(prevB.costPerTon, currB.costPerTon);
+                const isUp = v.direction === "up";
+                const isDown = v.direction === "down";
+                const deltaColor = isDown
+                  ? "text-[#107e3e] dark:text-emerald-400"
+                  : isUp
+                  ? "text-[#bb0000] dark:text-rose-400"
+                  : "text-[#556b82] dark:text-slate-400";
+
+                return (
+                  <tr key={gid}>
+                    <td className="ts-left text-left">
+                      <div className="flex items-center gap-2">
+                        <span className="tabular-nums text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                          {gid === "unassigned" ? "•" : `${idx + 1}.`}
+                        </span>
+                        <span className="font-semibold text-[#1d2d3e] dark:text-white">
+                          {meta.name}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="ts-right text-right tabular-nums text-[#556b82] dark:text-slate-300">
+                      {formatCurrency(prevB.totalCost)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums font-medium text-[#1d2d3e] dark:text-white">
+                      {formatCurrency(currB.totalCost)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums text-[#556b82] dark:text-slate-300">
+                      {formatRate(prevB.costPerTon)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                      {formatRate(currB.costPerTon)}
+                    </td>
+                    <td className={`ts-right text-right tabular-nums font-semibold ${deltaColor}`}>
+                      {v.diff === null
+                        ? "—"
+                        : v.direction === "same"
+                        ? "0.00"
+                        : `${isUp ? "+" : "-"}${formatNumber(Math.abs(v.diff), 2)}`}
+                    </td>
+                    <td className={`ts-right text-right tabular-nums font-semibold ${deltaColor}`}>
+                      {v.pct === null
+                        ? "—"
+                        : v.direction === "same"
+                        ? "0.0%"
+                        : `${isUp ? "▲ +" : "▼ -"}${Math.abs(v.pct).toFixed(1)}%`}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              {(() => {
+                const totalVar = momSummary.rateVar;
+                const isUp = totalVar.direction === "up";
+                const isDown = totalVar.direction === "down";
+                const totalDeltaColor = isDown
+                  ? "text-[#107e3e] dark:text-emerald-400"
+                  : isUp
+                  ? "text-[#bb0000] dark:text-rose-400"
+                  : "text-[#1d2d3e] dark:text-white";
+
+                return (
+                  <tr className="border-t-2 border-[#b9c9d2] bg-[#f4f7fa] font-bold dark:border-[#2a4a75] dark:bg-[#0d1b33]">
+                    <td className="ts-left text-left text-[#1d2d3e] dark:text-white">
+                      {isEn
+                        ? `Total Moving Cost (${prevMonthRow.enShort} vs ${currMonthRow.enShort})`
+                        : `รวมค่าใช้จ่าย Moving ทั้งหมด (${prevMonthRow.thShort} เทียบกับ ${currMonthRow.thShort})`}
+                    </td>
+                    <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                      {formatCurrency(prevMonthRow.totalCost)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                      {formatCurrency(currMonthRow.totalCost)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                      {formatRate(prevMonthRow.totalCostPerTon)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums text-[13.5px] text-[#087eaf] dark:text-[#38bdf8]">
+                      {formatRate(currMonthRow.totalCostPerTon)}
+                    </td>
+                    <td className={`ts-right text-right tabular-nums ${totalDeltaColor}`}>
+                      {totalVar.diff === null
+                        ? "—"
+                        : totalVar.direction === "same"
+                        ? "0.00"
+                        : `${isUp ? "+" : "-"}${formatNumber(Math.abs(totalVar.diff), 2)}`}
+                    </td>
+                    <td className={`ts-right text-right tabular-nums ${totalDeltaColor}`}>
+                      {totalVar.pct === null
+                        ? "—"
+                        : totalVar.direction === "same"
+                        ? "0.0%"
+                        : `${isUp ? "▲ +" : "▼ -"}${Math.abs(totalVar.pct).toFixed(1)}%`}
+                    </td>
+                  </tr>
+                );
+              })()}
+            </tfoot>
+          </table>
         </div>
       </section>
 
@@ -846,7 +1353,7 @@ export function MonthlyMovingCostTab({
         </div>
 
         <div className="overflow-x-auto">
-          <table className="ts-stats-table w-full min-w-[920px] border-collapse text-[12.5px]">
+          <table className="ts-stats-table w-full min-w-[980px] border-collapse text-[12.5px]">
             <thead>
               <tr>
                 <th className="ts-left text-left">{isEn ? "Month" : "เดือน"}</th>
@@ -859,12 +1366,26 @@ export function MonthlyMovingCostTab({
                 <th className="ts-right text-right">FL (฿/t)</th>
                 <th className="ts-right text-right">TTL (฿/t)</th>
                 <th className="ts-right text-right">{isEn ? "Total (฿/t)" : "รวม (บาท/ตัน)"}</th>
+                <th className="ts-right text-right">{isEn ? "vs Prev Month" : "เทียบเดือนก่อน"}</th>
               </tr>
             </thead>
             <tbody>
-              {summary.months.map((m) => {
+              {summary.months.map((m, idx) => {
                 const isSelected = selectedMonth === m.monthIndex;
                 const isMuted = !m.hasAnyData;
+                const prevRow = idx > 0 ? summary.months[idx - 1] : null;
+                const seqVar = computeVariance(
+                  prevRow ? prevRow.totalCostPerTon : null,
+                  m.totalCostPerTon
+                );
+                const isUp = seqVar.direction === "up";
+                const isDown = seqVar.direction === "down";
+                const seqColor = isDown
+                  ? "text-[#107e3e] dark:text-emerald-400"
+                  : isUp
+                  ? "text-[#bb0000] dark:text-rose-400"
+                  : "text-[#6a6d70] dark:text-slate-400";
+
                 return (
                   <tr
                     key={m.ym}
@@ -920,6 +1441,15 @@ export function MonthlyMovingCostTab({
                     <td className="ts-right text-right tabular-nums font-bold text-[#087eaf] dark:text-[#38bdf8]">
                       {formatRate(m.totalCostPerTon)}
                     </td>
+                    <td className={`ts-right text-right tabular-nums font-semibold whitespace-nowrap ${seqColor}`}>
+                      {seqVar.diff === null
+                        ? "—"
+                        : seqVar.direction === "same"
+                        ? "0.00 (0%)"
+                        : `${isUp ? "▲ +" : "▼ -"}${formatNumber(Math.abs(seqVar.diff), 2)}${
+                            seqVar.pct !== null ? ` (${isUp ? "+" : "-"}${Math.abs(seqVar.pct).toFixed(1)}%)` : ""
+                          }`}
+                    </td>
                   </tr>
                 );
               })}
@@ -955,6 +1485,9 @@ export function MonthlyMovingCostTab({
                 </td>
                 <td className="ts-right text-right tabular-nums text-[13.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
                   {formatRate(summary.annual.totalCostPerTon)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#6a6d70] dark:text-slate-400">
+                  —
                 </td>
               </tr>
             </tfoot>
