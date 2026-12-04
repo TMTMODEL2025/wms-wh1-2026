@@ -22,6 +22,7 @@ import {
   Activity,
   CalendarClock,
   ClipboardList,
+  Calculator,
 } from "lucide-react";
 import { Employee, Vehicle } from "../types/officer";
 import { useLanguage } from "../contexts/LanguageContext";
@@ -44,6 +45,14 @@ import {
   fetchMhTransfersOnce,
   isRmTransferRecord,
 } from "../services/forkliftDataService";
+import {
+  MOVING_GROUP_ORDER,
+  MovingScope,
+  computeAnnualMovingCostSummary,
+  computePeriodMovingCostSummary,
+  getMovingGroupDisplayMeta,
+} from "../utils/movingCostReport";
+import { MonthlyMovingCostTab } from "./MonthlyMovingCostTab";
 
 interface MaterialHandlingReportViewProps {
   vehicles: Vehicle[];
@@ -51,7 +60,13 @@ interface MaterialHandlingReportViewProps {
 }
 
 type DatePreset = "today" | "last7" | "thisMonth" | "thisQuarter" | "all" | "custom";
-type ReportTab = "executive" | "transport" | "fleet_maint" | "fuel_tire" | "manpower";
+type ReportTab =
+  | "executive"
+  | "moving_cost"
+  | "transport"
+  | "fleet_maint"
+  | "fuel_tire"
+  | "manpower";
 
 const SLA_LIMIT_SECONDS = 20 * 60;
 
@@ -263,6 +278,15 @@ export function MaterialHandlingReportView({
   const [shiftFilter, setShiftFilter] = useState<string>("all");
   const [activeTab, setActiveTab] = useState<ReportTab>("executive");
 
+  // Monthly Moving Cost (Baht/Ton) state & per-year full-year transfer cache
+  const [movingYear, setMovingYear] = useState<number>(() => new Date().getFullYear());
+  const [movingMonth, setMovingMonth] = useState<number | "all">("all");
+  const [movingScope, setMovingScope] = useState<MovingScope>("all");
+  const [annualTransfersByYear, setAnnualTransfersByYear] = useState<
+    Record<number, MhTransferRecord[]>
+  >({});
+  const [isLoadingAnnualTransfers, setIsLoadingAnnualTransfers] = useState<boolean>(false);
+
   // Live datasets fetched from isolated Material Handling Firestore collections
   const [transfers, setTransfers] = useState<MhTransferRecord[]>([]);
   const [maintenanceRecords, setMaintenanceRecords] = useState<MhMaintenanceRecord[]>([]);
@@ -344,17 +368,65 @@ export function MaterialHandlingReportView({
 
         const now = new Date();
         setLastSyncedAt(now.toTimeString().slice(0, 8));
+
+        // If user forced a refresh and we already cached the selected Moving Cost year, refresh it too
+        if (forceRefresh) {
+          try {
+            const yearRows = await fetchMhTransfersOnce({
+              startDate: `${movingYear}-01-01`,
+              endDate: `${movingYear}-12-31`,
+              forceRefresh: true,
+            });
+            setAnnualTransfersByYear((prev) => ({ ...prev, [movingYear]: yearRows }));
+          } catch {
+            // Non-blocking: existing cached annual data remains intact
+          }
+        }
       } finally {
         setIsLoading(false);
         setIsRefreshing(false);
       }
     },
-    [isEn, datePreset, startDate, endDate]
+    [isEn, datePreset, startDate, endDate, movingYear]
   );
 
   useEffect(() => {
     void loadAllDatasets(false);
   }, [loadAllDatasets]);
+
+  // Fetch full-year transfers lazily (and cache per year) when Monthly Moving Cost tab is active
+  useEffect(() => {
+    if (activeTab !== "moving_cost") return;
+    if (annualTransfersByYear[movingYear]) return;
+
+    let cancelled = false;
+    setIsLoadingAnnualTransfers(true);
+    fetchMhTransfersOnce({
+      startDate: `${movingYear}-01-01`,
+      endDate: `${movingYear}-12-31`,
+      forceRefresh: false,
+    })
+      .then((rows) => {
+        if (!cancelled) {
+          setAnnualTransfersByYear((prev) => ({ ...prev, [movingYear]: rows }));
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly to currently loaded transfers if annual fetch fails
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingAnnualTransfers(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, movingYear, annualTransfersByYear]);
+
+  const handleChangeMovingYear = useCallback((year: number) => {
+    setMovingYear(year);
+    setMovingMonth("all");
+  }, []);
 
   const applyDatePreset = (preset: DatePreset) => {
     setDatePreset(preset);
@@ -1060,6 +1132,56 @@ export function MaterialHandlingReportView({
     fuelStats.outboundCost +
     tireStats.outboundCost;
 
+  // Moving Cost (Baht/Ton) for the active Executive period
+  const periodMovingCost = useMemo(() => {
+    return computePeriodMovingCostSummary({
+      vehicles,
+      filteredTransfers,
+      filteredMaintenance,
+      pmSchedules,
+      filteredFuel,
+      filteredTires,
+      startDate,
+      endDate,
+      isAllDates,
+    });
+  }, [
+    vehicles,
+    filteredTransfers,
+    filteredMaintenance,
+    pmSchedules,
+    filteredFuel,
+    filteredTires,
+    startDate,
+    endDate,
+    isAllDates,
+  ]);
+
+  // 12-Month Annual Moving Cost (Baht/Ton) Summary by 4 Fleet Categories
+  const annualMovingSummary = useMemo(() => {
+    const yearTransfers = annualTransfersByYear[movingYear] ?? transfers;
+    return computeAnnualMovingCostSummary({
+      year: movingYear,
+      scope: movingScope,
+      vehicles,
+      transfers: yearTransfers,
+      maintenanceRecords,
+      pmSchedules,
+      fuelRecords,
+      tireRecords,
+    });
+  }, [
+    annualTransfersByYear,
+    movingYear,
+    transfers,
+    movingScope,
+    vehicles,
+    maintenanceRecords,
+    pmSchedules,
+    fuelRecords,
+    tireRecords,
+  ]);
+
   // ============================================================================
   // 3. Multi-Sheet Excel (.xlsx) Export Handler
   // ============================================================================
@@ -1127,6 +1249,15 @@ export function MaterialHandlingReportView({
         Value: `${manpowerStats.totalDutySlots} slots / ${manpowerStats.activeDriversInPeriod} drivers`,
         Notes: `Fleet Roster: ${manpowerStats.rosterCount}`,
       },
+      {
+        Section: isEn ? "7. Moving Cost (THB/Ton)" : "7. ต้นทุน Moving (บาท/ตัน)",
+        Metric: isEn ? "Moving Cost per Ton (Active Period)" : "ค่าใช้จ่าย Moving ต่อตัน (ช่วงที่เลือก)",
+        Value:
+          periodMovingCost.totalCostPerTon !== null
+            ? `${formatNumber(periodMovingCost.totalCostPerTon, 2)} THB/Ton`
+            : "-",
+        Notes: `Total Cost: ${formatCurrency(periodMovingCost.totalCost)} | Weight: ${formatNumber(periodMovingCost.totalTon, 2)} t | TT+SC: ${periodMovingCost.groups.tt_sc.costPerTon !== null ? formatNumber(periodMovingCost.groups.tt_sc.costPerTon, 2) : "-"} | FL: ${periodMovingCost.groups.fl.costPerTon !== null ? formatNumber(periodMovingCost.groups.fl.costPerTon, 2) : "-"} | TTL: ${periodMovingCost.groups.ttl.costPerTon !== null ? formatNumber(periodMovingCost.groups.ttl.costPerTon, 2) : "-"} | TTEV: Reserved`,
+      },
     ];
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(execRows), "Executive_Summary");
 
@@ -1188,6 +1319,117 @@ export function MaterialHandlingReportView({
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(driverSheetRows), "Manpower_Drivers");
     }
 
+    // Sheet 6: Monthly Moving Cost (12 Months - Baht/Ton)
+    const monthlyMovingRows = annualMovingSummary.months.map((m) => ({
+      Month: isEn ? `${m.enShort} ${annualMovingSummary.year}` : `${m.thShort} ${annualMovingSummary.year + 543}`,
+      Scope: movingScope.toUpperCase(),
+      Moving_Weight_Ton: Number(m.scopedTon.toFixed(2)),
+      Repair_Cost_THB: Math.round(m.totalRepairCost),
+      PM_Cost_THB: Math.round(m.totalPmCost),
+      Repair_Plus_PM_THB: Math.round(m.totalRepairPmCost),
+      Fuel_Cost_THB: Math.round(m.totalFuelCost),
+      Tire_Cost_THB: Math.round(m.totalTireCost),
+      Total_Moving_Cost_THB: Math.round(m.totalCost),
+      TT_SC_Baht_Per_Ton:
+        m.groups.tt_sc.costPerTon !== null ? Number(m.groups.tt_sc.costPerTon.toFixed(2)) : "-",
+      TTEV_Status: isEn ? "Reserved (Pending EV System)" : "เว้นไว้ก่อน (รอระบบค่าไฟฟ้า)",
+      FL_Baht_Per_Ton:
+        m.groups.fl.costPerTon !== null ? Number(m.groups.fl.costPerTon.toFixed(2)) : "-",
+      TTL_Baht_Per_Ton:
+        m.groups.ttl.costPerTon !== null ? Number(m.groups.ttl.costPerTon.toFixed(2)) : "-",
+      Total_Baht_Per_Ton:
+        m.totalCostPerTon !== null ? Number(m.totalCostPerTon.toFixed(2)) : "-",
+    }));
+    monthlyMovingRows.push({
+      Month: isEn ? `Annual Total ${annualMovingSummary.year}` : `รวม/เฉลี่ยทั้งปี ${annualMovingSummary.year + 543}`,
+      Scope: movingScope.toUpperCase(),
+      Moving_Weight_Ton: Number(annualMovingSummary.annual.scopedTon.toFixed(2)),
+      Repair_Cost_THB: Math.round(annualMovingSummary.annual.totalRepairCost),
+      PM_Cost_THB: Math.round(annualMovingSummary.annual.totalPmCost),
+      Repair_Plus_PM_THB: Math.round(annualMovingSummary.annual.totalRepairPmCost),
+      Fuel_Cost_THB: Math.round(annualMovingSummary.annual.totalFuelCost),
+      Tire_Cost_THB: Math.round(annualMovingSummary.annual.totalTireCost),
+      Total_Moving_Cost_THB: Math.round(annualMovingSummary.annual.totalCost),
+      TT_SC_Baht_Per_Ton:
+        annualMovingSummary.annual.groups.tt_sc.costPerTon !== null
+          ? Number(annualMovingSummary.annual.groups.tt_sc.costPerTon.toFixed(2))
+          : "-",
+      TTEV_Status: isEn ? "Reserved (Pending EV System)" : "เว้นไว้ก่อน (รอระบบค่าไฟฟ้า)",
+      FL_Baht_Per_Ton:
+        annualMovingSummary.annual.groups.fl.costPerTon !== null
+          ? Number(annualMovingSummary.annual.groups.fl.costPerTon.toFixed(2))
+          : "-",
+      TTL_Baht_Per_Ton:
+        annualMovingSummary.annual.groups.ttl.costPerTon !== null
+          ? Number(annualMovingSummary.annual.groups.ttl.costPerTon.toFixed(2))
+          : "-",
+      Total_Baht_Per_Ton:
+        annualMovingSummary.annual.totalCostPerTon !== null
+          ? Number(annualMovingSummary.annual.totalCostPerTon.toFixed(2))
+          : "-",
+    });
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(monthlyMovingRows),
+      "Monthly_Moving_Cost"
+    );
+
+    // Sheet 7: Moving Cost Breakdown by 4 Vehicle Groups (Selected Focus Period)
+    const focusObj =
+      movingMonth === "all"
+        ? annualMovingSummary.annual
+        : annualMovingSummary.months.find((m) => m.monthIndex === movingMonth) ||
+          annualMovingSummary.annual;
+    const groupIdsToExport = [...MOVING_GROUP_ORDER];
+    if ((focusObj.groups.unassigned?.totalCost || 0) > 0) {
+      groupIdsToExport.push("unassigned");
+    }
+    const vehicleGroupRows = groupIdsToExport.map((gid) => {
+      const b = focusObj.groups[gid];
+      const meta = getMovingGroupDisplayMeta(gid, annualMovingSummary.fleetCounts, isEn);
+      if (b.isReservedPlaceholder) {
+        return {
+          Vehicle_Group: meta.name,
+          Repair_Plus_PM_THB: "-",
+          Fuel_THB: "-",
+          Tires_THB: "-",
+          Total_Cost_THB: "-",
+          Share_Pct: "-",
+          Moving_Weight_Ton: Number(focusObj.scopedTon.toFixed(2)),
+          Baht_Per_Ton: "-",
+          Notes: isEn ? "Reserved pending EV energy module" : "เว้นไว้ก่อน รอสร้างระบบค่าไฟฟ้าเพิ่ม",
+        };
+      }
+      return {
+        Vehicle_Group: meta.name,
+        Repair_Plus_PM_THB: Math.round(b.repairPmCost),
+        Fuel_THB: Math.round(b.fuelCost),
+        Tires_THB: Math.round(b.tireCost),
+        Total_Cost_THB: Math.round(b.totalCost),
+        Share_Pct: Number(b.sharePct.toFixed(1)),
+        Moving_Weight_Ton: Number(focusObj.scopedTon.toFixed(2)),
+        Baht_Per_Ton: b.costPerTon !== null ? Number(b.costPerTon.toFixed(2)) : "-",
+        Notes: "",
+      };
+    });
+    vehicleGroupRows.push({
+      Vehicle_Group: isEn ? "Total Moving Cost" : "รวมค่าใช้จ่าย Moving ทั้งหมด",
+      Repair_Plus_PM_THB: Math.round(focusObj.totalRepairPmCost),
+      Fuel_THB: Math.round(focusObj.totalFuelCost),
+      Tires_THB: Math.round(focusObj.totalTireCost),
+      Total_Cost_THB: Math.round(focusObj.totalCost),
+      Share_Pct: focusObj.totalCost > 0 ? 100 : 0,
+      Moving_Weight_Ton: Number(focusObj.scopedTon.toFixed(2)),
+      Baht_Per_Ton:
+        focusObj.totalCostPerTon !== null ? Number(focusObj.totalCostPerTon.toFixed(2)) : "-",
+      Notes: `Year ${annualMovingSummary.year} | Scope ${movingScope.toUpperCase()}`,
+    });
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(vehicleGroupRows),
+      "Cost_By_Vehicle_Group"
+    );
+
     const fileDate = getLocalDateYmd();
     XLSX.writeFile(wb, `Material_Handling_Report_${fileDate}.xlsx`);
   }, [
@@ -1204,6 +1446,10 @@ export function MaterialHandlingReportView({
     fuelStats,
     tireStats,
     manpowerStats,
+    periodMovingCost,
+    annualMovingSummary,
+    movingScope,
+    movingMonth,
   ]);
 
   // Portal header actions into App's #page-heading-actions container
@@ -1335,6 +1581,20 @@ export function MaterialHandlingReportView({
         status: manpowerStats.totalDutySlots > 0 || manpowerStats.activeDriversInPeriod > 0 ? "good" : "neutral",
         targetTab: "manpower" as ReportTab,
       },
+      {
+        id: "moving_cost",
+        module: isEn ? "7. Moving Cost per Ton (4 Fleet Groups)" : "7. ต้นทุน Moving ต่อตัน (แยก 4 ชนิดรถ)",
+        source: "mh_maintenance · mh_pm_schedules · mh_fuel_stock · mh_tire_stock ÷ mh_transfers",
+        primaryMetric:
+          periodMovingCost.totalCostPerTon !== null
+            ? `${formatNumber(periodMovingCost.totalCostPerTon, 2)} ${isEn ? "THB/Ton" : "บาท/ตัน"} · ${formatCurrency(periodMovingCost.totalCost)}`
+            : `${formatCurrency(periodMovingCost.totalCost)} (${isEn ? "No tonnage" : "ยังไม่พบน้ำหนักย้าย"})`,
+        secondaryMetric: isEn
+          ? `TT+SC ${periodMovingCost.groups.tt_sc.costPerTon !== null ? formatNumber(periodMovingCost.groups.tt_sc.costPerTon, 2) : "—"} · FL ${periodMovingCost.groups.fl.costPerTon !== null ? formatNumber(periodMovingCost.groups.fl.costPerTon, 2) : "—"} · TTL ${periodMovingCost.groups.ttl.costPerTon !== null ? formatNumber(periodMovingCost.groups.ttl.costPerTon, 2) : "—"} THB/t · TTEV Reserved`
+          : `TT+SC ${periodMovingCost.groups.tt_sc.costPerTon !== null ? formatNumber(periodMovingCost.groups.tt_sc.costPerTon, 2) : "—"} · FL ${periodMovingCost.groups.fl.costPerTon !== null ? formatNumber(periodMovingCost.groups.fl.costPerTon, 2) : "—"} · TTL ${periodMovingCost.groups.ttl.costPerTon !== null ? formatNumber(periodMovingCost.groups.ttl.costPerTon, 2) : "—"} บ./ตัน · TTEV เว้นไว้ก่อน`,
+        status: periodMovingCost.totalCostPerTon !== null ? "good" : "neutral",
+        targetTab: "moving_cost" as ReportTab,
+      },
     ];
   }, [
     isEn,
@@ -1344,6 +1604,7 @@ export function MaterialHandlingReportView({
     fuelStats,
     tireStats,
     manpowerStats,
+    periodMovingCost,
   ]);
 
   const maxDailyTon = useMemo(() => {
@@ -1728,26 +1989,35 @@ export function MaterialHandlingReportView({
             </div>
           </div>
 
-          {/* KPI 6: Total Operating Cost (Maintenance + Fuel + Tires) */}
+          {/* KPI 6: Moving Cost & Rate per Ton (Repair + PM + Fuel + Tires) */}
           <div className={FIORI_KPI_CELL}>
             <div className="flex items-center justify-between gap-1.5">
               <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
-                {isEn ? "Fleet Ops Cost" : "ต้นทุนดูแลฟลีทรวม"}
+                {isEn ? "Moving Cost (฿/Ton)" : "ต้นทุน Moving (บาท/ตัน)"}
               </span>
-              <Disc size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+              <Calculator size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
             </div>
-            <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
-                {isLoading ? "…" : formatCurrency(totalOperationalCost)}
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                {isLoading
+                  ? "…"
+                  : periodMovingCost.totalCostPerTon !== null
+                  ? formatNumber(periodMovingCost.totalCostPerTon, 2)
+                  : "—"}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "฿/t" : "บ./ตัน"}
               </span>
             </div>
             <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
-              <span className="truncate">
-                {isEn ? "Tires" : "เปลี่ยนยาง"} {tireStats.outboundQty} {isEn ? "pcs" : "เส้น"}
-              </span>
-              <span className="shrink-0">
-                {isEn ? "Duties" : "จัดเวร"} {manpowerStats.totalDutySlots}
-              </span>
+              <span className="truncate">{formatCurrency(periodMovingCost.totalCost)}</span>
+              <button
+                type="button"
+                onClick={() => setActiveTab("moving_cost")}
+                className="shrink-0 font-semibold text-[#087eaf] hover:underline cursor-pointer dark:text-[#38bdf8]"
+              >
+                {isEn ? "Monthly →" : "รายเดือน →"}
+              </button>
             </div>
           </div>
         </div>
@@ -1766,6 +2036,11 @@ export function MaterialHandlingReportView({
               id: "executive",
               label: isEn ? "Executive Overview" : "ภาพรวมผู้บริหาร",
               icon: ClipboardList,
+            },
+            {
+              id: "moving_cost",
+              label: isEn ? "Monthly Moving Cost (฿/t)" : "สรุปรายเดือน (บาท/ตัน)",
+              icon: Calculator,
             },
             {
               id: "transport",
@@ -1823,13 +2098,13 @@ export function MaterialHandlingReportView({
               <div>
                 <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                   {isEn
-                    ? "Material Handling 6-Pillar Operational Scorecard"
-                    : "ตารางสรุปดัชนีชี้วัด 6 หมวดหลักระบบการจัดการขนย้ายวัสดุ"}
+                    ? "Material Handling 7-Pillar Operational Scorecard"
+                    : "ตารางสรุปดัชนีชี้วัด 7 หมวดหลักระบบการจัดการขนย้ายวัสดุ"}
                 </h3>
                 <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   {isEn
-                    ? "Consolidated live metrics across transport, fleet readiness, pre-start safety, maintenance/PM, fuel/tires, and manpower."
-                    : "รวบรวมข้อมูลจริงจากทุกโมดูลในระบบขนย้ายวัสดุเพื่อติดตามประสิทธิภาพและความเสี่ยงในหน้าเดียว"}
+                    ? "Consolidated live metrics across transport, fleet readiness, pre-start safety, maintenance/PM, fuel/tires, manpower, and Moving Cost (THB/Ton)."
+                    : "รวบรวมข้อมูลจริงจากทุกโมดูลในระบบขนย้ายวัสดุ พร้อมสรุปต้นทุน Moving (บาท/ตัน) ในหน้าเดียว"}
                 </p>
               </div>
               <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums">
@@ -1946,9 +2221,21 @@ export function MaterialHandlingReportView({
                       : "สรุปค่าใช้จ่ายหลัก 4 ด้าน และสาเหตุที่ทำให้ขนส่งเกิน 20 นาที"}
                   </p>
                 </div>
-                <span className="tabular-nums text-[12.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
-                  {formatCurrency(totalOperationalCost)}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="tabular-nums text-[12.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                    {formatCurrency(totalOperationalCost)}
+                    {periodMovingCost.totalCostPerTon !== null
+                      ? ` (${formatNumber(periodMovingCost.totalCostPerTon, 2)} ${isEn ? "฿/t" : "บ./ตัน"})`
+                      : ""}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("moving_cost")}
+                    className={`${FIORI_BTN_COMPACT_SECONDARY} print:hidden`}
+                  >
+                    {isEn ? "Monthly ฿/t →" : "สรุปรายเดือน →"}
+                  </button>
+                </div>
               </div>
 
               <div className="p-3.5 space-y-3">
@@ -2030,6 +2317,24 @@ export function MaterialHandlingReportView({
             </section>
           </div>
         </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* TAB 1B: MONTHLY MOVING COST (BAHT/TON BY 4 FLEET CATEGORIES)          */}
+      {/* ===================================================================== */}
+      {activeTab === "moving_cost" && (
+        <MonthlyMovingCostTab
+          summary={annualMovingSummary}
+          selectedYear={movingYear}
+          onChangeYear={handleChangeMovingYear}
+          selectedMonth={movingMonth}
+          onChangeMonth={setMovingMonth}
+          movingScope={movingScope}
+          onChangeScope={setMovingScope}
+          isLoadingAnnualTransfers={isLoadingAnnualTransfers}
+          isEn={isEn}
+          onExportExcel={handleExportExcel}
+        />
       )}
 
       {/* ===================================================================== */}

@@ -2529,7 +2529,7 @@ const CSS = `
       font-size: 11px;
     }
 
-    thead th, tbody td {
+    thead th, tbody td, tfoot th, tfoot td {
       padding: 8px 10px !important;
     }
 

@@ -1,0 +1,966 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useMemo } from "react";
+import {
+  Calculator,
+  Scale,
+  TrendingUp,
+  Truck,
+  Zap,
+  RotateCcw,
+  FileSpreadsheet,
+} from "lucide-react";
+import {
+  AnnualMovingCostSummary,
+  MOVING_GROUP_ORDER,
+  MovingScope,
+  MovingVehicleGroupId,
+  getMovingGroupDisplayMeta,
+} from "../utils/movingCostReport";
+
+interface MonthlyMovingCostTabProps {
+  summary: AnnualMovingCostSummary;
+  selectedYear: number;
+  onChangeYear: (year: number) => void;
+  selectedMonth: number | "all";
+  onChangeMonth: (month: number | "all") => void;
+  movingScope: MovingScope;
+  onChangeScope: (scope: MovingScope) => void;
+  isLoadingAnnualTransfers: boolean;
+  isEn: boolean;
+  onExportExcel: () => void;
+}
+
+const FIORI_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+const FIORI_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const FIORI_KPI_CELL =
+  "flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors";
+const FIORI_LABEL =
+  "mb-1 block truncate text-[12px] font-semibold leading-tight whitespace-nowrap text-[#32363a] dark:text-slate-200";
+const FIORI_CONTROL_SELECT =
+  "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] !font-medium !leading-none text-[#1d2d3e] transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
+const FIORI_SEGMENT_GROUP =
+  "inline-flex h-[34px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-white divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:divide-[#1e3a5f]";
+const FIORI_SEGMENT_ITEM_BASE =
+  "inline-flex items-center justify-center px-2.5 !text-[12px] !font-semibold !leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#087eaf] dark:focus-visible:ring-[#38bdf8]";
+const FIORI_SEGMENT_ITEM_ACTIVE =
+  "bg-[#087eaf] text-white dark:bg-[#087eaf] dark:text-white";
+const FIORI_SEGMENT_ITEM_INACTIVE =
+  "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]";
+const FIORI_BTN_COMPACT_SECONDARY =
+  "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] !font-semibold !leading-none whitespace-nowrap shrink-0 text-[#075985] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+
+function formatNumber(n: number, decimals = 0): string {
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+}
+
+function formatCurrency(n: number): string {
+  return `฿${formatNumber(Math.round(n), 0)}`;
+}
+
+function formatRate(rate: number | null): string {
+  if (rate === null || !isFinite(rate)) return "—";
+  return formatNumber(rate, 2);
+}
+
+export function MonthlyMovingCostTab({
+  summary,
+  selectedYear,
+  onChangeYear,
+  selectedMonth,
+  onChangeMonth,
+  movingScope,
+  onChangeScope,
+  isLoadingAnnualTransfers,
+  isEn,
+  onExportExcel,
+}: MonthlyMovingCostTabProps) {
+  const activePeriod = useMemo(() => {
+    if (selectedMonth === "all") {
+      return {
+        label: isEn
+          ? `Full Year ${selectedYear} (Jan – Dec)`
+          : `ทั้งปี ${selectedYear + 543} (${selectedYear})`,
+        shortLabel: isEn ? `FY ${selectedYear}` : `ทั้งปี ${selectedYear + 543}`,
+        tripsCount: summary.annual.tripsCount,
+        fgTon: summary.annual.fgTon,
+        rmTon: summary.annual.rmTon,
+        scopedTon: summary.annual.scopedTon,
+        groups: summary.annual.groups,
+        totalRepairCost: summary.annual.totalRepairCost,
+        totalPmCost: summary.annual.totalPmCost,
+        totalRepairPmCost: summary.annual.totalRepairPmCost,
+        totalFuelCost: summary.annual.totalFuelCost,
+        totalTireCost: summary.annual.totalTireCost,
+        totalCost: summary.annual.totalCost,
+        totalCostPerTon: summary.annual.totalCostPerTon,
+      };
+    }
+    const found = summary.months.find((m) => m.monthIndex === selectedMonth);
+    if (!found) {
+      return {
+        label: isEn ? `Year ${selectedYear}` : `ปี ${selectedYear + 543}`,
+        shortLabel: String(selectedYear),
+        tripsCount: 0,
+        fgTon: 0,
+        rmTon: 0,
+        scopedTon: 0,
+        groups: summary.annual.groups,
+        totalRepairCost: 0,
+        totalPmCost: 0,
+        totalRepairPmCost: 0,
+        totalFuelCost: 0,
+        totalTireCost: 0,
+        totalCost: 0,
+        totalCostPerTon: null,
+      };
+    }
+    return {
+      label: isEn
+        ? `${found.enFull} ${selectedYear}`
+        : `${found.thFull} ${selectedYear + 543} (${selectedYear})`,
+      shortLabel: isEn ? `${found.enShort} ${selectedYear}` : `${found.thShort} ${selectedYear + 543}`,
+      tripsCount: found.tripsCount,
+      fgTon: found.fgTon,
+      rmTon: found.rmTon,
+      scopedTon: found.scopedTon,
+      groups: found.groups,
+      totalRepairCost: found.totalRepairCost,
+      totalPmCost: found.totalPmCost,
+      totalRepairPmCost: found.totalRepairPmCost,
+      totalFuelCost: found.totalFuelCost,
+      totalTireCost: found.totalTireCost,
+      totalCost: found.totalCost,
+      totalCostPerTon: found.totalCostPerTon,
+    };
+  }, [summary, selectedMonth, selectedYear, isEn]);
+
+  const scopeLabel = useMemo(() => {
+    if (movingScope === "fg") return isEn ? "FG Only" : "เฉพาะ FG";
+    if (movingScope === "rm") return isEn ? "RM Only" : "เฉพาะ RM";
+    return isEn ? "All (FG + RM)" : "ทั้งหมด (FG + RM)";
+  }, [movingScope, isEn]);
+
+  // Top cost driver among active fleet groups
+  const topDriver = useMemo(() => {
+    const candidates: MovingVehicleGroupId[] = ["tt_sc", "fl", "ttl", "unassigned"];
+    let bestId: MovingVehicleGroupId | null = null;
+    let bestCost = 0;
+    for (const gid of candidates) {
+      const c = activePeriod.groups[gid]?.totalCost || 0;
+      if (c > bestCost) {
+        bestCost = c;
+        bestId = gid;
+      }
+    }
+    if (!bestId || bestCost <= 0) return null;
+    return {
+      groupId: bestId,
+      meta: getMovingGroupDisplayMeta(bestId, summary.fleetCounts, isEn),
+      bucket: activePeriod.groups[bestId],
+    };
+  }, [activePeriod.groups, summary.fleetCounts, isEn]);
+
+  // Visible rows for Table 1: always 4 core groups + conditional Unassigned if > 0
+  const visibleGroupIds = useMemo<MovingVehicleGroupId[]>(() => {
+    const base = [...MOVING_GROUP_ORDER];
+    if ((activePeriod.groups.unassigned?.totalCost || 0) > 0) {
+      base.push("unassigned");
+    }
+    return base;
+  }, [activePeriod.groups.unassigned]);
+
+  const showUnassignedColInMonthly = useMemo(() => {
+    return summary.months.some((m) => (m.groups.unassigned?.totalCost || 0) > 0);
+  }, [summary.months]);
+
+  // Max monthly Baht/Ton for chart scale
+  const maxChartRate = useMemo(() => {
+    const rates = summary.months
+      .map((m) => m.totalCostPerTon || 0)
+      .filter((v) => isFinite(v) && v > 0);
+    return rates.length > 0 ? Math.max(...rates) : 0;
+  }, [summary.months]);
+
+  const activeMonthsCount = useMemo(
+    () => summary.months.filter((m) => m.hasAnyData).length,
+    [summary.months]
+  );
+
+  return (
+    <div className="space-y-3">
+      {/* ===================================================================== */}
+      {/* 1. Monthly Moving Cost Filter Bar                                     */}
+      {/* ===================================================================== */}
+      <section className={`${FIORI_PANEL} print:hidden`}>
+        <div className="p-3 sm:p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-end justify-between gap-2.5">
+            <div className="flex flex-wrap items-end gap-2.5">
+              {/* Year Selector */}
+              <div className="w-[144px]">
+                <label className={FIORI_LABEL} htmlFor="moving-cost-year">
+                  {isEn ? "Report Year" : "ปีรายงาน"}
+                </label>
+                <select
+                  id="moving-cost-year"
+                  value={selectedYear}
+                  onChange={(e) => onChangeYear(Number(e.target.value))}
+                  className={FIORI_CONTROL_SELECT}
+                >
+                  {summary.availableYears.map((yr) => (
+                    <option key={yr} value={yr}>
+                      {isEn ? `${yr}` : `พ.ศ. ${yr + 543} (${yr})`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Month Focus Selector */}
+              <div className="w-[172px]">
+                <label className={FIORI_LABEL} htmlFor="moving-cost-month">
+                  {isEn ? "Focus Period" : "เจาะลึกงวดเดือน"}
+                </label>
+                <select
+                  id="moving-cost-month"
+                  value={selectedMonth}
+                  onChange={(e) =>
+                    onChangeMonth(e.target.value === "all" ? "all" : Number(e.target.value))
+                  }
+                  className={FIORI_CONTROL_SELECT}
+                >
+                  <option value="all">
+                    {isEn ? "Full Year (12 Months)" : "ทั้งปี 12 เดือน (YTD)"}
+                  </option>
+                  {summary.months.map((m) => (
+                    <option key={m.monthIndex} value={m.monthIndex}>
+                      {isEn
+                        ? `${m.enFull}${m.hasAnyData ? "" : " (No data)"}`
+                        : `${m.thFull}${m.hasAnyData ? "" : " (ไม่มีข้อมูล)"}`}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Moving Tonnage Scope Toggle (FG + RM / FG / RM) */}
+              <div className="flex flex-col">
+                <span className={FIORI_LABEL}>
+                  {isEn ? "Moving Weight Scope" : "ขอบเขตน้ำหนักย้ายงาน (ตัวหาร)"}
+                </span>
+                <div
+                  className={FIORI_SEGMENT_GROUP}
+                  role="group"
+                  aria-label="Moving weight scope"
+                >
+                  {(
+                    [
+                      { id: "all", label: isEn ? "All (FG+RM)" : "ทั้งหมด (FG+RM)" },
+                      { id: "fg", label: isEn ? "FG Only" : "เฉพาะ FG" },
+                      { id: "rm", label: isEn ? "RM Only" : "เฉพาะ RM" },
+                    ] as { id: MovingScope; label: string }[]
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onChangeScope(item.id)}
+                      className={`${FIORI_SEGMENT_ITEM_BASE} ${
+                        movingScope === item.id
+                          ? FIORI_SEGMENT_ITEM_ACTIVE
+                          : FIORI_SEGMENT_ITEM_INACTIVE
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Action Controls */}
+            <div className="flex flex-wrap items-center gap-2">
+              {selectedMonth !== "all" && (
+                <button
+                  type="button"
+                  onClick={() => onChangeMonth("all")}
+                  className={FIORI_BTN_COMPACT_SECONDARY}
+                >
+                  <RotateCcw size={12} className="shrink-0" />
+                  <span>{isEn ? "Show Full Year" : "ดูสรุปทั้งปี"}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onExportExcel}
+                disabled={isLoadingAnnualTransfers}
+                className={FIORI_BTN_COMPACT_SECONDARY}
+                title={
+                  isEn
+                    ? "Export report including Monthly Moving Cost sheets"
+                    : "ส่งออก Excel พร้อมชีตสรุปรายเดือน (บาท/ตัน)"
+                }
+              >
+                <FileSpreadsheet size={12.5} className="shrink-0" />
+                <span>{isEn ? "Export Excel" : "ส่งออก Excel"}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Formula Reference Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5eaee] pt-2 text-[11.5px] text-[#6a6d70] dark:border-[#1e3a5f] dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                <strong className="font-semibold text-[#1d2d3e] dark:text-slate-200">
+                  {isEn ? "Formula:" : "สูตรคำนวณ:"}
+                </strong>{" "}
+                {isEn
+                  ? "(Repair + PM + Fuel + Tires) ÷ Total Moving Weight (Ton) = THB / Ton"
+                  : "(ค่าซ่อมใบแจ้งซ่อม + ค่า PM + ค่าน้ำมัน + ค่ายาง) ÷ น้ำหนักย้ายรวมของงวดนั้น (ตัน) = บาท/ตัน"}
+              </span>
+            </div>
+            <span className="tabular-nums">
+              {isLoadingAnnualTransfers
+                ? isEn
+                  ? "Loading full-year tonnage…"
+                  : "กำลังโหลดน้ำหนักงานย้ายทั้งปี…"
+                : isEn
+                ? `${activeMonthsCount}/12 active months · Scope: ${scopeLabel}`
+                : `มีข้อมูล ${activeMonthsCount}/12 เดือน · ขอบเขต: ${scopeLabel}`}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 2. 4-Column Compact KPI Strip                                         */}
+      {/* ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0">
+          {/* KPI 1: Moving Cost / Ton (Primary Highlight) */}
+          <div className={`${FIORI_KPI_CELL} bg-[#f4fafe] dark:bg-[#0e223d]`}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#075985] dark:text-[#7dd3fc]">
+                {isEn ? "Moving Cost per Ton" : "ต้นทุน Moving เฉลี่ย"}
+              </span>
+              <Calculator size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                {isLoadingAnnualTransfers ? "…" : formatRate(activePeriod.totalCostPerTon)}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#556b82] dark:text-slate-300">
+                {isEn ? "THB/Ton" : "บาท/ตัน"}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#556b82] dark:text-slate-400 tabular-nums">
+              <span className="truncate">{activePeriod.shortLabel}</span>
+              <span className="shrink-0">{scopeLabel}</span>
+            </div>
+          </div>
+
+          {/* KPI 2: Total Moving Cost */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Total Moving Cost" : "ค่าใช้จ่าย Moving รวม"}
+              </span>
+              <TrendingUp size={13} className="shrink-0 text-[#c66900] dark:text-amber-400" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
+                {isLoadingAnnualTransfers ? "…" : formatCurrency(activePeriod.totalCost)}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">
+                {isEn ? "Rep+PM" : "ซ่อม+PM"} {formatCurrency(activePeriod.totalRepairPmCost)}
+              </span>
+              <span className="shrink-0">
+                {isEn ? "Fuel" : "น้ำมัน"} {formatCurrency(activePeriod.totalFuelCost)}
+              </span>
+            </div>
+          </div>
+
+          {/* KPI 3: Total Moving Weight (Denominator) */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Total Moving Weight" : "น้ำหนักการย้ายรวม"}
+              </span>
+              <Scale size={13} className="shrink-0 text-[#107e3e] dark:text-emerald-400" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#107e3e] dark:text-emerald-400">
+                {isLoadingAnnualTransfers ? "…" : formatNumber(activePeriod.scopedTon, 2)}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Ton" : "ตัน"}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">
+                {formatNumber(activePeriod.tripsCount)} {isEn ? "trips" : "เที่ยว"}
+              </span>
+              <span className="shrink-0">
+                FG {formatNumber(activePeriod.fgTon, 0)} · RM {formatNumber(activePeriod.rmTon, 0)} t
+              </span>
+            </div>
+          </div>
+
+          {/* KPI 4: Highest Cost Fleet Group */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Primary Cost Driver" : "กลุ่มรถต้นทุนสูงสุด"}
+              </span>
+              <Truck size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white truncate">
+                {isLoadingAnnualTransfers
+                  ? "…"
+                  : topDriver
+                  ? topDriver.meta.codeTag
+                  : "—"}
+              </span>
+              {topDriver && !isLoadingAnnualTransfers && (
+                <span className="text-[11.5px] font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
+                  {formatRate(topDriver.bucket.costPerTon)} {isEn ? "฿/t" : "บ./ตัน"}
+                </span>
+              )}
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">
+                {topDriver
+                  ? `${topDriver.bucket.sharePct.toFixed(1)}% ${isEn ? "of cost" : "ของต้นทุนรวม"}`
+                  : isEn
+                  ? "No costs recorded"
+                  : "ยังไม่มีรายการค่าใช้จ่าย"}
+              </span>
+              <span className="shrink-0">
+                {isEn ? "Tires" : "ยาง"} {formatCurrency(activePeriod.totalTireCost)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 3. Table 1: Moving Cost Breakdown by 4 Vehicle Categories             */}
+      {/* ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex items-center gap-2">
+            <Truck size={15} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            <div>
+              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
+                {isEn
+                  ? `Moving Cost Breakdown by 4 Fleet Categories — ${activePeriod.label}`
+                  : `สรุปค่าใช้จ่ายส่วน Moving แยกตาม 4 ชนิดรถ — ${activePeriod.label}`}
+              </h3>
+              <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                {isEn
+                  ? "Each group's cost (Repair + PM + Fuel + Tires) is divided by total system moving weight for the selected period."
+                  : "คำนวณ บาท/ตัน ของแต่ละกลุ่มรถโดยหารด้วยน้ำหนักการย้ายรวมทั้งระบบของงวดนั้น (ผลรวมกลุ่มย่อยเท่ากับยอดรวมทั้งหมด)"}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300 tabular-nums">
+            <span>
+              {isEn ? "Denominator:" : "น้ำหนักตัวหาร:"}{" "}
+              <strong className="text-[#107e3e] dark:text-emerald-400">
+                {formatNumber(activePeriod.scopedTon, 2)} {isEn ? "t" : "ตัน"}
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          {isLoadingAnnualTransfers ? (
+            <div className="p-4 space-y-2">
+              {[0, 1, 2, 3, 4].map((idx) => (
+                <div
+                  key={idx}
+                  className="h-[36px] w-full animate-pulse rounded-[4px] bg-[#edf1f5] dark:bg-[#1a2f52]"
+                />
+              ))}
+            </div>
+          ) : (
+            <table className="ts-stats-table w-full min-w-[820px] border-collapse text-[12.5px]">
+              <colgroup>
+                <col className="w-[34%]" />
+                <col className="w-[13%]" />
+                <col className="w-[11%]" />
+                <col className="w-[10%]" />
+                <col className="w-[12%]" />
+                <col className="w-[9%]" />
+                <col className="w-[11%]" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th className="ts-left text-left">{isEn ? "Fleet Category" : "ชนิดรถ (กลุ่มฟลีท)"}</th>
+                  <th className="ts-right text-right">{isEn ? "Repair + PM (THB)" : "ค่าซ่อม + PM (บาท)"}</th>
+                  <th className="ts-right text-right">{isEn ? "Fuel (THB)" : "ค่าน้ำมัน (บาท)"}</th>
+                  <th className="ts-right text-right">{isEn ? "Tires (THB)" : "ค่ายาง (บาท)"}</th>
+                  <th className="ts-right text-right">{isEn ? "Total Cost (THB)" : "รวมค่าใช้จ่าย (บาท)"}</th>
+                  <th className="ts-right text-right">{isEn ? "Share (%)" : "สัดส่วน (%)"}</th>
+                  <th className="ts-right text-right">{isEn ? "Cost / Ton (THB/t)" : "ค่าใช้จ่าย (บาท/ตัน)"}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleGroupIds.map((gid, idx) => {
+                  const bucket = activePeriod.groups[gid];
+                  const meta = getMovingGroupDisplayMeta(gid, summary.fleetCounts, isEn);
+
+                  if (bucket.isReservedPlaceholder) {
+                    return (
+                      <tr
+                        key={gid}
+                        className="bg-[#f7f9fb]/70 text-[#6a6d70] dark:bg-[#0c1930]/60 dark:text-slate-400"
+                      >
+                        <td className="ts-left text-left">
+                          <div className="flex items-center gap-2">
+                            <span className="tabular-nums text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                              {idx + 1}.
+                            </span>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 font-semibold text-[#556b82] dark:text-slate-300">
+                                <Zap size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+                                <span>{meta.name}</span>
+                              </div>
+                              <div className="mt-0.5 text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                                {isEn
+                                  ? "Reserved — Pending EV electricity cost module"
+                                  : "เว้นไว้ก่อน — รอสร้างระบบบันทึกค่าไฟฟ้าเพิ่มเติม"}
+                                {bucket.deferredCostNote && bucket.deferredCostNote > 0
+                                  ? isEn
+                                    ? ` (Recorded repair/tire ${formatCurrency(bucket.deferredCostNote)} excluded)`
+                                    : ` (ยังไม่รวมค่าซ่อม/ยางที่บันทึกไว้ ${formatCurrency(bucket.deferredCostNote)})`
+                                  : ""}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                        <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                        <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                        <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                        <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                        <td className="ts-right text-right tabular-nums text-[#94a3b8] dark:text-slate-500">—</td>
+                      </tr>
+                    );
+                  }
+
+                  const isUnassigned = gid === "unassigned";
+                  const pmNote =
+                    bucket.pmCost > 0
+                      ? isEn
+                        ? `Repair ${formatCurrency(bucket.repairCost)} + PM ${formatCurrency(bucket.pmCost)}`
+                        : `ซ่อม ${formatCurrency(bucket.repairCost)} + PM ${formatCurrency(bucket.pmCost)}`
+                      : undefined;
+
+                  return (
+                    <tr key={gid}>
+                      <td className="ts-left text-left">
+                        <div className="flex items-center gap-2">
+                          <span className="tabular-nums text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                            {isUnassigned ? "•" : `${idx + 1}.`}
+                          </span>
+                          <div className="min-w-0">
+                            <div
+                              className={`font-semibold ${
+                                isUnassigned
+                                  ? "text-[#6a6d70] dark:text-slate-300"
+                                  : "text-[#1d2d3e] dark:text-white"
+                              }`}
+                            >
+                              {meta.name}
+                            </div>
+                            {isUnassigned && (
+                              <div className="mt-0.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                                {isEn
+                                  ? "Cost records without a matching TT/SC/FL/TTL vehicle code"
+                                  : "รายการค่าใช้จ่ายที่ไม่ได้ระบุรหัสรถในกลุ่มหลัก (รวมในยอดสุทธิเพื่อกระทบยอด)"}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td
+                        className="ts-right text-right tabular-nums"
+                        title={pmNote}
+                      >
+                        <div className="text-right font-medium text-[#1d2d3e] dark:text-slate-100">
+                          {formatCurrency(bucket.repairPmCost)}
+                        </div>
+                        {bucket.pmCost > 0 && (
+                          <div className="text-right text-[10.5px] text-[#6a6d70] dark:text-slate-400">
+                            PM {formatCurrency(bucket.pmCost)}
+                          </div>
+                        )}
+                      </td>
+                      <td className="ts-right text-right tabular-nums">
+                        {formatCurrency(bucket.fuelCost)}
+                      </td>
+                      <td className="ts-right text-right tabular-nums">
+                        {formatCurrency(bucket.tireCost)}
+                      </td>
+                      <td className="ts-right text-right tabular-nums font-bold text-[#1d2d3e] dark:text-white">
+                        {formatCurrency(bucket.totalCost)}
+                      </td>
+                      <td className="ts-right text-right tabular-nums text-[#556b82] dark:text-slate-300">
+                        {activePeriod.totalCost > 0 ? `${bucket.sharePct.toFixed(1)}%` : "—"}
+                      </td>
+                      <td className="ts-right text-right tabular-nums font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                        {formatRate(bucket.costPerTon)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot>
+                <tr className="border-t-2 border-[#b9c9d2] bg-[#f4f7fa] font-bold dark:border-[#2a4a75] dark:bg-[#0d1b33]">
+                  <td className="ts-left text-left text-[#1d2d3e] dark:text-white">
+                    {isEn ? "Total Active Moving Fleet" : "รวมค่าใช้จ่าย Moving ทั้งหมด"}
+                  </td>
+                  <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                    {formatCurrency(activePeriod.totalRepairPmCost)}
+                  </td>
+                  <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                    {formatCurrency(activePeriod.totalFuelCost)}
+                  </td>
+                  <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                    {formatCurrency(activePeriod.totalTireCost)}
+                  </td>
+                  <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                    {formatCurrency(activePeriod.totalCost)}
+                  </td>
+                  <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                    {activePeriod.totalCost > 0 ? "100.0%" : "—"}
+                  </td>
+                  <td className="ts-right text-right tabular-nums text-[13.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                    {formatRate(activePeriod.totalCostPerTon)}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </div>
+
+        {!isLoadingAnnualTransfers && activePeriod.scopedTon <= 0 && (
+          <div className="border-t border-[#e5eaee] bg-[#fff8eb] px-4 py-2 text-[12px] text-[#8c4a00] dark:border-[#1e3a5f] dark:bg-[#23180a] dark:text-[#fbbf24]">
+            {isEn
+              ? `No moving tonnage (${scopeLabel}) recorded in ${activePeriod.label} — Cost/Ton displays "—" until weight data is available.`
+              : `ยังไม่พบน้ำหนักการย้ายงาน (${scopeLabel}) ในช่วง ${activePeriod.label} จึงแสดงช่อง บาท/ตัน เป็น "—" ชั่วคราว`}
+          </div>
+        )}
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 4. Visual Trend Bar Chart: 12-Month Moving Cost per Ton (THB/Ton)     */}
+      {/* ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div>
+            <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
+              {isEn
+                ? `Monthly Moving Cost Trend (THB / Ton) — ${selectedYear}`
+                : `กราฟแนวโน้มต้นทุน Moving รายเดือน (บาท/ตัน) — ปี ${selectedYear + 543} (${selectedYear})`}
+            </h3>
+            <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+              {isEn
+                ? "Click any month column to drill down into that month's 4-group breakdown above."
+                : "คลิกที่แท่งกราฟหรือแถวเดือนด้านล่างเพื่อเจาะดูรายละเอียดแยกตาม 4 ชนิดรถของเดือนนั้น"}
+            </p>
+          </div>
+          {/* Clean Color Legend */}
+          <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-[#087eaf] dark:bg-[#38bdf8]" />
+              <span>TT+SC</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-[#d97706] dark:bg-amber-400" />
+              <span>FL</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-[2px] bg-[#107e3e] dark:bg-emerald-400" />
+              <span>TTL</span>
+            </span>
+            {showUnassignedColInMonthly && (
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-[2px] bg-[#64748b] dark:bg-slate-400" />
+                <span>{isEn ? "Other" : "อื่นๆ"}</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="p-4">
+          {isLoadingAnnualTransfers ? (
+            <div className="grid h-[176px] grid-cols-12 items-end gap-2">
+              {Array.from({ length: 12 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="animate-pulse rounded-t-[3px] bg-[#edf1f5] dark:bg-[#1a2f52]"
+                  style={{ height: `${32 + ((i * 19) % 58)}%` }}
+                />
+              ))}
+            </div>
+          ) : maxChartRate <= 0 ? (
+            <div className="py-8 text-center text-[12.5px] text-[#6a6d70] dark:text-slate-400">
+              {isEn
+                ? `No monthly Baht/Ton data available for ${selectedYear} (${scopeLabel}).`
+                : `ยังไม่มีข้อมูลต้นทุน บาท/ตัน รายเดือนในปี ${selectedYear + 543} (${scopeLabel})`}
+            </div>
+          ) : (
+            <div className="grid grid-cols-12 items-end gap-1.5 sm:gap-2.5 pt-2">
+              {summary.months.map((m) => {
+                const isSelected = selectedMonth === m.monthIndex;
+                const totalRate = m.totalCostPerTon || 0;
+                const barHeightPct =
+                  totalRate > 0 ? Math.max(6, (totalRate / maxChartRate) * 100) : 0;
+
+                const ttRate = m.groups.tt_sc.costPerTon || 0;
+                const flRate = m.groups.fl.costPerTon || 0;
+                const ttlRate = m.groups.ttl.costPerTon || 0;
+                const otherRate = m.groups.unassigned.costPerTon || 0;
+
+                const ttSeg = totalRate > 0 ? (ttRate / totalRate) * 100 : 0;
+                const flSeg = totalRate > 0 ? (flRate / totalRate) * 100 : 0;
+                const ttlSeg = totalRate > 0 ? (ttlRate / totalRate) * 100 : 0;
+                const otherSeg = totalRate > 0 ? (otherRate / totalRate) * 100 : 0;
+
+                return (
+                  <button
+                    key={m.ym}
+                    type="button"
+                    onClick={() =>
+                      onChangeMonth(isSelected ? "all" : m.monthIndex)
+                    }
+                    title={
+                      isEn
+                        ? `${m.enFull} ${selectedYear}: ${formatRate(m.totalCostPerTon)} THB/t · Cost ${formatCurrency(m.totalCost)} · Weight ${formatNumber(m.scopedTon, 1)} t`
+                        : `${m.thFull} ${selectedYear + 543}: ${formatRate(m.totalCostPerTon)} บาท/ตัน · ค่าใช้จ่าย ${formatCurrency(m.totalCost)} · น้ำหนัก ${formatNumber(m.scopedTon, 1)} ตัน`
+                    }
+                    className={`group flex flex-col items-center rounded-[4px] px-0.5 py-1 transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-[#edf7fb] ring-1 ring-[#087eaf] dark:bg-[#152b4f] dark:ring-[#38bdf8]"
+                        : "hover:bg-[#f7f9fb] dark:hover:bg-[#0d1b33]"
+                    }`}
+                  >
+                    {/* Value above bar */}
+                    <span
+                      className={`mb-1 tabular-nums text-[10.5px] font-bold leading-none ${
+                        totalRate > 0
+                          ? isSelected
+                            ? "text-[#087eaf] dark:text-[#38bdf8]"
+                            : "text-[#1d2d3e] dark:text-slate-200"
+                          : "text-[#94a3b8] dark:text-slate-600"
+                      }`}
+                    >
+                      {totalRate > 0 ? formatNumber(totalRate, 1) : "—"}
+                    </span>
+
+                    {/* Stacked Vertical Bar Area */}
+                    <div className="flex h-[126px] w-full max-w-[34px] items-end justify-center border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
+                      {totalRate > 0 ? (
+                        <div
+                          className="flex w-full flex-col-reverse overflow-hidden rounded-t-[3px] transition-all"
+                          style={{ height: `${barHeightPct}%` }}
+                        >
+                          {ttSeg > 0 && (
+                            <div
+                              className="w-full bg-[#087eaf] dark:bg-[#38bdf8]"
+                              style={{ height: `${ttSeg}%` }}
+                            />
+                          )}
+                          {flSeg > 0 && (
+                            <div
+                              className="w-full bg-[#d97706] dark:bg-amber-400"
+                              style={{ height: `${flSeg}%` }}
+                            />
+                          )}
+                          {ttlSeg > 0 && (
+                            <div
+                              className="w-full bg-[#107e3e] dark:bg-emerald-400"
+                              style={{ height: `${ttlSeg}%` }}
+                            />
+                          )}
+                          {otherSeg > 0 && (
+                            <div
+                              className="w-full bg-[#64748b] dark:bg-slate-400"
+                              style={{ height: `${otherSeg}%` }}
+                            />
+                          )}
+                        </div>
+                      ) : (
+                        <div className="h-[2px] w-full bg-[#e5eaee] dark:bg-[#1e3a5f]" />
+                      )}
+                    </div>
+
+                    {/* Month label */}
+                    <span
+                      className={`mt-1.5 text-[11px] font-semibold leading-none ${
+                        isSelected
+                          ? "text-[#087eaf] dark:text-[#38bdf8]"
+                          : "text-[#556b82] group-hover:text-[#1d2d3e] dark:text-slate-400 dark:group-hover:text-white"
+                      }`}
+                    >
+                      {isEn ? m.enShort : m.thShort}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 5. Table 2: 12-Month Comparative Matrix (Jan – Dec)                   */}
+      {/* ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div>
+            <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
+              {isEn
+                ? `12-Month Moving Cost Summary Table (${selectedYear})`
+                : `ตารางสรุปเปรียบเทียบค่าใช้จ่าย Moving รายเดือน 12 เดือน — ปี ${selectedYear + 543} (${selectedYear})`}
+            </h3>
+            <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+              {isEn
+                ? "Click any row to filter the 4-group breakdown table above. TTEV- is reserved pending EV electricity tracking."
+                : "คลิกเลือกแถวเดือนเพื่อดูรายละเอียดแยกตามกลุ่มรถด้านบน · หัวลากไฟฟ้า TTEV- เว้นไว้รอระบบค่าไฟฟ้า"}
+            </p>
+          </div>
+          <span className="text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300">
+            {isEn ? "Unit: THB / Ton" : "หน่วยอัตราต้นทุน: บาท/ตัน"}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="ts-stats-table w-full min-w-[920px] border-collapse text-[12.5px]">
+            <thead>
+              <tr>
+                <th className="ts-left text-left">{isEn ? "Month" : "เดือน"}</th>
+                <th className="ts-right text-right">{isEn ? "Weight (Ton)" : "น้ำหนักย้าย (ตัน)"}</th>
+                <th className="ts-right text-right">{isEn ? "Repair+PM" : "ซ่อม+PM (฿)"}</th>
+                <th className="ts-right text-right">{isEn ? "Fuel" : "น้ำมัน (฿)"}</th>
+                <th className="ts-right text-right">{isEn ? "Tires" : "ยาง (฿)"}</th>
+                <th className="ts-right text-right">{isEn ? "Total Cost" : "ค่าใช้จ่ายรวม (฿)"}</th>
+                <th className="ts-right text-right">TT+SC (฿/t)</th>
+                <th className="ts-right text-right">FL (฿/t)</th>
+                <th className="ts-right text-right">TTL (฿/t)</th>
+                <th className="ts-right text-right">{isEn ? "Total (฿/t)" : "รวม (บาท/ตัน)"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.months.map((m) => {
+                const isSelected = selectedMonth === m.monthIndex;
+                const isMuted = !m.hasAnyData;
+                return (
+                  <tr
+                    key={m.ym}
+                    onClick={() => onChangeMonth(isSelected ? "all" : m.monthIndex)}
+                    className={`cursor-pointer transition-colors ${
+                      isSelected
+                        ? "!bg-[#edf7fb] dark:!bg-[#152b4f]"
+                        : isMuted
+                        ? "text-[#94a3b8] dark:text-slate-500"
+                        : ""
+                    }`}
+                  >
+                    <td className="ts-left text-left whitespace-nowrap">
+                      <span
+                        className={`font-semibold ${
+                          isSelected
+                            ? "text-[#087eaf] dark:text-[#38bdf8]"
+                            : isMuted
+                            ? "text-[#94a3b8] dark:text-slate-500"
+                            : "text-[#1d2d3e] dark:text-white"
+                        }`}
+                      >
+                        {isEn ? m.enShort : m.thShort}
+                      </span>
+                      <span className="ml-1.5 hidden sm:inline text-[11px] text-[#6a6d70] dark:text-slate-400">
+                        {isEn ? "" : m.thFull}
+                      </span>
+                    </td>
+                    <td className="ts-right text-right tabular-nums font-medium">
+                      {m.scopedTon > 0 ? formatNumber(m.scopedTon, 2) : "—"}
+                    </td>
+                    <td className="ts-right text-right tabular-nums">
+                      {m.totalRepairPmCost > 0 ? formatCurrency(m.totalRepairPmCost) : "—"}
+                    </td>
+                    <td className="ts-right text-right tabular-nums">
+                      {m.totalFuelCost > 0 ? formatCurrency(m.totalFuelCost) : "—"}
+                    </td>
+                    <td className="ts-right text-right tabular-nums">
+                      {m.totalTireCost > 0 ? formatCurrency(m.totalTireCost) : "—"}
+                    </td>
+                    <td className="ts-right text-right tabular-nums font-semibold">
+                      {m.totalCost > 0 ? formatCurrency(m.totalCost) : "—"}
+                    </td>
+                    <td className="ts-right text-right tabular-nums">
+                      {formatRate(m.groups.tt_sc.costPerTon)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums">
+                      {formatRate(m.groups.fl.costPerTon)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums">
+                      {formatRate(m.groups.ttl.costPerTon)}
+                    </td>
+                    <td className="ts-right text-right tabular-nums font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                      {formatRate(m.totalCostPerTon)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot>
+              <tr className="border-t-2 border-[#b9c9d2] bg-[#f4f7fa] font-bold dark:border-[#2a4a75] dark:bg-[#0d1b33]">
+                <td className="ts-left text-left text-[#1d2d3e] dark:text-white whitespace-nowrap">
+                  {isEn ? `Annual Total (${selectedYear})` : `รวม / เฉลี่ยทั้งปี ${selectedYear + 543}`}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#107e3e] dark:text-emerald-400">
+                  {formatNumber(summary.annual.scopedTon, 2)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                  {formatCurrency(summary.annual.totalRepairPmCost)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                  {formatCurrency(summary.annual.totalFuelCost)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                  {formatCurrency(summary.annual.totalTireCost)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                  {formatCurrency(summary.annual.totalCost)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                  {formatRate(summary.annual.groups.tt_sc.costPerTon)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                  {formatRate(summary.annual.groups.fl.costPerTon)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[#1d2d3e] dark:text-white">
+                  {formatRate(summary.annual.groups.ttl.costPerTon)}
+                </td>
+                <td className="ts-right text-right tabular-nums text-[13.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                  {formatRate(summary.annual.totalCostPerTon)}
+                </td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}

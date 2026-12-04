@@ -44,8 +44,10 @@ table.ts-stats-table {
 }
 
 table.ts-stats-table thead th,
-table.ts-stats-table tbody td {
-  padding: 11px 16px;
+table.ts-stats-table tbody td,
+table.ts-stats-table tfoot th,
+table.ts-stats-table tfoot td {
+  padding: 10px 14px;
   vertical-align: middle;
 }
 
@@ -88,17 +90,23 @@ table.ts-stats-table tbody td {
 }
 
 table.ts-stats-table thead th.ts-left,
-table.ts-stats-table tbody td.ts-left {
+table.ts-stats-table tbody td.ts-left,
+table.ts-stats-table tfoot th.ts-left,
+table.ts-stats-table tfoot td.ts-left {
   text-align: left !important;
 }
 
 table.ts-stats-table thead th.ts-center,
-table.ts-stats-table tbody td.ts-center {
+table.ts-stats-table tbody td.ts-center,
+table.ts-stats-table tfoot th.ts-center,
+table.ts-stats-table tfoot td.ts-center {
   text-align: center !important;
 }
 
 table.ts-stats-table thead th.ts-right,
-table.ts-stats-table tbody td.ts-right {
+table.ts-stats-table tbody td.ts-right,
+table.ts-stats-table tfoot th.ts-right,
+table.ts-stats-table tfoot td.ts-right {
   text-align: right !important;
 }
 
