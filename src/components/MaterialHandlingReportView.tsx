@@ -56,32 +56,34 @@ type ReportTab = "executive" | "transport" | "fleet_maint" | "fuel_tire" | "manp
 const SLA_LIMIT_SECONDS = 20 * 60;
 
 // ============================================================================
-// SAP Fiori Horizon Enterprise Design Tokens (Unified App Light / Dark Palette)
+// SAP Fiori Horizon / Quartz Enterprise Control Tokens (Matched with Transport Operations)
 // ============================================================================
 const FIORI_PANEL =
-  "overflow-hidden rounded-[8px] border border-[#DCE2E8] bg-white shadow-[0_1px_2px_rgba(29,45,62,0.05)] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none";
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
 const FIORI_PANEL_HEADER =
-  "flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-3 dark:border-[#1E3A5F] dark:bg-[#0D1B33]";
-const FIORI_KPI_TILE =
-  "flex min-h-[124px] flex-col justify-between rounded-[8px] border border-[#DCE2E8] bg-white p-4 shadow-[0_1px_2px_rgba(29,45,62,0.05)] transition-colors hover:border-[#BCC6D0] dark:border-[#1E3A5F] dark:bg-[#111E38] dark:shadow-none dark:hover:border-[#2B4F7D]";
+  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const FIORI_KPI_CELL =
+  "flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4 sm:py-3 transition-colors";
 const FIORI_LABEL =
-  "mb-1.5 block text-[12px] font-semibold leading-tight text-[#475E75] dark:text-[#A3B8D0]";
+  "mb-1 block truncate text-[12px] font-semibold leading-tight whitespace-nowrap text-[#32363a] dark:text-slate-200";
 const FIORI_CONTROL_INPUT =
-  "h-[34px] w-full rounded-[6px] border border-[#BCC6D0] bg-white px-2.5 text-[12.5px] font-medium text-[#1D2D3E] placeholder:text-[#788FA6] transition-colors hover:border-[#0A6ED1] focus:border-[#0A6ED1] focus:outline-none dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:placeholder:text-[#6E86A3] dark:hover:border-[#4DB1FF] dark:focus:border-[#1B90FF]";
+  "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] !font-medium !leading-none text-[#1d2d3e] placeholder:text-slate-400 transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:placeholder:text-[#6E86A3] dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
 const FIORI_CONTROL_SELECT = `${FIORI_CONTROL_INPUT} cursor-pointer`;
 const FIORI_BTN_BASE =
-  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[6px] border px-3 text-[12.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0A6ED1] dark:focus-visible:outline-[#4DB1FF] disabled:cursor-not-allowed disabled:opacity-45";
-const FIORI_BTN_EMPHASIZED = `${FIORI_BTN_BASE} border-[#0A6ED1] bg-[#0A6ED1] px-3.5 text-white hover:border-[#085CAF] hover:bg-[#085CAF] active:bg-[#074D93] dark:border-[#1B90FF] dark:bg-[#1B90FF] dark:text-white dark:hover:border-[#339CFF] dark:hover:bg-[#339CFF] dark:active:bg-[#0A6ED1]`;
-const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#BCC6D0] bg-white text-[#0A6ED1] hover:border-[#0A6ED1] hover:bg-[#EEF4FA] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:border-[#4DB1FF] dark:hover:bg-[#152646]`;
-const FIORI_BTN_GHOST = `${FIORI_BTN_BASE} border-transparent bg-transparent text-[#0A6ED1] hover:border-[#0A6ED1]/25 hover:bg-[#EBF5FE] active:bg-[#DDEEFD] dark:text-[#4DB1FF] dark:hover:border-[#1E3A5F] dark:hover:bg-[#152646] dark:active:bg-[#1A2F52]`;
+  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12.5px] !font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#087eaf] dark:focus-visible:outline-[#38bdf8] disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_EMPHASIZED = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] px-3.5 text-white hover:border-[#075985] hover:bg-[#075985] active:bg-[#064a6e] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:border-[#075985] dark:hover:bg-[#075985]`;
+const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const FIORI_BTN_GHOST = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const FIORI_BTN_COMPACT_SECONDARY =
+  "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] !font-semibold !leading-none whitespace-nowrap shrink-0 text-[#075985] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
 const FIORI_SEGMENT_GROUP =
-  "inline-flex h-[34px] items-stretch overflow-hidden rounded-[6px] border border-[#BCC6D0] bg-white divide-x divide-[#BCC6D0] dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:divide-[#1E3A5F]";
+  "inline-flex h-[34px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-white divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:divide-[#1e3a5f]";
 const FIORI_SEGMENT_ITEM_BASE =
-  "inline-flex items-center justify-center px-3 text-[12.5px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#0A6ED1] dark:focus-visible:ring-[#4DB1FF]";
+  "inline-flex items-center justify-center px-2.5 !text-[12px] !font-semibold !leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#087eaf] dark:focus-visible:ring-[#38bdf8]";
 const FIORI_SEGMENT_ITEM_ACTIVE =
-  "bg-[#0A6ED1] text-white dark:bg-[#1B90FF] dark:text-white";
+  "bg-[#087eaf] text-white dark:bg-[#087eaf] dark:text-white";
 const FIORI_SEGMENT_ITEM_INACTIVE =
-  "bg-white text-[#1D2D3E] hover:bg-[#EEF4FA] dark:bg-[#0C1930] dark:text-[#D1D9E2] dark:hover:bg-[#152646]";
+  "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]";
 
 // ============================================================================
 // Date & Metric Helpers
@@ -1392,7 +1394,7 @@ export function MaterialHandlingReportView({
   };
 
   return (
-    <div className="ts-fiori-page space-y-4 pb-8">
+    <div className="ts-fiori-page space-y-3 pb-6">
       {headingActionsEl ? createPortal(headerActionsNode, headingActionsEl) : null}
 
       {/* Fallback Header Actions if Portal Container Not Present */}
@@ -1403,11 +1405,11 @@ export function MaterialHandlingReportView({
       )}
 
       {/* ===================================================================== */}
-      {/* 1. SAP Fiori Filter Bar                                               */}
+      {/* 1. SAP Fiori Filter Bar (Matched with Transport Operations)           */}
       {/* ===================================================================== */}
       <section className={`${FIORI_PANEL} print:hidden`}>
-        <div className="p-4 space-y-3.5">
-          <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="p-3 sm:p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-end justify-between gap-2.5">
             {/* Date Preset Segmented Control */}
             <div className="flex flex-col">
               <span className={FIORI_LABEL}>{isEn ? "Report Period" : "ช่วงเวลารายงาน"}</span>
@@ -1516,23 +1518,23 @@ export function MaterialHandlingReportView({
           </div>
 
           {/* Compact Period Context Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E9EE] pt-2.5 text-[12px] text-[#556B82] dark:border-[#1E3A5F] dark:text-[#8DA2BA]">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e5eaee] pt-2 text-[11.5px] text-[#6a6d70] dark:border-[#1e3a5f] dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
               <span>
-                <strong className="font-semibold text-[#1D2D3E] dark:text-[#E2E8F0]">
+                <strong className="font-semibold text-[#1d2d3e] dark:text-slate-200">
                   {isEn ? "Scope:" : "ขอบเขตข้อมูล:"}
                 </strong>{" "}
                 {periodSummaryText}
               </span>
               <span>
                 {isEn ? "Team:" : "ทีม:"}{" "}
-                <strong className="font-semibold text-[#1D2D3E] dark:text-[#E2E8F0]">
+                <strong className="font-semibold text-[#1d2d3e] dark:text-slate-200">
                   {teamFilter === "all" ? (isEn ? "All" : "ทุกทีม") : teamFilter}
                 </strong>
               </span>
               <span>
                 {isEn ? "Shift:" : "กะ:"}{" "}
-                <strong className="font-semibold text-[#1D2D3E] dark:text-[#E2E8F0]">
+                <strong className="font-semibold text-[#1d2d3e] dark:text-slate-200">
                   {shiftFilter === "all" ? (isEn ? "All" : "ทุกกะ") : shiftFilter}
                 </strong>
               </span>
@@ -1560,185 +1562,193 @@ export function MaterialHandlingReportView({
 
       {/* Warning Notice if Partial Fetch Failed */}
       {loadWarning && (
-        <div className="flex items-center gap-2.5 rounded-[8px] border border-[#F5C16C] bg-[#FFF8EB] px-4 py-2.5 text-[12.5px] font-medium text-[#8C4A00] dark:border-[#784910] dark:bg-[#23180A] dark:text-[#FBBF24]">
-          <AlertTriangle size={15} className="shrink-0" />
+        <div className="flex items-center gap-2 rounded-[4px] border border-[#f5c16c] bg-[#fff8eb] px-3.5 py-2 text-[12px] font-medium text-[#8c4a00] dark:border-[#784910] dark:bg-[#23180a] dark:text-[#fbbf24]">
+          <AlertTriangle size={14} className="shrink-0" />
           <span>{loadWarning}</span>
         </div>
       )}
 
       {/* ===================================================================== */}
-      {/* 2. Executive KPI Strip (6 Fiori Numeric Content Tiles)                */}
+      {/* 2. Executive KPI Strip (Compact 6-Column Strip Matching TransportOps) */}
       {/* ===================================================================== */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        {/* KPI 1: Tonnage & Trips */}
-        <div className={FIORI_KPI_TILE}>
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-              {isEn ? "Transport Volume" : "ปริมาณขนย้ายรวม"}
-            </span>
-            <Activity size={15} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+      <section className={FIORI_PANEL}>
+        <div className="grid grid-cols-2 bg-white md:grid-cols-3 xl:grid-cols-6 dark:bg-[#111e38] [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+4)]:border-b md:[&>*:nth-child(odd)]:border-r-0 md:[&>*:not(:nth-child(3n))]:border-r md:[&>*:nth-child(-n+3)]:border-b md:[&>*:nth-child(n+4)]:border-b-0 xl:[&>*:not(:last-child)]:border-r xl:[&>*]:border-b-0">
+          {/* KPI 1: Tonnage & Trips */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Transport Volume" : "ปริมาณขนย้ายรวม"}
+              </span>
+              <Activity size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                {isLoading ? "…" : formatNumber(transportStats.totalWeightTon, 1)}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Ton" : "ตัน"}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">{formatNumber(transportStats.totalTrips)} {isEn ? "trips" : "เที่ยว"}</span>
+              <span className="shrink-0">FG {transportStats.fgTrips} · RM {transportStats.rmTrips}</span>
+            </div>
           </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="tabular-nums text-[24px] font-bold leading-none text-[#1D2D3E] dark:text-[#F5F6F7]">
-              {isLoading ? "…" : formatNumber(transportStats.totalWeightTon, 1)}
-            </span>
-            <span className="text-[12px] font-semibold text-[#556B82] dark:text-[#8DA2BA]">
-              {isEn ? "Ton" : "ตัน"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[11.5px] text-[#556B82] dark:text-[#8DA2BA] tabular-nums">
-            <span>{formatNumber(transportStats.totalTrips)} {isEn ? "trips" : "เที่ยว"}</span>
-            <span>FG {transportStats.fgTrips} · RM {transportStats.rmTrips}</span>
-          </div>
-        </div>
 
-        {/* KPI 2: SLA <= 20 min */}
-        <div className={FIORI_KPI_TILE}>
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-              {isEn ? "SLA ≤20m On-Time" : "ตรงเวลา SLA ≤20 น."}
-            </span>
-            <CheckCircle2
-              size={15}
-              className={
-                transportStats.slaRate !== null && transportStats.slaRate < 85
-                  ? "shrink-0 text-[#C66900] dark:text-[#FBBF24]"
-                  : "shrink-0 text-[#107E3E] dark:text-[#4ADE80]"
-              }
-            />
+          {/* KPI 2: SLA <= 20 min */}
+          <div
+            className={`${FIORI_KPI_CELL} ${
+              transportStats.slaRate !== null && transportStats.slaRate < 75
+                ? "bg-[#fff5f5] dark:bg-red-950/25"
+                : ""
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "SLA ≤20m On-Time" : "ตรงเวลา SLA ≤20 น."}
+              </span>
+              <CheckCircle2
+                size={13}
+                className={
+                  transportStats.slaRate !== null && transportStats.slaRate < 85
+                    ? "shrink-0 text-[#c66900] dark:text-amber-400"
+                    : "shrink-0 text-[#107e3e] dark:text-emerald-400"
+                }
+              />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span
+                className={`tabular-nums text-[18px] font-bold leading-tight ${
+                  transportStats.slaRate === null
+                    ? "text-[#1d2d3e] dark:text-white"
+                    : transportStats.slaRate >= 90
+                    ? "text-[#107e3e] dark:text-emerald-400"
+                    : transportStats.slaRate >= 75
+                    ? "text-[#c66900] dark:text-amber-400"
+                    : "text-[#bb0000] dark:text-rose-400"
+                }`}
+              >
+                {isLoading ? "…" : transportStats.slaRate !== null ? `${transportStats.slaRate.toFixed(1)}%` : "-"}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">
+                {isEn ? "Overdue" : "เกินเวลา"} {transportStats.slaOverdue}
+              </span>
+              <span className="shrink-0">
+                {isEn ? "Avg" : "เฉลี่ย"} {formatDuration(transportStats.avgDurationSec, isEn)}
+              </span>
+            </div>
           </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span
-              className={`tabular-nums text-[24px] font-bold leading-none ${
-                transportStats.slaRate === null
-                  ? "text-[#1D2D3E] dark:text-[#F5F6F7]"
-                  : transportStats.slaRate >= 90
-                  ? "text-[#107E3E] dark:text-[#4ADE80]"
-                  : transportStats.slaRate >= 75
-                  ? "text-[#C66900] dark:text-[#FBBF24]"
-                  : "text-[#BB0000] dark:text-[#F87171]"
-              }`}
-            >
-              {isLoading ? "…" : transportStats.slaRate !== null ? `${transportStats.slaRate.toFixed(1)}%` : "-"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[11.5px] text-[#556B82] dark:text-[#8DA2BA] tabular-nums">
-            <span>
-              {isEn ? "Overdue" : "เกินเวลา"} {transportStats.slaOverdue}
-            </span>
-            <span>
-              {isEn ? "Avg" : "เฉลี่ย"} {formatDuration(transportStats.avgDurationSec, isEn)}
-            </span>
-          </div>
-        </div>
 
-        {/* KPI 3: Fleet Readiness */}
-        <div className={FIORI_KPI_TILE}>
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-              {isEn ? "Fleet Readiness" : "ความพร้อมรถฟลีท"}
-            </span>
-            <Truck size={15} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+          {/* KPI 3: Fleet Readiness */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Fleet Readiness" : "ความพร้อมรถฟลีท"}
+              </span>
+              <Truck size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
+                {fleetAndSafetyStats.readinessRate !== null
+                  ? `${fleetAndSafetyStats.readinessRate.toFixed(1)}%`
+                  : "-"}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                ({fleetAndSafetyStats.readyCount}/{fleetAndSafetyStats.totalFleet})
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">
+                {isEn ? "Maint." : "ซ่อม"} {fleetAndSafetyStats.maintenance}
+              </span>
+              <span className="shrink-0">
+                {isEn ? "Pre-Start" : "ตรวจเช็ค"}{" "}
+                {fleetAndSafetyStats.preStartPassRate !== null
+                  ? `${fleetAndSafetyStats.preStartPassRate.toFixed(0)}%`
+                  : "-"}
+              </span>
+            </div>
           </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="tabular-nums text-[24px] font-bold leading-none text-[#1D2D3E] dark:text-[#F5F6F7]">
-              {fleetAndSafetyStats.readinessRate !== null
-                ? `${fleetAndSafetyStats.readinessRate.toFixed(1)}%`
-                : "-"}
-            </span>
-            <span className="text-[12px] font-semibold text-[#556B82] dark:text-[#8DA2BA] tabular-nums">
-              ({fleetAndSafetyStats.readyCount}/{fleetAndSafetyStats.totalFleet})
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[11.5px] text-[#556B82] dark:text-[#8DA2BA] tabular-nums">
-            <span>
-              {isEn ? "Maint." : "ซ่อมบำรุง"} {fleetAndSafetyStats.maintenance}
-            </span>
-            <span>
-              {isEn ? "Pre-Start" : "ตรวจเช็ค"}{" "}
-              {fleetAndSafetyStats.preStartPassRate !== null
-                ? `${fleetAndSafetyStats.preStartPassRate.toFixed(0)}%`
-                : "-"}
-            </span>
-          </div>
-        </div>
 
-        {/* KPI 4: Maintenance & PM Alerts */}
-        <div className={FIORI_KPI_TILE}>
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-              {isEn ? "Repairs & PM Due" : "งานซ่อม & แผน PM"}
-            </span>
-            <Wrench size={15} className="shrink-0 text-[#C66900] dark:text-[#FBBF24]" />
+          {/* KPI 4: Maintenance & PM Alerts */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Repairs & PM Due" : "งานซ่อม & แผน PM"}
+              </span>
+              <Wrench size={13} className="shrink-0 text-[#c66900] dark:text-amber-400" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
+                {isLoading ? "…" : maintenanceAndPmStats.totalJobsInPeriod}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "jobs" : "ใบงาน"}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] tabular-nums">
+              <span className="truncate text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Backlog" : "ค้างซ่อม"} {maintenanceAndPmStats.currentOpenBacklog}
+              </span>
+              <span
+                className={`shrink-0 ${
+                  maintenanceAndPmStats.pmOverdueCount > 0
+                    ? "font-semibold text-[#bb0000] dark:text-rose-400"
+                    : "text-[#107e3e] dark:text-emerald-400"
+                }`}
+              >
+                PM {isEn ? "overdue" : "เลยกำหนด"} {maintenanceAndPmStats.pmOverdueCount}
+              </span>
+            </div>
           </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="tabular-nums text-[24px] font-bold leading-none text-[#1D2D3E] dark:text-[#F5F6F7]">
-              {isLoading ? "…" : maintenanceAndPmStats.totalJobsInPeriod}
-            </span>
-            <span className="text-[12px] font-semibold text-[#556B82] dark:text-[#8DA2BA]">
-              {isEn ? "jobs" : "ใบงาน"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[11.5px] tabular-nums">
-            <span className="text-[#556B82] dark:text-[#8DA2BA]">
-              {isEn ? "Backlog" : "ค้างซ่อม"} {maintenanceAndPmStats.currentOpenBacklog}
-            </span>
-            <span
-              className={
-                maintenanceAndPmStats.pmOverdueCount > 0
-                  ? "font-semibold text-[#BB0000] dark:text-[#F87171]"
-                  : "text-[#107E3E] dark:text-[#4ADE80]"
-              }
-            >
-              PM {isEn ? "overdue" : "เลยกำหนด"} {maintenanceAndPmStats.pmOverdueCount}
-            </span>
-          </div>
-        </div>
 
-        {/* KPI 5: Fuel Consumption */}
-        <div className={FIORI_KPI_TILE}>
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-              {isEn ? "Fuel Issued" : "การใช้น้ำมันเชื้อเพลิง"}
-            </span>
-            <Fuel size={15} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
+          {/* KPI 5: Fuel Consumption */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Fuel Issued" : "การใช้น้ำมันเชื้อเพลิง"}
+              </span>
+              <Fuel size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
+                {isLoading ? "…" : formatNumber(fuelStats.outboundLiters, 0)}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "L" : "ลิตร"}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">{formatCurrency(fuelStats.outboundCost)}</span>
+              <span className="shrink-0">
+                {isEn ? "Bal." : "เหลือ"} {formatNumber(fuelStats.totalBalance, 0)} L
+              </span>
+            </div>
           </div>
-          <div className="my-2 flex items-baseline gap-1.5">
-            <span className="tabular-nums text-[24px] font-bold leading-none text-[#1D2D3E] dark:text-[#F5F6F7]">
-              {isLoading ? "…" : formatNumber(fuelStats.outboundLiters, 0)}
-            </span>
-            <span className="text-[12px] font-semibold text-[#556B82] dark:text-[#8DA2BA]">
-              {isEn ? "L" : "ลิตร"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[11.5px] text-[#556B82] dark:text-[#8DA2BA] tabular-nums">
-            <span>{formatCurrency(fuelStats.outboundCost)}</span>
-            <span>
-              {isEn ? "Bal." : "คงเหลือ"} {formatNumber(fuelStats.totalBalance, 0)} L
-            </span>
-          </div>
-        </div>
 
-        {/* KPI 6: Total Operating Cost (Maintenance + Fuel + Tires) */}
-        <div className={FIORI_KPI_TILE}>
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
-              {isEn ? "Fleet Ops Cost" : "ต้นทุนดูแลฟลีทรวม"}
-            </span>
-            <Disc size={15} className="shrink-0 text-[#0A6ED1] dark:text-[#4DB1FF]" />
-          </div>
-          <div className="my-2 flex items-baseline gap-1">
-            <span className="tabular-nums text-[22px] font-bold leading-none text-[#1D2D3E] dark:text-[#F5F6F7]">
-              {isLoading ? "…" : formatCurrency(totalOperationalCost)}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[11.5px] text-[#556B82] dark:text-[#8DA2BA] tabular-nums">
-            <span>
-              {isEn ? "Tires" : "เปลี่ยนยาง"} {tireStats.outboundQty} {isEn ? "pcs" : "เส้น"}
-            </span>
-            <span>
-              {isEn ? "Duties" : "จัดเวร"} {manpowerStats.totalDutySlots}
-            </span>
+          {/* KPI 6: Total Operating Cost (Maintenance + Fuel + Tires) */}
+          <div className={FIORI_KPI_CELL}>
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                {isEn ? "Fleet Ops Cost" : "ต้นทุนดูแลฟลีทรวม"}
+              </span>
+              <Disc size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+              <span className="tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
+                {isLoading ? "…" : formatCurrency(totalOperationalCost)}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+              <span className="truncate">
+                {isEn ? "Tires" : "เปลี่ยนยาง"} {tireStats.outboundQty} {isEn ? "pcs" : "เส้น"}
+              </span>
+              <span className="shrink-0">
+                {isEn ? "Duties" : "จัดเวร"} {manpowerStats.totalDutySlots}
+              </span>
+            </div>
           </div>
         </div>
       </section>
@@ -1747,7 +1757,7 @@ export function MaterialHandlingReportView({
       {/* 3. SAP Fiori Icon Tab Bar                                             */}
       {/* ===================================================================== */}
       <nav
-        className="flex items-center gap-1 overflow-x-auto border-b border-[#DCE2E8] bg-white px-2 pt-1 rounded-t-[8px] border-x border-t dark:border-[#1E3A5F] dark:bg-[#111E38] print:hidden"
+        className="flex items-center gap-1 overflow-x-auto rounded-t-[6px] border border-[#d9e0e5] bg-white px-2 pt-1 dark:border-[#1e3a5f] dark:bg-[#111e38] print:hidden"
         aria-label="Material Handling Report Sections"
       >
         {(
@@ -1786,16 +1796,16 @@ export function MaterialHandlingReportView({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`relative inline-flex h-[42px] items-center gap-2 whitespace-nowrap px-3.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+              className={`relative inline-flex h-[36px] items-center gap-1.5 whitespace-nowrap px-3 !text-[12.5px] !font-semibold !leading-none transition-colors cursor-pointer ${
                 isActive
-                  ? "text-[#0A6ED1] dark:text-[#4DB1FF]"
-                  : "text-[#475E75] hover:text-[#1D2D3E] dark:text-[#9BB0C9] dark:hover:text-[#F5F6F7]"
+                  ? "text-[#087eaf] dark:text-[#38bdf8]"
+                  : "text-[#556b82] hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:text-white"
               }`}
             >
-              <Icon size={15} className="shrink-0" />
+              <Icon size={14} className="shrink-0" />
               <span>{tab.label}</span>
               {isActive && (
-                <span className="absolute right-2 bottom-0 left-2 h-[3px] rounded-t-full bg-[#0A6ED1] dark:bg-[#1B90FF]" />
+                <span className="absolute right-2 bottom-0 left-2 h-[2.5px] rounded-t-full bg-[#087eaf] dark:bg-[#38bdf8]" />
               )}
             </button>
           );
@@ -1806,29 +1816,29 @@ export function MaterialHandlingReportView({
       {/* TAB 1: EXECUTIVE OVERVIEW                                             */}
       {/* ===================================================================== */}
       {activeTab === "executive" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Cross-Module Operational Scorecard */}
           <section className={FIORI_PANEL}>
             <div className={FIORI_PANEL_HEADER}>
               <div>
-                <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                   {isEn
                     ? "Material Handling 6-Pillar Operational Scorecard"
                     : "ตารางสรุปดัชนีชี้วัด 6 หมวดหลักระบบการจัดการขนย้ายวัสดุ"}
                 </h3>
-                <p className="mt-0.5 text-[12px] text-[#556B82] dark:text-[#8DA2BA]">
+                <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   {isEn
                     ? "Consolidated live metrics across transport, fleet readiness, pre-start safety, maintenance/PM, fuel/tires, and manpower."
                     : "รวบรวมข้อมูลจริงจากทุกโมดูลในระบบขนย้ายวัสดุเพื่อติดตามประสิทธิภาพและความเสี่ยงในหน้าเดียว"}
                 </p>
               </div>
-              <span className="text-[12px] font-medium text-[#556B82] dark:text-[#8DA2BA] tabular-nums">
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums">
                 {periodSummaryText}
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="ts-stats-table text-[13px]">
+              <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     <th className="ts-left">{isEn ? "Operational Pillar" : "หมวดข้อมูลรายงาน"}</th>
@@ -1843,7 +1853,7 @@ export function MaterialHandlingReportView({
                     <tr key={row.id}>
                       <td className="ts-left font-semibold">{row.module}</td>
                       <td className="ts-left font-bold tabular-nums">{row.primaryMetric}</td>
-                      <td className="ts-left ts-wrap text-[12.5px] text-[#556B82] dark:text-[#A3B8D0] tabular-nums">
+                      <td className="ts-left ts-wrap text-[12px] text-[#556b82] dark:text-[#A3B8D0] tabular-nums">
                         {row.secondaryMetric}
                       </td>
                       <td className="ts-center whitespace-nowrap">{renderStatusIndicator(row.status)}</td>
@@ -1851,7 +1861,7 @@ export function MaterialHandlingReportView({
                         <button
                           type="button"
                           onClick={() => setActiveTab(row.targetTab)}
-                          className="text-[12px] font-semibold text-[#0A6ED1] hover:underline dark:text-[#4DB1FF] cursor-pointer"
+                          className={FIORI_BTN_COMPACT_SECONDARY}
                         >
                           {isEn ? "View →" : "ดูรายละเอียด →"}
                         </button>
@@ -1864,31 +1874,31 @@ export function MaterialHandlingReportView({
           </section>
 
           {/* Two-Column Visual Summary: Daily Tonnage Trend + Cost & Delay Breakdown */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {/* Daily Transport Volume Bar Chart */}
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div>
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Daily Transport Tonnage Trend" : "แนวโน้มปริมาณขนย้ายรายวัน (ตัน)"}
                   </h3>
-                  <p className="mt-0.5 text-[12px] text-[#556B82] dark:text-[#8DA2BA]">
+                  <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                     {isEn ? "Up to 10 most recent active days in period" : "แสดงสูงสุด 10 วันล่าสุดที่มีการขนย้ายในช่วงเวลาที่เลือก"}
                   </p>
                 </div>
-                <div className="flex items-center gap-3 text-[11.5px] font-semibold text-[#475E75] dark:text-[#A3B8D0] tabular-nums">
+                <div className="flex items-center gap-3 text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300 tabular-nums">
                   <span>FG: {formatNumber(transportStats.fgWeightTon, 1)} t</span>
                   <span>RM: {formatNumber(transportStats.rmWeightTon, 1)} t</span>
                 </div>
               </div>
 
-              <div className="p-4">
+              <div className="p-3.5">
                 {recentDailyChartRows.length === 0 ? (
-                  <div className="py-10 text-center text-[13px] text-[#6A7B8C] dark:text-[#8DA2BA]">
+                  <div className="py-8 text-center text-[12.5px] text-[#6a6d70] dark:text-slate-400">
                     {isEn ? "No transport records in selected period" : "ยังไม่มีรายการขนย้ายในช่วงเวลาที่เลือก"}
                   </div>
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="space-y-2">
                     {recentDailyChartRows.map((d) => {
                       const ton = d.weightKg / 1000;
                       const pct = Math.max(4, Math.min(100, (ton / maxDailyTon) * 100));
@@ -1897,21 +1907,21 @@ export function MaterialHandlingReportView({
                           ? (((d.slaEvaluated - d.slaOverdue) / d.slaEvaluated) * 100).toFixed(0)
                           : null;
                       return (
-                        <div key={d.date} className="grid grid-cols-[88px_1fr_118px] items-center gap-3">
-                          <span className="tabular-nums text-[12px] font-semibold text-[#354A5F] dark:text-[#CBD5E1]">
+                        <div key={d.date} className="grid grid-cols-[84px_1fr_114px] items-center gap-2.5">
+                          <span className="tabular-nums text-[12px] font-semibold text-[#354A5F] dark:text-slate-300">
                             {d.date}
                           </span>
-                          <div className="h-[20px] w-full overflow-hidden rounded-[4px] bg-[#EDF1F5] dark:bg-[#1A2F52]">
+                          <div className="h-[18px] w-full overflow-hidden rounded-[4px] bg-[#edf1f5] dark:bg-[#1a2f52]">
                             <div
-                              className="h-full rounded-[4px] bg-[#0A6ED1] transition-all dark:bg-[#1B90FF]"
+                              className="h-full rounded-[4px] bg-[#087eaf] transition-all dark:bg-[#38bdf8]"
                               style={{ width: `${pct}%` }}
                             />
                           </div>
                           <div className="text-right tabular-nums text-[12px]">
-                            <span className="font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                            <span className="font-bold text-[#1d2d3e] dark:text-white">
                               {formatNumber(ton, 1)} t
                             </span>
-                            <span className="ml-1.5 text-[#556B82] dark:text-[#8DA2BA]">
+                            <span className="ml-1 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                               ({d.trips}{slaPct ? ` · ${slaPct}%` : ""})
                             </span>
                           </div>
@@ -1927,58 +1937,58 @@ export function MaterialHandlingReportView({
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div>
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Cost Structure & SLA Delay Drivers" : "โครงสร้างต้นทุนฟลีท & สาเหตุส่งเกิน SLA"}
                   </h3>
-                  <p className="mt-0.5 text-[12px] text-[#556B82] dark:text-[#8DA2BA]">
+                  <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                     {isEn
                       ? "Direct fleet expenditure and top reasons for >20 min trips"
                       : "สรุปค่าใช้จ่ายหลัก 4 ด้าน และสาเหตุที่ทำให้ขนส่งเกิน 20 นาที"}
                   </p>
                 </div>
-                <span className="tabular-nums text-[13px] font-bold text-[#0A6ED1] dark:text-[#4DB1FF]">
+                <span className="tabular-nums text-[12.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
                   {formatCurrency(totalOperationalCost)}
                 </span>
               </div>
 
-              <div className="p-4 space-y-4">
+              <div className="p-3.5 space-y-3">
                 {/* Cost Breakdown Bars */}
                 <div className="space-y-2">
                   {[
                     {
                       label: isEn ? "Repair & Maintenance" : "ค่าซ่อมบำรุง (Fix & Flush)",
                       amount: maintenanceAndPmStats.totalCost,
-                      color: "bg-[#0A6ED1] dark:bg-[#1B90FF]",
+                      color: "bg-[#087eaf] dark:bg-[#38bdf8]",
                     },
                     {
                       label: isEn ? "Preventive Maintenance (PM)" : "ค่าบำรุงรักษาตามรอบ (PM)",
                       amount: maintenanceAndPmStats.pmCostInPeriod,
-                      color: "bg-[#2B7C2B] dark:bg-[#22C55E]",
+                      color: "bg-[#107e3e] dark:bg-emerald-500",
                     },
                     {
                       label: isEn ? "Fuel Consumption" : "ค่าน้ำมันเชื้อเพลิง (เบิกจ่าย)",
                       amount: fuelStats.outboundCost,
-                      color: "bg-[#D97706] dark:bg-[#F59E0B]",
+                      color: "bg-[#d97706] dark:bg-amber-500",
                     },
                     {
                       label: isEn ? "Tire Replacement" : "ค่ายางโฟล์คลิฟท์ (เบิกเปลี่ยน)",
                       amount: tireStats.outboundCost,
-                      color: "bg-[#6D28D9] dark:bg-[#A78BFA]",
+                      color: "bg-[#6d28d9] dark:bg-violet-400",
                     },
                   ].map((item) => {
                     const share = totalOperationalCost > 0 ? (item.amount / totalOperationalCost) * 100 : 0;
                     return (
                       <div key={item.label} className="space-y-1">
-                        <div className="flex items-center justify-between text-[12.5px]">
-                          <span className="font-medium text-[#354A5F] dark:text-[#CBD5E1]">{item.label}</span>
-                          <span className="tabular-nums font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                        <div className="flex items-center justify-between text-[12px]">
+                          <span className="font-medium text-[#354A5F] dark:text-slate-300">{item.label}</span>
+                          <span className="tabular-nums font-semibold text-[#1d2d3e] dark:text-white">
                             {formatCurrency(item.amount)}{" "}
-                            <span className="text-[11.5px] font-normal text-[#556B82] dark:text-[#8DA2BA]">
+                            <span className="text-[11px] font-normal text-[#6a6d70] dark:text-slate-400">
                               ({share.toFixed(1)}%)
                             </span>
                           </span>
                         </div>
-                        <div className="h-[7px] w-full overflow-hidden rounded-[3px] bg-[#EDF1F5] dark:bg-[#1A2F52]">
+                        <div className="h-[6px] w-full overflow-hidden rounded-[3px] bg-[#edf1f5] dark:bg-[#1a2f52]">
                           <div className={`h-full ${item.color}`} style={{ width: `${Math.min(100, share)}%` }} />
                         </div>
                       </div>
@@ -1987,17 +1997,17 @@ export function MaterialHandlingReportView({
                 </div>
 
                 {/* Top SLA Delay Reasons */}
-                <div className="border-t border-[#E5E9EE] pt-3 dark:border-[#1E3A5F]">
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[12.5px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <div className="border-t border-[#e5eaee] pt-2.5 dark:border-[#1e3a5f]">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="text-[12px] font-bold text-[#1d2d3e] dark:text-white">
                       {isEn ? "Top SLA Overdue Reasons (>20 min)" : "สาเหตุการส่งล่าช้าเกิน 20 นาทีสูงสุด"}
                     </span>
-                    <span className="tabular-nums text-[12px] font-semibold text-[#BB0000] dark:text-[#F87171]">
+                    <span className="tabular-nums text-[11.5px] font-semibold text-[#bb0000] dark:text-rose-400">
                       {transportStats.slaOverdue} {isEn ? "trips" : "เที่ยว"}
                     </span>
                   </div>
                   {transportStats.delayReasons.length === 0 ? (
-                    <p className="text-[12px] text-[#6A7B8C] dark:text-[#8DA2BA]">
+                    <p className="text-[12px] text-[#6a6d70] dark:text-slate-400">
                       {isEn ? "No SLA overdue incidents recorded in this period." : "ไม่มีรายการส่งเกินเวลา SLA ในช่วงเวลาที่เลือก"}
                     </p>
                   ) : (
@@ -2005,10 +2015,10 @@ export function MaterialHandlingReportView({
                       {transportStats.delayReasons.slice(0, 5).map((r) => (
                         <div
                           key={r.reason}
-                          className="flex items-center justify-between rounded-[5px] bg-[#F7F8FA] px-2.5 py-1.5 text-[12px] dark:bg-[#0C1930]"
+                          className="flex items-center justify-between rounded-[4px] bg-[#f7f9fb] px-2.5 py-1.5 text-[12px] dark:bg-[#0c1930]"
                         >
-                          <span className="truncate pr-2 text-[#1D2D3E] dark:text-[#E2E8F0]">{r.reason}</span>
-                          <span className="tabular-nums font-bold text-[#BB0000] dark:text-[#F87171] shrink-0">
+                          <span className="truncate pr-2 text-[#1d2d3e] dark:text-slate-200">{r.reason}</span>
+                          <span className="tabular-nums font-bold text-[#bb0000] dark:text-rose-400 shrink-0">
                             {r.count} {isEn ? "trips" : "ครั้ง"}
                           </span>
                         </div>
@@ -2026,20 +2036,20 @@ export function MaterialHandlingReportView({
       {/* TAB 2: TRANSPORT & SLA REPORT                                         */}
       {/* ===================================================================== */}
       {activeTab === "transport" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           <section className={FIORI_PANEL}>
             <div className={FIORI_PANEL_HEADER}>
               <div>
-                <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                   {isEn ? "Daily Transport & SLA Performance Report" : "รายงานสรุปผลการขนย้ายและมาตรฐาน SLA รายวัน"}
                 </h3>
-                <p className="mt-0.5 text-[12px] text-[#556B82] dark:text-[#8DA2BA]">
+                <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   {isEn
                     ? "Breakdown of FG vs RM trips, tonnage, bundles, SLA compliance, and average trip cycle time."
                     : "แยกจำนวนเที่ยว FG / RM น้ำหนักรวม จำนวนมัด อัตราตรงเวลา SLA และเวลาเฉลี่ยต่อเที่ยว"}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0] tabular-nums">
+              <div className="flex flex-wrap items-center gap-3 text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300 tabular-nums">
                 <span>{isEn ? "Completed" : "เสร็จสิ้น"}: {transportStats.completedCount}</span>
                 <span>{isEn ? "In Transit" : "กำลังขนย้าย"}: {transportStats.inTransitCount}</span>
                 <span>{isEn ? "Cancelled" : "ยกเลิก"}: {transportStats.cancelledCount}</span>
@@ -2047,7 +2057,7 @@ export function MaterialHandlingReportView({
             </div>
 
             <div className="overflow-x-auto">
-              <table className="ts-stats-table text-[13px]">
+              <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     <th className="ts-left">{isEn ? "Date" : "วันที่"}</th>
@@ -2127,15 +2137,15 @@ export function MaterialHandlingReportView({
           {transportStats.delayReasons.length > 0 && (
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
-                <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                   {isEn ? "SLA Delay Reason Analysis" : "สรุปสาเหตุการส่งล่าช้าเกิน SLA (>20 นาที)"}
                 </h3>
-                <span className="tabular-nums text-[12px] font-semibold text-[#BB0000] dark:text-[#F87171]">
+                <span className="tabular-nums text-[11.5px] font-semibold text-[#bb0000] dark:text-rose-400">
                   {transportStats.slaOverdue} {isEn ? "total overdue trips" : "เที่ยวทั้งหมด"}
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table text-[13px]">
+                <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr>
                       <th className="ts-left">{isEn ? "Delay Reason" : "สาเหตุการส่งล่าช้า"}</th>
@@ -2167,24 +2177,24 @@ export function MaterialHandlingReportView({
       {/* TAB 3: FLEET READINESS, PRE-START SAFETY, MAINTENANCE & PM            */}
       {/* ===================================================================== */}
       {activeTab === "fleet_maint" && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             {/* Fleet Readiness by Vehicle Type */}
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div className="flex items-center gap-2">
-                  <Truck size={16} className="text-[#0A6ED1] dark:text-[#4DB1FF]" />
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <Truck size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Fleet Readiness by Vehicle Type" : "ความพร้อมใช้งานแยกตามประเภทรถ"}
                   </h3>
                 </div>
-                <span className="tabular-nums text-[12px] font-semibold text-[#107E3E] dark:text-[#4ADE80]">
+                <span className="tabular-nums text-[11.5px] font-semibold text-[#107e3e] dark:text-emerald-400">
                   {fleetAndSafetyStats.readyCount}/{fleetAndSafetyStats.totalFleet}{" "}
                   {isEn ? "ready" : "คันพร้อมใช้"}
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table text-[13px]">
+                <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr>
                       <th className="ts-left">{isEn ? "Vehicle Type" : "ประเภทยานพาหนะ"}</th>
@@ -2197,7 +2207,7 @@ export function MaterialHandlingReportView({
                   <tbody>
                     {fleetAndSafetyStats.byType.length === 0 ? (
                       <tr>
-                        <td colSpan={5} className="ts-center py-8 text-[#6A7B8C] dark:text-[#8DA2BA]">
+                        <td colSpan={5} className="ts-center py-6 text-[#6a6d70] dark:text-slate-400">
                           {isEn ? "No active vehicles registered." : "ไม่มีข้อมูลยานพาหนะในระบบ"}
                         </td>
                       </tr>
@@ -2208,14 +2218,14 @@ export function MaterialHandlingReportView({
                           <tr key={row.type}>
                             <td className="ts-left font-semibold">{row.type}</td>
                             <td className="ts-right tabular-nums">{row.total}</td>
-                            <td className="ts-right tabular-nums font-semibold text-[#107E3E] dark:text-[#4ADE80]">
+                            <td className="ts-right tabular-nums font-semibold text-[#107e3e] dark:text-emerald-400">
                               {row.ready}
                             </td>
                             <td className="ts-right tabular-nums">
                               <span
                                 className={
                                   row.maintenance > 0
-                                    ? "font-semibold text-[#C66900] dark:text-[#FBBF24]"
+                                    ? "font-semibold text-[#c66900] dark:text-amber-400"
                                     : ""
                                 }
                               >
@@ -2236,39 +2246,39 @@ export function MaterialHandlingReportView({
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div className="flex items-center gap-2">
-                  <ShieldCheck size={16} className="text-[#0A6ED1] dark:text-[#4DB1FF]" />
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <ShieldCheck size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Pre-Start Inspection & Top Defects" : "ผลการตรวจเช็ครถประจำวัน & จุดที่พบความผิดปกติ"}
                   </h3>
                 </div>
-                <span className="tabular-nums text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                <span className="tabular-nums text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300">
                   {fleetAndSafetyStats.preStartTotal} {isEn ? "inspections" : "ใบตรวจ"} ·{" "}
                   {fleetAndSafetyStats.inspectedVehicleCount} {isEn ? "vehicles" : "คัน"}
                 </span>
               </div>
-              <div className="p-4 space-y-3">
-                <div className="grid grid-cols-3 gap-2.5">
-                  <div className="rounded-[6px] border border-[#E5E9EE] bg-[#F7F8FA] p-3 dark:border-[#1E3A5F] dark:bg-[#0C1930]">
-                    <div className="text-[11.5px] font-semibold text-[#556B82] dark:text-[#8DA2BA]">
+              <div className="p-3.5 space-y-2.5">
+                <div className="grid grid-cols-3 divide-x divide-[#e5eaee] overflow-hidden rounded-[4px] border border-[#d9e0e5] bg-[#f7f9fb] dark:divide-[#1e3a5f] dark:border-[#1e3a5f] dark:bg-[#0c1930]">
+                  <div className="px-3 py-2">
+                    <div className="text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400">
                       {isEn ? "Passed" : "พร้อมใช้งาน"}
                     </div>
-                    <div className="mt-1 tabular-nums text-[20px] font-bold text-[#107E3E] dark:text-[#4ADE80]">
+                    <div className="mt-0.5 tabular-nums text-[18px] font-bold leading-tight text-[#107e3e] dark:text-emerald-400">
                       {fleetAndSafetyStats.passedCount}
                     </div>
                   </div>
-                  <div className="rounded-[6px] border border-[#E5E9EE] bg-[#F7F8FA] p-3 dark:border-[#1E3A5F] dark:bg-[#0C1930]">
-                    <div className="text-[11.5px] font-semibold text-[#556B82] dark:text-[#8DA2BA]">
+                  <div className="px-3 py-2">
+                    <div className="text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400">
                       {isEn ? "Grounded" : "งดใช้ชั่วคราว"}
                     </div>
-                    <div className="mt-1 tabular-nums text-[20px] font-bold text-[#BB0000] dark:text-[#F87171]">
+                    <div className="mt-0.5 tabular-nums text-[18px] font-bold leading-tight text-[#bb0000] dark:text-rose-400">
                       {fleetAndSafetyStats.groundedCount}
                     </div>
                   </div>
-                  <div className="rounded-[6px] border border-[#E5E9EE] bg-[#F7F8FA] p-3 dark:border-[#1E3A5F] dark:bg-[#0C1930]">
-                    <div className="text-[11.5px] font-semibold text-[#556B82] dark:text-[#8DA2BA]">
+                  <div className="px-3 py-2">
+                    <div className="text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400">
                       {isEn ? "Pass Rate" : "อัตราผ่าน"}
                     </div>
-                    <div className="mt-1 tabular-nums text-[20px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                    <div className="mt-0.5 tabular-nums text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
                       {fleetAndSafetyStats.preStartPassRate !== null
                         ? `${fleetAndSafetyStats.preStartPassRate.toFixed(1)}%`
                         : "-"}
@@ -2277,21 +2287,21 @@ export function MaterialHandlingReportView({
                 </div>
 
                 {fleetAndSafetyStats.topDefects.length === 0 ? (
-                  <p className="py-3 text-center text-[12.5px] text-[#6A7B8C] dark:text-[#8DA2BA]">
+                  <p className="py-2.5 text-center text-[12px] text-[#6a6d70] dark:text-slate-400">
                     {isEn ? "No failed checklist items recorded in this period." : "ไม่พบรายการจุดบกพร่องจากการตรวจเช็คในช่วงเวลาที่เลือก"}
                   </p>
                 ) : (
                   <div className="space-y-1.5">
-                    <div className="text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                    <div className="text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300">
                       {isEn ? "Most Frequent Failed Checklist Items" : "หัวข้อตรวจเช็คที่พบความผิดปกติบ่อยที่สุด"}
                     </div>
                     {fleetAndSafetyStats.topDefects.map((d) => (
                       <div
                         key={d.category}
-                        className="flex items-center justify-between rounded-[5px] bg-[#F7F8FA] px-3 py-1.5 text-[12.5px] dark:bg-[#0C1930]"
+                        className="flex items-center justify-between rounded-[4px] bg-[#f7f9fb] px-2.5 py-1.5 text-[12px] dark:bg-[#0c1930]"
                       >
-                        <span className="truncate pr-2 text-[#1D2D3E] dark:text-[#E2E8F0]">{d.category}</span>
-                        <span className="tabular-nums font-bold text-[#BB0000] dark:text-[#F87171] shrink-0">
+                        <span className="truncate pr-2 text-[#1d2d3e] dark:text-slate-200">{d.category}</span>
+                        <span className="tabular-nums font-bold text-[#bb0000] dark:text-rose-400 shrink-0">
                           {d.count} {isEn ? "fails" : "ครั้ง"}
                         </span>
                       </div>
@@ -2303,21 +2313,21 @@ export function MaterialHandlingReportView({
           </div>
 
           {/* Maintenance Summary by Repair Category & PM Attention Schedule */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div className="flex items-center gap-2">
-                  <Wrench size={16} className="text-[#C66900] dark:text-[#FBBF24]" />
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <Wrench size={15} className="text-[#c66900] dark:text-amber-400" />
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Repair Jobs by Category" : "สรุปงานแจ้งซ่อมแยกตามประเภทอาการ"}
                   </h3>
                 </div>
-                <span className="tabular-nums text-[12px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <span className="tabular-nums text-[12px] font-bold text-[#1d2d3e] dark:text-white">
                   {formatCurrency(maintenanceAndPmStats.totalCost)}
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table text-[13px]">
+                <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr>
                       <th className="ts-left">{isEn ? "Repair Category" : "ประเภทการซ่อม"}</th>
@@ -2329,7 +2339,7 @@ export function MaterialHandlingReportView({
                   <tbody>
                     {maintenanceAndPmStats.categories.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="ts-center py-8 text-[#6A7B8C] dark:text-[#8DA2BA]">
+                        <td colSpan={4} className="ts-center py-6 text-[#6a6d70] dark:text-slate-400">
                           {isEn ? "No repair work orders in selected period." : "ไม่มีรายการแจ้งซ่อมในช่วงเวลาที่เลือก"}
                         </td>
                       </tr>
@@ -2339,7 +2349,7 @@ export function MaterialHandlingReportView({
                           <td className="ts-left font-medium">{c.category}</td>
                           <td className="ts-right font-bold tabular-nums">{c.count}</td>
                           <td className="ts-right tabular-nums">
-                            <span className={c.open > 0 ? "font-semibold text-[#C66900] dark:text-[#FBBF24]" : ""}>
+                            <span className={c.open > 0 ? "font-semibold text-[#c66900] dark:text-amber-400" : ""}>
                               {c.open}
                             </span>
                           </td>
@@ -2356,20 +2366,20 @@ export function MaterialHandlingReportView({
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div className="flex items-center gap-2">
-                  <CalendarClock size={16} className="text-[#0A6ED1] dark:text-[#4DB1FF]" />
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <CalendarClock size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "PM Schedule Alerts (Overdue / Due Soon)" : "กำหนดการ PM ที่เลยกำหนด / ใกล้ถึงรอบ"}
                   </h3>
                 </div>
-                <span className="tabular-nums text-[12px] text-[#556B82] dark:text-[#8DA2BA]">
+                <span className="tabular-nums text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   {isEn ? "Completed in period:" : "ทำ PM แล้วในช่วง:"}{" "}
-                  <strong className="text-[#107E3E] dark:text-[#4ADE80]">
+                  <strong className="text-[#107e3e] dark:text-emerald-400">
                     {maintenanceAndPmStats.pmCompletedInPeriod}
                   </strong>
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table text-[13px]">
+                <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr>
                       <th className="ts-left">{isEn ? "Vehicle" : "รถ"}</th>
@@ -2429,30 +2439,30 @@ export function MaterialHandlingReportView({
       {/* TAB 4: FUEL CONSUMPTION & TIRE STOCK                                  */}
       {/* ===================================================================== */}
       {activeTab === "fuel_tire" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Fuel Summary Table by Vehicle */}
           <section className={FIORI_PANEL}>
             <div className={FIORI_PANEL_HEADER}>
               <div className="flex items-center gap-2">
-                <Fuel size={16} className="text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                <Fuel size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <div>
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Fuel Consumption by Vehicle" : "รายงานการเบิกใช้น้ำมันเชื้อเพลิงรายคัน"}
                   </h3>
-                  <p className="text-[12px] text-[#556B82] dark:text-[#8DA2BA]">
+                  <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                     {isEn
                       ? `Inbound ${formatNumber(fuelStats.inboundLiters, 1)} L · Outbound ${formatNumber(fuelStats.outboundLiters, 1)} L · Current Balance: Diesel ${formatNumber(fuelStats.dieselBalance, 1)} L / Gasoline ${formatNumber(fuelStats.gasolineBalance, 1)} L`
                       : `รับเข้า ${formatNumber(fuelStats.inboundLiters, 1)} ลิตร · เบิกออก ${formatNumber(fuelStats.outboundLiters, 1)} ลิตร · คงเหลือปัจจุบัน: ดีเซล ${formatNumber(fuelStats.dieselBalance, 1)} ล. / เบนซิน ${formatNumber(fuelStats.gasolineBalance, 1)} ล.`}
                   </p>
                 </div>
               </div>
-              <span className="tabular-nums text-[13px] font-bold text-[#0A6ED1] dark:text-[#4DB1FF]">
+              <span className="tabular-nums text-[12.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
                 {formatCurrency(fuelStats.outboundCost)}
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="ts-stats-table text-[13px]">
+              <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     <th className="ts-left">{isEn ? "Vehicle / Reference" : "รหัสรถ / ปลายทางเบิก"}</th>
@@ -2466,7 +2476,7 @@ export function MaterialHandlingReportView({
                 <tbody>
                   {fuelStats.byVehicle.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="ts-center py-8 text-[#6A7B8C] dark:text-[#8DA2BA]">
+                      <td colSpan={6} className="ts-center py-6 text-[#6a6d70] dark:text-slate-400">
                         {isEn ? "No fuel withdrawals recorded in this period." : "ไม่มีรายการเบิกจ่ายน้ำมันในช่วงเวลาที่เลือก"}
                       </td>
                     </tr>
@@ -2488,21 +2498,21 @@ export function MaterialHandlingReportView({
           </section>
 
           {/* Tire Replacement & Current Stock Balance */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
                 <div className="flex items-center gap-2">
-                  <Disc size={16} className="text-[#0A6ED1] dark:text-[#4DB1FF]" />
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <Disc size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Tire Replacement by Vehicle" : "สรุปการเบิกเปลี่ยนยางรายคัน"}
                   </h3>
                 </div>
-                <span className="tabular-nums text-[12px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <span className="tabular-nums text-[12px] font-bold text-[#1d2d3e] dark:text-white">
                   {tireStats.outboundQty} {isEn ? "pcs" : "เส้น"} · {formatCurrency(tireStats.outboundCost)}
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table text-[13px]">
+                <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr>
                       <th className="ts-left">{isEn ? "Vehicle" : "รถ"}</th>
@@ -2514,7 +2524,7 @@ export function MaterialHandlingReportView({
                   <tbody>
                     {tireStats.byVehicle.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="ts-center py-8 text-[#6A7B8C] dark:text-[#8DA2BA]">
+                        <td colSpan={4} className="ts-center py-6 text-[#6a6d70] dark:text-slate-400">
                           {isEn ? "No tire replacements in selected period." : "ไม่มีรายการเบิกเปลี่ยนยางในช่วงเวลาที่เลือก"}
                         </td>
                       </tr>
@@ -2535,15 +2545,15 @@ export function MaterialHandlingReportView({
 
             <section className={FIORI_PANEL}>
               <div className={FIORI_PANEL_HEADER}>
-                <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                   {isEn ? "Current Tire Stock Balance by Size" : "ยอดสต๊อกยางคงเหลือปัจจุบันแยกตามขนาด"}
                 </h3>
-                <span className="tabular-nums text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+                <span className="tabular-nums text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300">
                   {isEn ? "Total:" : "รวมคงเหลือ:"} {tireStats.totalCurrentBalance} {isEn ? "pcs" : "เส้น"}
                 </span>
               </div>
               <div className="overflow-x-auto">
-                <table className="ts-stats-table text-[13px]">
+                <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                   <thead>
                     <tr>
                       <th className="ts-left">{isEn ? "Tire Size" : "ขนาดยาง"}</th>
@@ -2555,7 +2565,7 @@ export function MaterialHandlingReportView({
                   <tbody>
                     {tireStats.stockBySize.length === 0 ? (
                       <tr>
-                        <td colSpan={4} className="ts-center py-8 text-[#6A7B8C] dark:text-[#8DA2BA]">
+                        <td colSpan={4} className="ts-center py-6 text-[#6a6d70] dark:text-slate-400">
                           {isEn ? "No tire stock records available." : "ยังไม่มีข้อมูลสต๊อกยางในระบบ"}
                         </td>
                       </tr>
@@ -2569,8 +2579,8 @@ export function MaterialHandlingReportView({
                             <span
                               className={
                                 s.balance <= 2
-                                  ? "text-[#BB0000] dark:text-[#F87171]"
-                                  : "text-[#107E3E] dark:text-[#4ADE80]"
+                                  ? "text-[#bb0000] dark:text-rose-400"
+                                  : "text-[#107e3e] dark:text-emerald-400"
                               }
                             >
                               {s.balance}
@@ -2591,30 +2601,30 @@ export function MaterialHandlingReportView({
       {/* TAB 5: MANPOWER & SHIFT COVERAGE                                      */}
       {/* ===================================================================== */}
       {activeTab === "manpower" && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Team & Shift Performance Summary */}
           <section className={FIORI_PANEL}>
             <div className={FIORI_PANEL_HEADER}>
               <div className="flex items-center gap-2">
-                <Users size={16} className="text-[#0A6ED1] dark:text-[#4DB1FF]" />
+                <Users size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <div>
-                  <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                     {isEn ? "Team & Shift Deployment Summary" : "สรุปการจัดกำลังพลตามทีมและกะปฏิบัติงาน"}
                   </h3>
-                  <p className="text-[12px] text-[#556B82] dark:text-[#8DA2BA]">
+                  <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                     {isEn
                       ? "Compares planned daily duty assignments with actual completed transport output per team."
                       : "เปรียบเทียบแผนการวางกำลังพลรายวันกับปริมาณงานขนย้ายที่ทำได้จริงของแต่ละทีม"}
                   </p>
                 </div>
               </div>
-              <span className="tabular-nums text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+              <span className="tabular-nums text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300">
                 {isEn ? "Fleet Roster:" : "กำลังพลฝ่ายขนย้าย:"} {manpowerStats.rosterCount}
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="ts-stats-table text-[13px]">
+              <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     <th className="ts-left">{isEn ? "Team" : "ทีมปฏิบัติงาน"}</th>
@@ -2646,15 +2656,15 @@ export function MaterialHandlingReportView({
           {/* Driver Productivity & Duty Breakdown */}
           <section className={FIORI_PANEL}>
             <div className={FIORI_PANEL_HEADER}>
-              <h3 className="text-[14px] font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
+              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                 {isEn ? "Driver Duty & Productivity Report" : "รายงานปฏิบัติงานและผลงานขนย้ายรายพนักงานขับรถ"}
               </h3>
-              <span className="tabular-nums text-[12px] font-semibold text-[#475E75] dark:text-[#A3B8D0]">
+              <span className="tabular-nums text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300">
                 {manpowerStats.driverRows.length} {isEn ? "operators" : "รายชื่อ"}
               </span>
             </div>
             <div className="overflow-x-auto">
-              <table className="ts-stats-table text-[13px]">
+              <table className="ts-stats-table w-full border-collapse text-[12.5px]">
                 <thead>
                   <tr>
                     <th className="ts-left">{isEn ? "Operator Name" : "ชื่อพนักงานขับรถ"}</th>

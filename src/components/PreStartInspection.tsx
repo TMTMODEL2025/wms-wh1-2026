@@ -54,6 +54,7 @@ import {
 } from "../services/authWorkforceService";
 import {
   buildPreStartTemplateItemDocId,
+  confirmMhPreStartInspectionBySupervisorToCloud,
   deleteMhPreStartTemplateDocFromCloud,
   fetchMhDailyDutiesOnce,
   loadCachedMhDailyDuties,
@@ -495,12 +496,53 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
   >("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [resultFilter, setResultFilter] = useState("All");
+  const [supervisorFilter, setSupervisorFilter] = useState<"all" | "pending" | "confirmed">("all");
   const [selectedInspection, setSelectedInspection] = useState<InspectionRecord | null>(null);
+  const [isConfirmingSupervisor, setIsConfirmingSupervisor] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState<boolean>(false);
   const [posterVariant, setPosterVariant] = useState<"standard" | "ev" | "trailer" | "forklift">(
     "standard"
   );
   const [lightboxImage, setLightboxImage] = useState<LightboxImageData | null>(null);
+
+  // Determine whether logged-in user has supervisor/manager verification authority
+  const canSupervisorVerify = useMemo(() => {
+    if (!currentUser) return false;
+    if (
+      currentUser.role === "Supervisor" ||
+      currentUser.role === "Assistant Manager" ||
+      currentUser.role === "Manager" ||
+      currentUser.role === "Sr.Warehouse Officer"
+    ) {
+      return true;
+    }
+    if (currentUser.allowedSections?.includes("admin_hr")) {
+      return true;
+    }
+    const pos = String(currentUser.jobPosition || "").toLowerCase();
+    return (
+      pos.includes("หัวหน้า") ||
+      pos.includes("supervisor") ||
+      pos.includes("foreman") ||
+      pos.includes("leader") ||
+      pos.includes("chief") ||
+      pos.includes("manager")
+    );
+  }, [currentUser]);
+
+  // Keep open inspection detail modal synchronized with real-time Firestore updates
+  useEffect(() => {
+    if (!selectedInspection) return;
+    const fresh = inspections.find((item) => item.id === selectedInspection.id);
+    if (
+      fresh &&
+      (fresh.updatedAt !== selectedInspection.updatedAt ||
+        fresh.supervisorConfirmed !== selectedInspection.supervisorConfirmed ||
+        fresh.supervisorConfirmedBy !== selectedInspection.supervisorConfirmedBy)
+    ) {
+      setSelectedInspection(fresh);
+    }
+  }, [inspections, selectedInspection]);
 
   // Notices & Submit State
   const [bannerNotice, setBannerNotice] = useState<{
@@ -1946,6 +1988,65 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
     }
   };
 
+  // Supervisor review & confirmation handler (auto-records logged-in user name & employeeId)
+  const handleConfirmInspectionBySupervisor = async (
+    inspection: InspectionRecord,
+    comment: string
+  ): Promise<boolean> => {
+    if (!canSupervisorVerify || !currentUser || isConfirmingSupervisor) {
+      return false;
+    }
+    const supervisorName =
+      String(currentUser.employeeName || "").trim() ||
+      getActiveRecorderDisplay("Supervisor").employeeName;
+    const supervisorEmployeeId = String(currentUser.employeeId || "").trim();
+
+    setIsConfirmingSupervisor(true);
+    try {
+      const { saved, updatedRecord } = await confirmMhPreStartInspectionBySupervisorToCloud(
+        inspection,
+        {
+          supervisorName,
+          supervisorEmployeeId,
+          supervisorComment: comment,
+        }
+      );
+
+      setInspections((prev) =>
+        prev.map((item) => (item.id === updatedRecord.id ? updatedRecord : item))
+      );
+      setSelectedInspection(updatedRecord);
+
+      if (saved) {
+        setBannerNotice({
+          tone: "success",
+          message: `หัวหน้างาน ${supervisorName} ยืนยันการตรวจเช็ครถ ${updatedRecord.vehicleId} (${updatedRecord.inspectionDate}) เรียบร้อยแล้ว`,
+        });
+      } else {
+        setBannerNotice({
+          tone: "warning",
+          message: `บันทึกการยืนยันรถ ${updatedRecord.vehicleId} ในเครื่องแล้ว แต่การซิงค์ขึ้นฐานข้อมูลกลางขัดข้อง กรุณาตรวจสอบเครือข่าย`,
+        });
+      }
+
+      void appendWmsActivityLog({
+        module: "Pre-Start Inspection",
+        sectionId: "fleet_ops",
+        reference: updatedRecord.id,
+        activity: `หัวหน้างาน (${supervisorName}${
+          supervisorEmployeeId ? ` / ${supervisorEmployeeId}` : ""
+        }) ตรวจสอบและยืนยันใบตรวจเช็ครถ ${updatedRecord.vehicleId} วันที่ ${
+          updatedRecord.inspectionDate
+        }${comment.trim() ? ` · หมายเหตุ: ${comment.trim()}` : ""}`,
+        status: "Completed",
+      });
+
+      return saved;
+    } finally {
+      setIsConfirmingSupervisor(false);
+    }
+  };
+
   // Planned vehicle option fallback (in case vehicle code in Manpower Planning isn't in activeCategoryVehicles)
   const vehicleSelectOptions = useMemo(() => {
     const list = [...activeCategoryVehicles];
@@ -2579,6 +2680,9 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
           onChangeSearchQuery={setSearchQuery}
           resultFilter={resultFilter}
           onChangeResultFilter={setResultFilter}
+          supervisorFilter={supervisorFilter}
+          onChangeSupervisorFilter={setSupervisorFilter}
+          canSupervisorVerify={canSupervisorVerify}
           getInspectionCategory={getInspectionCategory}
           onSelectInspection={setSelectedInspection}
         />
@@ -3568,6 +3672,10 @@ export function PreStartInspection({ vehicles }: PreStartInspectionProps) {
          ==================================================================== */}
       <PreStartDetailModal
         inspection={selectedInspection}
+        currentUser={currentUser}
+        canSupervisorVerify={canSupervisorVerify}
+        isConfirmingSupervisor={isConfirmingSupervisor}
+        onConfirmSupervisor={handleConfirmInspectionBySupervisor}
         onClose={() => setSelectedInspection(null)}
         onOpenLightbox={setLightboxImage}
       />

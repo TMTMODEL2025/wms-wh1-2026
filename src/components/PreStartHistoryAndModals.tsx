@@ -8,11 +8,15 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardList,
+  Clock,
   Eye,
   FileText,
   Filter,
   Image as ImageIcon,
+  Loader2,
   Search,
+  ShieldCheck,
+  UserCheck,
   X,
   ZoomIn,
 } from "lucide-react";
@@ -99,6 +103,13 @@ function SafeContainThumb({
   );
 }
 
+export interface PreStartSupervisorSessionInfo {
+  employeeId: string;
+  employeeName: string;
+  role?: string;
+  jobPosition?: string;
+}
+
 interface PreStartHistoryPanelProps {
   inspections: MhPreStartInspectionRecord[];
   vehicles: Vehicle[];
@@ -109,6 +120,9 @@ interface PreStartHistoryPanelProps {
   onChangeSearchQuery: (val: string) => void;
   resultFilter: string;
   onChangeResultFilter: (val: string) => void;
+  supervisorFilter: "all" | "pending" | "confirmed";
+  onChangeSupervisorFilter: (val: "all" | "pending" | "confirmed") => void;
+  canSupervisorVerify: boolean;
   getInspectionCategory: (ins: MhPreStartInspectionRecord) => PreStartVehicleCategoryKey;
   onSelectInspection: (ins: MhPreStartInspectionRecord) => void;
 }
@@ -123,6 +137,9 @@ export function PreStartHistoryPanel({
   onChangeSearchQuery,
   resultFilter,
   onChangeResultFilter,
+  supervisorFilter,
+  onChangeSupervisorFilter,
+  canSupervisorVerify,
   getInspectionCategory,
   onSelectInspection,
 }: PreStartHistoryPanelProps) {
@@ -159,6 +176,7 @@ export function PreStartHistoryPanel({
         ins.id.toLowerCase().includes(q) ||
         ins.vehicleId.toLowerCase().includes(q) ||
         ins.operatorName.toLowerCase().includes(q) ||
+        (ins.supervisorConfirmedBy || "").toLowerCase().includes(q) ||
         ins.vehicleDescription.toLowerCase().includes(q) ||
         catLabel.includes(q) ||
         getVehicleSearchableText({
@@ -168,9 +186,21 @@ export function PreStartHistoryPanel({
           description: matchedVeh?.description,
         }).includes(q);
       const matchesResult = resultFilter === "All" || ins.overallResult.includes(resultFilter);
-      return matchesSearch && matchesResult;
+      const matchesSupervisor =
+        supervisorFilter === "all" ||
+        (supervisorFilter === "confirmed" && Boolean(ins.supervisorConfirmed)) ||
+        (supervisorFilter === "pending" && !ins.supervisorConfirmed);
+      return matchesSearch && matchesResult && matchesSupervisor;
     });
-  }, [scopedByCategory, searchQuery, resultFilter, vehicles, categoryLabelMap, getInspectionCategory]);
+  }, [
+    scopedByCategory,
+    searchQuery,
+    resultFilter,
+    supervisorFilter,
+    vehicles,
+    categoryLabelMap,
+    getInspectionCategory,
+  ]);
 
   const passedCount = scopedByCategory.filter((i) => i.overallResult.includes("Passed")).length;
   const groundedCount = scopedByCategory.filter((i) => i.overallResult.includes("Grounded")).length;
@@ -178,6 +208,8 @@ export function PreStartHistoryPanel({
     (sum, rec) => sum + rec.items.filter((it) => it.status === "Fail").length,
     0
   );
+  const confirmedCount = scopedByCategory.filter((i) => Boolean(i.supervisorConfirmed)).length;
+  const pendingVerifyCount = scopedByCategory.length - confirmedCount;
 
   return (
     <div className="space-y-3">
@@ -216,19 +248,28 @@ export function PreStartHistoryPanel({
               <span className="text-[18px] font-bold leading-tight text-[#BB0000] tabular-nums dark:text-rose-400">
                 {groundedCount}
               </span>
-              <span className="text-[11.5px] text-[#6A8098] dark:text-[#8BA3BE]">รายการ</span>
+              <span className="text-[11.5px] text-[#6A8098] tabular-nums dark:text-[#8BA3BE]">
+                รายการ{defectItemTotal > 0 ? ` · ${defectItemTotal} ข้อ` : ""}
+              </span>
             </div>
           </div>
 
           <div className="px-3.5 py-2.5 sm:px-5 sm:py-3">
-            <div className="text-[11.5px] font-medium text-[#C2570A] dark:text-amber-400">
-              จุดผิดปกติสะสม
+            <div className="text-[11.5px] font-medium text-[#0057C2] dark:text-[#7DD3FC]">
+              หัวหน้างานยืนยันแล้ว
             </div>
-            <div className="mt-0.5 flex items-baseline gap-1.5">
-              <span className="text-[18px] font-bold leading-tight text-[#C2570A] tabular-nums dark:text-amber-400">
-                {defectItemTotal}
+            <div className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              <span className="text-[18px] font-bold leading-tight text-[#0070F2] tabular-nums dark:text-[#4DB1FF]">
+                {confirmedCount}
               </span>
-              <span className="text-[11.5px] text-[#6A8098] dark:text-[#8BA3BE]">ข้อ</span>
+              <span className="text-[11.5px] text-[#6A8098] tabular-nums dark:text-[#8BA3BE]">
+                / {scopedByCategory.length} คัน
+              </span>
+              {pendingVerifyCount > 0 && (
+                <span className="text-[11px] font-semibold text-[#C2570A] tabular-nums dark:text-amber-400">
+                  · รอยืนยัน {pendingVerifyCount}
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -270,9 +311,9 @@ export function PreStartHistoryPanel({
             })}
           </div>
 
-          {/* Search & Status Filter */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative min-w-[210px] flex-1">
+          {/* Search & Status Filters */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative min-w-[200px] flex-1">
               <Search
                 size={14}
                 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6A8098]"
@@ -281,7 +322,7 @@ export function PreStartHistoryPanel({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => onChangeSearchQuery(e.target.value)}
-                placeholder="ค้นหารหัสรถ, ผู้ตรวจ, เลขที่เอกสาร..."
+                placeholder="ค้นหารหัสรถ, ผู้ตรวจ, หัวหน้างาน..."
                 className="h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white pl-8 pr-2.5 !text-[12.5px] !font-medium text-[#1D2D3E] placeholder:text-slate-400 hover:border-[#0070F2] focus:border-[#0070F2] focus:outline-none dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:placeholder:text-[#6E86A3] dark:focus:border-[#38bdf8]"
               />
             </div>
@@ -294,11 +335,29 @@ export function PreStartHistoryPanel({
               <select
                 value={resultFilter}
                 onChange={(e) => onChangeResultFilter(e.target.value)}
-                className="h-[34px] rounded-[4px] border border-[#b9c9d2] bg-white pl-7 pr-7 !text-[12.5px] !font-medium text-[#1D2D3E] hover:border-[#0070F2] focus:border-[#0070F2] focus:outline-none dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:focus:border-[#38bdf8]"
+                className="h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white pl-7 pr-7 !text-[12.5px] !font-medium text-[#1D2D3E] hover:border-[#0070F2] focus:border-[#0070F2] focus:outline-none sm:w-auto dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:focus:border-[#38bdf8]"
               >
-                <option value="All">ทุกสถานะ</option>
+                <option value="All">ทุกผลตรวจ</option>
                 <option value="Passed">พร้อมใช้งาน (ปกติ)</option>
                 <option value="Grounded">งดใช้ชั่วคราว (ผิดปกติ)</option>
+              </select>
+            </div>
+
+            <div className="relative">
+              <ShieldCheck
+                size={13}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6A8098]"
+              />
+              <select
+                value={supervisorFilter}
+                onChange={(e) =>
+                  onChangeSupervisorFilter(e.target.value as "all" | "pending" | "confirmed")
+                }
+                className="h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white pl-7 pr-7 !text-[12.5px] !font-medium text-[#1D2D3E] hover:border-[#0070F2] focus:border-[#0070F2] focus:outline-none sm:w-auto dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:focus:border-[#38bdf8]"
+              >
+                <option value="all">การยืนยันหัวหน้างาน: ทั้งหมด</option>
+                <option value="pending">รอหัวหน้างานยืนยัน ({pendingVerifyCount})</option>
+                <option value="confirmed">หัวหน้างานยืนยันแล้ว ({confirmedCount})</option>
               </select>
             </div>
           </div>
@@ -329,12 +388,14 @@ export function PreStartHistoryPanel({
                       <th className="px-3.5 py-2 text-right">เลขไมล์ (กม.)</th>
                       <th className="px-3.5 py-2">สรุปรายการ</th>
                       <th className="px-3.5 py-2">ผลตรวจ</th>
-                      <th className="px-3.5 py-2 text-right">รายละเอียด</th>
+                      <th className="px-3.5 py-2">การยืนยันหัวหน้างาน</th>
+                      <th className="px-3.5 py-2 text-right">ตรวจสอบ / ยืนยัน</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#e5ebf0] bg-white dark:divide-[#1B2F4E] dark:bg-[#111E38]">
                     {filtered.map((ins) => {
                       const isGrounded = ins.overallResult.includes("Grounded");
+                      const isSupervisorConfirmed = Boolean(ins.supervisorConfirmed);
                       const passN = ins.items.filter((x) => x.status === "Pass").length;
                       const failN = ins.items.filter((x) => x.status === "Fail").length;
                       const defectPhotosN = ins.items.filter((x) => Boolean(x.abnormalPhotoUrl)).length;
@@ -402,15 +463,49 @@ export function PreStartHistoryPanel({
                               </span>
                             )}
                           </td>
+                          <td className="px-3.5 py-2.5 align-middle">
+                            {isSupervisorConfirmed ? (
+                              <div className="space-y-0.5">
+                                <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#B5E6C7] bg-[#EDF9F1] px-2 py-0.5 text-[11px] font-semibold text-[#107E3E] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                  <ShieldCheck size={12} />
+                                  ยืนยันแล้ว
+                                </span>
+                                <div className="text-[11.5px] font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                                  {ins.supervisorConfirmedBy || "-"}
+                                </div>
+                                {ins.supervisorConfirmedAt && (
+                                  <div className="text-[10.5px] text-[#6A8098] tabular-nums dark:text-[#8BA3BE]">
+                                    {ins.supervisorConfirmedAt}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#F3C69F] bg-[#FFF6EB] px-2 py-0.5 text-[11px] font-semibold text-[#C2570A] dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                                <Clock size={12} />
+                                รอหัวหน้างานยืนยัน
+                              </span>
+                            )}
+                          </td>
                           <td className="px-3.5 py-2.5 text-right align-middle">
-                            <button
-                              type="button"
-                              onClick={() => onSelectInspection(ins)}
-                              className="inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] !font-semibold !leading-none whitespace-nowrap shrink-0 text-[#0070F2] transition-colors hover:border-[#0070F2] hover:bg-[#EBF5FE] cursor-pointer dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:bg-[#152646]"
-                            >
-                              <Eye size={13} />
-                              เปิดดู
-                            </button>
+                            {!isSupervisorConfirmed && canSupervisorVerify ? (
+                              <button
+                                type="button"
+                                onClick={() => onSelectInspection(ins)}
+                                className="inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#0070F2] bg-[#0070F2] px-2.5 !text-[12px] !font-semibold !leading-none whitespace-nowrap shrink-0 text-white transition-colors hover:border-[#0057C2] hover:bg-[#0057C2] cursor-pointer dark:border-[#1B90FF] dark:bg-[#1B90FF] dark:hover:bg-[#339CFF]"
+                              >
+                                <ShieldCheck size={13} />
+                                ตรวจและยืนยัน
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => onSelectInspection(ins)}
+                                className="inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] !font-semibold !leading-none whitespace-nowrap shrink-0 text-[#0070F2] transition-colors hover:border-[#0070F2] hover:bg-[#EBF5FE] cursor-pointer dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#4DB1FF] dark:hover:bg-[#152646]"
+                              >
+                                <Eye size={13} />
+                                เปิดดู
+                              </button>
+                            )}
                           </td>
                         </tr>
                       );
@@ -423,6 +518,7 @@ export function PreStartHistoryPanel({
               <div className="space-y-2 md:hidden">
                 {filtered.map((ins) => {
                   const isGrounded = ins.overallResult.includes("Grounded");
+                  const isSupervisorConfirmed = Boolean(ins.supervisorConfirmed);
                   const passN = ins.items.filter((x) => x.status === "Pass").length;
                   const failN = ins.items.filter((x) => x.status === "Fail").length;
                   const catLabel = categoryLabelMap[getInspectionCategory(ins)] || "";
@@ -467,6 +563,37 @@ export function PreStartHistoryPanel({
                           {ins.mileageKm > 0 ? ` · ${ins.mileageKm.toLocaleString()} กม.` : ""}
                         </span>
                       </div>
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[#e5ebf0] pt-2 dark:border-[#1B2F4E]">
+                        {isSupervisorConfirmed ? (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#B5E6C7] bg-[#EDF9F1] px-1.5 py-0.5 font-semibold text-[#107E3E] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
+                              <ShieldCheck size={11} />
+                              ยืนยันแล้ว
+                            </span>
+                            <span className="font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                              {ins.supervisorConfirmedBy}
+                            </span>
+                            {ins.supervisorConfirmedAt && (
+                              <span className="text-[#6A8098] tabular-nums dark:text-[#8BA3BE]">
+                                · {ins.supervisorConfirmedAt}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#F3C69F] bg-[#FFF6EB] px-1.5 py-0.5 text-[11px] font-semibold text-[#C2570A] dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+                              <Clock size={11} />
+                              รอหัวหน้างานยืนยัน
+                            </span>
+                            {canSupervisorVerify && (
+                              <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#0070F2] dark:text-[#4DB1FF]">
+                                <ShieldCheck size={12} />
+                                แตะเพื่อตรวจและยืนยัน
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -481,18 +608,36 @@ export function PreStartHistoryPanel({
 
 interface PreStartDetailModalProps {
   inspection: MhPreStartInspectionRecord | null;
+  currentUser: PreStartSupervisorSessionInfo | null;
+  canSupervisorVerify: boolean;
+  isConfirmingSupervisor: boolean;
+  onConfirmSupervisor: (
+    inspection: MhPreStartInspectionRecord,
+    comment: string
+  ) => Promise<boolean> | void;
   onClose: () => void;
   onOpenLightbox: (img: LightboxImageData) => void;
 }
 
 export function PreStartDetailModal({
   inspection,
+  currentUser,
+  canSupervisorVerify,
+  isConfirmingSupervisor,
+  onConfirmSupervisor,
   onClose,
   onOpenLightbox,
 }: PreStartDetailModalProps) {
+  const [supervisorComment, setSupervisorComment] = React.useState("");
+
+  React.useEffect(() => {
+    setSupervisorComment(inspection?.supervisorComment || "");
+  }, [inspection?.id, inspection?.supervisorComment]);
+
   if (!inspection) return null;
 
   const isGrounded = inspection.overallResult.includes("Grounded");
+  const isSupervisorConfirmed = Boolean(inspection.supervisorConfirmed);
   const passCount = inspection.items.filter((i) => i.status === "Pass").length;
   const failCount = inspection.items.filter((i) => i.status === "Fail").length;
   const naCount = inspection.items.filter((i) => i.status === "NA").length;
@@ -523,6 +668,17 @@ export function PreStartDetailModal({
                 <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#B5E6C7] bg-[#EDF9F1] px-2 py-0.5 text-[11.5px] font-semibold text-[#107E3E] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                   <CheckCircle2 size={12} />
                   พร้อมใช้งาน
+                </span>
+              )}
+              {isSupervisorConfirmed ? (
+                <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#B5E6C7] bg-[#EDF9F1] px-2 py-0.5 text-[11.5px] font-semibold text-[#107E3E] dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <ShieldCheck size={12} />
+                  หัวหน้างานยืนยันแล้ว
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-[4px] border border-[#F3C69F] bg-[#FFF6EB] px-2 py-0.5 text-[11.5px] font-semibold text-[#C2570A] dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                  <Clock size={12} />
+                  รอหัวหน้างานยืนยัน
                 </span>
               )}
             </div>
@@ -689,6 +845,97 @@ export function PreStartDetailModal({
             );
           })}
         </div>
+
+        {/* Supervisor Verification & Confirmation Section */}
+        {isSupervisorConfirmed ? (
+          <div className="border-t border-[#b5e6c7] bg-[#edf9f1] px-4 py-3 dark:border-emerald-800/70 dark:bg-emerald-950/35">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#107E3E] dark:text-emerald-300">
+                <ShieldCheck size={16} className="shrink-0" />
+                <span>หัวหน้างานตรวจสอบและยืนยันการตรวจเช็ครถคันนี้แล้ว</span>
+              </div>
+              {inspection.supervisorConfirmedAt && (
+                <span className="text-[11.5px] font-medium text-[#107E3E] tabular-nums dark:text-emerald-300/90">
+                  ยืนยันเมื่อ: {inspection.supervisorConfirmedAt}
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#1D2D3E] dark:text-slate-200">
+              <span className="inline-flex items-center gap-1.5">
+                <UserCheck size={13} className="text-[#107E3E] dark:text-emerald-400" />
+                <span>
+                  ผู้ยืนยัน:{" "}
+                  <strong>{inspection.supervisorConfirmedBy || "-"}</strong>
+                  {inspection.supervisorConfirmedById
+                    ? ` (รหัส ${inspection.supervisorConfirmedById})`
+                    : ""}
+                </span>
+              </span>
+              {inspection.supervisorComment && (
+                <span className="text-[#475E75] dark:text-slate-300">
+                  หมายเหตุหัวหน้างาน:{" "}
+                  <strong className="font-semibold text-[#1D2D3E] dark:text-white">
+                    {inspection.supervisorComment}
+                  </strong>
+                </span>
+              )}
+            </div>
+          </div>
+        ) : canSupervisorVerify && currentUser ? (
+          <div className="border-t border-[#b9d7f5] bg-[#f4f9ff] px-4 py-3 dark:border-[#1e4675] dark:bg-[#0d1e3b]">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[12.5px] font-bold text-[#0057C2] dark:text-[#7DD3FC]">
+                <ShieldCheck size={15} className="shrink-0" />
+                <span>การตรวจสอบและยืนยันโดยหัวหน้างาน</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#b9d7f5] bg-white px-2.5 py-1 text-[11.5px] font-semibold text-[#1D2D3E] dark:border-[#1e4675] dark:bg-[#0c1930] dark:text-slate-100">
+                <UserCheck size={13} className="shrink-0 text-[#0070F2] dark:text-[#4DB1FF]" />
+                <span>
+                  ผู้ยืนยัน (จากระบบ Login):{" "}
+                  <strong className="text-[#0057C2] dark:text-[#7DD3FC]">
+                    {currentUser.employeeName}
+                  </strong>
+                  {currentUser.employeeId ? ` (${currentUser.employeeId})` : ""}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <input
+                type="text"
+                value={supervisorComment}
+                onChange={(e) => setSupervisorComment(e.target.value)}
+                maxLength={400}
+                disabled={isConfirmingSupervisor}
+                placeholder="หมายเหตุหัวหน้างาน (ไม่บังคับ) เช่น รับทราบผลตรวจ / อนุมัติใช้งาน / ส่งแจ้งซ่อมแล้ว..."
+                className="h-[34px] flex-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] !font-medium text-[#1D2D3E] placeholder:text-slate-400 focus:border-[#0070F2] focus:outline-none disabled:opacity-60 dark:border-[#1E3A5F] dark:bg-[#0C1930] dark:text-[#F5F6F7] dark:placeholder:text-[#6E86A3] dark:focus:border-[#38bdf8]"
+              />
+              <button
+                type="button"
+                disabled={isConfirmingSupervisor}
+                onClick={() => void onConfirmSupervisor(inspection, supervisorComment)}
+                className="inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border border-[#107E3E] bg-[#107E3E] px-3.5 !text-[12.5px] !font-semibold !leading-none whitespace-nowrap shrink-0 text-white transition-colors hover:border-[#0c6632] hover:bg-[#0c6632] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer dark:border-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              >
+                {isConfirmingSupervisor ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <ShieldCheck size={14} />
+                )}
+                <span>ยืนยันการตรวจเช็ครถคันนี้</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 border-t border-[#F3C69F] bg-[#FFF8EE] px-4 py-2.5 text-[12px] font-medium text-[#9A4207] dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-200">
+            <Clock size={14} className="shrink-0" />
+            <span>
+              รอหัวหน้างานเข้าสู่ระบบเพื่อตรวจสอบและยืนยันการตรวจเช็ครถคันนี้
+              {currentUser?.employeeName
+                ? ` (ผู้ใช้งานปัจจุบัน: ${currentUser.employeeName} · ${currentUser.role || "-"})`
+                : ""}
+            </span>
+          </div>
+        )}
 
         {/* Footer */}
         <div className="flex items-center justify-end border-t border-[#d9e0e5] bg-white px-4 py-2.5 dark:border-[#1E3A5F] dark:bg-[#0C1930]">

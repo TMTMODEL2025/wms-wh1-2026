@@ -30,6 +30,19 @@ export const MH_PM_MATRIX_COLLECTION = "mh_pm_matrix";
 export const MH_PRESTART_INSPECTIONS_COLLECTION = "mh_prestart_inspections";
 export const MH_PRESTART_TEMPLATES_COLLECTION = "mh_prestart_templates";
 export const MH_EQUIPMENT_CHECKS_COLLECTION = "mh_equipment_checks";
+export const MH_FG_QUICK_OPTIONS_COLLECTION = "mh_fg_quick_options";
+
+export type MhFgQuickOptionType = "product" | "origin" | "destination" | "transfer_type";
+
+export interface MhFgQuickOptionRecord {
+  id: string;
+  optionType: MhFgQuickOptionType;
+  value: string;
+  defaultTransferType?: string;
+  createdBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 // ============================================================================
 // 1. Transport Operation (mh_transfers) Types
@@ -646,6 +659,11 @@ export interface MhPreStartInspectionRecord {
   inspectionDate: string; // YYYY-MM-DD
   createdAt: string;
   updatedAt?: string;
+  supervisorConfirmed?: boolean;
+  supervisorConfirmedBy?: string;
+  supervisorConfirmedById?: string;
+  supervisorConfirmedAt?: string;
+  supervisorComment?: string;
 }
 
 // ============================================================================
@@ -3595,6 +3613,213 @@ export async function deleteMhDeliveryPointFromCloud(id: string): Promise<boolea
 }
 
 // ============================================================================
+// 6B. FG Quick Entry Custom Options (mh_fg_quick_options) Cloud & Local Cache
+// ============================================================================
+const MH_FG_QUICK_OPTIONS_CACHE_KEY = "tmt_mh_fg_quick_options_cache_v1";
+
+function buildMhFgQuickOptionDocId(optionType: MhFgQuickOptionType, value: string): string {
+  const normalized = `${optionType}:${value.trim().toLowerCase()}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b1;
+  for (let i = 0; i < normalized.length; i++) {
+    const code = normalized.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (code + i), 0x85ebca6b) >>> 0;
+  }
+  const hashPart = `${h1.toString(36)}${h2.toString(36)}`;
+  return sanitizeDocId(`FGOPT_${optionType}_${hashPart}`);
+}
+
+export function sanitizeMhFgQuickOptionPayload(
+  r: Partial<MhFgQuickOptionRecord> & { optionType: MhFgQuickOptionType; value: string }
+): MhFgQuickOptionRecord {
+  const { timestamp } = formatForkliftNowTimestamp();
+  const cleanType: MhFgQuickOptionType =
+    r.optionType === "product" ||
+    r.optionType === "origin" ||
+    r.optionType === "destination" ||
+    r.optionType === "transfer_type"
+      ? r.optionType
+      : "product";
+  const cleanValue = String(r.value || "").trim().slice(0, 160);
+  const cleanCreatedBy = r.createdBy ? String(r.createdBy).trim().slice(0, 128) : undefined;
+  const hasDefaultTransferType = r.defaultTransferType !== undefined;
+  const cleanDefaultTransferType = hasDefaultTransferType
+    ? String(r.defaultTransferType || "").trim().slice(0, 100)
+    : undefined;
+  const docId = sanitizeDocId(r.id || buildMhFgQuickOptionDocId(cleanType, cleanValue));
+
+  return stripUndefinedDeep({
+    id: docId,
+    optionType: cleanType,
+    value: cleanValue,
+    defaultTransferType: hasDefaultTransferType ? cleanDefaultTransferType : undefined,
+    createdBy: cleanCreatedBy || undefined,
+    createdAt: String(r.createdAt || timestamp).slice(0, 64),
+    updatedAt: String(r.updatedAt || timestamp).slice(0, 64),
+  });
+}
+
+function sortMhFgQuickOptions(items: MhFgQuickOptionRecord[]): MhFgQuickOptionRecord[] {
+  return [...items].sort((a, b) => {
+    const typeCmp = a.optionType.localeCompare(b.optionType);
+    if (typeCmp !== 0) return typeCmp;
+    return a.value.localeCompare(b.value, "th", { numeric: true });
+  });
+}
+
+export function loadCachedMhFgQuickOptions(): MhFgQuickOptionRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(MH_FG_QUICK_OPTIONS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? sortMhFgQuickOptions(
+          parsed.filter(
+            (item): item is MhFgQuickOptionRecord =>
+              Boolean(item && typeof item.id === "string" && typeof item.value === "string" && item.value.trim())
+          )
+        )
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveCachedMhFgQuickOptions(records: MhFgQuickOptionRecord[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      MH_FG_QUICK_OPTIONS_CACHE_KEY,
+      JSON.stringify(sortMhFgQuickOptions(records))
+    );
+  } catch {
+    // ignore storage quota error
+  }
+}
+
+export async function fetchMhFgQuickOptionsOnce(
+  forceRefresh = false
+): Promise<MhFgQuickOptionRecord[]> {
+  if (!forceRefresh) {
+    const cached = getFreshMhCache<MhFgQuickOptionRecord[]>(MH_FG_QUICK_OPTIONS_COLLECTION);
+    if (cached) return cached;
+  }
+  try {
+    const snap = await getDocs(collection(dbForklift, MH_FG_QUICK_OPTIONS_COLLECTION));
+    const records: MhFgQuickOptionRecord[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as MhFgQuickOptionRecord;
+      if (data && data.id && data.optionType && data.value && data.value.trim()) {
+        records.push(data);
+      }
+    });
+    const sorted = sortMhFgQuickOptions(records);
+    if (sorted.length > 0) {
+      saveCachedMhFgQuickOptions(sorted);
+      setMhCache(MH_FG_QUICK_OPTIONS_COLLECTION, sorted);
+      return sorted;
+    }
+    const fallback = loadCachedMhFgQuickOptions();
+    setMhCache(MH_FG_QUICK_OPTIONS_COLLECTION, fallback);
+    return fallback;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, MH_FG_QUICK_OPTIONS_COLLECTION);
+    return loadCachedMhFgQuickOptions();
+  }
+}
+
+export function subscribeToMhFgQuickOptions(
+  onData: (records: MhFgQuickOptionRecord[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const channelKey = "mh_fg_quick_options_listener";
+  if (!forkliftCloudRealtimeEnabled) {
+    fetchMhFgQuickOptionsOnce(false).then(onData).catch((err) => onError?.(err));
+    return () => {};
+  }
+
+  const warm = getAnyMhCache<MhFgQuickOptionRecord[]>(MH_FG_QUICK_OPTIONS_COLLECTION);
+  if (warm) onData(warm);
+
+  const colRef = collection(dbForklift, MH_FG_QUICK_OPTIONS_COLLECTION);
+  const unsub = onSnapshot(
+    colRef,
+    (snapshot) => {
+      const records: MhFgQuickOptionRecord[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data() as MhFgQuickOptionRecord;
+        if (data && data.id && data.optionType && data.value && data.value.trim()) {
+          records.push(data);
+        }
+      });
+      const sorted = sortMhFgQuickOptions(records);
+      if (sorted.length > 0 || !snapshot.metadata.fromCache) {
+        saveCachedMhFgQuickOptions(sorted);
+        setMhCache(MH_FG_QUICK_OPTIONS_COLLECTION, sorted);
+      }
+      onData(sorted);
+    },
+    (error) => {
+      handleFirestoreError(error, OperationType.LIST, MH_FG_QUICK_OPTIONS_COLLECTION);
+      onError?.(error);
+    }
+  );
+
+  return registerForkliftFirestoreListener(channelKey, unsub);
+}
+
+export async function saveMhFgQuickOptionsBatchToCloud(
+  records: Array<Partial<MhFgQuickOptionRecord> & { optionType: MhFgQuickOptionType; value: string }>
+): Promise<MhFgQuickOptionRecord[]> {
+  const cleaned = records
+    .map((r) => sanitizeMhFgQuickOptionPayload(r))
+    .filter((p) => p.value.length > 0);
+  if (cleaned.length === 0) return [];
+
+  // Deduplicate by deterministic ID
+  const uniqueMap = new Map<string, MhFgQuickOptionRecord>();
+  cleaned.forEach((payload) => {
+    uniqueMap.set(payload.id, payload);
+  });
+  const payloads = Array.from(uniqueMap.values());
+  const payloadIds = new Set(payloads.map((p) => p.id));
+
+  const cached = loadCachedMhFgQuickOptions();
+  const nextCache = sortMhFgQuickOptions([
+    ...payloads,
+    ...cached.filter((item) => !payloadIds.has(item.id)),
+  ]);
+  saveCachedMhFgQuickOptions(nextCache);
+  setMhCache(MH_FG_QUICK_OPTIONS_COLLECTION, nextCache);
+
+  if (payloads.length === 1) {
+    const docRef = doc(dbForklift, MH_FG_QUICK_OPTIONS_COLLECTION, payloads[0].id);
+    await runForkliftFirestoreWriteWithGuard(
+      () => setDoc(docRef, payloads[0], { merge: true }),
+      OperationType.WRITE,
+      `${MH_FG_QUICK_OPTIONS_COLLECTION}/${payloads[0].id}`
+    );
+    return payloads;
+  }
+
+  await runForkliftFirestoreWriteWithGuard(
+    async () => {
+      const batch = writeBatch(dbForklift);
+      payloads.forEach((payload) => {
+        const docRef = doc(dbForklift, MH_FG_QUICK_OPTIONS_COLLECTION, payload.id);
+        batch.set(docRef, payload, { merge: true });
+      });
+      await batch.commit();
+    },
+    OperationType.WRITE,
+    MH_FG_QUICK_OPTIONS_COLLECTION
+  );
+  return payloads;
+}
+
+// ============================================================================
 // 7. Preventive Maintenance Schedule (mh_pm_schedules) Cloud & Local Cache
 // ============================================================================
 const MH_PM_SCHEDULES_CACHE_KEY = "tmt_mh_pm_schedules_cache_v1";
@@ -4115,6 +4340,23 @@ function sanitizeMhPreStartInspectionPayload(
     inspectionDate: String(r.inspectionDate || dateYmd).trim().slice(0, 32),
     createdAt: String(r.createdAt || timestamp.slice(0, 16)).slice(0, 64),
     updatedAt: String(r.updatedAt || timestamp).slice(0, 64),
+    supervisorConfirmed: typeof r.supervisorConfirmed === "boolean" ? r.supervisorConfirmed : undefined,
+    supervisorConfirmedBy:
+      typeof r.supervisorConfirmedBy === "string" && r.supervisorConfirmedBy.trim()
+        ? r.supervisorConfirmedBy.trim().slice(0, 128)
+        : undefined,
+    supervisorConfirmedById:
+      typeof r.supervisorConfirmedById === "string" && r.supervisorConfirmedById.trim()
+        ? r.supervisorConfirmedById.trim().slice(0, 64)
+        : undefined,
+    supervisorConfirmedAt:
+      typeof r.supervisorConfirmedAt === "string" && r.supervisorConfirmedAt.trim()
+        ? r.supervisorConfirmedAt.trim().slice(0, 64)
+        : undefined,
+    supervisorComment:
+      typeof r.supervisorComment === "string" && r.supervisorComment.trim()
+        ? r.supervisorComment.trim().slice(0, 400)
+        : undefined,
   });
 }
 
@@ -4418,6 +4660,70 @@ export async function saveMhPreStartInspectionToCloud(
   }
 
   return { saved, duePmSchedules };
+}
+
+/**
+ * Supervisor review & confirmation for a vehicle's daily pre-start inspection record.
+ * Automatically persists the logged-in supervisor's name, employeeId, timestamp, and optional remark to Firestore.
+ */
+export async function confirmMhPreStartInspectionBySupervisorToCloud(
+  record: MhPreStartInspectionRecord,
+  params: {
+    supervisorName: string;
+    supervisorEmployeeId?: string;
+    supervisorComment?: string;
+    confirmedAt?: string;
+  }
+): Promise<{ saved: boolean; updatedRecord: MhPreStartInspectionRecord }> {
+  const now = new Date();
+  const localStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate()
+  ).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(
+    now.getMinutes()
+  ).padStart(2, "0")}`;
+  const confirmedAt = (params.confirmedAt || localStamp).trim().slice(0, 64);
+  const updatedAt = now.toISOString().replace("T", " ").slice(0, 19);
+
+  const updatedRecord = sanitizeMhPreStartInspectionPayload({
+    ...record,
+    supervisorConfirmed: true,
+    supervisorConfirmedBy: params.supervisorName.trim().slice(0, 128),
+    supervisorConfirmedById: params.supervisorEmployeeId?.trim()
+      ? params.supervisorEmployeeId.trim().slice(0, 64)
+      : undefined,
+    supervisorConfirmedAt: confirmedAt,
+    supervisorComment: params.supervisorComment?.trim()
+      ? params.supervisorComment.trim().slice(0, 400)
+      : undefined,
+    updatedAt,
+  });
+
+  const cached = loadCachedMhPreStartInspections();
+  const nextCache = [
+    updatedRecord,
+    ...cached.filter((item) => item.id !== updatedRecord.id),
+  ];
+  saveCachedMhPreStartInspections(nextCache);
+
+  const docRef = doc(dbForklift, MH_PRESTART_INSPECTIONS_COLLECTION, updatedRecord.id);
+  const saved = await runForkliftFirestoreWriteWithGuard(
+    () =>
+      withForkliftTimeout(
+        setDoc(docRef, updatedRecord, { merge: true }),
+        5000,
+        `${MH_PRESTART_INSPECTIONS_COLLECTION}/${updatedRecord.id}`
+      ),
+    OperationType.WRITE,
+    `${MH_PRESTART_INSPECTIONS_COLLECTION}/${updatedRecord.id}`,
+    () =>
+      upsertForkliftDocViaRest(
+        MH_PRESTART_INSPECTIONS_COLLECTION,
+        updatedRecord.id,
+        updatedRecord as unknown as Record<string, unknown>
+      )
+  );
+
+  return { saved, updatedRecord };
 }
 
 // ============================================================================

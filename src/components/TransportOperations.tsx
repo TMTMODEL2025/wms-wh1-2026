@@ -34,6 +34,7 @@ import {
   MapPin,
   MessageSquareWarning,
   MessageSquareText,
+  Settings2,
 } from "lucide-react";
 import { Employee, Vehicle, VehicleAssignment } from "../types/officer";
 import {
@@ -42,6 +43,8 @@ import {
   MH_WORK_AREAS,
   MhDailyDutyRecord,
   MhDeliveryPointRecord,
+  MhFgQuickOptionRecord,
+  MhFgQuickOptionType,
   MhRmProductType,
   MhTransferRecord,
   MhTransferScope,
@@ -49,15 +52,19 @@ import {
   isRmTransferRecord,
   loadCachedMhDailyDuties,
   loadCachedMhDeliveryPoints,
+  loadCachedMhFgQuickOptions,
   extractUniqueDeliveryPointNames,
   subscribeToMhTransfers,
   subscribeToMhDailyDuties,
   subscribeToMhDeliveryPoints,
+  subscribeToMhFgQuickOptions,
   fetchMhTransfersOnce,
   fetchMhDailyDutiesOnce,
   fetchMhDeliveryPointsOnce,
+  fetchMhFgQuickOptionsOnce,
   saveMhTransferToCloud,
   saveMhTransfersBatchToCloud,
+  saveMhFgQuickOptionsBatchToCloud,
   deleteMhTransferFromCloud,
   getForkliftCloudRealtimeEnabled,
   setForkliftCloudRealtimeEnabled,
@@ -116,8 +123,8 @@ const SLA_LIMIT_SECONDS = 20 * 60; // 1200 seconds (20 minutes)
 const TRANSFER_PAGE_SIZE = 30;
 const LAST_VEHICLE_STORAGE_KEY = "tmt_mh_last_vehicle_v1";
 
-const QUICK_PRODUCTS = ["ท่อดำ", "แป็บแบน", "เหล็กแผ่น", "เหล็กตัวซี", "อื่นๆ"];
-const QUICK_TRANSFER_TYPES = ["งาน Stock", "ทั่วไป", "งานฝาก", "อื่นๆ"];
+const QUICK_PRODUCTS = ["ท่อดำ", "แป็บแบน", "เหล็กแผ่น", "เหล็กตัวซี"];
+const QUICK_TRANSFER_TYPES = ["FG", "งาน Stock", "ทั่วไป", "งานฝาก"];
 const QUICK_BUILDINGS = ["อาคาร A", "อาคาร B", "อาคาร C", "ลานพักสินค้า"];
 const QUICK_TRIP_COUNTS = [1, 2, 3, 4, 5];
 const DELAY_REASON_PRESETS = [
@@ -325,6 +332,9 @@ export function TransportOperations({
   const [deliveryPoints, setDeliveryPoints] = useState<MhDeliveryPointRecord[]>(() =>
     loadCachedMhDeliveryPoints()
   );
+  const [fgQuickOptions, setFgQuickOptions] = useState<MhFgQuickOptionRecord[]>(() =>
+    loadCachedMhFgQuickOptions()
+  );
   const [cloudRealtime, setCloudRealtime] = useState<boolean>(() =>
     getForkliftCloudRealtimeEnabled()
   );
@@ -419,9 +429,24 @@ export function TransportOperations({
   const [manualDutyOverride, setManualDutyOverride] = useState<boolean>(false);
 
   const [itemName, setItemName] = useState<string>("ท่อดำ");
+  const [isCustomProductMode, setIsCustomProductMode] = useState<boolean>(false);
   const [transferType, setTransferType] = useState<string>("งาน Stock");
+  const [isCustomTransferTypeMode, setIsCustomTransferTypeMode] = useState<boolean>(false);
   const [originFacility, setOriginFacility] = useState<string>("อาคาร A");
+  const [isCustomOriginMode, setIsCustomOriginMode] = useState<boolean>(false);
   const [destinationFacility, setDestinationFacility] = useState<string>("อาคาร B");
+  const [isCustomDestMode, setIsCustomDestMode] = useState<boolean>(false);
+
+  // Product -> Transfer Type Mapping Configuration Modal state
+  const [isTransferTypeRuleModalOpen, setIsTransferTypeRuleModalOpen] = useState<boolean>(false);
+  const [ruleDraftMap, setRuleDraftMap] = useState<Record<string, string>>({});
+  const [ruleDraftProducts, setRuleDraftProducts] = useState<string[]>([]);
+  const [ruleDraftTransferTypes, setRuleDraftTransferTypes] = useState<string[]>([]);
+  const [newRuleGroupInput, setNewRuleGroupInput] = useState<string>("");
+  const [newRuleProductInput, setNewRuleProductInput] = useState<string>("");
+  const [newRuleProductGroup, setNewRuleProductGroup] = useState<string>("FG");
+  const [isSavingTransferTypeRules, setIsSavingTransferTypeRules] = useState<boolean>(false);
+  const lastAutoAppliedProductRef = useRef<string>("");
 
   // 3-field Weight Calculator
   const [fullBundlesInput, setFullBundlesInput] = useState<string>("1");
@@ -488,10 +513,14 @@ export function TransportOperations({
     const unsubDeliveryPoints = subscribeToMhDeliveryPoints((cloudPoints) => {
       setDeliveryPoints(cloudPoints);
     });
+    const unsubFgQuickOptions = subscribeToMhFgQuickOptions((cloudOptions) => {
+      setFgQuickOptions(cloudOptions);
+    });
     return () => {
       unsubTransfers();
       unsubDuties();
       unsubDeliveryPoints();
+      unsubFgQuickOptions();
     };
   }, [cloudRealtime, operationalStartDate]);
 
@@ -500,15 +529,99 @@ export function TransportOperations({
     [deliveryPoints]
   );
 
+  const productOptions = useMemo(() => {
+    const result: string[] = [];
+    const seen = new Set<string>();
+    const addOption = (val: string) => {
+      const clean = val.trim();
+      if (!clean || clean === "อื่นๆ" || clean === "-") return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push(clean);
+    };
+    QUICK_PRODUCTS.forEach(addOption);
+    fgQuickOptions.forEach((opt) => {
+      if (opt.optionType === "product") addOption(opt.value);
+    });
+    return result;
+  }, [fgQuickOptions]);
+
+  const productTransferTypeMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    fgQuickOptions.forEach((opt) => {
+      if (opt.optionType === "product" && opt.value?.trim() && opt.defaultTransferType?.trim()) {
+        map[opt.value.trim().toLowerCase()] = opt.defaultTransferType.trim();
+      }
+    });
+    return map;
+  }, [fgQuickOptions]);
+
+  const transferTypeOptions = useMemo(() => {
+    const result: string[] = [];
+    const seen = new Set<string>();
+    const addOption = (val: string) => {
+      const clean = val.trim();
+      if (!clean || clean === "อื่นๆ" || clean === "-") return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push(clean);
+    };
+    QUICK_TRANSFER_TYPES.forEach(addOption);
+    fgQuickOptions.forEach((opt) => {
+      if (opt.optionType === "transfer_type") addOption(opt.value);
+      if (opt.optionType === "product" && opt.defaultTransferType?.trim()) {
+        addOption(opt.defaultTransferType);
+      }
+    });
+    return result;
+  }, [fgQuickOptions]);
+
+  const matchedAutoTransferType = useMemo(
+    () => productTransferTypeMap[itemName.trim().toLowerCase()] || "",
+    [productTransferTypeMap, itemName]
+  );
+
+  // Auto-apply configured Transfer Type when rules load initially or when a mapped product is active
+  useEffect(() => {
+    const cleanProd = itemName.trim().toLowerCase();
+    if (!cleanProd) return;
+    const mapped = productTransferTypeMap[cleanProd];
+    if (!mapped) return;
+    const syncKey = `${cleanProd}=>${mapped}`;
+    if (lastAutoAppliedProductRef.current === syncKey) return;
+    lastAutoAppliedProductRef.current = syncKey;
+    setTransferType(mapped);
+    setIsCustomTransferTypeMode(false);
+  }, [itemName, productTransferTypeMap]);
+
   const facilityOptions = useMemo(() => {
-    if (configuredDeliveryPointNames.length > 0) {
-      return configuredDeliveryPointNames;
-    }
-    return [
-      ...QUICK_BUILDINGS,
-      ...MH_WORK_AREAS.filter((a) => !QUICK_BUILDINGS.includes(a)),
-    ];
-  }, [configuredDeliveryPointNames]);
+    const base =
+      configuredDeliveryPointNames.length > 0
+        ? configuredDeliveryPointNames
+        : [
+            ...QUICK_BUILDINGS,
+            ...MH_WORK_AREAS.filter((a) => !QUICK_BUILDINGS.includes(a)),
+          ];
+    const result: string[] = [];
+    const seen = new Set<string>();
+    const addOption = (val: string) => {
+      const clean = val.trim();
+      if (!clean || clean === "อื่นๆ" || clean === "-") return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      result.push(clean);
+    };
+    base.forEach(addOption);
+    fgQuickOptions.forEach((opt) => {
+      if (opt.optionType === "origin" || opt.optionType === "destination") {
+        addOption(opt.value);
+      }
+    });
+    return result;
+  }, [configuredDeliveryPointNames, fgQuickOptions]);
 
   useEffect(() => {
     if (configuredDeliveryPointNames.length === 0) return;
@@ -737,14 +850,17 @@ export function TransportOperations({
     setIsRefreshing(true);
     try {
       const rangeOpts = { startDate: operationalStartDate, forceRefresh: true };
-      const [latestTransfers, latestDuties, latestDeliveryPoints] = await Promise.all([
-        fetchMhTransfersOnce(rangeOpts),
-        fetchMhDailyDutiesOnce(rangeOpts),
-        fetchMhDeliveryPointsOnce(true),
-      ]);
+      const [latestTransfers, latestDuties, latestDeliveryPoints, latestFgQuickOptions] =
+        await Promise.all([
+          fetchMhTransfersOnce(rangeOpts),
+          fetchMhDailyDutiesOnce(rangeOpts),
+          fetchMhDeliveryPointsOnce(true),
+          fetchMhFgQuickOptionsOnce(true),
+        ]);
       setTransfers(latestTransfers);
       setDailyDuties(latestDuties);
       setDeliveryPoints(latestDeliveryPoints);
+      setFgQuickOptions(latestFgQuickOptions);
     } finally {
       setIsRefreshing(false);
     }
@@ -759,13 +875,257 @@ export function TransportOperations({
 
   const handleSwapFacilities = () => {
     const prevOrigin = originFacility;
+    const prevCustomOrigin = isCustomOriginMode;
     setOriginFacility(destinationFacility);
     setDestinationFacility(prevOrigin);
+    setIsCustomOriginMode(isCustomDestMode);
+    setIsCustomDestMode(prevCustomOrigin);
+  };
+
+  const applyProductValue = (nextProduct: string) => {
+    setItemName(nextProduct);
+    const cleanKey = nextProduct.trim().toLowerCase();
+    const mapped = cleanKey ? productTransferTypeMap[cleanKey] : "";
+    if (mapped) {
+      lastAutoAppliedProductRef.current = `${cleanKey}=>${mapped}`;
+      setTransferType(mapped);
+      setIsCustomTransferTypeMode(false);
+    }
+  };
+
+  const openTransferTypeRuleModal = () => {
+    const initialMap: Record<string, string> = {};
+    productOptions.forEach((prod) => {
+      initialMap[prod] = productTransferTypeMap[prod.trim().toLowerCase()] || "";
+    });
+    setRuleDraftProducts([...productOptions]);
+    setRuleDraftMap(initialMap);
+    setRuleDraftTransferTypes([...transferTypeOptions]);
+    setNewRuleGroupInput("");
+    setNewRuleProductInput("");
+    setNewRuleProductGroup(transferTypeOptions[0] || "FG");
+    setIsTransferTypeRuleModalOpen(true);
+  };
+
+  const handleAddRuleGroupOption = () => {
+    const clean = newRuleGroupInput.trim();
+    if (!clean || clean === "อื่นๆ" || clean === "-") return;
+    if (!ruleDraftTransferTypes.some((t) => t.trim().toLowerCase() === clean.toLowerCase())) {
+      setRuleDraftTransferTypes((prev) => [...prev, clean]);
+    }
+    setNewRuleProductGroup(clean);
+    setNewRuleGroupInput("");
+  };
+
+  const handleAddRuleProductRow = () => {
+    const cleanProd = newRuleProductInput.trim();
+    if (!cleanProd || cleanProd === "อื่นๆ" || cleanProd === "-") return;
+    const existing = ruleDraftProducts.find(
+      (p) => p.trim().toLowerCase() === cleanProd.toLowerCase()
+    );
+    const targetName = existing || cleanProd;
+    if (!existing) {
+      setRuleDraftProducts((prev) => [...prev, targetName]);
+    }
+    setRuleDraftMap((prev) => ({
+      ...prev,
+      [targetName]: newRuleProductGroup.trim(),
+    }));
+    setNewRuleProductInput("");
+  };
+
+  const handleSaveTransferTypeRules = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isSavingTransferTypeRules) return;
+    setIsSavingTransferTypeRules(true);
+    try {
+      const recorder = getActiveRecorderDisplay(driverName.trim()).label;
+      const payloadsToSave: Array<{
+        optionType: MhFgQuickOptionType;
+        value: string;
+        defaultTransferType?: string;
+        createdBy?: string;
+      }> = [];
+
+      // Save any custom transfer type group names added in the modal
+      const builtInTypesLower = new Set(QUICK_TRANSFER_TYPES.map((t) => t.toLowerCase()));
+      ruleDraftTransferTypes.forEach((groupName) => {
+        const clean = groupName.trim();
+        if (!clean || clean === "อื่นๆ" || clean === "-") return;
+        if (!builtInTypesLower.has(clean.toLowerCase())) {
+          payloadsToSave.push({
+            optionType: "transfer_type",
+            value: clean,
+            createdBy: recorder,
+          });
+        }
+      });
+
+      // Save product -> defaultTransferType mappings (including clearing previous mapping to "")
+      const existingCustomProducts = new Set(
+        fgQuickOptions
+          .filter((o) => o.optionType === "product")
+          .map((o) => o.value.trim().toLowerCase())
+      );
+
+      ruleDraftProducts.forEach((prodName) => {
+        const cleanProd = prodName.trim();
+        if (!cleanProd || cleanProd === "อื่นๆ" || cleanProd === "-") return;
+        const assignedGroup = (ruleDraftMap[prodName] || "").trim();
+        const prevMapped = productTransferTypeMap[cleanProd.toLowerCase()] || "";
+        const isExistingDoc = existingCustomProducts.has(cleanProd.toLowerCase());
+        const isNewProduct = !productOptions.some(
+          (p) => p.trim().toLowerCase() === cleanProd.toLowerCase()
+        );
+        if (assignedGroup !== prevMapped || isNewProduct || (isExistingDoc && assignedGroup)) {
+          payloadsToSave.push({
+            optionType: "product",
+            value: cleanProd,
+            defaultTransferType: assignedGroup,
+            createdBy: recorder,
+          });
+        }
+      });
+
+      if (payloadsToSave.length > 0) {
+        const savedPayloads = await saveMhFgQuickOptionsBatchToCloud(payloadsToSave);
+        if (savedPayloads.length > 0) {
+          const savedIds = new Set(savedPayloads.map((p) => p.id));
+          setFgQuickOptions((prev) => [
+            ...savedPayloads,
+            ...prev.filter((item) => !savedIds.has(item.id)),
+          ]);
+        }
+      }
+
+      // Immediately update active form's transferType if current product has a mapping
+      const activeKey = itemName.trim().toLowerCase();
+      const matchedEntry = Object.entries(ruleDraftMap).find(
+        ([k]) => k.trim().toLowerCase() === activeKey
+      );
+      if (matchedEntry && matchedEntry[1].trim()) {
+        const nextType = matchedEntry[1].trim();
+        lastAutoAppliedProductRef.current = `${activeKey}=>${nextType}`;
+        setTransferType(nextType);
+        setIsCustomTransferTypeMode(false);
+      }
+
+      setIsTransferTypeRuleModalOpen(false);
+      setFeedbackBanner({
+        type: "success",
+        text: "บันทึกการตั้งค่ากลุ่มประเภทการย้ายตามสินค้าลงฐานข้อมูลเรียบร้อยแล้ว",
+      });
+    } catch {
+      setFeedbackBanner({
+        type: "error",
+        text: "ไม่สามารถบันทึกการตั้งค่าได้ กรุณาลองใหม่อีกครั้ง",
+      });
+    } finally {
+      setIsSavingTransferTypeRules(false);
+    }
+  };
+
+  const persistCustomQuickOptionsFromDrafts = async (drafts: QueuedTripDraft[]) => {
+    if (drafts.length === 0) return;
+    const existingProductKeys = new Set(productOptions.map((v) => v.trim().toLowerCase()));
+    const existingFacilityKeys = new Set(facilityOptions.map((v) => v.trim().toLowerCase()));
+    const existingTransferTypeKeys = new Set(transferTypeOptions.map((v) => v.trim().toLowerCase()));
+    const recorder = getActiveRecorderDisplay(driverName.trim()).label;
+
+    const toSave: Array<{ optionType: MhFgQuickOptionType; value: string; createdBy: string }> = [];
+    const seenBatchKeys = new Set<string>();
+
+    const queueCandidate = (optionType: MhFgQuickOptionType, rawValue: string) => {
+      const clean = rawValue.trim();
+      if (!clean || clean === "อื่นๆ" || clean === "-") return;
+      const lower = clean.toLowerCase();
+      if (optionType === "product" && existingProductKeys.has(lower)) return;
+      if (
+        (optionType === "origin" || optionType === "destination") &&
+        existingFacilityKeys.has(lower)
+      ) {
+        return;
+      }
+      if (optionType === "transfer_type" && existingTransferTypeKeys.has(lower)) return;
+      const batchKey = `${optionType}:${lower}`;
+      if (seenBatchKeys.has(batchKey)) return;
+      seenBatchKeys.add(batchKey);
+      toSave.push({ optionType, value: clean, createdBy: recorder });
+    };
+
+    drafts.forEach((draft) => {
+      queueCandidate("product", draft.itemName);
+      queueCandidate("origin", draft.originFacility);
+      queueCandidate("destination", draft.destinationFacility);
+      queueCandidate("transfer_type", draft.transferType);
+    });
+
+    if (toSave.length === 0) return;
+
+    try {
+      const savedPayloads = await saveMhFgQuickOptionsBatchToCloud(toSave);
+      if (savedPayloads.length > 0) {
+        const savedIds = new Set(savedPayloads.map((p) => p.id));
+        setFgQuickOptions((prev) => [
+          ...savedPayloads,
+          ...prev.filter((item) => !savedIds.has(item.id)),
+        ]);
+
+        const currentProductClean = itemName.trim().toLowerCase();
+        if (
+          savedPayloads.some(
+            (p) => p.optionType === "product" && p.value.trim().toLowerCase() === currentProductClean
+          )
+        ) {
+          setItemName(itemName.trim());
+          setIsCustomProductMode(false);
+        }
+
+        const currentTransferTypeClean = transferType.trim().toLowerCase();
+        if (
+          savedPayloads.some(
+            (p) =>
+              p.optionType === "transfer_type" &&
+              p.value.trim().toLowerCase() === currentTransferTypeClean
+          )
+        ) {
+          setTransferType(transferType.trim());
+          setIsCustomTransferTypeMode(false);
+        }
+
+        const currentOriginClean = originFacility.trim().toLowerCase();
+        if (
+          savedPayloads.some(
+            (p) =>
+              (p.optionType === "origin" || p.optionType === "destination") &&
+              p.value.trim().toLowerCase() === currentOriginClean
+          )
+        ) {
+          setOriginFacility(originFacility.trim());
+          setIsCustomOriginMode(false);
+        }
+
+        const currentDestClean = destinationFacility.trim().toLowerCase();
+        if (
+          savedPayloads.some(
+            (p) =>
+              (p.optionType === "origin" || p.optionType === "destination") &&
+              p.value.trim().toLowerCase() === currentDestClean
+          )
+        ) {
+          setDestinationFacility(destinationFacility.trim());
+          setIsCustomDestMode(false);
+        }
+      }
+    } catch {
+      // Non-blocking: local cache is already updated inside saveMhFgQuickOptionsBatchToCloud
+    }
   };
 
   const validateCurrentForm = (): string | null => {
     if (!driverName.trim()) return "กรุณาระบุชื่อ-สกุลพนักงานขับรถ";
     if (!itemName.trim()) return "กรุณาระบุชื่อสินค้า";
+    if (!transferType.trim()) return "กรุณาระบุประเภทการย้าย";
     if (!originFacility.trim() || !destinationFacility.trim()) {
       return "กรุณาระบุทั้งต้นทางและปลายทาง";
     }
@@ -868,6 +1228,7 @@ export function TransportOperations({
     }
     const newDraft = makeCurrentDraft(`Q-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`);
     setQueuedTrips((prev) => [...prev, newDraft]);
+    void persistCustomQuickOptionsFromDrafts([newDraft]);
     setTripCount(1);
     setNotes("");
     setFeedbackBanner({
@@ -959,7 +1320,10 @@ export function TransportOperations({
         setWorkingDate(getLocalDateStr(now));
         setWorkingTime(getLocalTimeHmStr(now));
       }
-      await saveMhTransfersBatchToCloud(allNewRecords);
+      await Promise.all([
+        saveMhTransfersBatchToCloud(allNewRecords),
+        persistCustomQuickOptionsFromDrafts(draftsToCreate),
+      ]);
       void appendWmsActivityLog({
         module: "Transport Operations",
         sectionId: "fleet_ops",
@@ -2057,63 +2421,132 @@ export function TransportOperations({
                       <Package size={12} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
                       <span className="truncate">2. สินค้า *</span>
                     </label>
-                    <select
-                      id="mh-product-select"
-                      value={QUICK_PRODUCTS.includes(itemName) ? itemName : "__CUSTOM__"}
-                      onChange={(e) => {
-                        if (e.target.value === "__CUSTOM__") {
-                          if (QUICK_PRODUCTS.includes(itemName)) setItemName("");
-                        } else {
-                          setItemName(e.target.value);
-                        }
-                      }}
-                      className={FIORI_CONTROL_SELECT}
-                    >
-                      {QUICK_PRODUCTS.map((prod) => (
-                        <option key={prod} value={prod}>
-                          {prod}
-                        </option>
-                      ))}
-                      <option value="__CUSTOM__">อื่นๆ (พิมพ์เอง)...</option>
-                    </select>
-                    {!QUICK_PRODUCTS.includes(itemName) && (
-                      <input
-                        type="text"
-                        placeholder="ระบุชื่อสินค้า..."
-                        value={itemName}
-                        onChange={(e) => setItemName(e.target.value)}
-                        className={`${FIORI_CONTROL_INPUT} mt-1.5`}
-                      />
-                    )}
+                    {(() => {
+                      const isPresetProduct =
+                        !isCustomProductMode && productOptions.includes(itemName);
+                      return (
+                        <>
+                          <select
+                            id="mh-product-select"
+                            value={isPresetProduct ? itemName : "__CUSTOM__"}
+                            onChange={(e) => {
+                              if (e.target.value === "__CUSTOM__") {
+                                setIsCustomProductMode(true);
+                                if (productOptions.includes(itemName)) setItemName("");
+                              } else {
+                                setIsCustomProductMode(false);
+                                applyProductValue(e.target.value);
+                              }
+                            }}
+                            className={FIORI_CONTROL_SELECT}
+                          >
+                            {productOptions.map((prod) => (
+                              <option key={prod} value={prod}>
+                                {prod}
+                                {productTransferTypeMap[prod.trim().toLowerCase()]
+                                  ? ` (${productTransferTypeMap[prod.trim().toLowerCase()]})`
+                                  : ""}
+                              </option>
+                            ))}
+                            <option value="__CUSTOM__">อื่นๆ (พิมพ์เอง)...</option>
+                          </select>
+                          {!isPresetProduct && (
+                            <div className="mt-1.5 space-y-1">
+                              <input
+                                type="text"
+                                placeholder="ระบุชื่อสินค้า..."
+                                value={itemName}
+                                onChange={(e) => applyProductValue(e.target.value)}
+                                className={FIORI_CONTROL_INPUT}
+                              />
+                              <p className="text-[10.5px] leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                                ระบบจะบันทึกเป็นตัวเลือกในฐานข้อมูลอัตโนมัติสำหรับครั้งถัดไป
+                              </p>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
                   </div>
 
                   <div className="min-w-0">
-                    <label htmlFor="mh-transfer-type-select" className={FIORI_LABEL}>
-                      <Layers size={12} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
-                      <span className="truncate">ประเภทการย้าย *</span>
-                    </label>
-                    <select
-                      id="mh-transfer-type-select"
-                      value={transferType}
-                      onChange={(e) => setTransferType(e.target.value)}
-                      className={FIORI_CONTROL_SELECT}
-                    >
-                      {transferType && !QUICK_TRANSFER_TYPES.includes(transferType) && (
-                        <option value={transferType}>{transferType}</option>
-                      )}
-                      {QUICK_TRANSFER_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {type}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="mh-transfer-type-select"
+                        className="flex min-w-0 items-center gap-1.5 truncate text-[12px] font-semibold leading-tight whitespace-nowrap text-[#32363a] dark:text-slate-200"
+                      >
+                        <Layers size={12} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+                        <span className="truncate">ประเภทการย้าย *</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={openTransferTypeRuleModal}
+                        className="inline-flex shrink-0 items-center gap-1 !text-[11px] font-semibold whitespace-nowrap text-[#087eaf] hover:underline cursor-pointer dark:text-[#38bdf8]"
+                        title="ตั้งค่ากลุ่มประเภทการย้ายอัตโนมัติตามชื่อสินค้า"
+                      >
+                        <Settings2 size={11} className="shrink-0" />
+                        <span>ตั้งค่าตามสินค้า</span>
+                      </button>
+                    </div>
+                    {(() => {
+                      const isPresetTransferType =
+                        !isCustomTransferTypeMode && transferTypeOptions.includes(transferType);
+                      return (
+                        <>
+                          <select
+                            id="mh-transfer-type-select"
+                            value={isPresetTransferType ? transferType : "__CUSTOM__"}
+                            onChange={(e) => {
+                              if (e.target.value === "__CUSTOM__") {
+                                setIsCustomTransferTypeMode(true);
+                                if (transferTypeOptions.includes(transferType)) setTransferType("");
+                              } else {
+                                setIsCustomTransferTypeMode(false);
+                                setTransferType(e.target.value);
+                              }
+                            }}
+                            className={FIORI_CONTROL_SELECT}
+                          >
+                            {transferTypeOptions.map((type) => (
+                              <option key={type} value={type}>
+                                {type}
+                              </option>
+                            ))}
+                            <option value="__CUSTOM__">อื่นๆ (พิมพ์เอง)...</option>
+                          </select>
+                          {!isPresetTransferType && (
+                            <div className="mt-1.5 space-y-1">
+                              <input
+                                type="text"
+                                placeholder="ระบุประเภทการย้าย เช่น FG, WIP..."
+                                value={transferType}
+                                onChange={(e) => setTransferType(e.target.value)}
+                                className={FIORI_CONTROL_INPUT}
+                              />
+                              <p className="text-[10.5px] leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                                ระบบจะบันทึกเป็นตัวเลือกในฐานข้อมูลอัตโนมัติสำหรับครั้งถัดไป
+                              </p>
+                            </div>
+                          )}
+                          {matchedAutoTransferType &&
+                            transferType.trim().toLowerCase() ===
+                              matchedAutoTransferType.trim().toLowerCase() && (
+                              <p className="mt-1 text-[10.5px] font-medium leading-tight text-[#107e3e] dark:text-emerald-400">
+                                กำหนดอัตโนมัติจากสินค้า &quot;{itemName.trim()}&quot; ({matchedAutoTransferType})
+                              </p>
+                            )}
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
                 {/* (3) Origin -> [Swap] -> Destination */}
                 {(() => {
-                  const isPresetOrigin = facilityOptions.includes(originFacility);
-                  const isPresetDest = facilityOptions.includes(destinationFacility);
+                  const isPresetOrigin =
+                    !isCustomOriginMode && facilityOptions.includes(originFacility);
+                  const isPresetDest =
+                    !isCustomDestMode && facilityOptions.includes(destinationFacility);
                   return (
                     <div className="grid grid-cols-12 items-end gap-2 border-t border-[#edf1f4] pt-3 sm:gap-3 dark:border-[#1e3a5f]">
                       <div className="col-span-5 min-w-0">
@@ -2128,8 +2561,10 @@ export function TransportOperations({
                           value={isPresetOrigin ? originFacility : "__CUSTOM__"}
                           onChange={(e) => {
                             if (e.target.value === "__CUSTOM__") {
-                              if (isPresetOrigin) setOriginFacility("");
+                              setIsCustomOriginMode(true);
+                              if (facilityOptions.includes(originFacility)) setOriginFacility("");
                             } else {
+                              setIsCustomOriginMode(false);
                               setOriginFacility(e.target.value);
                             }
                           }}
@@ -2168,8 +2603,12 @@ export function TransportOperations({
                           value={isPresetDest ? destinationFacility : "__CUSTOM__"}
                           onChange={(e) => {
                             if (e.target.value === "__CUSTOM__") {
-                              if (isPresetDest) setDestinationFacility("");
+                              setIsCustomDestMode(true);
+                              if (facilityOptions.includes(destinationFacility)) {
+                                setDestinationFacility("");
+                              }
                             } else {
+                              setIsCustomDestMode(false);
                               setDestinationFacility(e.target.value);
                             }
                           }}
@@ -2188,25 +2627,35 @@ export function TransportOperations({
                         <>
                           <div className="col-span-5 min-w-0">
                             {!isPresetOrigin && (
-                              <input
-                                type="text"
-                                placeholder="พิมพ์ต้นทาง..."
-                                value={originFacility}
-                                onChange={(e) => setOriginFacility(e.target.value)}
-                                className={FIORI_CONTROL_INPUT}
-                              />
+                              <div className="space-y-1">
+                                <input
+                                  type="text"
+                                  placeholder="พิมพ์ต้นทาง..."
+                                  value={originFacility}
+                                  onChange={(e) => setOriginFacility(e.target.value)}
+                                  className={FIORI_CONTROL_INPUT}
+                                />
+                                <p className="text-[10.5px] leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                                  บันทึกเป็นตัวเลือกอัตโนมัติในครั้งถัดไป
+                                </p>
+                              </div>
                             )}
                           </div>
                           <div className="col-span-2" />
                           <div className="col-span-5 min-w-0">
                             {!isPresetDest && (
-                              <input
-                                type="text"
-                                placeholder="พิมพ์ปลายทาง..."
-                                value={destinationFacility}
-                                onChange={(e) => setDestinationFacility(e.target.value)}
-                                className={FIORI_CONTROL_INPUT}
-                              />
+                              <div className="space-y-1">
+                                <input
+                                  type="text"
+                                  placeholder="พิมพ์ปลายทาง..."
+                                  value={destinationFacility}
+                                  onChange={(e) => setDestinationFacility(e.target.value)}
+                                  className={FIORI_CONTROL_INPUT}
+                                />
+                                <p className="text-[10.5px] leading-tight text-[#107e3e] dark:text-emerald-400">
+                                  บันทึกเป็นตัวเลือกอัตโนมัติในครั้งถัดไป
+                                </p>
+                              </div>
                             )}
                           </div>
                         </>
@@ -3778,6 +4227,193 @@ export function TransportOperations({
           </form>
         </div>
       )}
+
+      {/* Product -> Transfer Type Mapping Settings Modal */}
+      {isTransferTypeRuleModalOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-[1px] sm:p-4">
+            <form
+              onSubmit={handleSaveTransferTypeRules}
+              className="flex max-h-[88vh] w-full max-w-[600px] flex-col overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#111e38]"
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+                <div className="min-w-0">
+                  <h3 className="flex items-center gap-2 text-[13.5px] font-bold text-[#1d2d3e] dark:text-white">
+                    <Settings2 size={15} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+                    <span className="truncate">ตั้งค่ากลุ่มประเภทการย้ายตามชื่อสินค้า</span>
+                  </h3>
+                  <p className="mt-0.5 text-[11px] text-[#556b82] dark:text-slate-400">
+                    เมื่อเลือกหรือระบุชื่อสินค้าในช่อง 2. สินค้า ระบบจะเลือกประเภทการย้ายให้อัตโนมัติ (เช่น เหล็กตัวซี → FG)
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsTransferTypeRuleModalOpen(false)}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-[#cfd8df] bg-white text-slate-500 hover:bg-slate-100 cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-300 dark:hover:bg-[#152b4f]"
+                  aria-label="ปิดหน้าต่าง"
+                >
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-3.5 overflow-y-auto p-4">
+                {/* Add custom transfer type group */}
+                <div className="rounded-[4px] border border-[#d9e0e5] bg-[#f7f9fb] p-3 dark:border-[#1e3a5f] dark:bg-[#0d1930]">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-semibold text-[#32363a] dark:text-slate-200">
+                      กลุ่มประเภทการย้ายที่มีในระบบ
+                    </span>
+                    <span className="text-[11px] text-[#556b82] dark:text-slate-400">
+                      {ruleDraftTransferTypes.length} กลุ่ม
+                    </span>
+                  </div>
+                  <div className="mb-2 flex flex-wrap gap-1.5">
+                    {ruleDraftTransferTypes.map((grp) => (
+                      <span
+                        key={grp}
+                        className="inline-flex items-center rounded-[4px] border border-[#b9c9d2] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#075985] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-[#38bdf8]"
+                      >
+                        {grp}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={newRuleGroupInput}
+                      onChange={(e) => setNewRuleGroupInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddRuleGroupOption();
+                        }
+                      }}
+                      placeholder="เพิ่มกลุ่มประเภทใหม่ เช่น FG, WIP, งานส่งออก..."
+                      className={FIORI_CONTROL_INPUT}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddRuleGroupOption}
+                      disabled={!newRuleGroupInput.trim()}
+                      className={FIORI_BTN_SECONDARY}
+                    >
+                      <Plus size={13} className="shrink-0" />
+                      <span>เพิ่มกลุ่ม</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Product -> Transfer Type Mapping List */}
+                <div className="overflow-hidden rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f]">
+                  <div className="grid grid-cols-12 gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3 py-2 text-[11.5px] font-bold text-[#32363a] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-200">
+                    <div className="col-span-6">ชื่อสินค้า (ช่อง 2. สินค้า)</div>
+                    <div className="col-span-6">กลุ่มประเภทการย้ายอัตโนมัติ</div>
+                  </div>
+                  <div className="divide-y divide-[#edf1f4] dark:divide-[#1e3a5f]">
+                    {ruleDraftProducts.map((prod) => (
+                      <div
+                        key={prod}
+                        className="grid grid-cols-12 items-center gap-2 px-3 py-2 bg-white dark:bg-[#111e38]"
+                      >
+                        <div className="col-span-6 min-w-0 truncate text-[12px] font-semibold text-[#1d2d3e] dark:text-slate-100">
+                          {prod}
+                        </div>
+                        <div className="col-span-6 min-w-0">
+                          <select
+                            value={ruleDraftMap[prod] || ""}
+                            onChange={(e) =>
+                              setRuleDraftMap((prev) => ({
+                                ...prev,
+                                [prod]: e.target.value,
+                              }))
+                            }
+                            className={FIORI_CONTROL_SELECT}
+                          >
+                            <option value="">-- ไม่กำหนด (เลือกเอง) --</option>
+                            {ruleDraftTransferTypes.map((grp) => (
+                              <option key={`${prod}-${grp}`} value={grp}>
+                                {grp}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Add new product with mapping right inside modal */}
+                <div className="rounded-[4px] border border-dashed border-[#b9c9d2] bg-[#f7f9fb]/70 p-3 dark:border-[#1e3a5f] dark:bg-[#0d1930]/60">
+                  <div className="mb-1.5 text-[11.5px] font-semibold text-[#32363a] dark:text-slate-200">
+                    เพิ่มชื่อสินค้าใหม่พร้อมกำหนดกลุ่มประเภท
+                  </div>
+                  <div className="grid grid-cols-12 gap-2">
+                    <div className="col-span-6 min-w-0">
+                      <input
+                        type="text"
+                        value={newRuleProductInput}
+                        onChange={(e) => setNewRuleProductInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddRuleProductRow();
+                          }
+                        }}
+                        placeholder="ชื่อสินค้า เช่น เหล็กกล่อง..."
+                        className={FIORI_CONTROL_INPUT}
+                      />
+                    </div>
+                    <div className="col-span-4 min-w-0">
+                      <select
+                        value={newRuleProductGroup}
+                        onChange={(e) => setNewRuleProductGroup(e.target.value)}
+                        className={FIORI_CONTROL_SELECT}
+                      >
+                        <option value="">ไม่กำหนด</option>
+                        {ruleDraftTransferTypes.map((grp) => (
+                          <option key={`new-prod-${grp}`} value={grp}>
+                            {grp}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="col-span-2 min-w-0">
+                      <button
+                        type="button"
+                        onClick={handleAddRuleProductRow}
+                        disabled={!newRuleProductInput.trim()}
+                        className={`${FIORI_BTN_SECONDARY} w-full px-2`}
+                      >
+                        <Plus size={13} className="shrink-0" />
+                        <span className="hidden sm:inline">เพิ่ม</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+                <button
+                  type="button"
+                  disabled={isSavingTransferTypeRules}
+                  onClick={() => setIsTransferTypeRuleModalOpen(false)}
+                  className={FIORI_BTN_SECONDARY}
+                >
+                  ยกเลิก
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSavingTransferTypeRules}
+                  className={FIORI_BTN_PRIMARY}
+                >
+                  <CheckCircle2 size={13} className="shrink-0" />
+                  <span>{isSavingTransferTypeRules ? "กำลังบันทึก..." : "บันทึกการตั้งค่า"}</span>
+                </button>
+              </div>
+            </form>
+          </div>,
+          document.body
+        )}
     </div>
   );
 }

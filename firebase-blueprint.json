@@ -502,7 +502,12 @@
         "inspectorSignature": { "type": "string", "maxLength": 128 },
         "inspectionDate": { "type": "string", "maxLength": 32 },
         "createdAt": { "type": "string", "maxLength": 64 },
-        "updatedAt": { "type": "string", "maxLength": 64 }
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "supervisorConfirmed": { "type": "boolean" },
+        "supervisorConfirmedBy": { "type": "string", "maxLength": 128 },
+        "supervisorConfirmedById": { "type": "string", "maxLength": 64 },
+        "supervisorConfirmedAt": { "type": "string", "maxLength": 64 },
+        "supervisorComment": { "type": "string", "maxLength": 400 }
       },
       "required": ["id", "vehicleId", "inspectionDate"]
     },
@@ -835,6 +840,21 @@
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "recordKind", "category", "updatedAt"]
+    },
+    "MhFgQuickOptionRecord": {
+      "title": "Material Handling FG Quick Entry Custom Option",
+      "description": "User-entered custom product, origin, destination, or transfer type options and product-to-transfer-type mappings saved from Quick FG Transfer Entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "optionType": { "type": "string", "enum": ["product", "origin", "destination", "transfer_type"] },
+        "value": { "type": "string", "maxLength": 160 },
+        "defaultTransferType": { "type": "string", "maxLength": 100 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "optionType", "value", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -925,6 +945,10 @@
     "/mh_delivery_points/{pointId}": {
       "schema": "MhDeliveryPointRecord",
       "description": "Dedicated collection for Material Handling delivery points and gate mappings"
+    },
+    "/mh_fg_quick_options/{optionId}": {
+      "schema": "MhFgQuickOptionRecord",
+      "description": "Dedicated collection for custom FG Quick Transfer dropdown options (product, origin, destination)"
     },
     "/mh_pm_schedules/{scheduleId}": {
       "schema": "MhPmScheduleRecord",
