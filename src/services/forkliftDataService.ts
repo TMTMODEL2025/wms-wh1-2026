@@ -626,6 +626,7 @@ export interface MhPreStartChecklistItem {
   status: "Pass" | "Fail" | "NA";
   remark?: string;
   imageUrl?: string;
+  abnormalPhotoUrl?: string;
   isCustom?: boolean;
   sectionId?: string;
   sectionTitle?: string;
@@ -4053,28 +4054,33 @@ function sanitizeMhPreStartInspectionPayload(
 
   let totalImageChars = 0;
   const MAX_ITEM_IMAGE_CHARS = 120_000;
-  const MAX_TOTAL_IMAGE_CHARS = 600_000;
+  const MAX_TOTAL_IMAGE_CHARS = 650_000;
+
+  const sanitizeOptionalImageSrc = (rawValue: unknown): string | undefined => {
+    if (typeof rawValue !== "string") return undefined;
+    const trimmedImg = rawValue.trim();
+    const isSafeSrc =
+      trimmedImg.startsWith("data:image/") ||
+      trimmedImg.startsWith("https://") ||
+      trimmedImg.startsWith("http://") ||
+      trimmedImg.startsWith("/");
+    if (
+      isSafeSrc &&
+      trimmedImg.length > 0 &&
+      trimmedImg.length <= MAX_ITEM_IMAGE_CHARS &&
+      totalImageChars + trimmedImg.length <= MAX_TOTAL_IMAGE_CHARS
+    ) {
+      totalImageChars += trimmedImg.length;
+      return trimmedImg;
+    }
+    return undefined;
+  };
 
   const safeItems: MhPreStartChecklistItem[] = Array.isArray(r.items)
     ? r.items.slice(0, 60).map((it, idx) => {
-        let safeImageUrl: string | undefined;
-        if (typeof it.imageUrl === "string") {
-          const trimmedImg = it.imageUrl.trim();
-          const isSafeSrc =
-            trimmedImg.startsWith("data:image/") ||
-            trimmedImg.startsWith("https://") ||
-            trimmedImg.startsWith("http://") ||
-            trimmedImg.startsWith("/");
-          if (
-            isSafeSrc &&
-            trimmedImg.length > 0 &&
-            trimmedImg.length <= MAX_ITEM_IMAGE_CHARS &&
-            totalImageChars + trimmedImg.length <= MAX_TOTAL_IMAGE_CHARS
-          ) {
-            safeImageUrl = trimmedImg;
-            totalImageChars += trimmedImg.length;
-          }
-        }
+        // Prioritize preserving defect evidence photo before reference photo within doc budget
+        const safeAbnormalPhotoUrl = sanitizeOptionalImageSrc(it.abnormalPhotoUrl);
+        const safeImageUrl = sanitizeOptionalImageSrc(it.imageUrl);
         return stripUndefinedDeep({
           id: String(it.id || `item-${idx}`).slice(0, 64),
           categoryThai: String(it.categoryThai || "-").trim().slice(0, 200),
@@ -4082,7 +4088,10 @@ function sanitizeMhPreStartInspectionPayload(
           status: it.status === "Fail" || it.status === "NA" ? it.status : "Pass",
           remark: it.remark ? String(it.remark).trim().slice(0, 300) : undefined,
           imageUrl: safeImageUrl,
+          abnormalPhotoUrl: safeAbnormalPhotoUrl,
           isCustom: typeof it.isCustom === "boolean" ? it.isCustom : undefined,
+          sectionId: typeof it.sectionId === "string" && it.sectionId.trim() ? it.sectionId.trim().slice(0, 32) : undefined,
+          sectionTitle: typeof it.sectionTitle === "string" && it.sectionTitle.trim() ? it.sectionTitle.trim().slice(0, 128) : undefined,
         });
       })
     : [];
@@ -4249,6 +4258,49 @@ export function subscribeToMhPreStartInspections(
     return () => {};
   }
 
+  const normalizeInspectionDoc = (data: MhPreStartInspectionRecord): MhPreStartInspectionRecord => ({
+    ...data,
+    mileageKm:
+      typeof data.mileageKm === "number" && !isNaN(data.mileageKm)
+        ? data.mileageKm
+        : Number(data.operatingHours) || 0,
+    items: Array.isArray(data.items) ? data.items : [],
+  });
+
+  let sdkSettled = false;
+  let disposed = false;
+
+  const deliverViaRestFallback = async () => {
+    const restDocs = await fetchForkliftCollectionViaRest<MhPreStartInspectionRecord>(
+      MH_PRESTART_INSPECTIONS_COLLECTION
+    );
+    if (disposed || !restDocs) return;
+    const valid = restDocs
+      .filter((d) => Boolean(d && d.id && d.vehicleId))
+      .map(normalizeInspectionDoc);
+    const sortedAll = sortMhPreStartInspections(valid);
+    saveCachedMhPreStartInspections(sortedAll);
+    setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, sortedAll);
+    const scoped = isScoped
+      ? filterItemsByDateRange(
+          sortedAll,
+          (r) => (r.inspectionDate || r.createdAt || "").slice(0, 10),
+          startDate,
+          endDate
+        )
+      : sortedAll;
+    if (isScoped) {
+      setMhCache(cacheKey, scoped);
+    }
+    onData(scoped);
+  };
+
+  const watchdogTimer = setTimeout(() => {
+    if (!sdkSettled && !disposed) {
+      void deliverViaRestFallback();
+    }
+  }, 3500);
+
   const targetQuery = buildMhDateRangeQuery(
     MH_PRESTART_INSPECTIONS_COLLECTION,
     "inspectionDate",
@@ -4262,16 +4314,14 @@ export function subscribeToMhPreStartInspections(
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as MhPreStartInspectionRecord;
         if (data && data.id && data.vehicleId) {
-          records.push({
-            ...data,
-            mileageKm:
-              typeof data.mileageKm === "number" && !isNaN(data.mileageKm)
-                ? data.mileageKm
-                : Number(data.operatingHours) || 0,
-            items: Array.isArray(data.items) ? data.items : [],
-          });
+          records.push(normalizeInspectionDoc(data));
         }
       });
+      if (records.length === 0 && snapshot.metadata.fromCache) {
+        return;
+      }
+      sdkSettled = true;
+      clearTimeout(watchdogTimer);
       const sorted = sortMhPreStartInspections(records);
       if (isScoped) {
         setMhCache(cacheKey, sorted);
@@ -4282,12 +4332,20 @@ export function subscribeToMhPreStartInspections(
       onData(sorted);
     },
     (error) => {
+      sdkSettled = true;
+      clearTimeout(watchdogTimer);
       handleFirestoreError(error, OperationType.LIST, MH_PRESTART_INSPECTIONS_COLLECTION);
+      void deliverViaRestFallback();
       onError?.(error);
     }
   );
 
-  return registerForkliftFirestoreListener(channelKey, unsub);
+  const unregister = registerForkliftFirestoreListener(channelKey, unsub);
+  return () => {
+    disposed = true;
+    clearTimeout(watchdogTimer);
+    unregister();
+  };
 }
 
 /**
@@ -4305,9 +4363,20 @@ export async function saveMhPreStartInspectionToCloud(
 
   const docRef = doc(dbForklift, MH_PRESTART_INSPECTIONS_COLLECTION, payload.id);
   const saved = await runForkliftFirestoreWriteWithGuard(
-    () => setDoc(docRef, payload, { merge: true }),
+    () =>
+      withForkliftTimeout(
+        setDoc(docRef, payload, { merge: true }),
+        5000,
+        `${MH_PRESTART_INSPECTIONS_COLLECTION}/${payload.id}`
+      ),
     OperationType.WRITE,
-    `${MH_PRESTART_INSPECTIONS_COLLECTION}/${payload.id}`
+    `${MH_PRESTART_INSPECTIONS_COLLECTION}/${payload.id}`,
+    () =>
+      upsertForkliftDocViaRest(
+        MH_PRESTART_INSPECTIONS_COLLECTION,
+        payload.id,
+        payload as unknown as Record<string, unknown>
+      )
   );
 
   // Sync latest mileage to active PM Schedules for this vehicle
@@ -5039,7 +5108,7 @@ function sanitizeMhPreStartTemplatePayload(
       typeof raw.categoryEnglish === "string" && raw.categoryEnglish.trim()
         ? raw.categoryEnglish.trim().slice(0, 500)
         : undefined,
-    criteriaLines: cleanCriteria && cleanCriteria.length > 0 ? cleanCriteria : undefined,
+    criteriaLines: cleanCriteria !== undefined ? cleanCriteria : undefined,
     imageUrl: cleanImageUrl,
     photoCleared: raw.photoCleared === true ? true : undefined,
     isCustom: raw.isCustom === true ? true : undefined,
