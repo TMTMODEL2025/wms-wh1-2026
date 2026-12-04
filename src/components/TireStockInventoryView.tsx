@@ -43,23 +43,23 @@ import {
   getTodayLocalYmd,
 } from "../utils/tireStockEngine";
 
-// SAP Fiori Horizon / Quartz Tokens (shared design language with TransportOperations & RmSheetManagement)
+// SAP Fiori Horizon / Quartz Tokens (matched with TransportOperations)
 const FIORI_PANEL =
-  "bg-white dark:bg-[#111e38] border border-[#d5dce0] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden";
+  "bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden";
 const FIORI_LABEL =
-  "block text-[11.5px] font-semibold text-slate-600 dark:text-slate-300 mb-1 leading-tight";
+  "block text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300 mb-1 leading-tight";
 const FIORI_CONTROL_INPUT =
-  "w-full h-[34px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[12.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#087eaf] focus:ring-1 focus:ring-[#087eaf]/25 transition-colors";
+  "w-full h-[34px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] !text-[12.5px] !font-medium text-[#1d2d3e] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors";
 const FIORI_CONTROL_SELECT =
-  "h-[34px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[12.5px] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf] focus:ring-1 focus:ring-[#087eaf]/25 transition-colors";
+  "h-[34px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] !text-[12.5px] !font-medium text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors cursor-pointer";
 const FIORI_BTN_PRIMARY =
-  "inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-[4px] text-[12.5px] font-semibold bg-[#087eaf] hover:bg-[#07668f] text-white border border-transparent transition-colors whitespace-nowrap shrink-0 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] !font-semibold !leading-none bg-[#087eaf] hover:bg-[#075985] text-white border border-[#087eaf] hover:border-[#075985] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_SUCCESS =
-  "inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-[4px] text-[12.5px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white border border-transparent transition-colors whitespace-nowrap shrink-0 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] !font-semibold !leading-none bg-[#107e3e] hover:bg-[#0d6832] text-white border border-[#107e3e] hover:border-[#0d6832] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_SECONDARY =
-  "inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] text-[12.5px] font-semibold bg-white dark:bg-[#0d1b33] hover:bg-[#f0f4f8] dark:hover:bg-[#162744] text-slate-700 dark:text-slate-200 border border-[#b9c9d2] dark:border-[#1e3a5f] transition-colors whitespace-nowrap shrink-0 disabled:opacity-50";
+  "inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] !font-semibold !leading-none bg-white dark:bg-[#0d1b33] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] text-[#075985] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-[#087eaf] dark:hover:border-[#38bdf8] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_COMPACT =
-  "inline-flex items-center justify-center gap-1 h-[28px] px-2.5 rounded-[4px] text-[11.5px] font-semibold border transition-colors whitespace-nowrap shrink-0";
+  "inline-flex items-center justify-center gap-1 h-[28px] px-2.5 rounded-[4px] !text-[12px] !font-semibold !leading-none border transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const REORDER_WINDOW_PRESETS = [
   { days: 30, label: "30 วัน (1 เดือน)" },
@@ -726,12 +726,12 @@ export function TireStockInventoryView({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Feedback Message Strip (SAP Fiori) */}
       {feedbackBanner && (
         <div
           role="status"
-          className={`px-4 py-2.5 rounded-[4px] border text-[12.5px] font-medium flex items-center justify-between gap-3 ${
+          className={`px-3.5 py-2 rounded-[6px] border text-[12px] font-semibold flex items-center justify-between gap-3 ${
             feedbackBanner.tone === "success"
               ? "bg-emerald-50 border-emerald-300 text-emerald-900 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200"
               : feedbackBanner.tone === "warning"
@@ -740,23 +740,23 @@ export function TireStockInventoryView({
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 size={15} className="shrink-0" />
+            <CheckCircle2 size={14} className="shrink-0" />
             <span className="truncate">{feedbackBanner.text}</span>
           </div>
           <button
             type="button"
             onClick={() => setFeedbackBanner(null)}
-            className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] !text-[12px] hover:bg-black/5 dark:hover:bg-white/10 shrink-0 cursor-pointer"
             aria-label="ปิดการแจ้งเตือน"
           >
-            <X size={14} />
+            <X size={13} />
           </button>
         </div>
       )}
 
-      {/* 5-Column SAP Fiori KPI Object Header Strip */}
+      {/* 5-Column SAP Fiori KPI Object Header Strip (Matched with TransportOperations) */}
       <div className={FIORI_PANEL}>
-        <div className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 lg:divide-x divide-[#e4eaee] dark:divide-[#1e3a5f]">
+        <div className="grid grid-cols-2 lg:grid-cols-5 divide-y lg:divide-y-0 sm:divide-x divide-[#e5ebf0] dark:divide-[#1e3a5f]">
           <button
             type="button"
             onClick={() => {
@@ -764,37 +764,37 @@ export function TireStockInventoryView({
               setStatusFilter("all");
               setExpandedSkuKey(null);
             }}
-            className="px-4 py-3.5 text-left hover:bg-[#f7f9fb] dark:hover:bg-[#142442] transition-colors"
+            className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4 sm:py-3 text-left !text-[11.5px] !leading-normal hover:bg-[#f7f9fb] dark:hover:bg-[#142442] transition-colors cursor-pointer"
           >
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               ยางคงคลังรวม (On Hand)
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-[22px] font-bold text-slate-900 dark:text-slate-100 leading-none">
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#1d2d3e] dark:text-white">
                 {kpi.totalOnHand.toLocaleString()}
               </span>
-              <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
                 เส้น
               </span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 truncate text-[11px] font-normal text-[#6a6d70] dark:text-slate-400 tabular-nums">
               {kpi.skuCount.toLocaleString()} รุ่นยาง (Size / Brand)
             </div>
           </button>
 
-          <div className="px-4 py-3.5 text-left">
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4 sm:py-3 text-left">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               มูลค่าสต๊อกคงคลัง (Valuation)
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-[22px] font-bold text-[#087eaf] dark:text-sky-400 leading-none">
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#087eaf] dark:text-[#38bdf8]">
                 {kpi.totalValue.toLocaleString()}
               </span>
-              <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
                 บาท
               </span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+            <div className="mt-0.5 truncate text-[11px] text-[#6a6d70] dark:text-slate-400">
               คำนวณต้นทุนตามล็อต FIFO
             </div>
           </div>
@@ -806,30 +806,32 @@ export function TireStockInventoryView({
               setStatusFilter("needs_order");
               setExpandedSkuKey(null);
             }}
-            className={`px-4 py-3.5 text-left transition-colors ${
+            className={`flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4 sm:py-3 text-left !text-[11.5px] !leading-normal transition-colors cursor-pointer ${
               statusFilter === "needs_order" && subView === "stock_master"
-                ? "bg-amber-50/70 dark:bg-amber-950/30"
-                : "hover:bg-[#f7f9fb] dark:hover:bg-[#142442]"
+                ? "bg-amber-50/75 dark:bg-amber-950/30"
+                : kpi.needsOrderCount > 0
+                  ? "bg-[#fff5f5]/50 hover:bg-[#fff5f5] dark:bg-red-950/15 dark:hover:bg-red-950/30"
+                  : "hover:bg-[#f7f9fb] dark:hover:bg-[#142442]"
             }`}
           >
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               ต้องสั่งซื้อ / ใกล้ครบกำหนด
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
               <span
-                className={`text-[22px] font-bold leading-none ${
+                className={`font-mono text-[18px] font-bold leading-tight ${
                   kpi.needsOrderCount > 0
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-emerald-600 dark:text-emerald-400"
+                    ? "text-[#bb0000] dark:text-rose-400"
+                    : "text-[#107e3e] dark:text-emerald-400"
                 }`}
               >
                 {kpi.needsOrderCount.toLocaleString()}
               </span>
-              <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
                 รุ่น
               </span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 truncate text-[11px] font-normal text-[#6a6d70] dark:text-slate-400 tabular-nums">
               สต๊อกต่ำ {kpi.lowStockCount} · รอบหลังเบิก {kpi.reorderAlertCount}
             </div>
           </button>
@@ -841,24 +843,24 @@ export function TireStockInventoryView({
               setStatusFilter("on_order");
               setExpandedSkuKey(null);
             }}
-            className={`px-4 py-3.5 text-left transition-colors ${
+            className={`flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4 sm:py-3 text-left !text-[11.5px] !leading-normal transition-colors cursor-pointer ${
               statusFilter === "on_order" && subView === "stock_master"
-                ? "bg-sky-50/70 dark:bg-sky-950/30"
+                ? "bg-[#edf7fb]/75 dark:bg-[#0d2442]"
                 : "hover:bg-[#f7f9fb] dark:hover:bg-[#142442]"
             }`}
           >
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               กำลังสั่งซื้อ (On Order)
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-              <span className="text-[22px] font-bold text-[#087eaf] dark:text-sky-400 leading-none">
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#087eaf] dark:text-[#38bdf8]">
                 {kpi.onOrderCount.toLocaleString()}
               </span>
-              <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
                 รายการ
               </span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 truncate text-[11px] font-normal text-[#6a6d70] dark:text-slate-400 tabular-nums">
               รวมรอรับเข้า {kpi.onOrderTotalQty.toLocaleString()} เส้น
             </div>
           </button>
@@ -875,26 +877,26 @@ export function TireStockInventoryView({
                 setInServiceFilter("warning_overdue");
               }
             }}
-            className="col-span-2 lg:col-span-1 px-4 py-3.5 text-left hover:bg-[#f7f9fb] dark:hover:bg-[#142442] transition-colors"
+            className="col-span-2 lg:col-span-1 flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4 sm:py-3 text-left !text-[11.5px] !leading-normal hover:bg-[#f7f9fb] dark:hover:bg-[#142442] transition-colors cursor-pointer"
           >
-            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               แจ้งเตือนอายุยาง (Aging)
-            </div>
-            <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap tabular-nums">
               <span
-                className={`text-[22px] font-bold leading-none ${
+                className={`font-mono text-[18px] font-bold leading-tight ${
                   kpi.totalAgingAlerts > 0
-                    ? "text-amber-600 dark:text-amber-400"
-                    : "text-emerald-600 dark:text-emerald-400"
+                    ? "text-[#b45309] dark:text-amber-400"
+                    : "text-[#107e3e] dark:text-emerald-400"
                 }`}
               >
                 {kpi.totalAgingAlerts.toLocaleString()}
               </span>
-              <span className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
                 รายการ
               </span>
             </div>
-            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+            <div className="mt-0.5 truncate text-[11px] font-normal text-[#6a6d70] dark:text-slate-400 tabular-nums">
               ในคลัง {kpi.shelfAgingCount} · บนรถ {kpi.inServiceAlertCount}
             </div>
           </button>
@@ -902,9 +904,9 @@ export function TireStockInventoryView({
 
         {/* Actionable Alert Strip */}
         {(kpi.needsOrderCount > 0 || kpi.totalAgingAlerts > 0) && (
-          <div className="px-4 py-2.5 border-t border-[#e4eaee] dark:border-[#1e3a5f] bg-amber-50/75 dark:bg-amber-950/25 flex flex-wrap items-center justify-between gap-2.5 text-[12px]">
+          <div className="px-4 py-2 border-t border-[#e5ebf0] dark:border-[#1e3a5f] bg-amber-50/75 dark:bg-amber-950/25 flex flex-wrap items-center justify-between gap-2 text-[12px]">
             <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 min-w-0">
-              <AlertTriangle size={15} className="text-amber-600 dark:text-amber-400 shrink-0" />
+              <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400 shrink-0" />
               <span className="font-semibold">
                 สรุปแจ้งเตือนสต๊อกยาง:
               </span>
@@ -916,7 +918,7 @@ export function TireStockInventoryView({
                   `มี ${kpi.totalAgingAlerts} รายการที่อายุเก็บ/อายุใช้งานใกล้ครบหรือเกินเกณฑ์`}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
               {kpi.needsOrderCount > 0 && (
                 <>
                   <button
@@ -933,7 +935,7 @@ export function TireStockInventoryView({
                   <button
                     type="button"
                     onClick={() => handleExportCsv(true)}
-                    className={`${FIORI_BTN_COMPACT} bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 border-[#b9c9d2] dark:border-[#1e3a5f] hover:bg-slate-50 dark:hover:bg-[#162744]`}
+                    className={`${FIORI_BTN_COMPACT} bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] border-[#b9c9d2] dark:border-[#1e3a5f] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f]`}
                   >
                     <Download size={12} />
                     <span>ส่งออกใบสั่งซื้อ CSV</span>
@@ -948,17 +950,17 @@ export function TireStockInventoryView({
       {/* Main Inventory Panel: Toolbar + Table */}
       <div className={FIORI_PANEL}>
         {/* SAP Fiori Filter & Action Toolbar */}
-        <div className="px-4 py-3 border-b border-[#e4eaee] dark:border-[#1e3a5f] bg-[#f4f6f8] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="px-4 py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2.5">
           {/* Left: Sub-view Segmented Control + Search + Filter */}
           <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
-            <div className="inline-flex items-center p-0.5 rounded-[4px] bg-[#e5ebf0] dark:bg-[#091529] border border-[#cfd8df] dark:border-[#1e3a5f] shrink-0">
+            <div className="inline-flex h-[34px] items-center gap-0.5 p-0.5 rounded-[4px] bg-[#f2f5f7] dark:bg-[#0c162c] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
               <button
                 type="button"
                 onClick={() => setSubView("stock_master")}
-                className={`h-[30px] px-3 rounded-[3px] text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                className={`h-[28px] px-2.5 rounded-[3px] !text-[12px] !font-semibold !leading-none transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
                   subView === "stock_master"
-                    ? "bg-white dark:bg-[#162744] text-[#087eaf] dark:text-sky-300 shadow-2xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                    ? "bg-[#087eaf] text-white"
+                    : "text-[#556b82] dark:text-slate-300 hover:text-[#1d2d3e] dark:hover:text-white"
                 }`}
               >
                 ทะเบียนสต๊อกคงคลัง ({skuSummaries.length})
@@ -966,10 +968,10 @@ export function TireStockInventoryView({
               <button
                 type="button"
                 onClick={() => setSubView("in_service")}
-                className={`h-[30px] px-3 rounded-[3px] text-[12px] font-semibold transition-colors whitespace-nowrap shrink-0 tabular-nums ${
+                className={`h-[28px] px-2.5 rounded-[3px] !text-[12px] !font-semibold !leading-none transition-colors whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
                   subView === "in_service"
-                    ? "bg-white dark:bg-[#162744] text-[#087eaf] dark:text-sky-300 shadow-2xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                    ? "bg-[#087eaf] text-white"
+                    : "text-[#556b82] dark:text-slate-300 hover:text-[#1d2d3e] dark:hover:text-white"
                 }`}
               >
                 อายุยางบนรถ ({inServiceTires.length})
@@ -1084,22 +1086,22 @@ export function TireStockInventoryView({
               </div>
             )}
             <div className="overflow-x-auto">
-            <table className="ts-stats-table w-full text-[12px] border-collapse">
+            <table className="w-full text-[12px] border-collapse">
               <thead>
-                <tr className="bg-[#f8fafc] dark:bg-[#0d1b33] border-b border-[#d5dce0] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
-                  <th className="ts-left font-bold whitespace-nowrap">รุ่นยาง / ยี่ห้อ & ตำแหน่งจัดเก็บ</th>
-                  <th className="ts-left font-bold whitespace-nowrap">คงเหลือ & สถานะสต๊อก</th>
-                  <th className="ts-left font-bold whitespace-nowrap">เกณฑ์ Min / ROP / Max & DOS</th>
-                  <th className="ts-left font-bold whitespace-nowrap">รอบสั่งซื้อหลังเบิก / PR-PO</th>
-                  <th className="ts-left font-bold whitespace-nowrap">อายุเก็บล็อตเก่าสุด (FIFO)</th>
-                  <th className="ts-right font-bold whitespace-nowrap">มูลค่าสต๊อก (บาท)</th>
-                  <th className="ts-center font-bold whitespace-nowrap">จัดการ</th>
+                <tr className="bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[11.5px] font-bold text-[#556b82] dark:text-slate-300">
+                  <th className="px-3 py-2 text-left whitespace-nowrap">รุ่นยาง / ยี่ห้อ &amp; ตำแหน่งจัดเก็บ</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">คงเหลือ &amp; สถานะสต๊อก</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">เกณฑ์ Min / ROP / Max &amp; DOS</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">รอบสั่งซื้อหลังเบิก / PR-PO</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">อายุเก็บล็อตเก่าสุด (FIFO)</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">มูลค่าสต๊อก (บาท)</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e4eaee] dark:divide-[#1e3a5f]">
+              <tbody className="divide-y divide-[#e5ebf0] dark:divide-[#1e3a5f]">
                 {visibleSkus.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="ts-center py-10 px-4 text-slate-500 dark:text-slate-400">
+                    <td colSpan={7} className="text-center py-8 px-4 text-slate-500 dark:text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2.5">
                         <Package size={26} className="text-slate-400 dark:text-slate-500" />
                         <div className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">
@@ -1160,7 +1162,7 @@ export function TireStockInventoryView({
                           }`}
                         >
                           {/* Col 1: Tire Size, Brand, Bin, Vehicles */}
-                          <td className="ts-left min-w-[190px]">
+                          <td className="px-3 py-2 align-middle min-w-[185px]">
                             <div className="font-bold text-[12.5px] text-slate-900 dark:text-slate-100">
                               {item.tireSize}
                             </div>
@@ -1194,10 +1196,10 @@ export function TireStockInventoryView({
                           </td>
 
                           {/* Col 2: On Hand & Breakdown */}
-                          <td className="ts-left">{renderStockLevelCell(item)}</td>
+                          <td className="px-3 py-2 align-middle">{renderStockLevelCell(item)}</td>
 
                           {/* Col 3: Min / ROP / Max & DOS */}
-                          <td className="ts-left min-w-[135px] tabular-nums">
+                          <td className="px-3 py-2 align-middle min-w-[130px] tabular-nums">
                             <div className="font-semibold text-slate-800 dark:text-slate-200">
                               {item.effectivePolicy.minStock} / {item.effectivePolicy.reorderPoint} /{" "}
                               {item.effectivePolicy.maxStock}{" "}
@@ -1212,13 +1214,13 @@ export function TireStockInventoryView({
                           </td>
 
                           {/* Col 4: Post-Withdrawal Reorder Countdown / PR-PO */}
-                          <td className="ts-left">{renderReorderCycleCell(item)}</td>
+                          <td className="px-3 py-2 align-middle">{renderReorderCycleCell(item)}</td>
 
                           {/* Col 5: FIFO Oldest Lot Shelf Age */}
-                          <td className="ts-left">{renderShelfAgeCell(item)}</td>
+                          <td className="px-3 py-2 align-middle">{renderShelfAgeCell(item)}</td>
 
                           {/* Col 6: Valuation */}
-                          <td className="ts-right min-w-[115px] tabular-nums whitespace-nowrap">
+                          <td className="px-3 py-2 align-middle text-right min-w-[110px] tabular-nums whitespace-nowrap">
                             <div className="font-bold text-slate-900 dark:text-slate-100">
                               {item.stockValue.toLocaleString()}
                             </div>
@@ -1229,7 +1231,7 @@ export function TireStockInventoryView({
 
                           {/* Col 7: Actions */}
                           <td
-                            className="ts-center whitespace-nowrap"
+                            className="px-3 py-2 align-middle text-center whitespace-nowrap"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <div className="inline-flex items-center justify-center gap-1.5">
@@ -1240,8 +1242,8 @@ export function TireStockInventoryView({
                                   item.activeOrder
                                     ? "bg-sky-50 text-[#087eaf] border-sky-300 hover:bg-sky-100 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-700"
                                     : item.needsLowStockAction || item.needsReorderCycleAction
-                                      ? "bg-[#087eaf] hover:bg-[#07668f] text-white border-transparent"
-                                      : "bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-[#087eaf]"
+                                      ? "bg-[#087eaf] hover:bg-[#075985] text-white border-transparent"
+                                      : "bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] border-[#b9c9d2] dark:border-[#1e3a5f] hover:bg-[#edf7fb] hover:border-[#087eaf]"
                                 }`}
                                 title="บันทึกหรืออัปเดตสถานะสั่งซื้อ PR/PO"
                               >
@@ -1252,7 +1254,7 @@ export function TireStockInventoryView({
                               <button
                                 type="button"
                                 onClick={() => openSkuPolicyModal(item)}
-                                className={`${FIORI_BTN_COMPACT} bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf] dark:hover:text-sky-300`}
+                                className={`${FIORI_BTN_COMPACT} bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] border-[#b9c9d2] dark:border-[#1e3a5f] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:hover:bg-[#152b4f]`}
                                 title="ตั้งค่า Min/ROP/Max และรอบสั่งซื้อเฉพาะรุ่นนี้"
                               >
                                 <SlidersHorizontal size={12} />
@@ -1279,7 +1281,7 @@ export function TireStockInventoryView({
                         {/* Expanded FIFO Lot Queue & Replenishment Detail Drawer */}
                         {isExpanded && (
                           <tr className="bg-[#f8fafc] dark:bg-[#0c1930]">
-                            <td colSpan={7} className="px-4 py-3.5">
+                            <td colSpan={7} className="px-3.5 py-3">
                               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                                 {/* Left (7 cols): FIFO Remaining Lot Queue */}
                                 <div className="lg:col-span-7 space-y-2">
@@ -1507,22 +1509,22 @@ export function TireStockInventoryView({
         ) : (
           /* Sub-view B: In-Service Fleet Tire Age Table */
           <div className="overflow-x-auto">
-            <table className="ts-stats-table w-full text-[12px] border-collapse">
+            <table className="w-full text-[12px] border-collapse">
               <thead>
-                <tr className="bg-[#f8fafc] dark:bg-[#0d1b33] border-b border-[#d5dce0] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
-                  <th className="ts-left font-bold whitespace-nowrap">รถ / หางลาก</th>
-                  <th className="ts-left font-bold whitespace-nowrap">ตำแหน่งล้อ</th>
-                  <th className="ts-left font-bold whitespace-nowrap">รุ่นยาง & ยี่ห้อที่ติดตั้งล่าสุด</th>
-                  <th className="ts-left font-bold whitespace-nowrap">วันที่เปลี่ยน & ชม.รถ</th>
-                  <th className="ts-left font-bold whitespace-nowrap">อายุใช้งานปัจจุบัน</th>
-                  <th className="ts-center font-bold whitespace-nowrap">สถานะอายุใช้งาน</th>
-                  <th className="ts-center font-bold whitespace-nowrap">จัดการ</th>
+                <tr className="bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[11.5px] font-bold text-[#556b82] dark:text-slate-300">
+                  <th className="px-3 py-2 text-left whitespace-nowrap">รถ / หางลาก</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">ตำแหน่งล้อ</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">รุ่นยาง &amp; ยี่ห้อที่ติดตั้งล่าสุด</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">วันที่เปลี่ยน &amp; ชม.รถ</th>
+                  <th className="px-3 py-2 text-left whitespace-nowrap">อายุใช้งานปัจจุบัน</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">สถานะอายุใช้งาน</th>
+                  <th className="px-3 py-2 text-center whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#e4eaee] dark:divide-[#1e3a5f]">
+              <tbody className="divide-y divide-[#e5ebf0] dark:divide-[#1e3a5f]">
                 {filteredInService.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="ts-center py-10 px-4 text-slate-500 dark:text-slate-400">
+                    <td colSpan={7} className="text-center py-8 px-4 text-slate-500 dark:text-slate-400">
                       {inServiceTires.length === 0
                         ? "ยังไม่มีประวัติการเบิกเปลี่ยนยางลงรถ (เมื่อมีการเบิกเปลี่ยนยาง ระบบจะติดตามอายุยางของรถแต่ละคันและตำแหน่งล้อให้อัตโนมัติ)"
                         : "ไม่พบรายการรถที่ตรงกับเงื่อนไขการค้นหา"}
@@ -1547,7 +1549,7 @@ export function TireStockInventoryView({
                               : "hover:bg-[#f7f9fb] dark:hover:bg-[#162744]/70"
                         }`}
                       >
-                        <td className="ts-left whitespace-nowrap">
+                        <td className="px-3 py-2 align-middle whitespace-nowrap">
                           <div className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                             {slot.vehicleId}
                           </div>
@@ -1555,10 +1557,10 @@ export function TireStockInventoryView({
                             {slot.vehicleDescription || (slot.isTrailer ? "หางลาก TTL" : "รถใช้งาน")}
                           </div>
                         </td>
-                        <td className="ts-left font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        <td className="px-3 py-2 align-middle font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
                           {slot.wheelPosition}
                         </td>
-                        <td className="ts-left min-w-[180px]">
+                        <td className="px-3 py-2 align-middle min-w-[175px]">
                           <div className="font-semibold text-slate-900 dark:text-slate-100">
                             {slot.tireSize}
                           </div>
@@ -1566,7 +1568,7 @@ export function TireStockInventoryView({
                             {slot.brand} · {slot.tireTypesSummary}
                           </div>
                         </td>
-                        <td className="ts-left whitespace-nowrap tabular-nums">
+                        <td className="px-3 py-2 align-middle whitespace-nowrap tabular-nums">
                           <div className="font-semibold text-slate-800 dark:text-slate-200">
                             {formatThaiShortDate(slot.installedDate)}
                           </div>
@@ -1576,7 +1578,7 @@ export function TireStockInventoryView({
                               : `ช่าง: ${slot.technician}`}
                           </div>
                         </td>
-                        <td className="ts-left min-w-[155px] tabular-nums">
+                        <td className="px-3 py-2 align-middle min-w-[150px] tabular-nums">
                           <div className="flex items-baseline justify-between gap-2">
                             <span
                               className={`font-bold ${
@@ -1606,7 +1608,7 @@ export function TireStockInventoryView({
                             />
                           </div>
                         </td>
-                        <td className="ts-center whitespace-nowrap">
+                        <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
                           <span
                             className={`text-[11.5px] font-bold ${
                               isOverdue
@@ -1623,13 +1625,13 @@ export function TireStockInventoryView({
                                 : "ใช้งานปกติ"}
                           </span>
                         </td>
-                        <td className="ts-center whitespace-nowrap">
+                        <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
                           <button
                             type="button"
                             onClick={() =>
                               onOpenOutboundForSlot(slot.vehicleId, slot.wheelPosition)
                             }
-                            className={`${FIORI_BTN_COMPACT} bg-[#087eaf] hover:bg-[#07668f] text-white border-transparent`}
+                            className={`${FIORI_BTN_COMPACT} bg-[#087eaf] hover:bg-[#075985] text-white border-transparent`}
                           >
                             <ArrowUpRight size={12} />
                             <span>เบิกเปลี่ยนยาง</span>
@@ -1729,7 +1731,7 @@ export function TireStockInventoryView({
                         key={preset.days}
                         type="button"
                         onClick={() => setGpReorderDays(String(preset.days))}
-                        className={`h-[28px] px-2.5 rounded-[4px] text-[11.5px] font-semibold border transition-colors whitespace-nowrap ${
+                        className={`h-[28px] px-2.5 rounded-[4px] !text-[12px] !font-semibold !leading-none border transition-colors whitespace-nowrap cursor-pointer ${
                           active
                             ? "bg-[#087eaf] text-white border-[#087eaf]"
                             : "bg-white dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-[#087eaf]"
@@ -1928,7 +1930,7 @@ export function TireStockInventoryView({
                       key={preset.days}
                       type="button"
                       onClick={() => setSkuReorderDays(String(preset.days))}
-                      className={`h-[26px] px-2 rounded-[4px] text-[11px] font-semibold border transition-colors ${
+                      className={`h-[28px] px-2.5 rounded-[4px] !text-[12px] !font-semibold !leading-none border transition-colors cursor-pointer ${
                         Number(skuReorderDays) === preset.days
                           ? "bg-[#087eaf] text-white border-[#087eaf]"
                           : "bg-white dark:bg-[#0c1930] text-slate-600 dark:text-slate-300 border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-[#087eaf]"
@@ -2109,7 +2111,7 @@ export function TireStockInventoryView({
                       key={opt.id}
                       type="button"
                       onClick={() => setOrderStatus(opt.id)}
-                      className={`h-[34px] px-3 rounded-[4px] border text-[12px] font-semibold transition-colors ${
+                      className={`h-[34px] px-3 rounded-[4px] border !text-[12.5px] !font-semibold !leading-none transition-colors cursor-pointer ${
                         orderStatus === opt.id
                           ? "bg-[#087eaf] text-white border-[#087eaf]"
                           : "bg-white dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-[#b9c9d2] dark:border-[#1e3a5f]"

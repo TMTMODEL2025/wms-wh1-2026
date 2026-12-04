@@ -13,6 +13,7 @@ import {
   Edit3,
   MapPin,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
@@ -41,6 +42,28 @@ const STARTER_DELIVERY_POINTS: Array<{ deliveryPoint: string; gate: string }> = 
   { deliveryPoint: "ลานพักสินค้า", gate: "-" },
 ];
 
+// ============================================================================
+// SAP Fiori Horizon / Quartz Enterprise Control Tokens (Matched with TransportOperations)
+// ============================================================================
+const FIORI_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38]";
+const FIORI_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const FIORI_CONTROL_INPUT =
+  "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] !font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+const FIORI_CONTROL_SELECT = `${FIORI_CONTROL_INPUT} cursor-pointer`;
+
+const FIORI_BTN_BASE =
+  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12.5px] !font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
+
+const FIORI_BTN_COMPACT_BASE =
+  "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border px-2.5 !text-[12px] !font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
+const FIORI_BTN_COMPACT_SUCCESS = `${FIORI_BTN_COMPACT_BASE} border-[#a7d7bc] bg-[#f1f8f4] text-[#107e3e] hover:bg-[#e2f3ea] hover:border-[#107e3e] dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60`;
+const FIORI_BTN_COMPACT_DANGER = `${FIORI_BTN_COMPACT_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444]`;
+const FIORI_BTN_COMPACT_DANGER_SOLID = `${FIORI_BTN_COMPACT_BASE} border-[#bb0000] bg-[#bb0000] text-white hover:bg-[#991b1b] hover:border-[#991b1b] dark:border-[#dc2626] dark:bg-[#dc2626] dark:text-white dark:hover:bg-[#b91c1c] dark:hover:border-[#b91c1c]`;
+
 export function DeliveryPointsManagement({
   onNavigateToTransport,
 }: DeliveryPointsManagementProps) {
@@ -53,6 +76,7 @@ export function DeliveryPointsManagement({
     null
   );
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [pointFilter, setPointFilter] = useState<string>("All");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [feedback, setFeedback] = useState<{
@@ -78,15 +102,26 @@ export function DeliveryPointsManagement({
     [points]
   );
 
+  const specifiedGateCount = useMemo(
+    () => points.filter((p) => p.gate && p.gate.trim() !== "" && p.gate.trim() !== "-").length,
+    [points]
+  );
+
   const filteredPoints = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return points;
-    return points.filter(
-      (p) =>
+    return points.filter((p) => {
+      if (pointFilter !== "All" && p.deliveryPoint !== pointFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
         p.deliveryPoint.toLowerCase().includes(q) ||
         p.gate.toLowerCase().includes(q)
-    );
-  }, [points, searchQuery]);
+      );
+    });
+  }, [points, searchQuery, pointFilter]);
+
+  const hasActiveFilters = searchQuery.trim() !== "" || pointFilter !== "All";
 
   const resetForm = () => {
     setDeliveryPointInput("");
@@ -210,102 +245,153 @@ export function DeliveryPointsManagement({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 text-[#1d2d3e] dark:text-slate-100">
       {/* Feedback Toast */}
       {feedback && (
         <div
-          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
+          className={`flex items-center justify-between gap-3 rounded-[6px] border px-3.5 py-2 text-[12px] font-semibold ${
             feedback.type === "success"
-              ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200"
-              : "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200"
+              ? "border-[#a7d7bc] bg-[#f1f8f4] text-[#107e3e] dark:border-emerald-800/70 dark:bg-emerald-950/40 dark:text-emerald-200"
+              : "border-[#fca5a5] bg-[#fff5f5] text-[#bb0000] dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-200"
           }`}
         >
           <div className="flex items-center gap-2">
             {feedback.type === "success" ? (
-              <CheckCircle2 size={15} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 size={14} className="shrink-0 text-[#107e3e] dark:text-emerald-400" />
             ) : (
-              <AlertTriangle size={15} className="shrink-0 text-rose-600 dark:text-rose-400" />
+              <AlertTriangle size={14} className="shrink-0 text-[#bb0000] dark:text-rose-400" />
             )}
             <span>{feedback.text}</span>
           </div>
           <button
             type="button"
             onClick={() => setFeedback(null)}
-            className="opacity-70 hover:opacity-100"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] !text-[12px] opacity-75 transition-opacity hover:opacity-100 cursor-pointer"
             aria-label="ปิดการแจ้งเตือน"
           >
-            <X size={14} />
+            <X size={13} />
           </button>
         </div>
       )}
 
-      {/* Top Header + Quick Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3.5 dark:border-[#1e3a5f] dark:bg-[#111e38]">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/10 text-sky-600 dark:text-sky-400">
-            <MapPin size={19} />
+      {/* ===================================================================== */}
+      {/* 1. SAP FIORI OBJECT HEADER + COMPACT KPI STRIP                        */}
+      {/* ===================================================================== */}
+      <section aria-label="สรุปจุดส่งสินค้าและประตู" className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-[#b9d9eb] bg-[#edf7fb] text-[#087eaf] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+              <MapPin size={14} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate text-[13px] font-bold text-[#1d2d3e] sm:text-[13.5px] dark:text-white">
+                กำหนดจุดส่งสินค้าและประตู (Delivery Points &amp; Gates)
+              </h2>
+              <p className="truncate text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                รายชื่อในคอลัมน์ &quot;จุดส่งสินค้า&quot; จะถูกดึงไปใช้เป็นตัวเลือก ต้นทาง และ ปลายทาง ในฟอร์มบันทึกงานย้ายสินค้าอัตโนมัติ
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-              กำหนดจุดส่งสินค้าและประตู (Delivery Points & Gates)
-            </h2>
-            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-              รายชื่อในคอลัมน์ "จุดส่งสินค้า" จะถูกดึงไปใช้เป็นตัวเลือก ต้นทาง และ ปลายทาง ในฟอร์มบันทึกงานย้ายสินค้าอัตโนมัติ
-            </p>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onNavigateToTransport && (
+              <button
+                type="button"
+                onClick={onNavigateToTransport}
+                className={FIORI_BTN_COMPACT_SECONDARY}
+              >
+                <span>ไปหน้าบันทึกงานย้ายสินค้า</span>
+                <ArrowRight size={12} className="shrink-0" />
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-200">
-            จุดส่งสินค้า: <strong className="font-mono text-sky-600 dark:text-sky-400">{uniqueDeliveryPoints.length}</strong>{" "}
-            · ประตูทั้งหมด: <strong className="font-mono">{points.length}</strong>
+        {/* 3-Column Compact KPI Strip (Matched with TransportOperations) */}
+        <div className="grid grid-cols-2 divide-y divide-[#e5ebf0] sm:grid-cols-3 sm:divide-x sm:divide-y-0 dark:divide-[#1e3a5f]">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-5 sm:py-3">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              จุดส่งสินค้า / อาคาร
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                {uniqueDeliveryPoints.length}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                จุด
+              </span>
+            </div>
           </div>
-          {onNavigateToTransport && (
-            <button
-              type="button"
-              onClick={onNavigateToTransport}
-              className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg border border-sky-300 bg-sky-50 px-3 text-xs font-bold text-sky-700 transition hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300 dark:hover:bg-sky-900/60"
-            >
-              <span>ไปหน้าบันทึกงานย้ายสินค้า</span>
-              <ArrowRight size={13} />
-            </button>
-          )}
-        </div>
-      </div>
 
-      {/* Add / Edit Form Card */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#111e38]"
-      >
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100">
-            <Plus size={15} className="text-sky-600 dark:text-sky-400" />
-            <span>
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-5 sm:py-3">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              รายการจุดและประตูทั้งหมด
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
+                {points.length}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                รายการ
+              </span>
+            </div>
+          </div>
+
+          <div className="col-span-2 flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:col-span-1 sm:px-5 sm:py-3">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              ประตูที่กำหนดหมายเลข
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#107e3e] tabular-nums dark:text-emerald-400">
+                {specifiedGateCount}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                ประตู
+                {hasActiveFilters && (
+                  <span className="ml-1 text-[#087eaf] dark:text-[#38bdf8]">
+                    (แสดง {filteredPoints.length})
+                  </span>
+                )}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 2. ADD / EDIT FORM PANEL                                              */}
+      {/* ===================================================================== */}
+      <form onSubmit={handleSubmit} className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[4px] border border-[#b9d9eb] bg-[#edf7fb] text-[#087eaf] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+              <Plus size={13} />
+            </div>
+            <h3 className="truncate text-[13px] font-bold text-[#1d2d3e] dark:text-white">
               {editingRecord
                 ? `แก้ไขข้อมูล: ${editingRecord.deliveryPoint} (${editingRecord.gate})`
                 : "เพิ่มจุดส่งสินค้า / อาคาร และประตู"}
-            </span>
+            </h3>
           </div>
           {editingRecord && (
             <button
               type="button"
               onClick={resetForm}
-              className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              className={FIORI_BTN_COMPACT_SECONDARY}
             >
-              <X size={13} />
+              <X size={12} className="shrink-0" />
               <span>ยกเลิกการแก้ไข</span>
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12 sm:items-end">
+        <div className="grid grid-cols-1 gap-2.5 px-4 py-3 sm:grid-cols-12 sm:items-end">
           <div className="sm:col-span-5">
             <label
               htmlFor="dp-name-input"
-              className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 flex items-center gap-1.5 text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300"
             >
-              <Building2 size={13} className="text-sky-600 dark:text-sky-400" />
+              <Building2 size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
               <span>จุดส่งสินค้า *</span>
             </label>
             <input
@@ -316,7 +402,7 @@ export function DeliveryPointsManagement({
               placeholder="เช่น อาคาร A, อาคาร B, ลานพักสินค้า"
               list="existing-delivery-points-list"
               required
-              className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-sky-600 focus:bg-white sm:text-sm dark:border-[#2c4a75] dark:bg-[#0c162c] dark:text-slate-100"
+              className={FIORI_CONTROL_INPUT}
             />
             <datalist id="existing-delivery-points-list">
               {uniqueDeliveryPoints.map((name) => (
@@ -328,9 +414,9 @@ export function DeliveryPointsManagement({
           <div className="sm:col-span-4">
             <label
               htmlFor="dp-gate-input"
-              className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200"
+              className="mb-1 flex items-center gap-1.5 text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300"
             >
-              <DoorOpen size={13} className="text-emerald-600 dark:text-emerald-400" />
+              <DoorOpen size={12} className="text-[#107e3e] dark:text-emerald-400" />
               <span>ประตู</span>
             </label>
             <input
@@ -339,75 +425,115 @@ export function DeliveryPointsManagement({
               value={gateInput}
               onChange={(e) => setGateInput(e.target.value)}
               placeholder="เช่น ประตู A2, ประตู B1"
-              className="h-10 w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-emerald-600 focus:bg-white sm:text-sm dark:border-[#2c4a75] dark:bg-[#0c162c] dark:text-slate-100"
+              className={FIORI_CONTROL_INPUT}
             />
           </div>
 
-          <div className="sm:col-span-3 flex gap-2">
+          <div className="flex gap-2 sm:col-span-3">
             <button
               type="submit"
               disabled={isSaving}
-              className="flex h-10 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-sky-600 px-4 text-xs font-bold text-white transition hover:bg-sky-700 disabled:opacity-60"
+              className={`${FIORI_BTN_PRIMARY} w-full`}
             >
-              <Plus size={14} />
+              <Plus size={13} className="shrink-0" />
               <span>{editingRecord ? "บันทึกการแก้ไข" : "เพิ่มจุดส่งสินค้า"}</span>
             </button>
           </div>
         </div>
       </form>
 
-      {/* Delivery Points Table Panel */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1e3a5f] dark:bg-[#111e38]">
-        <div className="filterbar flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2.5 sm:px-[18px] sm:py-3 dark:border-[#1e3a5f]">
-          <div className="text-xs font-bold text-slate-800 dark:text-slate-100 sm:text-sm">
-            ตารางกำหนดจุดส่งสินค้าและประตู ({filteredPoints.length})
+      {/* ===================================================================== */}
+      {/* 3. DELIVERY POINTS TABLE PANEL                                        */}
+      {/* ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex min-w-0 items-center gap-2">
+            <h3 className="truncate text-[13px] font-bold whitespace-nowrap text-[#1d2d3e] sm:text-[13.5px] dark:text-white">
+              ตารางกำหนดจุดส่งสินค้าและประตู
+            </h3>
+            <span className="shrink-0 font-mono text-[12px] font-semibold text-[#6a6d70] tabular-nums whitespace-nowrap dark:text-slate-400">
+              ({filteredPoints.length}/{points.length})
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {points.length === 0 && (
               <button
                 type="button"
                 disabled={isSaving}
                 onClick={handleSeedStarterPoints}
-                className="inline-flex h-[35px] items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                className={FIORI_BTN_COMPACT_SUCCESS}
               >
-                <Sparkles size={13} />
+                <Sparkles size={12} className="shrink-0" />
                 <span>เพิ่มจุดตัวอย่างเริ่มต้น</span>
               </button>
             )}
-
-            <div className="relative min-w-[200px]">
-              <Search
-                size={13}
-                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหาจุดส่งสินค้า / ประตู..."
-                className="field w-full rounded-md border border-slate-300 bg-white font-normal text-slate-900 outline-none focus:border-sky-500 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-100"
-                style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px 7px 32px", borderRadius: 6, fontSize: 12 }}
-              />
-            </div>
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery("");
+                  setPointFilter("All");
+                }}
+                className={FIORI_BTN_COMPACT_SECONDARY}
+              >
+                <RotateCcw size={12} className="shrink-0" />
+                <span>ล้างตัวกรอง</span>
+              </button>
+            )}
           </div>
         </div>
 
+        {/* SAP Fiori Filter Toolbar: Uniform 34px Control Row */}
+        <div className="flex flex-wrap items-center gap-2.5 border-b border-[#d9e0e5] bg-white px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0f1d36]">
+          <div className="relative min-w-[200px] flex-1">
+            <Search
+              size={14}
+              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[#6a6d70] dark:text-slate-400"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ค้นหาจุดส่งสินค้า / ประตู..."
+              className={`${FIORI_CONTROL_INPUT} pl-8`}
+            />
+          </div>
+
+          {uniqueDeliveryPoints.length > 0 && (
+            <div className="w-full sm:w-[220px]">
+              <select
+                aria-label="กรองตามจุดส่งสินค้า"
+                value={pointFilter}
+                onChange={(e) => setPointFilter(e.target.value)}
+                className={FIORI_CONTROL_SELECT}
+              >
+                <option value="All">จุดส่งสินค้าทั้งหมด ({uniqueDeliveryPoints.length})</option>
+                {uniqueDeliveryPoints.map((name) => (
+                  <option key={name} value={name}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+        </div>
+
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs sm:text-sm">
+          <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-300">
-                <th className="whitespace-nowrap px-4 py-2.5">จุดส่งสินค้า</th>
-                <th className="whitespace-nowrap px-4 py-2.5">ประตู</th>
-                <th className="whitespace-nowrap px-4 py-2.5 text-right">จัดการ</th>
+              <tr className="border-b border-[#d9e0e5] bg-[#f7f9fb] text-[11.5px] font-bold text-[#556b82] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300">
+                <th className="whitespace-nowrap px-3 py-2">จุดส่งสินค้า</th>
+                <th className="whitespace-nowrap px-3 py-2">ประตู</th>
+                <th className="whitespace-nowrap px-3 py-2 text-right">จัดการ</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
+            <tbody className="divide-y divide-[#e5ebf0] text-[12.5px] dark:divide-[#1e3a5f]">
               {filteredPoints.length === 0 ? (
                 <tr>
                   <td
                     colSpan={3}
-                    className="px-4 py-10 text-center text-xs text-slate-500 dark:text-slate-400"
+                    className="px-3 py-8 text-center text-[12px] text-[#6a6d70] dark:text-slate-400"
                   >
                     {points.length === 0
                       ? 'ยังไม่มีข้อมูลจุดส่งสินค้า — กรุณาเพิ่มด้านบน หรือกด "เพิ่มจุดตัวอย่างเริ่มต้น"'
@@ -417,37 +543,42 @@ export function DeliveryPointsManagement({
               ) : (
                 filteredPoints.map((row) => {
                   const isConfirmingDelete = confirmDeleteId === row.id;
+                  const isEditingThis = editingRecord?.id === row.id;
                   return (
                     <tr
                       key={row.id}
-                      className="hover:bg-slate-50/80 dark:hover:bg-[#162749]/40"
+                      className={`transition-colors ${
+                        isEditingThis
+                          ? "bg-[#edf7fb]/70 dark:bg-[#0d2442]/70"
+                          : "hover:bg-[#f7f9fb] dark:hover:bg-[#162749]/40"
+                      }`}
                     >
-                      <td className="whitespace-nowrap px-4 py-2.5 font-bold text-slate-900 dark:text-slate-100">
-                        <span className="inline-flex items-center gap-2">
+                      <td className="whitespace-nowrap px-3 py-2 font-semibold text-[#1d2d3e] dark:text-slate-100">
+                        <span className="inline-flex items-center gap-1.5">
                           <Building2
-                            size={14}
-                            className="shrink-0 text-sky-600 dark:text-sky-400"
+                            size={13}
+                            className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]"
                           />
                           <span>{row.deliveryPoint}</span>
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 font-semibold text-slate-700 dark:text-slate-200">
+                      <td className="whitespace-nowrap px-3 py-2 font-medium text-[#374759] dark:text-slate-200">
                         <span className="inline-flex items-center gap-1.5">
                           <DoorOpen
-                            size={14}
-                            className="shrink-0 text-emerald-600 dark:text-emerald-400"
+                            size={13}
+                            className="shrink-0 text-[#107e3e] dark:text-emerald-400"
                           />
                           <span>{row.gate}</span>
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-2.5 text-right">
+                      <td className="whitespace-nowrap px-3 py-2 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => handleEditClick(row)}
-                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#2c4a75] dark:bg-[#0c162c] dark:text-slate-200 dark:hover:bg-[#162749]"
+                            className={FIORI_BTN_COMPACT_SECONDARY}
                           >
-                            <Edit3 size={12} />
+                            <Edit3 size={12} className="shrink-0" />
                             <span>แก้ไข</span>
                           </button>
 
@@ -456,15 +587,15 @@ export function DeliveryPointsManagement({
                               <button
                                 type="button"
                                 onClick={() => handleDelete(row)}
-                                className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-1 text-xs font-bold text-white transition hover:bg-rose-700"
+                                className={FIORI_BTN_COMPACT_DANGER_SOLID}
                               >
-                                <Trash2 size={12} />
+                                <Trash2 size={12} className="shrink-0" />
                                 <span>ยืนยันลบ</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteId(null)}
-                                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-600 dark:border-[#2c4a75] dark:bg-[#0c162c] dark:text-slate-300"
+                                className={FIORI_BTN_COMPACT_SECONDARY}
                               >
                                 ยกเลิก
                               </button>
@@ -473,9 +604,9 @@ export function DeliveryPointsManagement({
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(row.id)}
-                              className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60"
+                              className={FIORI_BTN_COMPACT_DANGER}
                             >
-                              <Trash2 size={12} />
+                              <Trash2 size={12} className="shrink-0" />
                               <span>ลบ</span>
                             </button>
                           )}
@@ -488,7 +619,7 @@ export function DeliveryPointsManagement({
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

@@ -1561,14 +1561,14 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   };
 
   const cloudSyncControls = (
-    <div className="inline-flex items-center gap-2">
+    <div className="inline-flex items-center gap-1.5">
       <button
         type="button"
         onClick={() => setForkliftCloudRealtimeEnabled(!cloudRealtime)}
-        className={`inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] font-semibold border transition-colors whitespace-nowrap shrink-0 ${
+        className={`inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] !font-semibold !leading-none border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
           cloudRealtime
-            ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-            : "bg-white text-slate-700 border-[#b9c9d2] hover:bg-[#f0f4f8] dark:bg-[#0d1b33] dark:text-slate-200 dark:border-[#1e3a5f] dark:hover:bg-[#162744]"
+            ? "bg-emerald-50 text-[#107e3e] border-[#a7d7bc] hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
+            : "bg-white text-[#075985] border-[#b9c9d2] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:border-[#1e3a5f] dark:hover:bg-[#152b4f]"
         }`}
         title="สลับโหมด Cloud Real-time เพื่อประหยัดโควต้าการอ่านข้อมูล"
       >
@@ -1580,7 +1580,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         type="button"
         onClick={handleManualReload}
         disabled={isRefreshing}
-        className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-[#f0f4f8] dark:hover:bg-[#162744] transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+        className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] !font-semibold !leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:hover:bg-[#152b4f] transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
         title="ดึงข้อมูลสต๊อกยางล่าสุดจากฐานข้อมูลกลาง"
       >
         <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
@@ -1590,13 +1590,13 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {headingPortalTarget ? createPortal(cloudSyncControls, headingPortalTarget) : null}
 
       {pageFeedback && (
         <div
           role="status"
-          className={`px-4 py-2.5 rounded-[6px] border text-xs font-semibold flex items-center justify-between gap-3 ${
+          className={`px-3.5 py-2 rounded-[6px] border text-[12px] font-semibold flex items-center justify-between gap-3 ${
             pageFeedback.tone === "success"
               ? "bg-emerald-50 border-emerald-300 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-700 dark:text-emerald-200"
               : pageFeedback.tone === "error"
@@ -1606,52 +1606,56 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         >
           <div className="flex items-center gap-2 min-w-0">
             {pageFeedback.tone === "error" ? (
-              <AlertCircle size={15} className="shrink-0" />
+              <AlertCircle size={14} className="shrink-0" />
             ) : (
-              <CheckCircle2 size={15} className="shrink-0" />
+              <CheckCircle2 size={14} className="shrink-0" />
             )}
             <span>{pageFeedback.text}</span>
           </div>
           <button
             type="button"
             onClick={() => setPageFeedback(null)}
-            className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] !text-[12px] hover:bg-black/5 dark:hover:bg-white/10 shrink-0 cursor-pointer"
             aria-label="ปิดการแจ้งเตือน"
           >
-            <X size={14} />
+            <X size={13} />
           </button>
         </div>
       )}
 
       {/* SAP Fiori Object Header + 2-Tab Navigation Bar */}
-      <section className="bg-white dark:bg-[#111e38] border border-[#d5dce0] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden">
-        <div className="px-5 py-3.5 bg-[#f4f6f8] dark:bg-[#0d1b33] border-b border-[#e4eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[14px] font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Disc size={16} className="text-[#087eaf]" />
-              <span>บริหารสต๊อกยางโฟล์คลิฟท์และการเบิกเปลี่ยนยาง</span>
-            </h2>
-            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-              คงเหลือรวม {totalTiresInStock.toLocaleString()} เส้น · {skuSummaries.length.toLocaleString()} รุ่นยาง · มูลค่า {totalStockValue.toLocaleString()} บาท
-            </p>
+      <section className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="px-4 py-2.5 bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border border-[#b9d9eb] bg-[#edf7fb] text-[#087eaf] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+              <Disc size={14} />
+            </div>
+            <div className="min-w-0">
+              <h2 className="truncate text-[13px] sm:text-[13.5px] font-bold text-[#1d2d3e] dark:text-white">
+                บริหารสต๊อกยางโฟล์คลิฟท์และการเบิกเปลี่ยนยาง
+              </h2>
+              <p className="truncate text-[11.5px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                คงเหลือรวม {totalTiresInStock.toLocaleString()} เส้น · {skuSummaries.length.toLocaleString()} รุ่นยาง · มูลค่า {totalStockValue.toLocaleString()} บาท
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {!headingPortalTarget && cloudSyncControls}
             <button
               type="button"
               onClick={() => openTireModal("Inbound")}
-              className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-[4px] text-[12.5px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] !font-semibold !leading-none border border-[#107e3e] bg-[#107e3e] hover:bg-[#0d6832] hover:border-[#0d6832] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowDownLeft size={14} />
+              <ArrowDownLeft size={13} />
               <span>+ รับเข้ายาง (Inbound)</span>
             </button>
             <button
               type="button"
               onClick={() => openTireModal("Outbound")}
-              className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3.5 rounded-[4px] text-[12.5px] font-semibold bg-[#087eaf] hover:bg-[#07668f] text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 h-[34px] px-3 rounded-[4px] !text-[12.5px] !font-semibold !leading-none border border-[#087eaf] bg-[#087eaf] hover:bg-[#075985] hover:border-[#075985] text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <ArrowUpRight size={14} />
+              <ArrowUpRight size={13} />
               <span>- เบิกเปลี่ยนยาง (Outbound)</span>
             </button>
           </div>
@@ -1661,25 +1665,25 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
         <div
           role="tablist"
           aria-label="มุมมองจัดการสต๊อกยางโฟล์คลิฟท์"
-          className="px-4 bg-white dark:bg-[#111e38] flex items-center gap-6 overflow-x-auto"
+          className="px-4 bg-white dark:bg-[#111e38] flex items-center gap-5 overflow-x-auto"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "stock"}
             onClick={() => setActiveTab("stock")}
-            className={`relative py-3 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 border-b-2 ${
+            className={`relative py-2.5 !text-[12.5px] !font-semibold !leading-none transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 border-b-2 cursor-pointer ${
               activeTab === "stock"
-                ? "border-[#087eaf] text-[#087eaf] dark:text-sky-400"
-                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                ? "border-[#087eaf] text-[#087eaf] dark:text-[#38bdf8]"
+                : "border-transparent text-[#556b82] dark:text-slate-400 hover:text-[#1d2d3e] dark:hover:text-slate-200"
             }`}
           >
-            <span>สต๊อกยาง (Stock & Replenishment)</span>
-            <span className="text-[11.5px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+            <span>สต๊อกยาง (Stock &amp; Replenishment)</span>
+            <span className="font-mono text-[11.5px] font-bold text-[#6a6d70] dark:text-slate-400 tabular-nums">
               {skuSummaries.length}
             </span>
             {inventoryAlertCount > 0 && (
-              <span className="text-[11px] font-bold text-rose-600 dark:text-rose-400 tabular-nums">
+              <span className="text-[11px] font-bold text-[#bb0000] dark:text-rose-400 tabular-nums">
                 · เตือน {inventoryAlertCount}
               </span>
             )}
@@ -1690,14 +1694,14 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
             role="tab"
             aria-selected={activeTab === "transactions"}
             onClick={() => setActiveTab("transactions")}
-            className={`relative py-3 text-[13px] font-semibold transition-colors whitespace-nowrap shrink-0 flex items-center gap-2 border-b-2 ${
+            className={`relative py-2.5 !text-[12.5px] !font-semibold !leading-none transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 border-b-2 cursor-pointer ${
               activeTab === "transactions"
-                ? "border-[#087eaf] text-[#087eaf] dark:text-sky-400"
-                : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
+                ? "border-[#087eaf] text-[#087eaf] dark:text-[#38bdf8]"
+                : "border-transparent text-[#556b82] dark:text-slate-400 hover:text-[#1d2d3e] dark:hover:text-slate-200"
             }`}
           >
-            <span>รับเข้า-เบิกออก (Inbound & Outbound)</span>
-            <span className="text-[11.5px] font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+            <span>รับเข้า-เบิกออก (Inbound &amp; Outbound)</span>
+            <span className="font-mono text-[11.5px] font-bold text-[#6a6d70] dark:text-slate-400 tabular-nums">
               {tireRecords.length}
             </span>
           </button>
@@ -1721,27 +1725,27 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
 
       {/* TAB 2: Inbound & Outbound Transaction History */}
       {activeTab === "transactions" && (
-      <section className="bg-white dark:bg-[#111e38] border border-[#d5dce0] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#e4eaee] dark:border-[#1e3a5f] bg-[#f4f6f8] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2.5">
+      <section className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)] overflow-hidden">
+        <div className="px-4 py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2.5">
           <div className="relative max-w-md w-full">
             <Search
               size={14}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6a6d70] dark:text-slate-400"
             />
             <input
               type="text"
               placeholder="ค้นหาเลขที่รายการ, ขนาดยาง, ยี่ห้อ, เบอร์รถ/หางลาก, ช่างผู้เบิก..."
               value={tireSearchQuery}
               onChange={(e) => setTireSearchQuery(e.target.value)}
-              className="w-full h-[34px] pl-8 pr-3 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] text-[12.5px] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#087eaf]"
+              className="w-full h-[34px] pl-8 pr-2.5 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] !text-[12.5px] !font-medium text-[#1d2d3e] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8]"
             />
           </div>
-          <div className="text-[11.5px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums">
             รับเข้า {filteredInboundRecords.length.toLocaleString()} รายการ · เบิกออก {filteredOutboundRecords.length.toLocaleString()} รายการ
           </div>
         </div>
 
-        <div className="p-3 sm:p-4 grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
+        <div className="p-3 grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
           {(["Inbound", "Outbound"] as const).map((panelType) => {
             const isInbound = panelType === "Inbound";
             const panelRecords = isInbound ? filteredInboundRecords : filteredOutboundRecords;
@@ -1750,30 +1754,30 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
             return (
               <div
                 key={panelType}
-                className="rounded-lg border border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] overflow-hidden min-w-0"
+                className="rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] overflow-hidden min-w-0"
               >
                 <div
-                  className={`px-3.5 py-2.5 border-b border-slate-200 dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 ${
+                  className={`px-3.5 py-2 border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 ${
                     isInbound
-                      ? "bg-emerald-50/70 dark:bg-emerald-950/25"
-                      : "bg-sky-50/70 dark:bg-sky-950/25"
+                      ? "bg-[#f1f8f4] dark:bg-emerald-950/25"
+                      : "bg-[#edf7fb] dark:bg-sky-950/25"
                   }`}
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className={`w-6 h-6 rounded flex items-center justify-center shrink-0 ${
+                      className={`w-6 h-6 rounded-[4px] flex items-center justify-center shrink-0 ${
                         isInbound
-                          ? "bg-emerald-600 text-white"
+                          ? "bg-[#107e3e] text-white"
                           : "bg-[#087eaf] text-white"
                       }`}
                     >
-                      {isInbound ? <ArrowDownLeft size={14} /> : <ArrowUpRight size={14} />}
+                      {isInbound ? <ArrowDownLeft size={13} /> : <ArrowUpRight size={13} />}
                     </span>
                     <h3
-                      className={`text-xs font-bold ${
+                      className={`text-[12.5px] font-bold ${
                         isInbound
-                          ? "text-emerald-900 dark:text-emerald-200"
-                          : "text-sky-900 dark:text-sky-200"
+                          ? "text-[#107e3e] dark:text-emerald-200"
+                          : "text-[#075985] dark:text-sky-200"
                       }`}
                     >
                       {isInbound ? "รายการรับเข้ายาง (Inbound)" : "รายการเบิกออกยาง (Outbound)"}
@@ -1781,10 +1785,10 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                   </div>
 
                   <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold tabular-nums border ${
+                    className={`px-2 py-0.5 rounded-[4px] text-[11px] font-bold tabular-nums border ${
                       isInbound
-                        ? "bg-white dark:bg-[#0d1b33] text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
-                        : "bg-white dark:bg-[#0d1b33] text-[#087eaf] dark:text-sky-300 border-sky-200 dark:border-sky-800"
+                        ? "bg-white dark:bg-[#0d1b33] text-[#107e3e] dark:text-emerald-300 border-[#a7d7bc] dark:border-emerald-800"
+                        : "bg-white dark:bg-[#0d1b33] text-[#087eaf] dark:text-sky-300 border-[#b9d9eb] dark:border-sky-800"
                     }`}
                   >
                     {panelRecords.length.toLocaleString()} รายการ · รวม {isInbound ? "+" : "-"}
@@ -1793,23 +1797,23 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="ts-stats-table w-full text-xs border-collapse">
+                  <table className="w-full text-[12px] border-collapse">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-[#0d1b33] border-b border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
-                        <th className="ts-left font-bold whitespace-nowrap">เลขที่รายการ & วัน-เวลา</th>
-                        <th className="ts-center font-bold whitespace-nowrap">ประเภท</th>
-                        <th className="ts-left font-bold whitespace-nowrap">ขนาดยาง & ยี่ห้อ</th>
-                        <th className="ts-right font-bold whitespace-nowrap">จำนวน (เส้น)</th>
-                        <th className="ts-left font-bold whitespace-nowrap">ผู้รับผิดชอบ</th>
-                        <th className="ts-center font-bold whitespace-nowrap">เพิ่มเติม</th>
+                      <tr className="bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[11.5px] font-bold text-[#556b82] dark:text-slate-300">
+                        <th className="px-3 py-2 text-left whitespace-nowrap">เลขที่รายการ &amp; วัน-เวลา</th>
+                        <th className="px-3 py-2 text-center whitespace-nowrap">ประเภท</th>
+                        <th className="px-3 py-2 text-left whitespace-nowrap">ขนาดยาง &amp; ยี่ห้อ</th>
+                        <th className="px-3 py-2 text-right whitespace-nowrap">จำนวน (เส้น)</th>
+                        <th className="px-3 py-2 text-left whitespace-nowrap">ผู้รับผิดชอบ</th>
+                        <th className="px-3 py-2 text-center whitespace-nowrap">เพิ่มเติม</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
+                    <tbody className="divide-y divide-[#e5ebf0] dark:divide-[#1e3a5f]">
                       {panelRecords.length === 0 ? (
                         <tr>
                           <td
                             colSpan={6}
-                            className="ts-center py-8 text-slate-500 dark:text-slate-400"
+                            className="text-center py-8 px-3 text-[12px] text-[#6a6d70] dark:text-slate-400"
                           >
                             {isInbound
                               ? "ยังไม่มีรายการรับเข้ายางในฐานข้อมูล"
@@ -1831,65 +1835,65 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                                     ? isInbound
                                       ? "bg-emerald-50/40 dark:bg-emerald-950/20"
                                       : "bg-sky-50/50 dark:bg-[#132544]"
-                                    : "hover:bg-slate-50 dark:hover:bg-[#162744]/60"
+                                    : "hover:bg-[#f7f9fb] dark:hover:bg-[#162744]/60"
                                 }`}
                               >
-                                <td className="ts-left whitespace-nowrap">
+                                <td className="px-3 py-2 align-middle whitespace-nowrap">
                                   <div className="font-bold text-[#087eaf] dark:text-sky-400 tabular-nums">
                                     {tr.transactionNo}
                                   </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                  <div className="text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
                                     {tr.date} · {tr.time}
                                   </div>
                                 </td>
-                                <td className="ts-center whitespace-nowrap">
+                                <td className="px-3 py-2 align-middle text-center whitespace-nowrap">
                                   <span
-                                    className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-semibold whitespace-nowrap ${
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-[4px] border text-[11px] font-semibold whitespace-nowrap ${
                                       isInbound
-                                        ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                                        : "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
+                                        ? "bg-[#f1f8f4] text-[#107e3e] border-[#a7d7bc] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                                        : "bg-[#edf7fb] text-[#075985] border-[#b9d9eb] dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800"
                                     }`}
                                   >
                                     {isInbound ? "+ รับเข้าสต๊อก" : "- เบิกเปลี่ยนยาง"}
                                   </span>
                                 </td>
-                                <td className="ts-left ts-wrap min-w-[120px]">
-                                  <div className="font-semibold text-slate-900 dark:text-slate-100">
+                                <td className="px-3 py-2 align-middle min-w-[115px]">
+                                  <div className="font-semibold text-[#1d2d3e] dark:text-slate-100">
                                     {tr.tireSize}
                                   </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                                     ยี่ห้อ: {tr.brand}
                                   </div>
                                 </td>
-                                <td className="ts-right font-bold tabular-nums whitespace-nowrap">
+                                <td className="px-3 py-2 align-middle text-right font-bold tabular-nums whitespace-nowrap">
                                   <div
                                     className={
                                       isInbound
-                                        ? "text-emerald-600 dark:text-emerald-400"
-                                        : "text-sky-600 dark:text-sky-400"
+                                        ? "text-[#107e3e] dark:text-emerald-400"
+                                        : "text-[#087eaf] dark:text-sky-400"
                                     }
                                   >
                                     {isInbound ? "+" : "-"}
                                     {tr.qty} เส้น
                                   </div>
                                 </td>
-                                <td className="ts-left ts-wrap min-w-[110px]">
-                                  <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                <td className="px-3 py-2 align-middle min-w-[105px]">
+                                  <div className="font-semibold text-[#1d2d3e] dark:text-slate-200">
                                     {tr.technicianOrReceiver}
                                   </div>
                                 </td>
                                 <td
-                                  className="ts-center whitespace-nowrap"
+                                  className="px-3 py-2 align-middle text-center whitespace-nowrap"
                                   onClick={(e) => e.stopPropagation()}
                                 >
                                   <div className="inline-flex items-center justify-center gap-1">
                                     <button
                                       type="button"
                                       onClick={() => toggleExpandedRecord(tr.id)}
-                                      className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+                                      className={`inline-flex h-[28px] items-center justify-center gap-1 px-2.5 rounded-[4px] !text-[12px] !font-semibold !leading-none border transition-colors whitespace-nowrap cursor-pointer ${
                                         isExpanded
                                           ? "bg-[#087eaf] text-white border-[#087eaf]"
-                                          : "bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf] dark:hover:text-sky-300"
+                                          : "bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] border-[#b9c9d2] dark:border-[#1e3a5f] hover:bg-[#edf7fb] hover:border-[#087eaf]"
                                       }`}
                                       title={isExpanded ? "ซ่อนข้อมูลเพิ่มเติม" : "แสดงข้อมูลเพิ่มเติม"}
                                     >
@@ -1902,14 +1906,14 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                                         <button
                                           type="button"
                                           onClick={() => handleDeleteTireRecord(tr.id)}
-                                          className="px-2 py-1 rounded text-[11px] font-bold bg-rose-600 text-white whitespace-nowrap"
+                                          className="inline-flex h-[28px] items-center justify-center px-2.5 rounded-[4px] !text-[12px] !font-semibold !leading-none border border-[#bb0000] bg-[#bb0000] hover:bg-[#991b1b] text-white whitespace-nowrap cursor-pointer"
                                         >
                                           ยืนยันลบ
                                         </button>
                                         <button
                                           type="button"
                                           onClick={() => setConfirmDeleteId(null)}
-                                          className="px-2 py-1 rounded text-[11px] border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33]"
+                                          className="inline-flex h-[28px] items-center justify-center px-2 rounded-[4px] !text-[12px] !font-semibold !leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] cursor-pointer"
                                         >
                                           ยกเลิก
                                         </button>
@@ -1918,7 +1922,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                                       <button
                                         type="button"
                                         onClick={() => setConfirmDeleteId(tr.id)}
-                                        className="p-1.5 rounded border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                        className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] border border-[#fca5a5] dark:border-[#7f1d1d] bg-white dark:bg-[#0d1b33] text-[#b91c1c] dark:text-[#fca5a5] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:hover:bg-[#3b121b] cursor-pointer"
                                         title="ลบรายการ"
                                       >
                                         <Trash2 size={13} />
@@ -2138,7 +2142,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                       setTireUnitCostError("");
                       setOutboundSelectionError("");
                     }}
-                    className="flex-1 py-2 rounded-md font-bold border bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#1e3a5f] hover:border-emerald-500 transition-colors"
+                    className="flex-1 h-[34px] rounded-[4px] !text-[12.5px] !font-semibold !leading-none border bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-300 border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-emerald-500 transition-colors cursor-pointer"
                   >
                     + รับเข้ายางใหม่ (Inbound)
                   </button>
@@ -2151,7 +2155,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                       setTireUnitCostError("");
                       setOutboundSelectionError("");
                     }}
-                    className="flex-1 py-2 rounded-md font-bold border bg-[#087eaf] text-white border-[#087eaf]"
+                    className="flex-1 h-[34px] rounded-[4px] !text-[12.5px] !font-semibold !leading-none border bg-[#087eaf] text-white border-[#087eaf] cursor-pointer"
                   >
                     - เบิกเปลี่ยนยาง (Outbound)
                   </button>
@@ -2161,7 +2165,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                 <div className="sm:col-span-2">
                   <label
                     htmlFor="outbound-vehicle-select"
-                    className="block font-semibold text-slate-700 dark:text-slate-300 mb-1"
+                    className="block text-[11.5px] font-semibold text-[#556b82] dark:text-slate-300 mb-1"
                   >
                     เลือกเบอร์รถโฟล์คลิฟท์ / หางลากที่เปลี่ยนยาง *
                   </label>
@@ -2171,10 +2175,10 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                     value={tireVehicleId}
                     onChange={(e) => handleOutboundVehicleChange(e.target.value)}
                     required
-                    className={`w-full px-3 py-2.5 rounded-md border bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 font-semibold focus:outline-none transition-colors ${
+                    className={`w-full h-[34px] px-2.5 rounded-[4px] border bg-white dark:bg-[#0c1930] !text-[12.5px] !font-medium text-[#1d2d3e] dark:text-slate-100 focus:outline-none transition-colors cursor-pointer ${
                       outboundVehiclePromptError
                         ? "border-amber-500 ring-2 ring-amber-400/30 dark:border-amber-400"
-                        : "border-[#087eaf]/50 dark:border-sky-600/60 focus:border-[#087eaf]"
+                        : "border-[#b9c9d2] dark:border-[#1e3a5f] focus:border-[#087eaf]"
                     }`}
                   >
                     <option value="">— เลือกเบอร์รถโฟล์คลิฟท์ / หางลาก —</option>
@@ -2239,7 +2243,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                           setIsOutboundCollapsing(false);
                           setIsOutboundExpanded(true);
                         }}
-                        className="px-3.5 py-1.5 rounded-md bg-[#087eaf] hover:bg-[#075985] text-white text-[11.5px] font-bold transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+                        className="inline-flex h-[34px] items-center justify-center px-3 rounded-[4px] bg-[#087eaf] hover:bg-[#075985] text-white !text-[12.5px] !font-semibold !leading-none transition-colors whitespace-nowrap cursor-pointer"
                       >
                         เปิดหน้ากรอกข้อมูล (
                         {selectedWheelCodes.length > 1
@@ -2252,11 +2256,11 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                 </div>
               </div>
 
-              <div className="shrink-0 px-5 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-slate-50/90 dark:bg-[#0d1b33] flex justify-end gap-2">
+              <div className="shrink-0 px-4 py-2.5 border-t border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setIsTireModalOpen(false)}
-                  className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold bg-white dark:bg-[#111e38]"
+                  className="inline-flex h-[34px] items-center justify-center px-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] !text-[12.5px] !font-semibold !leading-none bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] cursor-pointer"
                 >
                   ปิด
                 </button>
@@ -2325,10 +2329,10 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="hidden sm:flex items-center p-0.5 rounded-md bg-slate-100 dark:bg-[#091529] border border-slate-200 dark:border-[#1e3a5f]">
+                  <div className="hidden sm:flex h-[34px] items-center gap-0.5 p-0.5 rounded-[4px] bg-[#f2f5f7] dark:bg-[#0c162c] border border-[#b9c9d2] dark:border-[#1e3a5f]">
                     <button
                       type="button"
-                      className="px-3 py-1.5 rounded text-xs font-bold bg-emerald-600 text-white whitespace-nowrap"
+                      className="h-[28px] px-2.5 rounded-[3px] !text-[12px] !font-semibold !leading-none bg-[#107e3e] text-white whitespace-nowrap cursor-pointer"
                     >
                       + รับเข้ายางใหม่
                     </button>
@@ -2344,7 +2348,7 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                         setTireUnitCostError("");
                         setOutboundSelectionError("");
                       }}
-                      className="px-3 py-1.5 rounded text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
+                      className="h-[28px] px-2.5 rounded-[3px] !text-[12px] !font-semibold !leading-none text-[#556b82] dark:text-slate-300 hover:text-[#1d2d3e] dark:hover:text-white transition-colors whitespace-nowrap cursor-pointer"
                     >
                       - เบิกเปลี่ยนยาง
                     </button>
@@ -3096,18 +3100,18 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                         type="button"
                         onClick={collapseInboundModal}
                         disabled={isSubmitting}
-                        className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] disabled:opacity-50"
+                        className="inline-flex h-[34px] items-center justify-center px-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] !text-[12.5px] !font-semibold !leading-none bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer disabled:opacity-50"
                       >
                         ยกเลิก
                       </button>
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs transition-colors disabled:opacity-60"
+                        className="inline-flex h-[34px] items-center justify-center gap-1.5 px-3.5 rounded-[4px] border border-[#107e3e] bg-[#107e3e] hover:bg-[#0d6832] text-white !text-[12.5px] !font-semibold !leading-none transition-colors cursor-pointer disabled:opacity-60"
                       >
                         {isSubmitting ? (
                           <>
-                            <Loader2 size={14} className="animate-spin" />
+                            <Loader2 size={13} className="animate-spin" />
                             <span>กำลังบันทึกข้อมูล...</span>
                           </>
                         ) : totalInputTireQty > 0 ? (
@@ -3179,9 +3183,9 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                   <button
                     type="button"
                     onClick={collapseOutboundExpanded}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#162744] transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex h-[34px] items-center justify-center gap-1.5 px-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] !text-[12.5px] !font-semibold !leading-none text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <ArrowLeft size={14} />
+                    <ArrowLeft size={13} />
                     กลับไปผังล้อ
                   </button>
                   <div className="min-w-0">
@@ -3733,10 +3737,10 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                                     setOutboundSelectionError("");
                                   }}
                                   aria-pressed={isSelected}
-                                  className={`px-2 py-1 rounded border text-[11px] font-semibold transition-colors cursor-pointer ${
+                                  className={`h-[28px] px-2.5 rounded-[4px] border !text-[12px] !font-semibold !leading-none transition-colors cursor-pointer ${
                                     isSelected
                                       ? "bg-[#087eaf] text-white border-[#087eaf]"
-                                      : "bg-white dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf]"
+                                      : "bg-white dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-[#087eaf] hover:text-[#087eaf]"
                                   }`}
                                 >
                                   {c.label}
@@ -3975,18 +3979,18 @@ export function TireStockManagement({ vehicles }: TireStockManagementProps) {
                         type="button"
                         onClick={collapseOutboundExpanded}
                         disabled={isSubmitting}
-                        className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] disabled:opacity-50"
+                        className="inline-flex h-[34px] items-center justify-center px-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] !text-[12.5px] !font-semibold !leading-none bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] dark:hover:bg-[#152b4f] cursor-pointer disabled:opacity-50"
                       >
                         ย้อนกลับ
                       </button>
                       <button
                         type="submit"
                         disabled={isSubmitting}
-                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-md bg-[#087eaf] hover:bg-[#075985] text-white font-bold shadow-xs disabled:opacity-60"
+                        className="inline-flex h-[34px] items-center justify-center gap-1.5 px-3.5 rounded-[4px] border border-[#087eaf] bg-[#087eaf] hover:bg-[#075985] text-white !text-[12.5px] !font-semibold !leading-none cursor-pointer disabled:opacity-60"
                       >
                         {isSubmitting ? (
                           <>
-                            <Loader2 size={14} className="animate-spin" />
+                            <Loader2 size={13} className="animate-spin" />
                             <span>กำลังบันทึกข้อมูล...</span>
                           </>
                         ) : outboundSummary.totalQty > 0 ? (

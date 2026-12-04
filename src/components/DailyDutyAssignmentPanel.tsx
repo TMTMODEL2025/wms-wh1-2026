@@ -72,22 +72,35 @@ interface RosterTableRow {
   existingRecord?: MhDailyDutyRecord;
 }
 
+// ============================================================================
+// SAP Fiori Horizon / Quartz Enterprise Control Tokens (Matched with TransportOperations)
+// ============================================================================
+const FIORI_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38]";
+const FIORI_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const FIORI_CONTROL_INPUT =
+  "h-[34px] rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] !font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+const FIORI_CONTROL_SELECT = `${FIORI_CONTROL_INPUT} cursor-pointer`;
+const FIORI_CELL_INPUT =
+  "h-[28px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[12px] !font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+const FIORI_CELL_SELECT = `${FIORI_CELL_INPUT} cursor-pointer`;
+
 const FIORI_BTN_BASE =
-  "inline-flex min-h-[34px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[8px] text-[12px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
-
-const FIORI_BTN_ICON_BASE =
-  "inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[4px] border text-[12px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
-
+  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12.5px] !font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
-
 const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 
-const FIORI_BTN_DANGER_SOLID = `${FIORI_BTN_BASE} border-[#b91c1c] bg-[#b91c1c] text-white hover:bg-[#991b1b] hover:border-[#991b1b] dark:border-[#dc2626] dark:bg-[#dc2626] dark:text-white dark:hover:bg-[#b91c1c] dark:hover:border-[#b91c1c]`;
+const FIORI_BTN_COMPACT_BASE =
+  "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border px-2.5 !text-[12px] !font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_COMPACT_PRIMARY = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
+const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
+const FIORI_BTN_COMPACT_DANGER_SOLID = `${FIORI_BTN_COMPACT_BASE} border-[#bb0000] bg-[#bb0000] text-white hover:bg-[#991b1b] hover:border-[#991b1b] dark:border-[#dc2626] dark:bg-[#dc2626] dark:text-white dark:hover:bg-[#b91c1c] dark:hover:border-[#b91c1c]`;
 
+const FIORI_BTN_ICON_BASE =
+  "inline-flex h-[28px] w-[28px] shrink-0 items-center justify-center rounded-[4px] border !text-[12px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_ICON_PRIMARY = `${FIORI_BTN_ICON_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
-
 const FIORI_BTN_ICON_SECONDARY = `${FIORI_BTN_ICON_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
-
 const FIORI_BTN_ICON_DANGER = `${FIORI_BTN_ICON_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444]`;
 
 function getTodayYmd(): string {
@@ -808,222 +821,65 @@ export function DailyDutyAssignmentPanel({
     }
   };
 
-  // SVG progress circle math for KPI Card 1
-  const circleRadius = 22;
-  const circleCircumference = 2 * Math.PI * circleRadius;
-  const circleStrokeDashoffset =
-    circleCircumference - (assignedPercent / 100) * circleCircumference;
-
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-[#1d4ed8]/45 bg-gradient-to-br from-slate-50 via-white to-sky-50/40 dark:from-[#040d21] dark:via-[#071636] dark:to-[#040b1d] p-3 text-slate-800 dark:text-slate-100 shadow-lg dark:shadow-[0_20px_50px_rgba(2,8,23,0.75)] sm:p-5 transition-colors">
-      {/* Subtle Ambient Blue Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/4 h-72 w-96 rounded-full bg-cyan-500/5 dark:bg-cyan-500/10 blur-3xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 right-1/4 h-72 w-96 rounded-full bg-blue-600/5 dark:bg-blue-600/10 blur-3xl"
-      />
-
-      <div className="relative z-10 space-y-4">
-        {/* Feedback Alert Toast */}
-        {feedback && (
-          <div
-            role="alert"
-            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold backdrop-blur-md transition ${
-              feedback.type === "error"
-                ? "border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-500/50 dark:bg-rose-950/80 dark:text-rose-100 shadow-sm dark:shadow-[0_0_20px_rgba(244,63,94,0.25)]"
-                : "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-500/50 dark:bg-emerald-950/80 dark:text-emerald-100 shadow-sm dark:shadow-[0_0_20px_rgba(16,185,129,0.25)]"
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              {feedback.type === "error" ? (
-                <AlertTriangle size={14} className="shrink-0 text-rose-600 dark:text-rose-400" />
-              ) : (
-                <CheckCircle2 size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
-              )}
-              <span>{feedback.text}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setFeedback(null)}
-              className="rounded-md p-1 text-slate-500 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
-              aria-label="ปิดการแจ้งเตือน"
-            >
-              <X size={14} />
-            </button>
+    <div className="space-y-3 text-[#1d2d3e] dark:text-slate-100">
+      {/* Feedback Alert Toast */}
+      {feedback && (
+        <div
+          role="alert"
+          className={`flex items-center justify-between gap-2.5 rounded-[6px] border px-3.5 py-2 text-[12px] font-semibold transition ${
+            feedback.type === "error"
+              ? "border-[#fca5a5] bg-[#fef2f2] text-[#991b1b] dark:border-rose-700/60 dark:bg-rose-950/70 dark:text-rose-200"
+              : "border-[#a7f3d0] bg-[#ecfdf5] text-[#065f46] dark:border-emerald-700/60 dark:bg-emerald-950/70 dark:text-emerald-200"
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {feedback.type === "error" ? (
+              <AlertTriangle size={14} className="shrink-0 text-[#bb0000] dark:text-rose-400" />
+            ) : (
+              <CheckCircle2 size={14} className="shrink-0 text-[#107e3e] dark:text-emerald-400" />
+            )}
+            <span>{feedback.text}</span>
           </div>
-        )}
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="rounded-[4px] p-1 text-slate-500 hover:bg-slate-200/60 hover:text-slate-900 cursor-pointer dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+            aria-label="ปิดการแจ้งเตือน"
+          >
+            <X size={13} />
+          </button>
+        </div>
+      )}
 
-        {/* =====================================================================
-            SECTION 1: ENTERPRISE HEADER BANNER & CONTROL BAR
-        ===================================================================== */}
-        <div className="overflow-hidden rounded-2xl border border-sky-200 dark:border-sky-400/30 bg-gradient-to-r from-sky-50 via-white to-blue-50 dark:from-[#071a42] dark:via-[#0c2966] dark:to-[#081d4a] shadow-sm dark:shadow-[0_8px_30px_rgba(3,12,38,0.65)]">
-          {/* Top Hero Banner with Industrial Warehouse Silhouette & Team Emblem */}
-          {!compact && (
-            <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden border-b border-sky-200/80 dark:border-sky-400/25 px-5 py-4 sm:px-6 sm:py-5">
-              {/* Subtle Industrial Warehouse Ceiling Trusses & Perspective Grid Pattern */}
-              <svg
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-15 dark:opacity-20"
-                preserveAspectRatio="none"
-                viewBox="0 0 1200 160"
-              >
-                <defs>
-                  <linearGradient id="whGridGrad" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0%" stopColor="#0284c7" stopOpacity="0.05" />
-                    <stop offset="65%" stopColor="#0284c7" stopOpacity="0.35" />
-                    <stop offset="100%" stopColor="#0284c7" stopOpacity="0.15" />
-                  </linearGradient>
-                </defs>
-                <path
-                  d="M550,0 L700,160 M650,0 L820,160 M750,0 L940,160 M850,0 L1060,160 M950,0 L1180,160 M500,35 L1200,35 M520,75 L1200,75 M540,115 L1200,115"
-                  stroke="url(#whGridGrad)"
-                  strokeWidth="1.2"
-                  fill="none"
-                />
-                <polygon
-                  points="440,0 520,0 430,160 350,160"
-                  fill="#38bdf8"
-                  fillOpacity="0.07"
-                />
-                <polygon
-                  points="540,0 590,0 500,160 450,160"
-                  fill="#38bdf8"
-                  fillOpacity="0.05"
-                />
-              </svg>
-
-              {/* Left Brand & Title */}
-              <div className="relative z-10 flex items-center gap-4">
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-sky-300 dark:border-cyan-300/40 bg-gradient-to-br from-sky-500 to-blue-700 dark:from-sky-400/30 dark:via-blue-600/40 dark:to-indigo-900/60 text-white shadow-md dark:shadow-[0_0_25px_rgba(56,189,248,0.35)]">
-                  <Users size={28} className="text-white dark:text-cyan-200" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
-                    วางแผนกำลังคน
-                  </h1>
-                  <p className="mt-0.5 text-xs font-medium text-slate-600 dark:text-sky-200/90 sm:text-sm">
-                    กำหนดหน้าที่รับผิดชอบพนักงานประจำวันในตารางได้ทันที: 1.กะทำงาน 2.รถที่ขึ้นขับ 3.พื้นที่รับผิดชอบ 4.ทีม A/B/C และ 5.เวลาเลิกงาน
-                  </p>
-                </div>
+      {/* =====================================================================
+          SECTION 1: COMPACT SAP FIORI HEADER & CONTROL BAR
+      ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        {!compact && (
+          <div className={FIORI_PANEL_HEADER}>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] bg-[#087eaf] text-white">
+                <Users size={15} />
               </div>
-
-              {/* Right Outlined Team Vector Illustration */}
-              <div className="relative z-10 hidden items-center pr-2 md:flex" aria-hidden="true">
-                <svg
-                  width="126"
-                  height="68"
-                  viewBox="0 0 126 68"
-                  fill="none"
-                  className="text-sky-600/75 dark:text-sky-200/80 drop-shadow-sm dark:drop-shadow-[0_0_12px_rgba(56,189,248,0.35)]"
-                >
-                  <circle cx="28" cy="24" r="10" stroke="currentColor" strokeWidth="2.5" />
-                  <path
-                    d="M10 58C10 46.9543 18.0589 40 28 40C37.9411 40 46 46.9543 46 58"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                  <circle cx="98" cy="24" r="10" stroke="currentColor" strokeWidth="2.5" />
-                  <path
-                    d="M80 58C80 46.9543 88.0589 40 98 40C107.941 40 116 46.9543 116 58"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                  />
-                  <circle
-                    cx="63"
-                    cy="19"
-                    r="12"
-                    className="fill-sky-100 stroke-sky-600 dark:fill-[#09214f] dark:stroke-[#7dd3fc]"
-                    strokeWidth="2.8"
-                  />
-                  <path
-                    d="M40 60C40 46.7452 50.2975 37 63 37C75.7025 37 86 46.7452 86 60"
-                    className="fill-sky-100 stroke-sky-600 dark:fill-[#09214f] dark:stroke-[#7dd3fc]"
-                    strokeWidth="2.8"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
-            </div>
-          )}
-
-          {/* Control Bar Below Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/90 dark:bg-[#061536]/90 px-4 py-3 sm:px-6">
-            <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-              {/* Working Date Picker */}
-              <div className="flex items-center gap-2.5">
-                <label
-                  htmlFor="duty-working-date"
-                  className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-sky-100 whitespace-nowrap"
-                >
-                  <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-sky-300 dark:border-cyan-400/30 bg-sky-100 dark:bg-cyan-500/15 text-sky-700 dark:text-cyan-300">
-                    <Calendar size={14} />
-                  </div>
-                  <span>วันที่ปฏิบัติงาน</span>
-                </label>
-                <input
-                  id="duty-working-date"
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="h-9 rounded-lg border border-slate-300 dark:border-sky-400/35 bg-white dark:bg-[#041029] px-3 font-mono !text-[14px] font-bold text-slate-900 dark:text-white tabular-nums shadow-xs focus:border-sky-500 dark:focus:border-cyan-400 focus:outline-none dark:[color-scheme:dark]"
-                />
-                {selectedDate !== getTodayYmd() && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDate(getTodayYmd())}
-                    className={FIORI_BTN_SECONDARY}
-                  >
-                    วันนี้
-                  </button>
-                )}
-              </div>
-
-              {/* Shift Filter Buttons */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFilterShift((prev) => (prev === "กะเช้า" ? "All" : "กะเช้า"))
-                  }
-                  className={`${filterShift === "กะเช้า" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !text-[14px]`}
-                  title="คลิกเพื่อกรองตารางเฉพาะกะเช้า"
-                >
-                  <Sun size={14} />
-                  <span className="tabular-nums">
-                    กะเช้า ({shiftCounts["กะเช้า"] || 0} คน)
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFilterShift((prev) => (prev === "กะดึก" ? "All" : "กะดึก"))
-                  }
-                  className={`${filterShift === "กะดึก" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !text-[14px]`}
-                  title="คลิกเพื่อกรองตารางเฉพาะกะดึก"
-                >
-                  <Moon size={14} />
-                  <span className="tabular-nums">
-                    กะดึก ({shiftCounts["กะดึก"] || 0} คน)
-                  </span>
-                </button>
+              <div className="min-w-0">
+                <h1 className="truncate text-[13px] font-bold sm:text-[13.5px] text-[#1d2d3e] dark:text-white">
+                  วางแผนกำลังคน
+                </h1>
+                <p className="truncate text-[11.5px] text-[#556b82] dark:text-slate-400">
+                  กำหนดหน้าที่รับผิดชอบพนักงานประจำวันในตารางได้ทันที: 1.กะทำงาน 2.รถที่ขึ้นขับ 3.พื้นที่รับผิดชอบ 4.ทีม A/B/C และ 5.เวลาเลิกงาน
+                </p>
               </div>
             </div>
 
-            {/* Right Action Buttons: Open Operation Report, Copy Previous Day & Refresh */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setIsOperationReportOpen(true)}
-                className={`${FIORI_BTN_PRIMARY} !text-[14px]`}
+                className={FIORI_BTN_PRIMARY}
                 title="เปิดหน้ารายงานการปฏิบัติงานรถยกและรถลาก (Dashboard / Sheet พร้อมพิมพ์ PDF)"
               >
-                <FileText size={14} />
+                <FileText size={13} className="shrink-0" />
                 <span>รายงานการปฏิบัติงานรถยกและรถลาก</span>
               </button>
 
@@ -1036,12 +892,12 @@ export function DailyDutyAssignmentPanel({
                     ? `คัดลอกข้อมูลจากวันที่ ${previousCopySource.date} (${previousCopySource.rows.length} คน)`
                     : "ยังไม่มีข้อมูลวันก่อนหน้าให้คัดลอก"
                 }
-                className={`${FIORI_BTN_SECONDARY} !text-[14px]`}
+                className={FIORI_BTN_SECONDARY}
               >
-                <Copy size={14} />
+                <Copy size={13} className="shrink-0" />
                 <span>คัดลอกวันก่อนหน้า</span>
                 {previousCopySource && (
-                  <span className="font-mono text-[12px] opacity-80 tabular-nums">
+                  <span className="font-mono text-[11px] opacity-80 tabular-nums">
                     ({previousCopySource.date})
                   </span>
                 )}
@@ -1051,20 +907,117 @@ export function DailyDutyAssignmentPanel({
                 type="button"
                 onClick={handleRefreshCloud}
                 disabled={isRefreshing}
-                className={`${FIORI_BTN_SECONDARY} !text-[14px]`}
+                className={FIORI_BTN_SECONDARY}
               >
-                <RefreshCw size={14} className={isRefreshing ? "animate-spin" : ""} />
+                <RefreshCw size={13} className={isRefreshing ? "animate-spin shrink-0" : "shrink-0"} />
                 <span>รีเฟรช</span>
               </button>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* =====================================================================
-            SECTION 2: KPI DASHBOARD (5 CARDS IN A SINGLE ROW)
-        ===================================================================== */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-          {/* Card 1: มอบหมายงานแล้ว (Blue / Cyan + Circular Progress Ring) */}
+        {/* Control Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 bg-white px-4 py-2.5 dark:bg-[#111e38]">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
+            {/* Working Date Picker */}
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="duty-working-date"
+                className="flex items-center gap-1.5 text-[12px] font-semibold text-[#32363a] dark:text-slate-200 whitespace-nowrap"
+              >
+                <Calendar size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+                <span>วันที่ปฏิบัติงาน</span>
+              </label>
+              <input
+                id="duty-working-date"
+                type="date"
+                value={selectedDate}
+                onChange={(e) => setSelectedDate(e.target.value)}
+                className={`${FIORI_CONTROL_INPUT} w-[142px] font-mono tabular-nums dark:[color-scheme:dark]`}
+              />
+              {selectedDate !== getTodayYmd() && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(getTodayYmd())}
+                  className={FIORI_BTN_COMPACT_SECONDARY}
+                >
+                  วันนี้
+                </button>
+              )}
+            </div>
+
+            {/* Shift Filter Buttons */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() =>
+                  setFilterShift((prev) => (prev === "กะเช้า" ? "All" : "กะเช้า"))
+                }
+                className={filterShift === "กะเช้า" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
+                title="คลิกเพื่อกรองตารางเฉพาะกะเช้า"
+              >
+                <Sun size={13} className="shrink-0" />
+                <span className="tabular-nums">
+                  กะเช้า ({shiftCounts["กะเช้า"] || 0} คน)
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setFilterShift((prev) => (prev === "กะดึก" ? "All" : "กะดึก"))
+                }
+                className={filterShift === "กะดึก" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
+                title="คลิกเพื่อกรองตารางเฉพาะกะดึก"
+              >
+                <Moon size={13} className="shrink-0" />
+                <span className="tabular-nums">
+                  กะดึก ({shiftCounts["กะดึก"] || 0} คน)
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {compact && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setIsOperationReportOpen(true)}
+                className={FIORI_BTN_PRIMARY}
+                title="เปิดหน้ารายงานการปฏิบัติงานรถยกและรถลาก"
+              >
+                <FileText size={13} className="shrink-0" />
+                <span>รายงานรถยก/รถลาก</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyPreviousDay}
+                disabled={isSaving || !previousCopySource}
+                className={FIORI_BTN_SECONDARY}
+              >
+                <Copy size={13} className="shrink-0" />
+                <span>คัดลอกวันก่อนหน้า</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleRefreshCloud}
+                disabled={isRefreshing}
+                className={FIORI_BTN_SECONDARY}
+              >
+                <RefreshCw size={13} className={isRefreshing ? "animate-spin shrink-0" : "shrink-0"} />
+                <span>รีเฟรช</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* =====================================================================
+          SECTION 2: COMPACT 5-COLUMN SAP FIORI KPI STRIP (Matched with TransportOperations)
+      ===================================================================== */}
+      <section aria-label="สรุปกำลังคนประจำวัน" className={FIORI_PANEL}>
+        <div className="grid grid-cols-2 divide-y divide-[#e5ebf0] sm:divide-x sm:divide-y-0 lg:grid-cols-5 dark:divide-[#1e3a5f]">
+          {/* KPI 1: มอบหมายงานแล้ว */}
           <button
             type="button"
             onClick={() => {
@@ -1072,62 +1025,37 @@ export function DailyDutyAssignmentPanel({
               setFilterShift("All");
               setFilterStatus((prev) => (prev === "assigned" ? "all" : "assigned"));
             }}
-            className={`group relative flex items-center justify-between overflow-hidden rounded-2xl border px-4 py-3.5 text-left transition ${
+            className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer sm:px-4 sm:py-3 ${
               filterStatus === "assigned"
-                ? "border-sky-500 bg-gradient-to-br from-sky-100 via-sky-50 to-white dark:border-cyan-300 dark:from-[#0284c7]/55 dark:via-[#0c2d6b] dark:to-[#07193d] shadow-md dark:shadow-[0_0_25px_rgba(34,211,238,0.35)]"
-                : "border-sky-200 bg-gradient-to-br from-white via-sky-50/70 to-sky-100/50 dark:border-cyan-400/40 dark:from-[#0284c7]/40 dark:via-[#0c2d6b]/80 dark:to-[#07193d] shadow-sm dark:shadow-[0_8px_25px_rgba(2,132,199,0.22)] hover:border-sky-400 dark:hover:border-cyan-300/70"
+                ? "bg-[#edf7fb] dark:bg-[#152b4f]"
+                : "bg-white hover:bg-[#f7f9fb] dark:bg-[#111e38] dark:hover:bg-[#152646]"
             }`}
           >
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-sky-300 dark:border-cyan-300/40 bg-sky-500/15 dark:bg-cyan-500/20 text-sky-700 dark:text-cyan-200 shadow-xs dark:shadow-[0_0_15px_rgba(34,211,238,0.3)]">
-                <Users size={24} />
-              </div>
-              <div>
-                <div className="text-xs font-bold text-slate-600 dark:text-sky-100">
-                  มอบหมายงานแล้ว {filterStatus === "assigned" ? "(กรอง)" : ""}
-                </div>
-                <div className="mt-1 flex items-baseline gap-1 tabular-nums">
-                  <span className="font-mono text-2xl font-extrabold text-slate-900 dark:text-white">
-                    {assignedCount}
-                  </span>
-                  <span className="text-xs font-semibold text-slate-500 dark:text-sky-200/80">
-                    / {totalEmployeeCount} คน
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Circular Progress Indicator */}
-            <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
-              <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56">
-                <circle
-                  cx="28"
-                  cy="28"
-                  r={circleRadius}
-                  stroke="rgba(148,163,184,0.28)"
-                  strokeWidth="4.5"
-                  fill="none"
-                />
-                <circle
-                  cx="28"
-                  cy="28"
-                  r={circleRadius}
-                  stroke="#0284c7"
-                  className="dark:stroke-[#38bdf8]"
-                  strokeWidth="4.5"
-                  strokeDasharray={circleCircumference}
-                  strokeDashoffset={circleStrokeDashoffset}
-                  strokeLinecap="round"
-                  fill="none"
-                />
-              </svg>
-              <span className="absolute font-mono text-xs font-extrabold text-sky-800 dark:text-white tabular-nums">
+            <div className="flex items-center justify-between gap-2 text-[11.5px] font-medium text-[#5b738b] dark:text-[#a3b1bf]">
+              <span className="truncate">
+                มอบหมายงานแล้ว {filterStatus === "assigned" ? "(กรอง)" : ""}
+              </span>
+              <span className="shrink-0 font-mono text-[11px] font-bold text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
                 {assignedPercent}%
               </span>
             </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                {assignedCount}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#5b738b] dark:text-[#8d99a6]">
+                / {totalEmployeeCount} คน
+              </span>
+            </div>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-[2px] bg-[#e5ebf0] dark:bg-[#1e3a5f]">
+              <div
+                className="h-full bg-[#087eaf] transition-all dark:bg-[#38bdf8]"
+                style={{ width: `${Math.min(100, Math.max(0, assignedPercent))}%` }}
+              />
+            </div>
           </button>
 
-          {/* Card 2: ยังไม่ได้จัดทีม (Amber / Orange) */}
+          {/* KPI 2: ยังไม่ได้จัดทีม */}
           <button
             type="button"
             onClick={() => {
@@ -1135,867 +1063,849 @@ export function DailyDutyAssignmentPanel({
               setFilterShift("All");
               setFilterStatus((prev) => (prev === "unassigned" ? "all" : "unassigned"));
             }}
-            className={`group relative flex items-center justify-between overflow-hidden rounded-2xl border px-4 py-3.5 text-left transition ${
+            className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer sm:px-4 sm:py-3 ${
               filterStatus === "unassigned"
-                ? "border-amber-500 bg-gradient-to-br from-amber-100 via-amber-50 to-white dark:border-amber-300 dark:from-amber-500/50 dark:via-[#4a2e12] dark:to-[#1f1619] shadow-md dark:shadow-[0_0_25px_rgba(245,158,11,0.4)]"
-                : "border-amber-200 bg-gradient-to-br from-white via-amber-50/70 to-amber-100/40 dark:border-amber-400/45 dark:from-amber-500/35 dark:via-[#3d2610]/85 dark:to-[#1f1619] shadow-sm dark:shadow-[0_8px_25px_rgba(245,158,11,0.2)] hover:border-amber-400 dark:hover:border-amber-300/80"
+                ? "bg-[#fffbeb] dark:bg-amber-950/40"
+                : "bg-white hover:bg-[#f7f9fb] dark:bg-[#111e38] dark:hover:bg-[#152646]"
             }`}
           >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-amber-300/80 dark:border-amber-300/60 bg-gradient-to-br from-amber-400 to-orange-600 text-slate-950 shadow-sm dark:shadow-[0_0_20px_rgba(245,158,11,0.5)]">
-                <Clock size={22} strokeWidth={2.5} />
-              </div>
-              <div>
-                <div className="text-xs font-bold text-amber-900 dark:text-amber-100">
-                  ยังไม่ได้จัดทีม {filterStatus === "unassigned" ? "(กรอง)" : ""}
-                </div>
-                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                  <span className="font-mono text-2xl font-extrabold text-amber-600 dark:text-amber-300">
-                    {unassignedCount}
-                  </span>
-                  <span className="text-xs font-semibold text-amber-800/80 dark:text-amber-100/80">คน</span>
-                </div>
-              </div>
+            <div className="truncate text-[11.5px] font-medium text-[#5b738b] dark:text-[#a3b1bf]">
+              ยังไม่ได้จัดทีม {filterStatus === "unassigned" ? "(กรอง)" : ""}
             </div>
-            <Users
-              size={40}
-              aria-hidden="true"
-              className="pointer-events-none text-amber-500/15 dark:text-amber-200/15"
-            />
+            <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#c35500] dark:text-amber-400">
+                {unassignedCount}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#5b738b] dark:text-[#8d99a6]">
+                คน
+              </span>
+            </div>
+            <p className="mt-1 truncate text-[11px] text-[#5b738b] dark:text-[#8d99a6]">
+              คลิกเพื่อกรองพนักงานรอมอบหมาย
+            </p>
           </button>
 
-          {/* Card 3: ทีม A (Blue) */}
+          {/* KPI 3: ทีม A */}
           <button
             type="button"
             onClick={() => {
               setFilterStatus("all");
               setFilterTeam((prev) => (prev === "ทีม A" ? "All" : "ทีม A"));
             }}
-            className={`group relative flex items-center justify-between overflow-hidden rounded-2xl border px-4 py-3.5 text-left transition ${
+            className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer sm:px-4 sm:py-3 ${
               filterTeam === "ทีม A"
-                ? "border-sky-500 bg-gradient-to-br from-sky-100 via-sky-50 to-white dark:border-cyan-300 dark:from-sky-500/45 dark:via-[#0e347a] dark:to-[#081c45] shadow-md dark:shadow-[0_0_25px_rgba(56,189,248,0.4)]"
-                : "border-sky-200 bg-gradient-to-br from-white via-sky-50/70 to-sky-100/40 dark:border-sky-400/40 dark:from-sky-500/30 dark:via-[#0b2963]/85 dark:to-[#071739] shadow-sm dark:shadow-[0_8px_25px_rgba(14,165,233,0.18)] hover:border-sky-400 dark:hover:border-sky-300/70"
+                ? "bg-[#edf7fb] dark:bg-[#152b4f]"
+                : "bg-white hover:bg-[#f7f9fb] dark:bg-[#111e38] dark:hover:bg-[#152646]"
             }`}
           >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-cyan-300/80 dark:border-cyan-300/70 bg-gradient-to-br from-cyan-400 to-blue-600 font-mono text-xl font-black text-white shadow-sm dark:shadow-[0_0_20px_rgba(56,189,248,0.55)]">
-                A
-              </div>
-              <div>
-                <div className="text-xs font-bold text-sky-900 dark:text-sky-100">
-                  ทีม A {filterTeam === "ทีม A" ? "(กรอง)" : ""}
-                </div>
-                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                  <span className="font-mono text-2xl font-extrabold text-sky-600 dark:text-cyan-300">
-                    {teamCounts["ทีม A"] || 0}
-                  </span>
-                  <span className="text-xs font-semibold text-sky-800/80 dark:text-sky-100/80">คน</span>
-                </div>
-              </div>
+            <div className="truncate text-[11.5px] font-medium text-[#5b738b] dark:text-[#a3b1bf]">
+              ทีม A {filterTeam === "ทีม A" ? "(กรอง)" : ""}
             </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#075985] dark:text-sky-300">
+                {teamCounts["ทีม A"] || 0}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#5b738b] dark:text-[#8d99a6]">
+                คน
+              </span>
+            </div>
+            <p className="mt-1 truncate text-[11px] text-[#5b738b] dark:text-[#8d99a6]">
+              คลิกเพื่อกรองเฉพาะทีม A
+            </p>
           </button>
 
-          {/* Card 4: ทีม B (Purple) */}
+          {/* KPI 4: ทีม B */}
           <button
             type="button"
             onClick={() => {
               setFilterStatus("all");
               setFilterTeam((prev) => (prev === "ทีม B" ? "All" : "ทีม B"));
             }}
-            className={`group relative flex items-center justify-between overflow-hidden rounded-2xl border px-4 py-3.5 text-left transition ${
+            className={`px-3.5 py-2.5 text-left transition-colors cursor-pointer sm:px-4 sm:py-3 ${
               filterTeam === "ทีม B"
-                ? "border-purple-500 bg-gradient-to-br from-purple-100 via-purple-50 to-white dark:border-purple-300 dark:from-purple-500/45 dark:via-[#2e1c63] dark:to-[#171136] shadow-md dark:shadow-[0_0_25px_rgba(168,85,247,0.4)]"
-                : "border-purple-200 bg-gradient-to-br from-white via-purple-50/70 to-purple-100/40 dark:border-purple-400/40 dark:from-purple-500/30 dark:via-[#251752]/85 dark:to-[#120e2e] shadow-sm dark:shadow-[0_8px_25px_rgba(168,85,247,0.2)] hover:border-purple-400 dark:hover:border-purple-300/70"
+                ? "bg-[#f3f0ff] dark:bg-indigo-950/40"
+                : "bg-white hover:bg-[#f7f9fb] dark:bg-[#111e38] dark:hover:bg-[#152646]"
             }`}
           >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-purple-300/80 dark:border-purple-300/70 bg-gradient-to-br from-purple-400 to-indigo-600 font-mono text-xl font-black text-white shadow-sm dark:shadow-[0_0_20px_rgba(168,85,247,0.55)]">
-                B
-              </div>
-              <div>
-                <div className="text-xs font-bold text-purple-900 dark:text-purple-100">
-                  ทีม B {filterTeam === "ทีม B" ? "(กรอง)" : ""}
-                </div>
-                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                  <span className="font-mono text-2xl font-extrabold text-purple-700 dark:text-white">
-                    {teamCounts["ทีม B"] || 0}
-                  </span>
-                  <span className="text-xs font-semibold text-purple-800/80 dark:text-purple-200/80">คน</span>
-                </div>
-              </div>
+            <div className="truncate text-[11.5px] font-medium text-[#5b738b] dark:text-[#a3b1bf]">
+              ทีม B {filterTeam === "ทีม B" ? "(กรอง)" : ""}
             </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#5b21b6] dark:text-indigo-300">
+                {teamCounts["ทีม B"] || 0}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#5b738b] dark:text-[#8d99a6]">
+                คน
+              </span>
+            </div>
+            <p className="mt-1 truncate text-[11px] text-[#5b738b] dark:text-[#8d99a6]">
+              คลิกเพื่อกรองเฉพาะทีม B
+            </p>
           </button>
 
-          {/* Card 5: ทีม C (Green / Emerald) */}
+          {/* KPI 5: ทีม C */}
           <button
             type="button"
             onClick={() => {
               setFilterStatus("all");
               setFilterTeam((prev) => (prev === "ทีม C" ? "All" : "ทีม C"));
             }}
-            className={`group relative flex items-center justify-between overflow-hidden rounded-2xl border px-4 py-3.5 text-left transition ${
+            className={`col-span-2 px-3.5 py-2.5 text-left transition-colors cursor-pointer sm:px-4 sm:py-3 lg:col-span-1 ${
               filterTeam === "ทีม C"
-                ? "border-emerald-500 bg-gradient-to-br from-emerald-100 via-emerald-50 to-white dark:border-emerald-300 dark:from-emerald-500/45 dark:via-[#0c3b38] dark:to-[#071f24] shadow-md dark:shadow-[0_0_25px_rgba(16,185,129,0.4)]"
-                : "border-emerald-200 bg-gradient-to-br from-white via-emerald-50/70 to-emerald-100/40 dark:border-emerald-400/40 dark:from-emerald-500/30 dark:via-[#0a3030]/85 dark:to-[#061820] shadow-sm dark:shadow-[0_8px_25px_rgba(16,185,129,0.2)] hover:border-emerald-400 dark:hover:border-emerald-300/70"
+                ? "bg-[#ecfdf5] dark:bg-emerald-950/40"
+                : "bg-white hover:bg-[#f7f9fb] dark:bg-[#111e38] dark:hover:bg-[#152646]"
             }`}
           >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-emerald-300/80 dark:border-emerald-300/70 bg-gradient-to-br from-emerald-400 to-teal-600 font-mono text-xl font-black text-white shadow-sm dark:shadow-[0_0_20px_rgba(16,185,129,0.55)]">
-                C
-              </div>
-              <div>
-                <div className="text-xs font-bold text-emerald-900 dark:text-emerald-100">
-                  ทีม C {filterTeam === "ทีม C" ? "(กรอง)" : ""}
-                </div>
-                <div className="mt-1 flex items-baseline gap-1.5 tabular-nums">
-                  <span className="font-mono text-2xl font-extrabold text-emerald-600 dark:text-amber-300">
-                    {teamCounts["ทีม C"] || 0}
-                  </span>
-                  <span className="text-xs font-semibold text-emerald-800/80 dark:text-emerald-100/80">คน</span>
-                </div>
-              </div>
+            <div className="truncate text-[11.5px] font-medium text-[#5b738b] dark:text-[#a3b1bf]">
+              ทีม C {filterTeam === "ทีม C" ? "(กรอง)" : ""}
             </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#107e3e] dark:text-emerald-400">
+                {teamCounts["ทีม C"] || 0}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#5b738b] dark:text-[#8d99a6]">
+                คน
+              </span>
+            </div>
+            <p className="mt-1 truncate text-[11px] text-[#5b738b] dark:text-[#8d99a6]">
+              คลิกเพื่อกรองเฉพาะทีม C
+            </p>
           </button>
         </div>
+      </section>
 
-        {/* =====================================================================
-            SECTION 3: FULL ROSTER & DAILY DUTY ASSIGNMENT TABLE
-        ===================================================================== */}
-        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-sky-400/30 bg-white dark:bg-[#071739]/95 shadow-sm dark:shadow-[0_12px_35px_rgba(2,10,30,0.6)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-sky-400/25 bg-slate-50 dark:bg-[#09204f]/80 px-5 py-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white sm:text-base">
-                ตารางมอบหมายงานประจำวัน
-              </h3>
-              <span className="text-xs text-slate-400 dark:text-sky-400/60" aria-hidden="true">
-                ·
-              </span>
-              <span className="font-mono text-xs font-bold text-sky-600 dark:text-cyan-300 tabular-nums">
-                {selectedDate}
-              </span>
-              <span className="text-xs text-slate-400 dark:text-sky-400/60" aria-hidden="true">
-                ·
-              </span>
-              <span className="text-xs font-semibold text-slate-600 dark:text-sky-200 tabular-nums">
-                แสดง {filteredRosterRows.length} / {totalEmployeeCount} คน
-              </span>
+      {/* =====================================================================
+          SECTION 3: FULL ROSTER & DAILY DUTY ASSIGNMENT TABLE
+      ===================================================================== */}
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1d2d3e] dark:text-white">
+              ตารางมอบหมายงานประจำวัน
+            </h3>
+            <span className="text-[11.5px] text-slate-400 dark:text-slate-500" aria-hidden="true">
+              ·
+            </span>
+            <span className="font-mono text-[11.5px] font-bold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
+              {selectedDate}
+            </span>
+            <span className="text-[11.5px] text-slate-400 dark:text-slate-500" aria-hidden="true">
+              ·
+            </span>
+            <span className="text-[11.5px] font-medium text-[#556b82] dark:text-slate-400 tabular-nums">
+              แสดง {filteredRosterRows.length} / {totalEmployeeCount} คน
+            </span>
 
-              {unassignedCount > 0 && (
+            {unassignedCount > 0 && (
+              <button
+                type="button"
+                onClick={handleAssignAllUnassigned}
+                disabled={isSaving}
+                className={`ml-1 ${FIORI_BTN_COMPACT_PRIMARY}`}
+                title="กดเพื่อบันทึกมอบหมายงานตามค่าเริ่มต้นให้พนักงานที่ยังไม่ได้จัดทีมทั้งหมดทันที"
+              >
+                <Check size={12} className="shrink-0" />
+                <span>มอบหมายทั้งหมด ({unassignedCount} คน)</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {/* Status Filter Buttons */}
+            <div className="inline-flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setFilterStatus("all")}
+                className={filterStatus === "all" ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+              >
+                ทั้งหมด ({totalEmployeeCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterStatus("assigned")}
+                className={filterStatus === "assigned" ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+              >
+                มอบหมายแล้ว ({assignedCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setFilterStatus("unassigned")}
+                className={filterStatus === "unassigned" ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+              >
+                ยังไม่จัดทีม ({unassignedCount})
+              </button>
+            </div>
+
+            {/* Team Filter Buttons */}
+            <div className="inline-flex flex-wrap items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setFilterTeam("All")}
+                className={filterTeam === "All" ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+              >
+                ทุกทีม
+              </button>
+              {MH_TEAMS.map((tOpt) => (
+                <button
+                  key={`flt-${tOpt}`}
+                  type="button"
+                  onClick={() => setFilterTeam(tOpt)}
+                  className={filterTeam === tOpt ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+                >
+                  {tOpt}
+                </button>
+              ))}
+            </div>
+
+            <select
+              value={filterShift}
+              onChange={(e) => setFilterShift(e.target.value)}
+              aria-label="กรองตามกะทำงาน"
+              className={`${FIORI_CONTROL_SELECT} h-[28px] !text-[12px]`}
+            >
+              <option value="All">ทุกกะทำงาน</option>
+              {MH_SHIFTS.map((sOpt) => (
+                <option key={sOpt} value={sOpt}>
+                  {sOpt}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative">
+              <Search
+                size={13}
+                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400 dark:text-slate-400"
+              />
+              <input
+                type="text"
+                placeholder="ค้นหาชื่อพนักงาน, รถ, พื้นที่..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className={`${FIORI_CONTROL_INPUT} h-[28px] w-48 pr-7 pl-7 !text-[12px]`}
+              />
+              {searchQuery && (
                 <button
                   type="button"
-                  onClick={handleAssignAllUnassigned}
-                  disabled={isSaving}
-                  className={`ml-1 ${FIORI_BTN_PRIMARY}`}
-                  title="กดเพื่อบันทึกมอบหมายงานตามค่าเริ่มต้นให้พนักงานที่ยังไม่ได้จัดทีมทั้งหมดทันที"
+                  onClick={() => setSearchQuery("")}
+                  aria-label="ล้างคำค้นหา"
+                  className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer dark:hover:text-white"
                 >
-                  <Check size={14} />
-                  <span>มอบหมายทั้งหมด ({unassignedCount} คน)</span>
+                  <X size={12} />
                 </button>
               )}
             </div>
+          </div>
+        </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {/* Status Filter Buttons */}
-              <div className="inline-flex flex-wrap items-center gap-1.5">
+        {/* Expandable Work Area Management Bar (เพิ่ม / ลบ พื้นที่รับผิดชอบ) */}
+        {isManageWorkAreasOpen && (
+          <div className="border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1930]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#075985] dark:text-[#38bdf8]">
+                <MapPin size={13} className="shrink-0" />
+                <span>
+                  จัดการรายการพื้นที่รับผิดชอบ (ดึงจากกลุ่ม Vehicle Description หางลาก TTL- · เพิ่ม / ลบ ตัวเลือกในตาราง)
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setFilterStatus("all")}
-                  className={`${filterStatus === "all" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !text-[14px]`}
+                  onClick={handleRestoreDefaultWorkAreas}
+                  className={FIORI_BTN_COMPACT_SECONDARY}
+                  title="คืนค่าตามกลุ่ม Vehicle Description ของหางลาก TTL-"
                 >
-                  ทั้งหมด ({totalEmployeeCount})
+                  <RotateCcw size={12} className="shrink-0" />
+                  <span>คืนค่าเริ่มต้น</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFilterStatus("assigned")}
-                  className={`${filterStatus === "assigned" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !text-[14px]`}
+                  onClick={() => setIsManageWorkAreasOpen(false)}
+                  className={FIORI_BTN_COMPACT_SECONDARY}
                 >
-                  มอบหมายแล้ว ({assignedCount})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setFilterStatus("unassigned")}
-                  className={`${filterStatus === "unassigned" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !text-[14px]`}
-                >
-                  ยังไม่จัดทีม ({unassignedCount})
+                  ปิด
                 </button>
               </div>
+            </div>
 
-              {/* Team Filter Buttons */}
-              <div className="inline-flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setFilterTeam("All")}
-                  className={`${filterTeam === "All" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !text-[14px]`}
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {workAreaOptions.map((area) => (
+                <span
+                  key={`mgr-area-${area}`}
+                  className="inline-flex h-[28px] items-center gap-1.5 rounded-[4px] border border-[#b9c9d2] bg-white px-2 text-[12px] font-medium text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-100"
                 >
-                  ทุกทีม
-                </button>
-                {MH_TEAMS.map((tOpt) => (
-                  <button
-                    key={`flt-${tOpt}`}
-                    type="button"
-                    onClick={() => setFilterTeam(tOpt)}
-                    className={`${filterTeam === tOpt ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY} !text-[14px]`}
-                  >
-                    {tOpt}
-                  </button>
-                ))}
-              </div>
-
-              <select
-                value={filterShift}
-                onChange={(e) => setFilterShift(e.target.value)}
-                aria-label="กรองตามกะทำงาน"
-                className="h-[35px] rounded-lg border border-slate-300 dark:border-sky-400/30 bg-white dark:bg-[#041029] px-2.5 text-[14px] font-semibold text-slate-800 dark:text-white focus:border-sky-500 dark:focus:border-cyan-400 focus:outline-none"
-              >
-                <option value="All">ทุกกะทำงาน</option>
-                {MH_SHIFTS.map((sOpt) => (
-                  <option key={sOpt} value={sOpt}>
-                    {sOpt}
-                  </option>
-                ))}
-              </select>
-
-              <div className="relative">
-                <Search
-                  size={13}
-                  className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400 dark:text-sky-300/70"
-                />
-                <input
-                  type="text"
-                  placeholder="ค้นหาชื่อพนักงาน, รถ, พื้นที่..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-[35px] w-48 rounded-lg border border-slate-300 dark:border-sky-400/30 bg-white dark:bg-[#041029] pr-7 pl-8 text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-sky-500 dark:focus:border-cyan-400 focus:outline-none"
-                />
-                {searchQuery && (
+                  <span>{area}</span>
                   <button
                     type="button"
-                    onClick={() => setSearchQuery("")}
-                    aria-label="ล้างคำค้นหา"
-                    className="absolute top-1/2 right-2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                    onClick={() => void handleDeleteWorkAreaOption(area)}
+                    className="rounded-[3px] p-0.5 text-[#b91c1c] transition-colors hover:bg-[#fee2e2] cursor-pointer dark:text-[#fca5a5] dark:hover:bg-[#3b121b]"
+                    title={`ลบพื้นที่ "${area}"`}
+                    aria-label={`ลบพื้นที่ ${area}`}
                   >
                     <X size={12} />
                   </button>
-                )}
+                </span>
+              ))}
+
+              <div className="inline-flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={headerNewWorkAreaText}
+                  onChange={(e) => setHeaderNewWorkAreaText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleAddWorkAreaOption(headerNewWorkAreaText);
+                    }
+                  }}
+                  placeholder="พิมพ์ชื่อพื้นที่ใหม่..."
+                  className={`${FIORI_CELL_INPUT} w-44`}
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleAddWorkAreaOption(headerNewWorkAreaText)}
+                  className={FIORI_BTN_COMPACT_PRIMARY}
+                >
+                  <Plus size={12} className="shrink-0" />
+                  <span>เพิ่มพื้นที่</span>
+                </button>
               </div>
             </div>
           </div>
+        )}
 
-          {/* Expandable Work Area Management Bar (เพิ่ม / ลบ พื้นที่รับผิดชอบ) */}
-          {isManageWorkAreasOpen && (
-            <div className="border-b border-slate-200 dark:border-sky-400/25 bg-sky-50/70 dark:bg-[#05122e]/95 px-5 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex items-center gap-2 text-xs font-bold text-sky-800 dark:text-cyan-200">
-                  <MapPin size={14} className="text-sky-600 dark:text-cyan-300" />
-                  <span>
-                    จัดการรายการพื้นที่รับผิดชอบ (ดึงจากกลุ่ม Vehicle Description หางลาก TTL- · เพิ่ม / ลบ ตัวเลือกในตาราง)
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleRestoreDefaultWorkAreas}
-                    className={FIORI_BTN_SECONDARY}
-                    title="คืนค่าตามกลุ่ม Vehicle Description ของหางลาก TTL-"
-                  >
-                    <RotateCcw size={14} />
-                    <span>คืนค่าเริ่มต้น</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsManageWorkAreasOpen(false)}
-                    className={FIORI_BTN_SECONDARY}
-                  >
-                    ปิด
-                  </button>
-                </div>
-              </div>
-
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                {workAreaOptions.map((area) => (
-                  <span
-                    key={`mgr-area-${area}`}
-                    className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#09204f] px-2.5 py-1 text-[12px] font-semibold text-slate-800 dark:text-white shadow-2xs"
-                  >
-                    <span>{area}</span>
+        <div className={`overflow-x-auto ${compact ? "max-h-96 overflow-y-auto" : ""}`}>
+          <table className="w-full border-collapse text-left text-[12.5px]">
+            <thead>
+              <tr className="border-b border-[#d9e0e5] bg-[#f7f9fb] text-[11.5px] font-semibold text-[#354a5f] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-[#93c5fd]">
+                <th className="w-10 px-3 py-2 text-center">#</th>
+                <th className="px-3 py-2 whitespace-nowrap">พนักงาน</th>
+                <th className="px-3 py-2 whitespace-nowrap">1. กะทำงาน</th>
+                <th className="px-3 py-2 whitespace-nowrap">2. รถที่ขึ้นขับ</th>
+                <th className="px-3 py-2 whitespace-nowrap">
+                  <div className="flex items-center gap-1.5">
+                    <span>3. พื้นที่รับผิดชอบ</span>
                     <button
                       type="button"
-                      onClick={() => void handleDeleteWorkAreaOption(area)}
-                      className="rounded-[4px] p-0.5 text-[#b91c1c] dark:text-[#fca5a5] transition-colors hover:bg-[#fee2e2] dark:hover:bg-[#3b121b]"
-                      title={`ลบพื้นที่ "${area}"`}
-                      aria-label={`ลบพื้นที่ ${area}`}
+                      onClick={() => setIsManageWorkAreasOpen((prev) => !prev)}
+                      className={isManageWorkAreasOpen ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+                      title="เพิ่มหรือลบรายการพื้นที่รับผิดชอบ"
                     >
-                      <X size={13} />
+                      <Plus size={12} className="shrink-0" />
+                      <span>เพิ่ม/ลบ</span>
                     </button>
-                  </span>
-                ))}
-
-                <div className="inline-flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={headerNewWorkAreaText}
-                    onChange={(e) => setHeaderNewWorkAreaText(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void handleAddWorkAreaOption(headerNewWorkAreaText);
-                      }
-                    }}
-                    placeholder="พิมพ์ชื่อพื้นที่ใหม่..."
-                    className="h-[34px] w-44 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] px-2.5 text-[12px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => void handleAddWorkAreaOption(headerNewWorkAreaText)}
-                    className={FIORI_BTN_PRIMARY}
+                  </div>
+                </th>
+                <th className="px-3 py-2 whitespace-nowrap">4. ทีม A / B / C</th>
+                <th className="px-3 py-2 whitespace-nowrap">5. เวลาเลิกงาน</th>
+                <th className="px-3 py-2 whitespace-nowrap">หมายเหตุ</th>
+                <th className="px-3 py-2 text-right whitespace-nowrap">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#edf1f4] dark:divide-[#1e3a5f]/70">
+              {filteredRosterRows.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={9}
+                    className="px-4 py-8 text-center text-[12.5px] text-[#556b82] dark:text-slate-400"
                   >
-                    <Plus size={14} />
-                    <span>เพิ่มพื้นที่</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          <div className={`overflow-x-auto ${compact ? "max-h-96 overflow-y-auto" : ""}`}>
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 dark:border-sky-400/20 bg-slate-100 dark:bg-[#041029]/90 text-[11px] font-bold text-slate-700 dark:text-sky-200">
-                  <th className="w-10 px-4 py-3 text-center">#</th>
-                  <th className="px-4 py-3 whitespace-nowrap">พนักงาน</th>
-                  <th className="px-4 py-3 whitespace-nowrap">1. กะทำงาน</th>
-                  <th className="px-4 py-3 whitespace-nowrap">2. รถที่ขึ้นขับ</th>
-                  <th className="px-4 py-3 whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      <span>3. พื้นที่รับผิดชอบ</span>
-                      <button
-                        type="button"
-                        onClick={() => setIsManageWorkAreasOpen((prev) => !prev)}
-                        className={isManageWorkAreasOpen ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
-                        title="เพิ่มหรือลบรายการพื้นที่รับผิดชอบ"
-                      >
-                        <Plus size={14} />
-                        <span>เพิ่ม/ลบ</span>
-                      </button>
-                    </div>
-                  </th>
-                  <th className="px-4 py-3 whitespace-nowrap">4. ทีม A / B / C</th>
-                  <th className="px-4 py-3 whitespace-nowrap">5. เวลาเลิกงาน</th>
-                  <th className="px-4 py-3 whitespace-nowrap">หมายเหตุ</th>
-                  <th className="px-4 py-3 text-right whitespace-nowrap">จัดการ</th>
+                    ไม่พบรายชื่อพนักงานที่ตรงกับเงื่อนไขการค้นหาหรือตัวกรอง
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-sky-400/15">
-                {filteredRosterRows.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={9}
-                      className="px-5 py-10 text-center text-xs text-slate-500 dark:text-slate-300"
-                    >
-                      ไม่พบรายชื่อพนักงานที่ตรงกับเงื่อนไขการค้นหาหรือตัวกรอง
-                    </td>
-                  </tr>
-                ) : (
-                  (() => {
-                    const renderEmployeeRow = (row: RosterTableRow, indexInGroup: number) => {
-                      const noteDraft =
-                        draftNotesByKey[row.rowKey] !== undefined
-                          ? draftNotesByKey[row.rowKey]
-                          : row.notes;
-
-                      return (
-                        <tr
-                          key={row.rowKey}
-                          className={`transition hover:bg-sky-50/80 dark:hover:bg-sky-400/10 ${
-                            row.isAssigned ? "bg-white dark:bg-sky-500/[0.03]" : "bg-slate-50/40 dark:bg-transparent"
-                          }`}
-                        >
-                          <td className="px-4 py-2.5 text-center font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                            {indexInGroup}
-                          </td>
-
-                          {/* พนักงาน (แสดงเฉพาะชื่อพนักงาน ไม่มีรหัสพนักงาน) */}
-                          <td className="px-4 py-2.5">
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                                  row.isAssigned
-                                    ? "border-emerald-300 bg-emerald-100 text-emerald-700 dark:border-emerald-400/50 dark:bg-emerald-500/20 dark:text-emerald-300"
-                                    : "border-amber-300 bg-amber-100 text-amber-700 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-300"
-                                }`}
-                                title={row.isAssigned ? "มอบหมายงานแล้ว" : "ยังไม่ได้จัดทีม"}
-                              >
-                                <User size={13} />
-                              </span>
-                              <span className="font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                                {row.employeeName}
-                              </span>
-                            </div>
-                          </td>
-
-                          {/* 1. กะทำงาน */}
-                          <td className="px-4 py-2.5">
-                            <div className="inline-flex items-center gap-1.5">
-                              {MH_SHIFTS.map((sOpt) => {
-                                const isMorning = sOpt === "กะเช้า";
-                                const active = row.isAssigned && row.shift === sOpt;
-                                return (
-                                  <button
-                                    key={`${row.rowKey}-${sOpt}`}
-                                    type="button"
-                                    onClick={() =>
-                                      handleUpsertRosterRow(row, {
-                                        shift: sOpt,
-                                        endTime: normalizeEndTimeForShift(sOpt, row.endTime),
-                                      })
-                                    }
-                                    className={active ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
-                                  >
-                                    {isMorning ? <Sun size={14} /> : <Moon size={14} />}
-                                    <span>{sOpt}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </td>
-
-                          {/* 2. รถที่ขึ้นขับ */}
-                          <td className="px-4 py-2.5">
-                            <select
-                              value={row.vehicleNumber}
-                              onChange={(e) =>
-                                handleUpsertRosterRow(row, { vehicleNumber: e.target.value })
-                              }
-                              aria-label={`รถที่ขึ้นขับของ ${row.employeeName}`}
-                              className={`h-8 rounded-lg border bg-white dark:bg-[#041029] px-2.5 font-mono text-xs font-bold focus:border-sky-500 dark:focus:border-cyan-400 focus:outline-none ${
-                                row.isAssigned
-                                  ? "border-sky-300 dark:border-sky-400/40 text-sky-700 dark:text-cyan-200"
-                                  : "border-slate-300 dark:border-sky-400/25 text-slate-600 dark:text-slate-300"
-                              }`}
-                            >
-                              <option value="-">-- ไม่ระบุรถ --</option>
-                              {row.vehicleNumber &&
-                                row.vehicleNumber !== "-" &&
-                                !activeVehicles.some(
-                                  (v) => v.vehicleId === row.vehicleNumber
-                                ) && (
-                                  <option value={row.vehicleNumber}>
-                                    {row.vehicleNumber}
-                                  </option>
-                                )}
-                              {activeVehicles.map((v) => (
-                                <option key={v.id} value={v.vehicleId}>
-                                  {v.vehicleId}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-
-                          {/* 3. พื้นที่รับผิดชอบ (รองรับเลือก, + เพิ่มพื้นที่ใหม่ และ ลบพื้นที่) */}
-                          <td className="px-4 py-2.5">
-                            {addingWorkAreaForRow === row.rowKey ? (
-                              <div className="flex items-center gap-1">
-                                <input
-                                  type="text"
-                                  value={newWorkAreaText}
-                                  onChange={(e) => setNewWorkAreaText(e.target.value)}
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") {
-                                      e.preventDefault();
-                                      void handleAddWorkAreaOption(newWorkAreaText, row);
-                                    } else if (e.key === "Escape") {
-                                      setAddingWorkAreaForRow(null);
-                                      setNewWorkAreaText("");
-                                    }
-                                  }}
-                                  placeholder="ระบุพื้นที่ใหม่..."
-                                  autoFocus
-                                  className="h-[34px] w-32 rounded-[4px] border border-[#087eaf] dark:border-[#38bdf8] bg-white dark:bg-[#041029] px-2 text-[12px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => void handleAddWorkAreaOption(newWorkAreaText, row)}
-                                  className={FIORI_BTN_ICON_PRIMARY}
-                                  title="บันทึกพื้นที่ใหม่"
-                                >
-                                  <Check size={14} />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAddingWorkAreaForRow(null);
-                                    setNewWorkAreaText("");
-                                  }}
-                                  className={FIORI_BTN_ICON_SECONDARY}
-                                  title="ยกเลิก"
-                                >
-                                  <X size={14} />
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="inline-flex items-center gap-1.5">
-                                <select
-                                  value={row.workArea}
-                                  onChange={(e) =>
-                                    handleUpsertRosterRow(row, { workArea: e.target.value })
-                                  }
-                                  title={row.workArea !== "-" ? row.workArea : "เลือกพื้นที่รับผิดชอบ"}
-                                  aria-label={`พื้นที่รับผิดชอบของ ${row.employeeName}`}
-                                  className={`h-[34px] max-w-[260px] rounded-[4px] border bg-white dark:bg-[#041029] px-2.5 text-[12px] font-semibold focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none ${
-                                    row.isAssigned
-                                      ? "border-sky-300 dark:border-sky-400/40 text-slate-900 dark:text-white"
-                                      : "border-slate-300 dark:border-sky-400/25 text-slate-600 dark:text-slate-300"
-                                  }`}
-                                >
-                                  <option value="-">-- ไม่ระบุพื้นที่ --</option>
-                                  {row.workArea &&
-                                    row.workArea !== "-" &&
-                                    !workAreaOptions.includes(row.workArea) && (
-                                      <option value={row.workArea}>{row.workArea}</option>
-                                    )}
-                                  {workAreaOptions.map((area) => (
-                                    <option key={area} value={area}>
-                                      {area}
-                                    </option>
-                                  ))}
-                                </select>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAddingWorkAreaForRow(row.rowKey);
-                                    setNewWorkAreaText("");
-                                  }}
-                                  className={FIORI_BTN_ICON_SECONDARY}
-                                  title="เพิ่มพื้นที่รับผิดชอบใหม่"
-                                  aria-label={`เพิ่มพื้นที่รับผิดชอบใหม่ให้ ${row.employeeName}`}
-                                >
-                                  <Plus size={14} />
-                                </button>
-
-                                {row.workArea && row.workArea !== "-" && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      void handleDeleteWorkAreaOption(row.workArea, row)
-                                    }
-                                    className={FIORI_BTN_ICON_DANGER}
-                                    title={`ลบพื้นที่ "${row.workArea}"`}
-                                    aria-label={`ลบพื้นที่ ${row.workArea}`}
-                                  >
-                                    <Trash2 size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            )}
-                          </td>
-
-                          {/* 4. ทีม A / B / C */}
-                          <td className="px-4 py-2.5">
-                            <div className="inline-flex items-center gap-1.5">
-                              {MH_TEAMS.map((tOpt) => {
-                                const active = row.isAssigned && row.team === tOpt;
-                                return (
-                                  <button
-                                    key={`${row.rowKey}-${tOpt}`}
-                                    type="button"
-                                    onClick={() => handleUpsertRosterRow(row, { team: tOpt })}
-                                    className={active ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
-                                  >
-                                    {tOpt}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </td>
-
-                          {/* 5. เวลาเลิกงาน (แสดงเฉพาะช่วงเวลาของกะที่เลือก) */}
-                          <td className="px-4 py-2.5">
-                            <select
-                              value={
-                                getEndTimesForShift(row.shift).includes(row.endTime || "")
-                                  ? row.endTime
-                                  : normalizeEndTimeForShift(row.shift, row.endTime)
-                              }
-                              onChange={(e) =>
-                                handleUpsertRosterRow(row, { endTime: e.target.value })
-                              }
-                              aria-label={`เวลาเลิกงานของ ${row.employeeName}`}
-                              className={`h-8 rounded-lg border bg-white dark:bg-[#041029] px-2.5 font-mono text-xs font-bold focus:border-sky-500 dark:focus:border-cyan-400 focus:outline-none ${
-                                row.isAssigned
-                                  ? "border-sky-300 dark:border-sky-400/40 text-amber-700 dark:text-amber-300"
-                                  : "border-slate-300 dark:border-sky-400/25 text-slate-600 dark:text-slate-300"
-                              }`}
-                            >
-                              {row.endTime &&
-                                !getEndTimesForShift(row.shift).includes(row.endTime) && (
-                                  <option value={row.endTime}>{row.endTime} น.</option>
-                                )}
-                              {getEndTimesForShift(row.shift).map((timeOpt) => (
-                                <option key={`${row.rowKey}-${timeOpt}`} value={timeOpt}>
-                                  {timeOpt} น.
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-
-                          {/* หมายเหตุ (แก้ไขในตารางได้ทันที) */}
-                          <td className="min-w-[160px] px-4 py-2.5">
-                            <input
-                              type="text"
-                              value={noteDraft}
-                              placeholder="ระบุหมายเหตุ..."
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setDraftNotesByKey((prev) => ({
-                                  ...prev,
-                                  [row.rowKey]: val,
-                                }));
-                              }}
-                              onBlur={() => {
-                                if (
-                                  draftNotesByKey[row.rowKey] !== undefined &&
-                                  draftNotesByKey[row.rowKey] !== row.notes
-                                ) {
-                                  void handleUpsertRosterRow(row, {
-                                    notes: draftNotesByKey[row.rowKey],
-                                  });
-                                }
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                  e.preventDefault();
-                                  (e.currentTarget as HTMLInputElement).blur();
-                                }
-                              }}
-                              className="h-8 w-full rounded-lg border border-slate-300 dark:border-sky-400/25 bg-white dark:bg-[#041029] px-2.5 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-sky-500 dark:focus:border-cyan-400 focus:outline-none"
-                            />
-                          </td>
-
-                          {/* จัดการ */}
-                          <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                            {row.isAssigned ? (
-                              <div className="inline-flex items-center gap-1.5">
-                                <span className="inline-flex min-h-[34px] items-center gap-1.5 rounded-[4px] border border-emerald-300 dark:border-emerald-400/40 bg-emerald-50 dark:bg-emerald-500/15 px-3 py-1.5 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                  <Check size={14} />
-                                  <span>จัดทีมแล้ว</span>
-                                </span>
-
-                                {confirmDeleteId === row.dutyId ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleDeleteDuty(row.dutyId)}
-                                    className={FIORI_BTN_DANGER_SOLID}
-                                  >
-                                    ยืนยันยกเลิก
-                                  </button>
-                                ) : (
-                                  <button
-                                    type="button"
-                                    onClick={() => setConfirmDeleteId(row.dutyId)}
-                                    className={FIORI_BTN_ICON_DANGER}
-                                    title="ยกเลิกการมอบหมายงานของพนักงานคนนี้"
-                                    aria-label={`ยกเลิกงานของ ${row.employeeName}`}
-                                  >
-                                    <Trash2 size={14} />
-                                  </button>
-                                )}
-                              </div>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => handleUpsertRosterRow(row, {})}
-                                className={FIORI_BTN_PRIMARY}
-                                title="กดเพื่อยืนยันการมอบหมายงานตามค่าในแถวนี้"
-                              >
-                                <Check size={14} />
-                                <span>มอบหมาย</span>
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    };
-
-                    const shiftGroups = MH_SHIFTS.map((shiftName) => {
-                      const shiftRows = filteredRosterRows.filter(
-                        (r) => r.isAssigned && r.shift === shiftName
-                      );
-                      const teamSubgroups = MH_TEAMS.map((teamName) => ({
-                        teamName,
-                        rows: shiftRows.filter((r) => r.team === teamName),
-                      })).filter((tg) => tg.rows.length > 0);
-                      return {
-                        shiftName,
-                        totalInShift: shiftRows.length,
-                        teamSubgroups,
-                      };
-                    }).filter((sg) => sg.totalInShift > 0);
-
-                    const unassignedRows = filteredRosterRows.filter((r) => !r.isAssigned);
+              ) : (
+                (() => {
+                  const renderEmployeeRow = (row: RosterTableRow, indexInGroup: number) => {
+                    const noteDraft =
+                      draftNotesByKey[row.rowKey] !== undefined
+                        ? draftNotesByKey[row.rowKey]
+                        : row.notes;
 
                     return (
-                      <>
-                        {/* 1. กลุ่มหลักตามกะทำงาน -> กลุ่มย่อยตามทีม A / B / C */}
-                        {shiftGroups.map((sg) => {
-                          const isMorning = sg.shiftName === "กะเช้า";
-                          return (
-                            <React.Fragment key={`shift-grp-${sg.shiftName}`}>
-                              {/* Main Group Header: กะทำงาน */}
-                              <tr
-                                className={
-                                  isMorning
-                                    ? "border-y border-sky-200 dark:border-cyan-400/35 bg-gradient-to-r from-sky-100 via-sky-50 to-white dark:from-[#0c316e] dark:via-[#092454] dark:to-[#06183b]"
-                                    : "border-y border-indigo-200 dark:border-indigo-400/35 bg-gradient-to-r from-indigo-100 via-indigo-50 to-white dark:from-[#17286e] dark:via-[#111f54] dark:to-[#081338]"
-                                }
+                      <tr
+                        key={row.rowKey}
+                        className={`transition-colors hover:bg-[#eef4fa] dark:hover:bg-[#152646] ${
+                          row.isAssigned ? "bg-white dark:bg-[#111e38]" : "bg-[#fafbfc] dark:bg-[#0d1930]/50"
+                        }`}
+                      >
+                        <td className="px-3 py-2 text-center font-mono text-[11.5px] text-[#788fa6] tabular-nums dark:text-slate-400">
+                          {indexInGroup}
+                        </td>
+
+                        {/* พนักงาน */}
+                        <td className="px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                row.isAssigned
+                                  ? "border-emerald-300 bg-emerald-50 text-[#107e3e] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                  : "border-amber-300 bg-amber-50 text-[#c35500] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                              }`}
+                              title={row.isAssigned ? "มอบหมายงานแล้ว" : "ยังไม่ได้จัดทีม"}
+                            >
+                              <User size={11} />
+                            </span>
+                            <span className="text-[12.5px] font-semibold text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                              {row.employeeName}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* 1. กะทำงาน */}
+                        <td className="px-3 py-2">
+                          <div className="inline-flex items-center gap-1">
+                            {MH_SHIFTS.map((sOpt) => {
+                              const isMorning = sOpt === "กะเช้า";
+                              const active = row.isAssigned && row.shift === sOpt;
+                              return (
+                                <button
+                                  key={`${row.rowKey}-${sOpt}`}
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpsertRosterRow(row, {
+                                      shift: sOpt,
+                                      endTime: normalizeEndTimeForShift(sOpt, row.endTime),
+                                    })
+                                  }
+                                  className={active ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+                                >
+                                  {isMorning ? <Sun size={12} className="shrink-0" /> : <Moon size={12} className="shrink-0" />}
+                                  <span>{sOpt}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
+
+                        {/* 2. รถที่ขึ้นขับ */}
+                        <td className="px-3 py-2">
+                          <select
+                            value={row.vehicleNumber}
+                            onChange={(e) =>
+                              handleUpsertRosterRow(row, { vehicleNumber: e.target.value })
+                            }
+                            aria-label={`รถที่ขึ้นขับของ ${row.employeeName}`}
+                            className={`${FIORI_CELL_SELECT} font-mono !font-semibold ${
+                              row.isAssigned
+                                ? "border-[#8ec5de] text-[#075985] dark:border-[#2a5485] dark:text-[#38bdf8]"
+                                : "text-[#556b82] dark:text-slate-300"
+                            }`}
+                          >
+                            <option value="-">-- ไม่ระบุรถ --</option>
+                            {row.vehicleNumber &&
+                              row.vehicleNumber !== "-" &&
+                              !activeVehicles.some(
+                                (v) => v.vehicleId === row.vehicleNumber
+                              ) && (
+                                <option value={row.vehicleNumber}>
+                                  {row.vehicleNumber}
+                                </option>
+                              )}
+                            {activeVehicles.map((v) => (
+                              <option key={v.id} value={v.vehicleId}>
+                                {v.vehicleId}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+
+                        {/* 3. พื้นที่รับผิดชอบ */}
+                        <td className="px-3 py-2">
+                          {addingWorkAreaForRow === row.rowKey ? (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={newWorkAreaText}
+                                onChange={(e) => setNewWorkAreaText(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    void handleAddWorkAreaOption(newWorkAreaText, row);
+                                  } else if (e.key === "Escape") {
+                                    setAddingWorkAreaForRow(null);
+                                    setNewWorkAreaText("");
+                                  }
+                                }}
+                                placeholder="ระบุพื้นที่ใหม่..."
+                                autoFocus
+                                className={`${FIORI_CELL_INPUT} w-32 border-[#087eaf] dark:border-[#38bdf8]`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => void handleAddWorkAreaOption(newWorkAreaText, row)}
+                                className={FIORI_BTN_ICON_PRIMARY}
+                                title="บันทึกพื้นที่ใหม่"
                               >
-                                <td colSpan={9} className="px-4 py-2.5">
-                                  <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <div className="flex items-center gap-2.5">
-                                      <span
-                                        className={`flex h-7 w-7 items-center justify-center rounded-lg border ${
-                                          isMorning
-                                            ? "border-amber-300 bg-amber-100 text-amber-700 dark:border-amber-300/50 dark:bg-amber-400/20 dark:text-amber-300"
-                                            : "border-indigo-300 bg-indigo-100 text-indigo-700 dark:border-cyan-300/50 dark:bg-cyan-400/20 dark:text-cyan-200"
-                                        }`}
-                                      >
-                                        {isMorning ? <Sun size={15} /> : <Moon size={15} />}
-                                      </span>
-                                      <span className="text-xs font-extrabold tracking-wide text-slate-900 dark:text-white sm:text-sm">
-                                        กลุ่มกะทำงาน: {sg.shiftName}
-                                      </span>
-                                      <span className="rounded-md border border-sky-300 dark:border-cyan-300/40 bg-sky-100 dark:bg-cyan-500/20 px-2 py-0.5 font-mono text-[11px] font-extrabold text-sky-800 dark:text-cyan-200 tabular-nums">
-                                        รวม {sg.totalInShift} คน
-                                      </span>
-                                    </div>
+                                <Check size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddingWorkAreaForRow(null);
+                                  setNewWorkAreaText("");
+                                }}
+                                className={FIORI_BTN_ICON_SECONDARY}
+                                title="ยกเลิก"
+                              >
+                                <X size={12} />
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="inline-flex items-center gap-1">
+                              <select
+                                value={row.workArea}
+                                onChange={(e) =>
+                                  handleUpsertRosterRow(row, { workArea: e.target.value })
+                                }
+                                title={row.workArea !== "-" ? row.workArea : "เลือกพื้นที่รับผิดชอบ"}
+                                aria-label={`พื้นที่รับผิดชอบของ ${row.employeeName}`}
+                                className={`${FIORI_CELL_SELECT} max-w-[230px] !font-semibold ${
+                                  row.isAssigned
+                                    ? "border-[#8ec5de] text-[#1d2d3e] dark:border-[#2a5485] dark:text-slate-100"
+                                    : "text-[#556b82] dark:text-slate-300"
+                                }`}
+                              >
+                                <option value="-">-- ไม่ระบุพื้นที่ --</option>
+                                {row.workArea &&
+                                  row.workArea !== "-" &&
+                                  !workAreaOptions.includes(row.workArea) && (
+                                    <option value={row.workArea}>{row.workArea}</option>
+                                  )}
+                                {workAreaOptions.map((area) => (
+                                  <option key={area} value={area}>
+                                    {area}
+                                  </option>
+                                ))}
+                              </select>
 
-                                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
-                                      {sg.teamSubgroups.map((tg) => {
-                                        const pillClass =
-                                          tg.teamName === "ทีม A"
-                                            ? "border-sky-300 bg-sky-100 text-sky-800 dark:border-sky-400/40 dark:bg-sky-500/20 dark:text-sky-200"
-                                            : tg.teamName === "ทีม B"
-                                            ? "border-purple-300 bg-purple-100 text-purple-800 dark:border-purple-400/40 dark:bg-purple-500/20 dark:text-purple-200"
-                                            : "border-emerald-300 bg-emerald-100 text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-200";
-                                        return (
-                                          <span
-                                            key={`summary-${sg.shiftName}-${tg.teamName}`}
-                                            className={`rounded-md border px-2 py-0.5 tabular-nums ${pillClass}`}
-                                          >
-                                            {tg.teamName}: {tg.rows.length} คน
-                                          </span>
-                                        );
-                                      })}
-                                    </div>
-                                  </div>
-                                </td>
-                              </tr>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setAddingWorkAreaForRow(row.rowKey);
+                                  setNewWorkAreaText("");
+                                }}
+                                className={FIORI_BTN_ICON_SECONDARY}
+                                title="เพิ่มพื้นที่รับผิดชอบใหม่"
+                                aria-label={`เพิ่มพื้นที่รับผิดชอบใหม่ให้ ${row.employeeName}`}
+                              >
+                                <Plus size={12} />
+                              </button>
 
-                              {/* Sub-groups: ทีม A / ทีม B / ทีม C */}
-                              {sg.teamSubgroups.map((tg) => {
-                                const teamLetter = tg.teamName.replace("ทีม ", "").trim();
-                                const subHeaderStyle =
-                                  tg.teamName === "ทีม A"
-                                    ? {
-                                        rowBg: "bg-sky-50/90 dark:bg-[#071d47]/90 border-y border-sky-200 dark:border-sky-400/25",
-                                        badge:
-                                          "border-cyan-300/60 bg-gradient-to-br from-cyan-400 to-blue-600 text-white",
-                                        text: "text-sky-800 dark:text-cyan-200",
-                                        countBadge:
-                                          "border-sky-300 bg-white text-sky-700 dark:border-sky-400/35 dark:bg-sky-500/15 dark:text-sky-200",
-                                      }
-                                    : tg.teamName === "ทีม B"
-                                    ? {
-                                        rowBg: "bg-purple-50/90 dark:bg-[#14143d]/90 border-y border-purple-200 dark:border-purple-400/25",
-                                        badge:
-                                          "border-purple-300/60 bg-gradient-to-br from-purple-400 to-indigo-600 text-white",
-                                        text: "text-purple-800 dark:text-purple-200",
-                                        countBadge:
-                                          "border-purple-300 bg-white text-purple-700 dark:border-purple-400/35 dark:bg-purple-500/15 dark:text-purple-200",
-                                      }
-                                    : {
-                                        rowBg: "bg-emerald-50/90 dark:bg-[#06242c]/90 border-y border-emerald-200 dark:border-emerald-400/25",
-                                        badge:
-                                          "border-emerald-300/60 bg-gradient-to-br from-emerald-400 to-teal-600 text-white",
-                                        text: "text-emerald-800 dark:text-emerald-200",
-                                        countBadge:
-                                          "border-emerald-300 bg-white text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-200",
-                                      };
+                              {row.workArea && row.workArea !== "-" && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleDeleteWorkAreaOption(row.workArea, row)
+                                  }
+                                  className={FIORI_BTN_ICON_DANGER}
+                                  title={`ลบพื้นที่ "${row.workArea}"`}
+                                  aria-label={`ลบพื้นที่ ${row.workArea}`}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
 
-                                return (
-                                  <React.Fragment
-                                    key={`team-subgrp-${sg.shiftName}-${tg.teamName}`}
-                                  >
-                                    <tr className={subHeaderStyle.rowBg}>
-                                      <td colSpan={9} className="py-2 pr-4 pl-7">
-                                        <div className="flex items-center gap-2.5">
-                                          <span
-                                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-black shadow-xs ${subHeaderStyle.badge}`}
-                                          >
-                                            {teamLetter}
-                                          </span>
-                                          <span
-                                            className={`text-xs font-extrabold ${subHeaderStyle.text}`}
-                                          >
-                                            กลุ่มย่อย{tg.teamName} ({sg.shiftName})
-                                          </span>
-                                          <span
-                                            className={`rounded-md border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums ${subHeaderStyle.countBadge}`}
-                                          >
-                                            {tg.rows.length} คน
-                                          </span>
-                                        </div>
-                                      </td>
-                                    </tr>
+                        {/* 4. ทีม A / B / C */}
+                        <td className="px-3 py-2">
+                          <div className="inline-flex items-center gap-1">
+                            {MH_TEAMS.map((tOpt) => {
+                              const active = row.isAssigned && row.team === tOpt;
+                              return (
+                                <button
+                                  key={`${row.rowKey}-${tOpt}`}
+                                  type="button"
+                                  onClick={() => handleUpsertRosterRow(row, { team: tOpt })}
+                                  className={active ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
+                                >
+                                  {tOpt}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </td>
 
-                                    {tg.rows.map((row, idx) =>
-                                      renderEmployeeRow(row, idx + 1)
-                                    )}
-                                  </React.Fragment>
-                                );
-                              })}
-                            </React.Fragment>
-                          );
-                        })}
+                        {/* 5. เวลาเลิกงาน */}
+                        <td className="px-3 py-2">
+                          <select
+                            value={
+                              getEndTimesForShift(row.shift).includes(row.endTime || "")
+                                ? row.endTime
+                                : normalizeEndTimeForShift(row.shift, row.endTime)
+                            }
+                            onChange={(e) =>
+                              handleUpsertRosterRow(row, { endTime: e.target.value })
+                            }
+                            aria-label={`เวลาเลิกงานของ ${row.employeeName}`}
+                            className={`${FIORI_CELL_SELECT} font-mono !font-semibold ${
+                              row.isAssigned
+                                ? "border-[#8ec5de] text-[#b45309] dark:border-[#2a5485] dark:text-amber-300"
+                                : "text-[#556b82] dark:text-slate-300"
+                            }`}
+                          >
+                            {row.endTime &&
+                              !getEndTimesForShift(row.shift).includes(row.endTime) && (
+                                <option value={row.endTime}>{row.endTime} น.</option>
+                              )}
+                            {getEndTimesForShift(row.shift).map((timeOpt) => (
+                              <option key={`${row.rowKey}-${timeOpt}`} value={timeOpt}>
+                                {timeOpt} น.
+                              </option>
+                            ))}
+                          </select>
+                        </td>
 
-                        {/* 2. กลุ่มพนักงานที่ยังไม่ได้จัดทีม / รอมอบหมายงาน */}
-                        {unassignedRows.length > 0 && (
-                          <React.Fragment key="unassigned-group">
-                            <tr className="border-y border-amber-200 dark:border-amber-400/35 bg-gradient-to-r from-amber-100/80 via-amber-50 to-white dark:from-amber-500/20 dark:via-[#2b1f14] dark:to-[#0a1736]">
-                              <td colSpan={9} className="px-4 py-2.5">
+                        {/* หมายเหตุ */}
+                        <td className="min-w-[150px] px-3 py-2">
+                          <input
+                            type="text"
+                            value={noteDraft}
+                            placeholder="ระบุหมายเหตุ..."
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraftNotesByKey((prev) => ({
+                                ...prev,
+                                [row.rowKey]: val,
+                              }));
+                            }}
+                            onBlur={() => {
+                              if (
+                                draftNotesByKey[row.rowKey] !== undefined &&
+                                draftNotesByKey[row.rowKey] !== row.notes
+                              ) {
+                                void handleUpsertRosterRow(row, {
+                                  notes: draftNotesByKey[row.rowKey],
+                                });
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                (e.currentTarget as HTMLInputElement).blur();
+                              }
+                            }}
+                            className={`${FIORI_CELL_INPUT} w-full`}
+                          />
+                        </td>
+
+                        {/* จัดการ */}
+                        <td className="px-3 py-2 text-right whitespace-nowrap">
+                          {row.isAssigned ? (
+                            <div className="inline-flex items-center gap-1">
+                              <span className="inline-flex h-[28px] items-center gap-1 rounded-[4px] border border-emerald-300 bg-emerald-50 px-2.5 text-[11.5px] font-semibold text-[#107e3e] dark:border-emerald-700/60 dark:bg-emerald-950/50 dark:text-emerald-300">
+                                <Check size={12} className="shrink-0" />
+                                <span>จัดทีมแล้ว</span>
+                              </span>
+
+                              {confirmDeleteId === row.dutyId ? (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteDuty(row.dutyId)}
+                                  className={FIORI_BTN_COMPACT_DANGER_SOLID}
+                                >
+                                  ยืนยันยกเลิก
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteId(row.dutyId)}
+                                  className={FIORI_BTN_ICON_DANGER}
+                                  title="ยกเลิกการมอบหมายงานของพนักงานคนนี้"
+                                  aria-label={`ยกเลิกงานของ ${row.employeeName}`}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => handleUpsertRosterRow(row, {})}
+                              className={FIORI_BTN_COMPACT_PRIMARY}
+                              title="กดเพื่อยืนยันการมอบหมายงานตามค่าในแถวนี้"
+                            >
+                              <Check size={12} className="shrink-0" />
+                              <span>มอบหมาย</span>
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  };
+
+                  const shiftGroups = MH_SHIFTS.map((shiftName) => {
+                    const shiftRows = filteredRosterRows.filter(
+                      (r) => r.isAssigned && r.shift === shiftName
+                    );
+                    const teamSubgroups = MH_TEAMS.map((teamName) => ({
+                      teamName,
+                      rows: shiftRows.filter((r) => r.team === teamName),
+                    })).filter((tg) => tg.rows.length > 0);
+                    return {
+                      shiftName,
+                      totalInShift: shiftRows.length,
+                      teamSubgroups,
+                    };
+                  }).filter((sg) => sg.totalInShift > 0);
+
+                  const unassignedRows = filteredRosterRows.filter((r) => !r.isAssigned);
+
+                  return (
+                    <>
+                      {/* 1. กลุ่มหลักตามกะทำงาน -> กลุ่มย่อยตามทีม A / B / C */}
+                      {shiftGroups.map((sg) => {
+                        const isMorning = sg.shiftName === "กะเช้า";
+                        return (
+                          <React.Fragment key={`shift-grp-${sg.shiftName}`}>
+                            {/* Main Group Header: กะทำงาน */}
+                            <tr
+                              className={
+                                isMorning
+                                  ? "border-y border-[#cce4f2] bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0f2445]"
+                                  : "border-y border-[#d6d3f5] bg-[#f3f2fd] dark:border-[#2a3166] dark:bg-[#151e45]"
+                              }
+                            >
+                              <td colSpan={9} className="px-3.5 py-2">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex items-center gap-2.5">
-                                    <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-amber-300 bg-amber-100 text-amber-700 dark:border-amber-300/50 dark:bg-amber-400/20 dark:text-amber-300">
-                                      <Clock size={15} />
+                                  <div className="flex items-center gap-2">
+                                    <span
+                                      className={`flex h-6 w-6 items-center justify-center rounded-[4px] border ${
+                                        isMorning
+                                          ? "border-amber-300 bg-amber-50 text-[#b45309] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                                          : "border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-sky-500/40 dark:bg-sky-500/15 dark:text-sky-300"
+                                      }`}
+                                    >
+                                      {isMorning ? <Sun size={13} /> : <Moon size={13} />}
                                     </span>
-                                    <span className="text-xs font-extrabold tracking-wide text-amber-900 dark:text-amber-100 sm:text-sm">
-                                      ยังไม่ได้จัดทีม / รอมอบหมายงาน
+                                    <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white">
+                                      กลุ่มกะทำงาน: {sg.shiftName}
                                     </span>
-                                    <span className="rounded-md border border-amber-300 dark:border-amber-400/40 bg-amber-100 dark:bg-amber-500/20 px-2 py-0.5 font-mono text-[11px] font-extrabold text-amber-800 dark:text-amber-200 tabular-nums">
-                                      {unassignedRows.length} คน
+                                    <span className="rounded-[4px] border border-[#b9c9d2] bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#075985] tabular-nums dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-[#38bdf8]">
+                                      รวม {sg.totalInShift} คน
                                     </span>
                                   </div>
-                                  <span className="text-[11px] font-medium text-amber-800/80 dark:text-amber-200/80">
-                                    คลิกเลือกกะทำงาน หรือ ทีม A / B / C ในแถวเพื่อจัดเข้ากลุ่มทันที
-                                  </span>
+
+                                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+                                    {sg.teamSubgroups.map((tg) => {
+                                      const pillClass =
+                                        tg.teamName === "ทีม A"
+                                          ? "border-sky-300 bg-white text-[#075985] dark:border-sky-500/40 dark:bg-sky-950/60 dark:text-sky-200"
+                                          : tg.teamName === "ทีม B"
+                                          ? "border-indigo-300 bg-white text-indigo-800 dark:border-indigo-500/40 dark:bg-indigo-950/60 dark:text-indigo-200"
+                                          : "border-emerald-300 bg-white text-[#107e3e] dark:border-emerald-500/40 dark:bg-emerald-950/60 dark:text-emerald-200";
+                                      return (
+                                        <span
+                                          key={`summary-${sg.shiftName}-${tg.teamName}`}
+                                          className={`rounded-[4px] border px-2 py-0.5 tabular-nums ${pillClass}`}
+                                        >
+                                          {tg.teamName}: {tg.rows.length} คน
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
                                 </div>
                               </td>
                             </tr>
 
-                            {unassignedRows.map((row, idx) =>
-                              renderEmployeeRow(row, idx + 1)
-                            )}
+                            {/* Sub-groups: ทีม A / ทีม B / ทีม C */}
+                            {sg.teamSubgroups.map((tg) => {
+                              const teamLetter = tg.teamName.replace("ทีม ", "").trim();
+                              const subHeaderStyle =
+                                tg.teamName === "ทีม A"
+                                  ? {
+                                      rowBg: "border-y border-[#e2edf4] bg-[#f7fbfe] dark:border-[#1e3a5f] dark:bg-[#0d1f3d]",
+                                      badge: "border-[#087eaf] bg-[#087eaf] text-white",
+                                      text: "text-[#075985] dark:text-sky-300",
+                                      countBadge:
+                                        "border-[#b9c9d2] bg-white text-[#075985] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-sky-300",
+                                    }
+                                  : tg.teamName === "ทีม B"
+                                  ? {
+                                      rowBg: "border-y border-[#e7e4f8] bg-[#faf9ff] dark:border-[#262b5c] dark:bg-[#13193b]",
+                                      badge: "border-indigo-600 bg-indigo-600 text-white",
+                                      text: "text-indigo-800 dark:text-indigo-300",
+                                      countBadge:
+                                        "border-indigo-200 bg-white text-indigo-700 dark:border-indigo-500/40 dark:bg-[#0c1930] dark:text-indigo-300",
+                                    }
+                                  : {
+                                      rowBg: "border-y border-[#d8f1e5] bg-[#f5fcf8] dark:border-[#17403a] dark:bg-[#0b232a]",
+                                      badge: "border-[#107e3e] bg-[#107e3e] text-white",
+                                      text: "text-[#107e3e] dark:text-emerald-300",
+                                      countBadge:
+                                        "border-emerald-200 bg-white text-[#107e3e] dark:border-emerald-500/40 dark:bg-[#0c1930] dark:text-emerald-300",
+                                    };
+
+                              return (
+                                <React.Fragment
+                                  key={`team-subgrp-${sg.shiftName}-${tg.teamName}`}
+                                >
+                                  <tr className={subHeaderStyle.rowBg}>
+                                    <td colSpan={9} className="py-1.5 pr-3 pl-6">
+                                      <div className="flex items-center gap-2">
+                                        <span
+                                          className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[3px] border font-mono text-[10.5px] font-bold ${subHeaderStyle.badge}`}
+                                        >
+                                          {teamLetter}
+                                        </span>
+                                        <span className={`text-[12px] font-bold ${subHeaderStyle.text}`}>
+                                          กลุ่มย่อย{tg.teamName} ({sg.shiftName})
+                                        </span>
+                                        <span
+                                          className={`rounded-[4px] border px-1.5 py-0.5 font-mono text-[10.5px] font-semibold tabular-nums ${subHeaderStyle.countBadge}`}
+                                        >
+                                          {tg.rows.length} คน
+                                        </span>
+                                      </div>
+                                    </td>
+                                  </tr>
+
+                                  {tg.rows.map((row, idx) =>
+                                    renderEmployeeRow(row, idx + 1)
+                                  )}
+                                </React.Fragment>
+                              );
+                            })}
                           </React.Fragment>
-                        )}
-                      </>
-                    );
-                  })()
-                )}
-              </tbody>
-            </table>
-          </div>
+                        );
+                      })}
+
+                      {/* 2. กลุ่มพนักงานที่ยังไม่ได้จัดทีม / รอมอบหมายงาน */}
+                      {unassignedRows.length > 0 && (
+                        <React.Fragment key="unassigned-group">
+                          <tr className="border-y border-amber-200 bg-[#fffbeb] dark:border-amber-700/50 dark:bg-amber-950/35">
+                            <td colSpan={9} className="px-3.5 py-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="flex h-6 w-6 items-center justify-center rounded-[4px] border border-amber-300 bg-amber-100 text-[#b45309] dark:border-amber-500/40 dark:bg-amber-500/20 dark:text-amber-300">
+                                    <Clock size={13} />
+                                  </span>
+                                  <span className="text-[12.5px] font-bold text-amber-900 dark:text-amber-200">
+                                    ยังไม่ได้จัดทีม / รอมอบหมายงาน
+                                  </span>
+                                  <span className="rounded-[4px] border border-amber-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#b45309] tabular-nums dark:border-amber-500/40 dark:bg-[#0c1930] dark:text-amber-300">
+                                    {unassignedRows.length} คน
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-medium text-amber-800/80 dark:text-amber-300/80">
+                                  คลิกเลือกกะทำงาน หรือ ทีม A / B / C ในแถวเพื่อจัดเข้ากลุ่มทันที
+                                </span>
+                              </div>
+                            </td>
+                          </tr>
+
+                          {unassignedRows.map((row, idx) =>
+                            renderEmployeeRow(row, idx + 1)
+                          )}
+                        </React.Fragment>
+                      )}
+                    </>
+                  );
+                })()
+              )}
+            </tbody>
+          </table>
         </div>
-      </div>
+      </section>
 
       {/* Modal: หน้ารายงานการปฏิบัติงานรถยกและรถลาก */}
       <ForkliftTractorOperationReportModal
