@@ -5,13 +5,16 @@
 
 import { Vehicle } from "../types/officer";
 import {
+  MhDailyDutyRecord,
   MhFuelStockRecord,
   MhMaintenanceRecord,
   MhPmScheduleRecord,
+  MhPreStartInspectionRecord,
   MhTireStockRecord,
   MhTransferRecord,
   isRmTransferRecord,
 } from "../services/forkliftDataService";
+import type { MhMonthlySummaryDoc } from "../services/mhDailyBucketEngine";
 import {
   isClampTruckVehicle,
   isElectricTractorVehicle,
@@ -738,3 +741,406 @@ export function getMovingGroupDisplayMeta(
       };
   }
 }
+
+// ============================================================================
+// Pre-Aggregated Monthly Summary Builder & Fast-Path Reader (12 reads/year)
+// ============================================================================
+
+function getTransferDurationSecondsSafe(record: MhTransferRecord): number | null {
+  if (record.status === "Cancelled") return null;
+  if (typeof record.durationSeconds === "number" && !isNaN(record.durationSeconds)) {
+    return Math.max(0, Math.round(record.durationSeconds));
+  }
+  if (typeof record.startTimeMs === "number" && typeof record.endTimeMs === "number") {
+    return Math.max(0, Math.round((record.endTimeMs - record.startTimeMs) / 1000));
+  }
+  if (typeof record.durationMinutes === "number" && !isNaN(record.durationMinutes)) {
+    return Math.max(0, Math.round(record.durationMinutes * 60));
+  }
+  return null;
+}
+
+function getTransferBundlesSafe(record: MhTransferRecord): number {
+  if (typeof record.totalBundles === "number" && !isNaN(record.totalBundles)) {
+    return Math.max(0, record.totalBundles);
+  }
+  if (typeof record.quantity === "number" && !isNaN(record.quantity)) {
+    return Math.max(0, record.quantity);
+  }
+  return 0;
+}
+
+/**
+ * Builds a complete MhMonthlySummaryDoc for a single YYYY-MM month using the exact same
+ * formulas as MaterialHandlingReportView and MonthlyMovingCostTab.
+ */
+export function buildMhMonthlySummaryDocForMonth(params: {
+  monthKey: string; // YYYY-MM
+  vehicles: Vehicle[];
+  transfers: MhTransferRecord[];
+  maintenanceRecords: MhMaintenanceRecord[];
+  pmSchedules: MhPmScheduleRecord[];
+  fuelRecords: MhFuelStockRecord[];
+  tireRecords: MhTireStockRecord[];
+  dailyDuties?: MhDailyDutyRecord[];
+  preStartRecords?: MhPreStartInspectionRecord[];
+  existingMigratedDomains?: MhMonthlySummaryDoc["migratedDomains"];
+  updatedBy?: string;
+}): MhMonthlySummaryDoc {
+  const {
+    monthKey,
+    vehicles,
+    transfers,
+    maintenanceRecords,
+    pmSchedules,
+    fuelRecords,
+    tireRecords,
+    dailyDuties = [],
+    preStartRecords = [],
+    existingMigratedDomains,
+    updatedBy = "System Rollup",
+  } = params;
+
+  const year = Number(monthKey.slice(0, 4)) || new Date().getFullYear();
+  const month = Number(monthKey.slice(5, 7)) || 1;
+  const prefix = `${monthKey}-`;
+  const lookup = buildVehicleGroupLookup(vehicles);
+  const rawBuckets = createEmptyRawBuckets();
+
+  // 1. Transfers
+  let tripsCount = 0;
+  let fgTrips = 0;
+  let rmTrips = 0;
+  let fgWeightKg = 0;
+  let rmWeightKg = 0;
+  let totalBundles = 0;
+  let slaEvaluated = 0;
+  let slaOnTime = 0;
+  let slaOverdue = 0;
+
+  transfers.forEach((r) => {
+    if (r.status === "Cancelled") return;
+    const ymd = extractYmdSafe(r.workingDate, r.createdAt);
+    if (!ymd.startsWith(prefix)) return;
+    tripsCount += 1;
+    const kg = getTransferWeightKgSafe(r);
+    const isRm = isRmTransferRecord(r);
+    if (isRm) {
+      rmTrips += 1;
+      rmWeightKg += kg;
+    } else {
+      fgTrips += 1;
+      fgWeightKg += kg;
+    }
+    totalBundles += getTransferBundlesSafe(r);
+    const secs = getTransferDurationSecondsSafe(r);
+    const hasSla = secs !== null || typeof r.isSlaOverdue === "boolean";
+    if (hasSla) {
+      slaEvaluated += 1;
+      const overdue =
+        typeof r.isSlaOverdue === "boolean"
+          ? r.isSlaOverdue
+          : secs !== null && secs > 1200;
+      if (overdue) slaOverdue += 1;
+      else slaOnTime += 1;
+    }
+  });
+
+  // 2. Maintenance
+  let totalJobs = 0;
+  let completedJobs = 0;
+  let totalRepairCost = 0;
+  maintenanceRecords.forEach((r) => {
+    const ymd = extractYmdSafe(r.workingDate, r.createdAt);
+    if (!ymd.startsWith(prefix)) return;
+    totalJobs += 1;
+    if (
+      r.status === "Completed" ||
+      r.workflowStage === "Completed" ||
+      r.progressStatus === "Completed"
+    ) {
+      completedJobs += 1;
+    }
+    const cost = getMaintenanceCostSafe(r);
+    if (cost > 0) {
+      totalRepairCost += cost;
+      const gid = resolveVehicleGroupFromRef(r.vehicleNumber || r.vehicleId, lookup);
+      rawBuckets[gid].repairCost += cost;
+    }
+  });
+
+  // 3. PM History
+  let pmCompleted = 0;
+  let totalPmCost = 0;
+  pmSchedules.forEach((p) => {
+    const gid = resolveVehicleGroupFromRef(p.vehicleNumber || p.vehicleId, lookup);
+    (p.history || []).forEach((h) => {
+      const ymd = extractYmdSafe(h.completedDate, h.recordedAt);
+      if (!ymd.startsWith(prefix)) return;
+      pmCompleted += 1;
+      const cost = typeof h.cost === "number" && !isNaN(h.cost) && h.cost > 0 ? h.cost : 0;
+      if (cost > 0) {
+        totalPmCost += cost;
+        rawBuckets[gid].pmCost += cost;
+      }
+    });
+  });
+
+  // 4. Fuel
+  let inboundLiters = 0;
+  let outboundLiters = 0;
+  let dieselOut = 0;
+  let gasolineOut = 0;
+  let fuelOutboundCost = 0;
+  let outboundTxCount = 0;
+  fuelRecords.forEach((r) => {
+    const ymd = extractYmdSafe(r.workingDate, r.timestamp);
+    if (!ymd.startsWith(prefix)) return;
+    const qty = Math.max(0, Number(r.qty) || 0);
+    if (isFuelOutboundSafe(r)) {
+      outboundLiters += qty;
+      outboundTxCount += 1;
+      const isDiesel =
+        String(r.fuelType || "").toLowerCase().includes("diesel") ||
+        String(r.fuelType || "").includes("ดีเซล");
+      if (isDiesel) dieselOut += qty;
+      else gasolineOut += qty;
+      const cost = getFuelCostSafe(r);
+      if (cost > 0) {
+        fuelOutboundCost += cost;
+        const gid = resolveVehicleGroupFromRef(r.referenceSource, lookup);
+        rawBuckets[gid].fuelCost += cost;
+      }
+    } else {
+      inboundLiters += qty;
+    }
+  });
+
+  // 5. Tire
+  let inboundQty = 0;
+  let outboundQty = 0;
+  let inboundCost = 0;
+  let tireOutboundCost = 0;
+  tireRecords.forEach((r) => {
+    const ymd = extractYmdSafe(r.date, r.updatedAt);
+    if (!ymd.startsWith(prefix)) return;
+    const qty = Math.max(0, Number(r.qty) || 0);
+    if (r.transactionType === "Outbound") {
+      outboundQty += qty;
+      const cost = getTireOutboundCostSafe(r);
+      if (cost > 0) {
+        tireOutboundCost += cost;
+        const gid = resolveVehicleGroupFromRef(r.vehicleNumber || r.vehicleId, lookup);
+        rawBuckets[gid].tireCost += cost;
+      }
+    } else {
+      inboundQty += qty;
+      const cost =
+        typeof r.totalCost === "number" && !isNaN(r.totalCost) && r.totalCost > 0
+          ? r.totalCost
+          : Math.max(0, qty * (Number(r.unitCost) || 0));
+      inboundCost += cost;
+    }
+  });
+
+  // 6. Daily Duty & Pre-Start
+  let dailyDutyCount = 0;
+  dailyDuties.forEach((d) => {
+    const ymd = extractYmdSafe(d.workingDate, d.createdAt);
+    if (ymd.startsWith(prefix)) dailyDutyCount += 1;
+  });
+
+  let preTotal = 0;
+  let prePassed = 0;
+  let preGrounded = 0;
+  preStartRecords.forEach((p) => {
+    const ymd = extractYmdSafe(p.inspectionDate, p.createdAt);
+    if (!ymd.startsWith(prefix)) return;
+    preTotal += 1;
+    const passed =
+      String(p.overallResult || "").toLowerCase().includes("passed") ||
+      String(p.overallResult || "").includes("พร้อมใช้งาน");
+    if (passed) prePassed += 1;
+    else preGrounded += 1;
+  });
+
+  const now = new Date();
+  const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(
+    now.getDate()
+  ).padStart(2, "0")} ${now.toTimeString().slice(0, 8)}`;
+
+  return {
+    id: `MH_SUMMARY_${monthKey}`,
+    monthKey,
+    year,
+    month,
+    transfers: {
+      tripsCount,
+      fgTrips,
+      rmTrips,
+      fgWeightKg: Math.round(fgWeightKg),
+      rmWeightKg: Math.round(rmWeightKg),
+      totalWeightKg: Math.round(fgWeightKg + rmWeightKg),
+      totalBundles: Math.round(totalBundles),
+      slaEvaluated,
+      slaOnTime,
+      slaOverdue,
+    },
+    movingCostByGroup: rawBuckets,
+    fuel: {
+      inboundLiters: Number(inboundLiters.toFixed(2)),
+      outboundLiters: Number(outboundLiters.toFixed(2)),
+      dieselOut: Number(dieselOut.toFixed(2)),
+      gasolineOut: Number(gasolineOut.toFixed(2)),
+      outboundCost: Number(fuelOutboundCost.toFixed(2)),
+      outboundTxCount,
+    },
+    tire: {
+      inboundQty,
+      outboundQty,
+      inboundCost: Number(inboundCost.toFixed(2)),
+      outboundCost: Number(tireOutboundCost.toFixed(2)),
+    },
+    maintenance: {
+      totalJobs,
+      completedJobs,
+      repairCost: Number(totalRepairCost.toFixed(2)),
+      pmCompleted,
+      pmCost: Number(totalPmCost.toFixed(2)),
+    },
+    dailyDutyCount,
+    preStart: {
+      total: preTotal,
+      passed: prePassed,
+      grounded: preGrounded,
+    },
+    ...(existingMigratedDomains ? { migratedDomains: existingMigratedDomains } : {}),
+    updatedAt: stamp,
+    updatedBy: updatedBy.slice(0, 128),
+  };
+}
+
+/**
+ * Fast-path: computes the complete 12-month AnnualMovingCostSummary directly from
+ * up to 12 pre-aggregated MhMonthlySummaryDoc documents (12 Firestore reads/year!).
+ */
+export function computeAnnualMovingCostSummaryFromMonthlyDocs(params: {
+  year: number;
+  scope: MovingScope;
+  vehicles: Vehicle[];
+  monthlyDocs: MhMonthlySummaryDoc[];
+  availableYears?: number[];
+}): AnnualMovingCostSummary {
+  const { year, scope, vehicles, monthlyDocs, availableYears } = params;
+  const fleetCounts = computeFleetGroupCounts(vehicles);
+  const byMonth = new Map<number, MhMonthlySummaryDoc>();
+  const yearsSet = new Set<number>([new Date().getFullYear(), year, ...(availableYears || [])]);
+
+  monthlyDocs.forEach((d) => {
+    if (d && d.year >= 2020 && d.year <= 2100) {
+      yearsSet.add(d.year);
+      if (d.year === year && d.month >= 1 && d.month <= 12) {
+        byMonth.set(d.month, d);
+      }
+    }
+  });
+
+  const annualRaw = createEmptyRawBuckets();
+  let annualTrips = 0;
+  let annualFgTon = 0;
+  let annualRmTon = 0;
+
+  const months: MonthlyMovingCostRow[] = THAI_MONTHS.map((m) => {
+    const docItem = byMonth.get(m.index);
+    const raw = createEmptyRawBuckets();
+    if (docItem?.movingCostByGroup) {
+      (["tt_sc", "ttev", "fl", "ttl", "unassigned"] as MovingVehicleGroupId[]).forEach((gid) => {
+        const g = docItem.movingCostByGroup?.[gid];
+        if (g) {
+          raw[gid].repairCost = Number(g.repairCost) || 0;
+          raw[gid].pmCost = Number(g.pmCost) || 0;
+          raw[gid].fuelCost = Number(g.fuelCost) || 0;
+          raw[gid].tireCost = Number(g.tireCost) || 0;
+        }
+      });
+    }
+
+    const fgTon = (Number(docItem?.transfers?.fgWeightKg) || 0) / 1000;
+    const rmTon = (Number(docItem?.transfers?.rmWeightKg) || 0) / 1000;
+    const totalTon = fgTon + rmTon;
+    const scopedTon = scope === "all" ? totalTon : scope === "fg" ? fgTon : rmTon;
+
+    const tripsCount =
+      scope === "all"
+        ? Number(docItem?.transfers?.tripsCount) || 0
+        : scope === "fg"
+        ? Number(docItem?.transfers?.fgTrips) || 0
+        : Number(docItem?.transfers?.rmTrips) || 0;
+
+    annualTrips += tripsCount;
+    annualFgTon += fgTon;
+    annualRmTon += rmTon;
+
+    (["tt_sc", "ttev", "fl", "ttl", "unassigned"] as MovingVehicleGroupId[]).forEach((gid) => {
+      annualRaw[gid].repairCost += raw[gid].repairCost;
+      annualRaw[gid].pmCost += raw[gid].pmCost;
+      annualRaw[gid].fuelCost += raw[gid].fuelCost;
+      annualRaw[gid].tireCost += raw[gid].tireCost;
+    });
+
+    const fin = finalizeBuckets(raw, scopedTon);
+    const ym = `${year}-${String(m.index).padStart(2, "0")}`;
+
+    return {
+      monthIndex: m.index,
+      ym,
+      thShort: m.thShort,
+      thFull: m.thFull,
+      enShort: m.enShort,
+      enFull: m.enFull,
+      tripsCount,
+      fgTon,
+      rmTon,
+      totalTon,
+      scopedTon,
+      groups: fin.groups,
+      totalRepairCost: fin.totalRepairCost,
+      totalPmCost: fin.totalPmCost,
+      totalRepairPmCost: fin.totalRepairPmCost,
+      totalFuelCost: fin.totalFuelCost,
+      totalTireCost: fin.totalTireCost,
+      totalCost: fin.totalCost,
+      totalCostPerTon: fin.totalCostPerTon,
+      hasAnyData: scopedTon > 0 || fin.totalCost > 0,
+    };
+  });
+
+  const annualTotalTon = annualFgTon + annualRmTon;
+  const annualScopedTon =
+    scope === "all" ? annualTotalTon : scope === "fg" ? annualFgTon : annualRmTon;
+  const annualFin = finalizeBuckets(annualRaw, annualScopedTon);
+
+  return {
+    year,
+    scope,
+    fleetCounts,
+    months,
+    annual: {
+      tripsCount: annualTrips,
+      fgTon: annualFgTon,
+      rmTon: annualRmTon,
+      totalTon: annualTotalTon,
+      scopedTon: annualScopedTon,
+      groups: annualFin.groups,
+      totalRepairCost: annualFin.totalRepairCost,
+      totalPmCost: annualFin.totalPmCost,
+      totalRepairPmCost: annualFin.totalRepairPmCost,
+      totalFuelCost: annualFin.totalFuelCost,
+      totalTireCost: annualFin.totalTireCost,
+      totalCost: annualFin.totalCost,
+      totalCostPerTon: annualFin.totalCostPerTon,
+    },
+    availableYears: Array.from(yearsSet).sort((a, b) => b - a),
+  };
+}
+

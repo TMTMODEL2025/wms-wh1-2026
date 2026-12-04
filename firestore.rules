@@ -384,6 +384,37 @@ service cloud.firestore {
         && (!('createdBy' in data) || (data.createdBy is string && data.createdBy.size() <= 128));
     }
 
+    function isValidMhDailyBucket(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128
+        && data.domain in ['transfers', 'fuel', 'tire', 'daily_duty', 'prestart']
+        && data.dateYmd is string && data.dateYmd.size() == 10
+        && data.monthKey is string && data.monthKey.size() == 7
+        && data.shardIndex is number && data.shardIndex >= 1 && data.shardIndex <= 99
+        && (!('itemCount' in data) || (data.itemCount is number && data.itemCount >= 0 && data.itemCount <= 1000))
+        && (!('approxBytes' in data) || (data.approxBytes is number && data.approxBytes >= 0 && data.approxBytes <= 1048576))
+        && (!('items' in data) || (data.items is map && data.items.size() <= 500))
+        && (!('deletedIds' in data) || (data.deletedIds is map && data.deletedIds.size() <= 500))
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidMhMonthlySummary(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.monthKey is string && data.monthKey.size() == 7
+        && data.year is number && data.year >= 2020 && data.year <= 2100
+        && data.month is number && data.month >= 1 && data.month <= 12
+        && (!('transfers' in data) || (data.transfers is map && data.transfers.size() <= 32))
+        && (!('movingCostByGroup' in data) || (data.movingCostByGroup is map && data.movingCostByGroup.size() <= 16))
+        && (!('fuel' in data) || (data.fuel is map && data.fuel.size() <= 16))
+        && (!('tire' in data) || (data.tire is map && data.tire.size() <= 16))
+        && (!('maintenance' in data) || (data.maintenance is map && data.maintenance.size() <= 16))
+        && (!('dailyDutyCount' in data) || (data.dailyDutyCount is number && data.dailyDutyCount >= 0 && data.dailyDutyCount <= 100000))
+        && (!('preStart' in data) || (data.preStart is map && data.preStart.size() <= 16))
+        && (!('migratedDomains' in data) || (data.migratedDomains is map && data.migratedDomains.size() <= 16))
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
     match /slit_inbound/{recordId} {
       allow read: if true;
       allow create, update: if isValidId(recordId) && isValidInboundRecord(request.resource.data);
@@ -568,6 +599,18 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(optionId) && isValidMhFgQuickOption(request.resource.data);
       allow delete: if isValidId(optionId);
+    }
+
+    match /mh_daily_buckets/{bucketId} {
+      allow read: if true;
+      allow create, update: if isValidId(bucketId) && isValidMhDailyBucket(request.resource.data);
+      allow delete: if isValidId(bucketId);
+    }
+
+    match /mh_monthly_summaries/{summaryId} {
+      allow read: if true;
+      allow create, update: if isValidId(summaryId) && isValidMhMonthlySummary(request.resource.data);
+      allow delete: if isValidId(summaryId);
     }
 
     match /wms_employees/{employeeId} {

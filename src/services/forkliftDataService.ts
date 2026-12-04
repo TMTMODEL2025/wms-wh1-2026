@@ -5,6 +5,7 @@ import {
   deleteDoc,
   onSnapshot,
   getDocs,
+  getDocsFromCache,
   writeBatch,
   query,
   where,
@@ -13,6 +14,46 @@ import {
 import { dbForklift, handleFirestoreError, OperationType } from "./firebase";
 import firebaseConfig from "../../firebase-applet-config.json";
 import { resolveVehicleType } from "../utils/vehicleHelpers";
+import {
+  MH_DAILY_BUCKETS_COLLECTION,
+  MH_MONTHLY_SUMMARIES_COLLECTION,
+  MhBucketDomain,
+  MhMonthlySummaryDoc,
+  MhWriteBufferState,
+  applyPendingBucketOverlay,
+  enqueueMhBucketDelete,
+  enqueueMhBucketUpsert,
+  enqueueMhBucketUpsertsBatch,
+  fetchMhDailyBuckets,
+  fetchMhMonthlySummariesForYear,
+  flushMhBucketWriteBuffer,
+  getCachedMonthlySummariesForYear,
+  getMhWriteBufferState,
+  getSkipMigratedLegacyReadsEnabled,
+  isRangeMarkedMigratedForDomain,
+  markMonthDomainsMigrated,
+  mergeHybridBucketAndLegacyRecords,
+  normalizeBucketDateYmd,
+  registerMhBucketQuotaCallback,
+  saveMhMonthlySummaryToCloud,
+  setSkipMigratedLegacyReadsEnabled,
+  subscribeMhWriteBufferState,
+} from "./mhDailyBucketEngine";
+
+export {
+  MH_DAILY_BUCKETS_COLLECTION,
+  MH_MONTHLY_SUMMARIES_COLLECTION,
+  fetchMhMonthlySummariesForYear,
+  flushMhBucketWriteBuffer,
+  getCachedMonthlySummariesForYear,
+  getMhWriteBufferState,
+  getSkipMigratedLegacyReadsEnabled,
+  markMonthDomainsMigrated,
+  saveMhMonthlySummaryToCloud,
+  setSkipMigratedLegacyReadsEnabled,
+  subscribeMhWriteBufferState,
+};
+export type { MhBucketDomain, MhMonthlySummaryDoc, MhWriteBufferState };
 
 // ============================================================================
 // Dedicated Firestore Collections for Material Handling (Forklift) (100% Isolated)
@@ -750,10 +791,13 @@ export function formatForkliftNowTimestamp(): {
 }
 
 // ============================================================================
-// Write Circuit Breaker & Quota Guard for dbForklift
+// Write/Read Circuit Breaker & Quota Guard for dbForklift
 // ============================================================================
 let forkliftQuotaExhaustedUntil = 0;
+let forkliftReadQuotaExhaustedUntil = 0;
 const FORKLIFT_QUOTA_COOLDOWN_MS = 10 * 60 * 1000;
+
+export const FORKLIFT_FIREBASE_UPGRADE_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/firestore/databases/${firebaseConfig.firestoreDatabaseId}/data?openUpgradeDialog=true`;
 
 function isForkliftWritePaused(): boolean {
   return Date.now() < forkliftQuotaExhaustedUntil;
@@ -763,9 +807,39 @@ function markForkliftWriteExhausted(): void {
   forkliftQuotaExhaustedUntil = Date.now() + FORKLIFT_QUOTA_COOLDOWN_MS;
 }
 
+function markForkliftReadQuotaExhausted(): void {
+  forkliftReadQuotaExhaustedUntil = Date.now() + FORKLIFT_QUOTA_COOLDOWN_MS;
+}
+
+export function isForkliftQuotaLimited(): boolean {
+  return (
+    Date.now() < forkliftReadQuotaExhaustedUntil ||
+    Date.now() < forkliftQuotaExhaustedUntil
+  );
+}
+
+registerMhBucketQuotaCallback(() => {
+  markForkliftReadQuotaExhausted();
+});
+
+function checkAndMarkForkliftQuotaError(error: unknown): boolean {
+  const errMsg = error instanceof Error ? error.message : String(error || "");
+  const errCode = (error as { code?: string })?.code || "";
+  const isQuota =
+    errCode === "resource-exhausted" ||
+    errMsg.includes("resource-exhausted") ||
+    errMsg.includes("RESOURCE_EXHAUSTED") ||
+    errMsg.includes("Quota limit exceeded") ||
+    errMsg.includes("429");
+  if (isQuota) {
+    markForkliftReadQuotaExhausted();
+  }
+  return isQuota;
+}
+
 // ============================================================================
-// In-Memory Session Cache (5-min TTL) for Material Handling Collections
-// Prevents redundant Firestore getDocs() reads on menu/tab switches
+// In-Memory Session Cache (5-min TTL) + Persistent localStorage Cache
+// Prevents redundant Firestore getDocs() reads and preserves data during quota limits
 // ============================================================================
 const MH_MEMORY_CACHE_TTL_MS = 5 * 60 * 1000;
 interface MhCacheEntry<T = unknown> {
@@ -790,6 +864,132 @@ function getAnyMhCache<T>(collectionKey: string): T | null {
 
 function setMhCache<T>(collectionKey: string, data: T): void {
   mhMemoryCache.set(collectionKey, { data, fetchedAt: Date.now() });
+}
+
+function getMhLocalStorageKey(collectionName: string): string {
+  return `tmt_mh_local_cache_v1_${collectionName}`;
+}
+
+function loadMhCollectionLocalCache<T>(collectionName: string): T[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(getMhLocalStorageKey(collectionName));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as T[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveMhCollectionLocalCache<T extends { id?: string }>(
+  collectionName: string,
+  records: T[],
+  mergeWithExisting = false,
+  maxItems = 2500
+): void {
+  if (typeof window === "undefined" || !Array.isArray(records) || records.length === 0) {
+    return;
+  }
+  try {
+    let toSave = records;
+    if (mergeWithExisting) {
+      const existing = loadMhCollectionLocalCache<T>(collectionName);
+      if (existing.length > 0) {
+        const mergedMap = new Map<string, T>();
+        for (const item of existing) {
+          if (item && item.id) mergedMap.set(item.id, item);
+        }
+        for (const item of records) {
+          if (item && item.id) mergedMap.set(item.id, item);
+        }
+        toSave = Array.from(mergedMap.values());
+      }
+    }
+    window.localStorage.setItem(
+      getMhLocalStorageKey(collectionName),
+      JSON.stringify(toSave.slice(0, maxItems))
+    );
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function getMergedMhMemoryRecords<T extends { id?: string }>(
+  collectionName: string
+): T[] {
+  const full = getAnyMhCache<T[]>(collectionName);
+  const merged = new Map<string, T>();
+  if (Array.isArray(full)) {
+    for (const item of full) {
+      if (item && item.id) merged.set(item.id, item);
+    }
+  }
+  const prefix = `${collectionName}::`;
+  for (const [key, entry] of mhMemoryCache.entries()) {
+    if (key.startsWith(prefix) && Array.isArray(entry.data)) {
+      for (const item of entry.data as T[]) {
+        if (item && item.id) merged.set(item.id, item);
+      }
+    }
+  }
+  return Array.from(merged.values());
+}
+
+async function fetchMhCollectionFromIndexedDbCache<T>(
+  collectionName: string,
+  dateField: string,
+  startDate?: string,
+  endDate?: string,
+  getDateYmd?: (item: T) => string
+): Promise<T[]> {
+  try {
+    const scopedQuery = buildMhDateRangeQuery(
+      collectionName,
+      dateField,
+      startDate,
+      endDate
+    );
+    const snap = await withForkliftTimeout(
+      getDocsFromCache(scopedQuery),
+      2500,
+      `getDocsFromCache(${collectionName})`
+    );
+    const items: T[] = [];
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as T & { id?: string };
+      if (data) {
+        items.push(data.id ? data : ({ ...data, id: docSnap.id } as T));
+      }
+    });
+    if (items.length > 0) return items;
+  } catch {
+    // fallback to full collection cache query below
+  }
+
+  if (startDate || endDate) {
+    try {
+      const fullSnap = await withForkliftTimeout(
+        getDocsFromCache(collection(dbForklift, collectionName)),
+        2500,
+        `getDocsFromCache(${collectionName}:all)`
+      );
+      const allItems: T[] = [];
+      fullSnap.forEach((docSnap) => {
+        const data = docSnap.data() as T & { id?: string };
+        if (data) {
+          allItems.push(data.id ? data : ({ ...data, id: docSnap.id } as T));
+        }
+      });
+      if (allItems.length > 0 && getDateYmd) {
+        return filterItemsByDateRange(allItems, getDateYmd, startDate, endDate);
+      }
+      return allItems;
+    } catch {
+      return [];
+    }
+  }
+  return [];
 }
 
 export interface MhDateRangeQueryOptions {
@@ -967,6 +1167,9 @@ async function fetchForkliftCollectionViaRest<T>(
   collectionName: string,
   timeoutMs = 8000
 ): Promise<T[] | null> {
+  if (isForkliftQuotaLimited()) {
+    return null;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -980,6 +1183,10 @@ async function fetchForkliftCollectionViaRest<T>(
       }),
       signal: controller.signal,
     });
+    if (res.status === 429) {
+      markForkliftReadQuotaExhausted();
+      return null;
+    }
     if (!res.ok) return null;
     const rows = (await res.json()) as Array<{
       document?: { name?: string; fields?: Record<string, Record<string, unknown>> };
@@ -1124,17 +1331,18 @@ async function runForkliftFirestoreWriteWithGuard(
 // Isolated Listener Registry & Cloud Real-Time Mode Manager for Material Handling
 // Prevents Read quota leaks when user switches away from Material Handling
 // ============================================================================
-const FORKLIFT_CLOUD_REALTIME_STORAGE_KEY = "tmt_wms_forklift_cloud_realtime_enabled_v1";
+// Default to On-Demand Fetch + Manual Refresh (v2) to preserve Firebase Free Tier Read Quota
+const FORKLIFT_CLOUD_REALTIME_STORAGE_KEY = "tmt_wms_forklift_cloud_realtime_enabled_v2";
 const activeForkliftFirestoreListeners = new Map<string, () => void>();
 const forkliftRealtimeModeSubscribers = new Set<(enabled: boolean) => void>();
 
 let forkliftCloudRealtimeEnabled: boolean = (() => {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   try {
     const saved = window.localStorage.getItem(FORKLIFT_CLOUD_REALTIME_STORAGE_KEY);
-    return saved === null ? true : saved !== "false";
+    return saved === "true";
   } catch {
-    return true;
+    return false;
   }
 })();
 
@@ -1403,54 +1611,174 @@ export async function fetchMhTransfersOnce(
   optionsOrForce: boolean | MhDateRangeQueryOptions = false
 ): Promise<MhTransferRecord[]> {
   const { startDate, endDate, forceRefresh } = normalizeMhFetchArgs(optionsOrForce);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_TRANSFERS_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhTransferRecord) => (r.workingDate || r.createdAt || "").slice(0, 10);
+
   if (!forceRefresh) {
     const exactCached = getFreshMhCache<MhTransferRecord[]>(cacheKey);
-    if (exactCached) return exactCached;
-    if (startDate || endDate) {
+    if (exactCached && exactCached.length > 0) {
+      return sortMhTransfers(
+        applyPendingBucketOverlay("transfers", exactCached, startDate, endDate)
+      );
+    }
+    if (isScoped) {
       const fullCached = getFreshMhCache<MhTransferRecord[]>(MH_TRANSFERS_COLLECTION);
-      if (fullCached) {
-        return filterItemsByDateRange(
-          fullCached,
-          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
-          startDate,
-          endDate
+      if (fullCached && fullCached.length > 0) {
+        return sortMhTransfers(
+          applyPendingBucketOverlay(
+            "transfers",
+            filterItemsByDateRange(fullCached, getDateYmd, startDate, endDate),
+            startDate,
+            endDate
+          )
         );
       }
     }
   }
+
+  const recoverTransfersFallback = async (): Promise<MhTransferRecord[]> => {
+    const [bucketCache, idbDocs] = await Promise.all([
+      fetchMhDailyBuckets<MhTransferRecord>("transfers", {
+        startDate,
+        endDate,
+        preferCacheOnly: true,
+      }),
+      fetchMhCollectionFromIndexedDbCache<MhTransferRecord>(
+        MH_TRANSFERS_COLLECTION,
+        "workingDate",
+        startDate,
+        endDate,
+        getDateYmd
+      ),
+    ]);
+    if (bucketCache.records.length > 0 || idbDocs.length > 0) {
+      const mergedIdb = sortMhTransfers(
+        mergeHybridBucketAndLegacyRecords(
+          "transfers",
+          idbDocs.filter((d) => Boolean(d && d.id)),
+          bucketCache,
+          startDate,
+          endDate
+        )
+      );
+      setMhCache(cacheKey, mergedIdb);
+      saveMhCollectionLocalCache(MH_TRANSFERS_COLLECTION, mergedIdb, true);
+      return mergedIdb;
+    }
+    const exactFallback = getAnyMhCache<MhTransferRecord[]>(cacheKey);
+    if (exactFallback && exactFallback.length > 0) {
+      return sortMhTransfers(
+        applyPendingBucketOverlay("transfers", exactFallback, startDate, endDate)
+      );
+    }
+    const mergedMem = getMergedMhMemoryRecords<MhTransferRecord>(MH_TRANSFERS_COLLECTION);
+    if (mergedMem.length > 0) {
+      return sortMhTransfers(
+        applyPendingBucketOverlay(
+          "transfers",
+          filterItemsByDateRange(mergedMem, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
+    }
+    const localSaved = loadMhCollectionLocalCache<MhTransferRecord>(MH_TRANSFERS_COLLECTION);
+    if (localSaved.length > 0) {
+      return sortMhTransfers(
+        applyPendingBucketOverlay(
+          "transfers",
+          filterItemsByDateRange(localSaved, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
+    }
+    return sortMhTransfers(applyPendingBucketOverlay("transfers", [], startDate, endDate));
+  };
+
+  if (isForkliftQuotaLimited() && !forceRefresh) {
+    return recoverTransfersFallback();
+  }
+
   try {
-    const targetQuery = buildMhDateRangeQuery(
-      MH_TRANSFERS_COLLECTION,
-      "workingDate",
+    const skipLegacy = isRangeMarkedMigratedForDomain("transfers", startDate, endDate);
+    const bucketPromise = fetchMhDailyBuckets<MhTransferRecord>("transfers", {
       startDate,
-      endDate
-    );
-    const snap = await getDocs(targetQuery);
-    const records: MhTransferRecord[] = [];
-    snap.forEach((docSnap) => {
-      const data = docSnap.data() as MhTransferRecord;
-      if (data && data.id) {
-        records.push(data);
-      }
+      endDate,
     });
-    const sorted = sortMhTransfers(records);
+    const legacyPromise = skipLegacy
+      ? Promise.resolve<MhTransferRecord[]>([])
+      : (async () => {
+          const targetQuery = buildMhDateRangeQuery(
+            MH_TRANSFERS_COLLECTION,
+            "workingDate",
+            startDate,
+            endDate
+          );
+          const snap = await withForkliftTimeout(
+            getDocs(targetQuery),
+            4500,
+            "getDocs(mh_transfers)"
+          );
+          const records: MhTransferRecord[] = [];
+          snap.forEach((docSnap) => {
+            const data = docSnap.data() as MhTransferRecord;
+            if (data && (data.id || docSnap.id)) {
+              records.push(data.id ? data : { ...data, id: docSnap.id });
+            }
+          });
+          return records;
+        })();
+
+    const [bucketRes, legacyRes] = await Promise.allSettled([bucketPromise, legacyPromise]);
+    const bucketData =
+      bucketRes.status === "fulfilled"
+        ? bucketRes.value
+        : { records: [], deletedIds: {}, bucketDocCount: 0, fromCache: true };
+    let legacyRecords: MhTransferRecord[] = [];
+    if (legacyRes.status === "fulfilled") {
+      legacyRecords = legacyRes.value;
+    } else {
+      checkAndMarkForkliftQuotaError(legacyRes.reason);
+      try {
+        handleFirestoreError(legacyRes.reason, OperationType.LIST, MH_TRANSFERS_COLLECTION);
+      } catch {
+        // Continue with bucket + local fallback
+      }
+      legacyRecords = await fetchMhCollectionFromIndexedDbCache<MhTransferRecord>(
+        MH_TRANSFERS_COLLECTION,
+        "workingDate",
+        startDate,
+        endDate,
+        getDateYmd
+      );
+    }
+
+    const sorted = sortMhTransfers(
+      mergeHybridBucketAndLegacyRecords(
+        "transfers",
+        legacyRecords,
+        bucketData,
+        startDate,
+        endDate
+      )
+    );
+    if (sorted.length > 0) {
+      setMhCache(cacheKey, sorted);
+      saveMhCollectionLocalCache(MH_TRANSFERS_COLLECTION, sorted, isScoped);
+      return sorted;
+    }
+    if (bucketData.fromCache) {
+      const fallback = await recoverTransfersFallback();
+      if (fallback.length > 0) return fallback;
+    }
     setMhCache(cacheKey, sorted);
     return sorted;
   } catch (error) {
+    checkAndMarkForkliftQuotaError(error);
     handleFirestoreError(error, OperationType.LIST, MH_TRANSFERS_COLLECTION);
-    const fallback = getAnyMhCache<MhTransferRecord[]>(cacheKey);
-    if (fallback) return fallback;
-    const fullFallback = getAnyMhCache<MhTransferRecord[]>(MH_TRANSFERS_COLLECTION);
-    if (fullFallback) {
-      return filterItemsByDateRange(
-        fullFallback,
-        (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
-        startDate,
-        endDate
-      );
-    }
-    return [];
+    return recoverTransfersFallback();
   }
 }
 
@@ -1461,7 +1789,9 @@ export function subscribeToMhTransfers(
 ): () => void {
   const channelKey = "mh_transfers_listener";
   const { startDate, endDate } = normalizeMhFetchArgs(options);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_TRANSFERS_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhTransferRecord) => (r.workingDate || r.createdAt || "").slice(0, 10);
 
   if (!forkliftCloudRealtimeEnabled) {
     fetchMhTransfersOnce({ startDate, endDate, forceRefresh: false })
@@ -1471,44 +1801,99 @@ export function subscribeToMhTransfers(
   }
 
   const warm = getAnyMhCache<MhTransferRecord[]>(cacheKey);
-  if (warm) {
-    onData(warm);
-  } else if (startDate || endDate) {
-    const fullWarm = getAnyMhCache<MhTransferRecord[]>(MH_TRANSFERS_COLLECTION);
-    if (fullWarm) {
+  if (warm && warm.length > 0) {
+    onData(sortMhTransfers(applyPendingBucketOverlay("transfers", warm, startDate, endDate)));
+  } else {
+    const mergedWarm = getMergedMhMemoryRecords<MhTransferRecord>(MH_TRANSFERS_COLLECTION);
+    const baseWarm =
+      mergedWarm.length > 0
+        ? mergedWarm
+        : loadMhCollectionLocalCache<MhTransferRecord>(MH_TRANSFERS_COLLECTION);
+    if (baseWarm.length > 0) {
       onData(
-        filterItemsByDateRange(
-          fullWarm,
-          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
-          startDate,
-          endDate
+        sortMhTransfers(
+          applyPendingBucketOverlay(
+            "transfers",
+            filterItemsByDateRange(baseWarm, getDateYmd, startDate, endDate),
+            startDate,
+            endDate
+          )
         )
       );
     }
   }
 
-  const targetQuery = buildMhDateRangeQuery(
-    MH_TRANSFERS_COLLECTION,
-    "workingDate",
-    startDate,
-    endDate
+  let legacySnapshot: MhTransferRecord[] = [];
+  if (!isRangeMarkedMigratedForDomain("transfers", startDate, endDate)) {
+    const legacyQuery = buildMhDateRangeQuery(
+      MH_TRANSFERS_COLLECTION,
+      "workingDate",
+      startDate,
+      endDate
+    );
+    void getDocs(legacyQuery)
+      .then((snap) => {
+        const rows: MhTransferRecord[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as MhTransferRecord;
+          if (data && (data.id || d.id)) rows.push(data.id ? data : { ...data, id: d.id });
+        });
+        legacySnapshot = rows;
+      })
+      .catch(() => {
+        // non-blocking
+      });
+  }
+
+  const lowerBound = startDate ? `transfers_${startDate}_` : "transfers_";
+  const upperBound = endDate ? `transfers_${endDate}_\uf8ff` : "transfers_\uf8ff";
+  const bucketQuery = query(
+    collection(dbForklift, MH_DAILY_BUCKETS_COLLECTION),
+    where("id", ">=", lowerBound),
+    where("id", "<=", upperBound)
   );
   const unsub = onSnapshot(
-    targetQuery,
+    bucketQuery,
     (snapshot) => {
-      const records: MhTransferRecord[] = [];
+      const bucketRecords: MhTransferRecord[] = [];
+      const deletedIds: Record<string, string> = {};
       snapshot.forEach((docSnap) => {
-        const data = docSnap.data() as MhTransferRecord;
-        if (data && data.id) {
-          records.push(data);
+        const data = docSnap.data() as {
+          domain?: string;
+          items?: Record<string, MhTransferRecord>;
+          deletedIds?: Record<string, string>;
+        };
+        if (!data || data.domain !== "transfers") return;
+        if (data.deletedIds) Object.assign(deletedIds, data.deletedIds);
+        if (data.items) {
+          for (const [recId, rec] of Object.entries(data.items)) {
+            if (rec) bucketRecords.push(rec.id ? rec : { ...rec, id: recId });
+          }
         }
       });
-      const sorted = sortMhTransfers(records);
+      const sorted = sortMhTransfers(
+        mergeHybridBucketAndLegacyRecords(
+          "transfers",
+          legacySnapshot,
+          {
+            records: bucketRecords,
+            deletedIds,
+            bucketDocCount: snapshot.size,
+            fromCache: snapshot.metadata.fromCache,
+          },
+          startDate,
+          endDate
+        )
+      );
       setMhCache(cacheKey, sorted);
+      if (sorted.length > 0) {
+        saveMhCollectionLocalCache(MH_TRANSFERS_COLLECTION, sorted, isScoped);
+      }
       onData(sorted);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, MH_TRANSFERS_COLLECTION);
+      checkAndMarkForkliftQuotaError(error);
+      handleFirestoreError(error, OperationType.LIST, MH_DAILY_BUCKETS_COLLECTION);
       onError?.(error);
     }
   );
@@ -1518,12 +1903,11 @@ export function subscribeToMhTransfers(
 
 export async function saveMhTransferToCloud(record: MhTransferRecord): Promise<boolean> {
   const payload = sanitizeMhTransferPayload(record);
-  const docRef = doc(dbForklift, MH_TRANSFERS_COLLECTION, payload.id);
-  return runForkliftFirestoreWriteWithGuard(
-    () => setDoc(docRef, payload, { merge: true }),
-    OperationType.WRITE,
-    `${MH_TRANSFERS_COLLECTION}/${payload.id}`
-  );
+  const dateYmd = normalizeBucketDateYmd(payload.workingDate || payload.createdAt);
+  saveMhCollectionLocalCache(MH_TRANSFERS_COLLECTION, [payload], true);
+  enqueueMhBucketUpsert("transfers", dateYmd, payload);
+  invalidateForkliftMemoryCache(MH_TRANSFERS_COLLECTION);
+  return true;
 }
 
 export async function saveMhTransfersBatchToCloud(
@@ -1531,30 +1915,41 @@ export async function saveMhTransfersBatchToCloud(
 ): Promise<boolean> {
   if (records.length === 0) return true;
   if (records.length === 1) return saveMhTransferToCloud(records[0]);
-  return runForkliftFirestoreWriteWithGuard(
-    async () => {
-      const batch = writeBatch(dbForklift);
-      records.forEach((rec) => {
-        const payload = sanitizeMhTransferPayload(rec);
-        const docRef = doc(dbForklift, MH_TRANSFERS_COLLECTION, payload.id);
-        batch.set(docRef, payload, { merge: true });
-      });
-      await batch.commit();
-    },
-    OperationType.WRITE,
-    MH_TRANSFERS_COLLECTION
+  const payloads = records.map((rec) => sanitizeMhTransferPayload(rec));
+  saveMhCollectionLocalCache(MH_TRANSFERS_COLLECTION, payloads, true);
+  enqueueMhBucketUpsertsBatch(
+    "transfers",
+    payloads.map((p) => ({
+      dateYmd: normalizeBucketDateYmd(p.workingDate || p.createdAt),
+      record: p,
+    }))
   );
+  invalidateForkliftMemoryCache(MH_TRANSFERS_COLLECTION);
+  return true;
 }
 
 export async function deleteMhTransferFromCloud(id: string): Promise<boolean> {
   const cleanId = sanitizeDocId(id);
   if (!cleanId) return false;
-  const docRef = doc(dbForklift, MH_TRANSFERS_COLLECTION, cleanId);
-  return runForkliftFirestoreWriteWithGuard(
-    () => deleteDoc(docRef),
-    OperationType.DELETE,
-    `${MH_TRANSFERS_COLLECTION}/${cleanId}`
+  const localSaved = loadMhCollectionLocalCache<MhTransferRecord>(MH_TRANSFERS_COLLECTION);
+  const targetRec =
+    localSaved.find((r) => r.id === cleanId) ||
+    getMergedMhMemoryRecords<MhTransferRecord>(MH_TRANSFERS_COLLECTION).find(
+      (r) => r.id === cleanId
+    );
+  const fallbackDate = normalizeBucketDateYmd(
+    targetRec?.workingDate || targetRec?.createdAt
   );
+  if (localSaved.length > 0) {
+    saveMhCollectionLocalCache(
+      MH_TRANSFERS_COLLECTION,
+      localSaved.filter((r) => r.id !== cleanId),
+      false
+    );
+  }
+  enqueueMhBucketDelete("transfers", cleanId, fallbackDate);
+  invalidateForkliftMemoryCache(MH_TRANSFERS_COLLECTION);
+  return true;
 }
 
 // ============================================================================
@@ -2063,22 +2458,54 @@ export async function fetchMhMaintenanceOnce(
   optionsOrForce: boolean | MhDateRangeQueryOptions = false
 ): Promise<MhMaintenanceRecord[]> {
   const { startDate, endDate, forceRefresh } = normalizeMhFetchArgs(optionsOrForce);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_MAINTENANCE_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhMaintenanceRecord) => (r.workingDate || r.createdAt || "").slice(0, 10);
+
   if (!forceRefresh) {
     const exactCached = getFreshMhCache<MhMaintenanceRecord[]>(cacheKey);
-    if (exactCached) return exactCached;
-    if (startDate || endDate) {
+    if (exactCached && exactCached.length > 0) return exactCached;
+    if (isScoped) {
       const fullCached = getFreshMhCache<MhMaintenanceRecord[]>(MH_MAINTENANCE_COLLECTION);
-      if (fullCached) {
-        return filterItemsByDateRange(
-          fullCached,
-          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
-          startDate,
-          endDate
-        );
+      if (fullCached && fullCached.length > 0) {
+        return filterItemsByDateRange(fullCached, getDateYmd, startDate, endDate);
       }
     }
   }
+
+  const recoverMaintenanceFallback = async (): Promise<MhMaintenanceRecord[]> => {
+    const idbDocs = await fetchMhCollectionFromIndexedDbCache<MhMaintenanceRecord>(
+      MH_MAINTENANCE_COLLECTION,
+      "workingDate",
+      startDate,
+      endDate,
+      getDateYmd
+    );
+    if (idbDocs.length > 0) {
+      const sortedIdb = sortMhMaintenance(
+        idbDocs.filter((d) => Boolean(d && d.id)).map(normalizeMhMaintenanceRecord)
+      );
+      setMhCache(cacheKey, sortedIdb);
+      saveMhCollectionLocalCache(MH_MAINTENANCE_COLLECTION, sortedIdb, true);
+      return sortedIdb;
+    }
+    const exactFallback = getAnyMhCache<MhMaintenanceRecord[]>(cacheKey);
+    if (exactFallback && exactFallback.length > 0) return exactFallback;
+    const mergedMem = getMergedMhMemoryRecords<MhMaintenanceRecord>(MH_MAINTENANCE_COLLECTION);
+    if (mergedMem.length > 0) {
+      return sortMhMaintenance(filterItemsByDateRange(mergedMem, getDateYmd, startDate, endDate));
+    }
+    const localSaved = loadMhCollectionLocalCache<MhMaintenanceRecord>(MH_MAINTENANCE_COLLECTION);
+    if (localSaved.length > 0) {
+      return sortMhMaintenance(filterItemsByDateRange(localSaved, getDateYmd, startDate, endDate));
+    }
+    return [];
+  };
+
+  if (isForkliftQuotaLimited() && !forceRefresh) {
+    return recoverMaintenanceFallback();
+  }
+
   try {
     const targetQuery = buildMhDateRangeQuery(
       MH_MAINTENANCE_COLLECTION,
@@ -2086,31 +2513,34 @@ export async function fetchMhMaintenanceOnce(
       startDate,
       endDate
     );
-    const snap = await getDocs(targetQuery);
+    const snap = await withForkliftTimeout(
+      getDocs(targetQuery),
+      4500,
+      "getDocs(mh_maintenance)"
+    );
     const records: MhMaintenanceRecord[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as MhMaintenanceRecord;
-      if (data && data.id) {
-        records.push(normalizeMhMaintenanceRecord(data));
+      if (data && (data.id || docSnap.id)) {
+        records.push(normalizeMhMaintenanceRecord(data.id ? data : { ...data, id: docSnap.id }));
       }
     });
     const sorted = sortMhMaintenance(records);
+    if (sorted.length > 0) {
+      setMhCache(cacheKey, sorted);
+      saveMhCollectionLocalCache(MH_MAINTENANCE_COLLECTION, sorted, isScoped);
+      return sorted;
+    }
+    if (snap.metadata.fromCache) {
+      const fallback = await recoverMaintenanceFallback();
+      if (fallback.length > 0) return fallback;
+    }
     setMhCache(cacheKey, sorted);
     return sorted;
   } catch (error) {
+    checkAndMarkForkliftQuotaError(error);
     handleFirestoreError(error, OperationType.LIST, MH_MAINTENANCE_COLLECTION);
-    const fallback = getAnyMhCache<MhMaintenanceRecord[]>(cacheKey);
-    if (fallback) return fallback;
-    const fullFallback = getAnyMhCache<MhMaintenanceRecord[]>(MH_MAINTENANCE_COLLECTION);
-    if (fullFallback) {
-      return filterItemsByDateRange(
-        fullFallback,
-        (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
-        startDate,
-        endDate
-      );
-    }
-    return [];
+    return recoverMaintenanceFallback();
   }
 }
 
@@ -2121,7 +2551,9 @@ export function subscribeToMhMaintenance(
 ): () => void {
   const channelKey = "mh_maintenance_listener";
   const { startDate, endDate } = normalizeMhFetchArgs(options);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_MAINTENANCE_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhMaintenanceRecord) => (r.workingDate || r.createdAt || "").slice(0, 10);
 
   if (!forkliftCloudRealtimeEnabled) {
     fetchMhMaintenanceOnce({ startDate, endDate, forceRefresh: false })
@@ -2131,7 +2563,18 @@ export function subscribeToMhMaintenance(
   }
 
   const warm = getAnyMhCache<MhMaintenanceRecord[]>(cacheKey);
-  if (warm) onData(warm);
+  if (warm && warm.length > 0) {
+    onData(warm);
+  } else {
+    const mergedWarm = getMergedMhMemoryRecords<MhMaintenanceRecord>(MH_MAINTENANCE_COLLECTION);
+    const baseWarm =
+      mergedWarm.length > 0
+        ? mergedWarm
+        : loadMhCollectionLocalCache<MhMaintenanceRecord>(MH_MAINTENANCE_COLLECTION);
+    if (baseWarm.length > 0) {
+      onData(sortMhMaintenance(filterItemsByDateRange(baseWarm, getDateYmd, startDate, endDate)));
+    }
+  }
 
   const targetQuery = buildMhDateRangeQuery(
     MH_MAINTENANCE_COLLECTION,
@@ -2145,15 +2588,19 @@ export function subscribeToMhMaintenance(
       const records: MhMaintenanceRecord[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as MhMaintenanceRecord;
-        if (data && data.id) {
-          records.push(normalizeMhMaintenanceRecord(data));
+        if (data && (data.id || docSnap.id)) {
+          records.push(normalizeMhMaintenanceRecord(data.id ? data : { ...data, id: docSnap.id }));
         }
       });
       const sorted = sortMhMaintenance(records);
       setMhCache(cacheKey, sorted);
+      if (sorted.length > 0) {
+        saveMhCollectionLocalCache(MH_MAINTENANCE_COLLECTION, sorted, isScoped);
+      }
       onData(sorted);
     },
     (error) => {
+      checkAndMarkForkliftQuotaError(error);
       handleFirestoreError(error, OperationType.LIST, MH_MAINTENANCE_COLLECTION);
       onError?.(error);
     }
@@ -2164,6 +2611,7 @@ export function subscribeToMhMaintenance(
 
 export async function saveMhMaintenanceToCloud(record: MhMaintenanceRecord): Promise<boolean> {
   const payload = sanitizeMhMaintenancePayload(record);
+  saveMhCollectionLocalCache(MH_MAINTENANCE_COLLECTION, [payload], true);
   const docRef = doc(dbForklift, MH_MAINTENANCE_COLLECTION, payload.id);
   return runForkliftFirestoreWriteWithGuard(
     () => setDoc(docRef, payload, { merge: true }),
@@ -2175,6 +2623,14 @@ export async function saveMhMaintenanceToCloud(record: MhMaintenanceRecord): Pro
 export async function deleteMhMaintenanceFromCloud(id: string): Promise<boolean> {
   const cleanId = sanitizeDocId(id);
   if (!cleanId) return false;
+  const localSaved = loadMhCollectionLocalCache<MhMaintenanceRecord>(MH_MAINTENANCE_COLLECTION);
+  if (localSaved.length > 0) {
+    saveMhCollectionLocalCache(
+      MH_MAINTENANCE_COLLECTION,
+      localSaved.filter((r) => r.id !== cleanId),
+      false
+    );
+  }
   const docRef = doc(dbForklift, MH_MAINTENANCE_COLLECTION, cleanId);
   return runForkliftFirestoreWriteWithGuard(
     () => deleteDoc(docRef),
@@ -2241,54 +2697,164 @@ export async function fetchMhFuelStockOnce(
   optionsOrForce: boolean | MhDateRangeQueryOptions = false
 ): Promise<MhFuelStockRecord[]> {
   const { startDate, endDate, forceRefresh } = normalizeMhFetchArgs(optionsOrForce);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_FUEL_STOCK_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhFuelStockRecord) => (r.workingDate || r.timestamp || "").slice(0, 10);
+
   if (!forceRefresh) {
     const exactCached = getFreshMhCache<MhFuelStockRecord[]>(cacheKey);
-    if (exactCached) return exactCached;
-    if (startDate || endDate) {
+    if (exactCached && exactCached.length > 0) {
+      return sortMhFuelStock(applyPendingBucketOverlay("fuel", exactCached, startDate, endDate));
+    }
+    if (isScoped) {
       const fullCached = getFreshMhCache<MhFuelStockRecord[]>(MH_FUEL_STOCK_COLLECTION);
-      if (fullCached) {
-        return filterItemsByDateRange(
-          fullCached,
-          (r) => (r.workingDate || r.timestamp || "").slice(0, 10),
-          startDate,
-          endDate
+      if (fullCached && fullCached.length > 0) {
+        return sortMhFuelStock(
+          applyPendingBucketOverlay(
+            "fuel",
+            filterItemsByDateRange(fullCached, getDateYmd, startDate, endDate),
+            startDate,
+            endDate
+          )
         );
       }
     }
   }
+
+  const recoverFuelFallback = async (): Promise<MhFuelStockRecord[]> => {
+    const [bucketCache, idbDocs] = await Promise.all([
+      fetchMhDailyBuckets<MhFuelStockRecord>("fuel", {
+        startDate,
+        endDate,
+        preferCacheOnly: true,
+      }),
+      fetchMhCollectionFromIndexedDbCache<MhFuelStockRecord>(
+        MH_FUEL_STOCK_COLLECTION,
+        "workingDate",
+        startDate,
+        endDate,
+        getDateYmd
+      ),
+    ]);
+    if (bucketCache.records.length > 0 || idbDocs.length > 0) {
+      const mergedIdb = sortMhFuelStock(
+        mergeHybridBucketAndLegacyRecords(
+          "fuel",
+          idbDocs.filter((d) => Boolean(d && d.id)),
+          bucketCache,
+          startDate,
+          endDate
+        )
+      );
+      setMhCache(cacheKey, mergedIdb);
+      saveMhCollectionLocalCache(MH_FUEL_STOCK_COLLECTION, mergedIdb, true);
+      return mergedIdb;
+    }
+    const exactFallback = getAnyMhCache<MhFuelStockRecord[]>(cacheKey);
+    if (exactFallback && exactFallback.length > 0) {
+      return sortMhFuelStock(applyPendingBucketOverlay("fuel", exactFallback, startDate, endDate));
+    }
+    const mergedMem = getMergedMhMemoryRecords<MhFuelStockRecord>(MH_FUEL_STOCK_COLLECTION);
+    if (mergedMem.length > 0) {
+      return sortMhFuelStock(
+        applyPendingBucketOverlay(
+          "fuel",
+          filterItemsByDateRange(mergedMem, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
+    }
+    const localSaved = loadMhCollectionLocalCache<MhFuelStockRecord>(MH_FUEL_STOCK_COLLECTION);
+    if (localSaved.length > 0) {
+      return sortMhFuelStock(
+        applyPendingBucketOverlay(
+          "fuel",
+          filterItemsByDateRange(localSaved, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
+    }
+    return sortMhFuelStock(applyPendingBucketOverlay("fuel", [], startDate, endDate));
+  };
+
+  if (isForkliftQuotaLimited() && !forceRefresh) {
+    return recoverFuelFallback();
+  }
+
   try {
-    const targetQuery = buildMhDateRangeQuery(
-      MH_FUEL_STOCK_COLLECTION,
-      "workingDate",
+    const skipLegacy = isRangeMarkedMigratedForDomain("fuel", startDate, endDate);
+    const bucketPromise = fetchMhDailyBuckets<MhFuelStockRecord>("fuel", {
       startDate,
-      endDate
-    );
-    const snap = await getDocs(targetQuery);
-    const records: MhFuelStockRecord[] = [];
-    snap.forEach((docSnap) => {
-      const data = docSnap.data() as MhFuelStockRecord;
-      if (data && data.id) {
-        records.push(data);
-      }
+      endDate,
     });
-    const sorted = sortMhFuelStock(records);
+    const legacyPromise = skipLegacy
+      ? Promise.resolve<MhFuelStockRecord[]>([])
+      : (async () => {
+          const targetQuery = buildMhDateRangeQuery(
+            MH_FUEL_STOCK_COLLECTION,
+            "workingDate",
+            startDate,
+            endDate
+          );
+          const snap = await withForkliftTimeout(
+            getDocs(targetQuery),
+            4500,
+            "getDocs(mh_fuel_stock)"
+          );
+          const records: MhFuelStockRecord[] = [];
+          snap.forEach((docSnap) => {
+            const data = docSnap.data() as MhFuelStockRecord;
+            if (data && (data.id || docSnap.id)) {
+              records.push(data.id ? data : { ...data, id: docSnap.id });
+            }
+          });
+          return records;
+        })();
+
+    const [bucketRes, legacyRes] = await Promise.allSettled([bucketPromise, legacyPromise]);
+    const bucketData =
+      bucketRes.status === "fulfilled"
+        ? bucketRes.value
+        : { records: [], deletedIds: {}, bucketDocCount: 0, fromCache: true };
+    let legacyRecords: MhFuelStockRecord[] = [];
+    if (legacyRes.status === "fulfilled") {
+      legacyRecords = legacyRes.value;
+    } else {
+      checkAndMarkForkliftQuotaError(legacyRes.reason);
+      try {
+        handleFirestoreError(legacyRes.reason, OperationType.LIST, MH_FUEL_STOCK_COLLECTION);
+      } catch {
+        // continue with fallback
+      }
+      legacyRecords = await fetchMhCollectionFromIndexedDbCache<MhFuelStockRecord>(
+        MH_FUEL_STOCK_COLLECTION,
+        "workingDate",
+        startDate,
+        endDate,
+        getDateYmd
+      );
+    }
+
+    const sorted = sortMhFuelStock(
+      mergeHybridBucketAndLegacyRecords("fuel", legacyRecords, bucketData, startDate, endDate)
+    );
+    if (sorted.length > 0) {
+      setMhCache(cacheKey, sorted);
+      saveMhCollectionLocalCache(MH_FUEL_STOCK_COLLECTION, sorted, isScoped);
+      return sorted;
+    }
+    if (bucketData.fromCache) {
+      const fallback = await recoverFuelFallback();
+      if (fallback.length > 0) return fallback;
+    }
     setMhCache(cacheKey, sorted);
     return sorted;
   } catch (error) {
+    checkAndMarkForkliftQuotaError(error);
     handleFirestoreError(error, OperationType.LIST, MH_FUEL_STOCK_COLLECTION);
-    const fallback = getAnyMhCache<MhFuelStockRecord[]>(cacheKey);
-    if (fallback) return fallback;
-    const fullFallback = getAnyMhCache<MhFuelStockRecord[]>(MH_FUEL_STOCK_COLLECTION);
-    if (fullFallback) {
-      return filterItemsByDateRange(
-        fullFallback,
-        (r) => (r.workingDate || r.timestamp || "").slice(0, 10),
-        startDate,
-        endDate
-      );
-    }
-    return [];
+    return recoverFuelFallback();
   }
 }
 
@@ -2299,7 +2865,9 @@ export function subscribeToMhFuelStock(
 ): () => void {
   const channelKey = "mh_fuel_stock_listener";
   const { startDate, endDate } = normalizeMhFetchArgs(options);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_FUEL_STOCK_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhFuelStockRecord) => (r.workingDate || r.timestamp || "").slice(0, 10);
 
   if (!forkliftCloudRealtimeEnabled) {
     fetchMhFuelStockOnce({ startDate, endDate, forceRefresh: false })
@@ -2309,30 +2877,99 @@ export function subscribeToMhFuelStock(
   }
 
   const warm = getAnyMhCache<MhFuelStockRecord[]>(cacheKey);
-  if (warm) onData(warm);
+  if (warm && warm.length > 0) {
+    onData(sortMhFuelStock(applyPendingBucketOverlay("fuel", warm, startDate, endDate)));
+  } else {
+    const mergedWarm = getMergedMhMemoryRecords<MhFuelStockRecord>(MH_FUEL_STOCK_COLLECTION);
+    const baseWarm =
+      mergedWarm.length > 0
+        ? mergedWarm
+        : loadMhCollectionLocalCache<MhFuelStockRecord>(MH_FUEL_STOCK_COLLECTION);
+    if (baseWarm.length > 0) {
+      onData(
+        sortMhFuelStock(
+          applyPendingBucketOverlay(
+            "fuel",
+            filterItemsByDateRange(baseWarm, getDateYmd, startDate, endDate),
+            startDate,
+            endDate
+          )
+        )
+      );
+    }
+  }
 
-  const targetQuery = buildMhDateRangeQuery(
-    MH_FUEL_STOCK_COLLECTION,
-    "workingDate",
-    startDate,
-    endDate
+  let legacySnapshot: MhFuelStockRecord[] = [];
+  if (!isRangeMarkedMigratedForDomain("fuel", startDate, endDate)) {
+    const legacyQuery = buildMhDateRangeQuery(
+      MH_FUEL_STOCK_COLLECTION,
+      "workingDate",
+      startDate,
+      endDate
+    );
+    void getDocs(legacyQuery)
+      .then((snap) => {
+        const rows: MhFuelStockRecord[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as MhFuelStockRecord;
+          if (data && (data.id || d.id)) rows.push(data.id ? data : { ...data, id: d.id });
+        });
+        legacySnapshot = rows;
+      })
+      .catch(() => {
+        // non-blocking
+      });
+  }
+
+  const lowerBound = startDate ? `fuel_${startDate}_` : "fuel_";
+  const upperBound = endDate ? `fuel_${endDate}_\uf8ff` : "fuel_\uf8ff";
+  const bucketQuery = query(
+    collection(dbForklift, MH_DAILY_BUCKETS_COLLECTION),
+    where("id", ">=", lowerBound),
+    where("id", "<=", upperBound)
   );
   const unsub = onSnapshot(
-    targetQuery,
+    bucketQuery,
     (snapshot) => {
-      const records: MhFuelStockRecord[] = [];
+      const bucketRecords: MhFuelStockRecord[] = [];
+      const deletedIds: Record<string, string> = {};
       snapshot.forEach((docSnap) => {
-        const data = docSnap.data() as MhFuelStockRecord;
-        if (data && data.id) {
-          records.push(data);
+        const data = docSnap.data() as {
+          domain?: string;
+          items?: Record<string, MhFuelStockRecord>;
+          deletedIds?: Record<string, string>;
+        };
+        if (!data || data.domain !== "fuel") return;
+        if (data.deletedIds) Object.assign(deletedIds, data.deletedIds);
+        if (data.items) {
+          for (const [recId, rec] of Object.entries(data.items)) {
+            if (rec) bucketRecords.push(rec.id ? rec : { ...rec, id: recId });
+          }
         }
       });
-      const sorted = sortMhFuelStock(records);
+      const sorted = sortMhFuelStock(
+        mergeHybridBucketAndLegacyRecords(
+          "fuel",
+          legacySnapshot,
+          {
+            records: bucketRecords,
+            deletedIds,
+            bucketDocCount: snapshot.size,
+            fromCache: snapshot.metadata.fromCache,
+          },
+          startDate,
+          endDate
+        )
+      );
       setMhCache(cacheKey, sorted);
+      if (sorted.length > 0) {
+        saveMhCollectionLocalCache(MH_FUEL_STOCK_COLLECTION, sorted, isScoped);
+      }
       onData(sorted);
     },
     (error) => {
-      handleFirestoreError(error, OperationType.LIST, MH_FUEL_STOCK_COLLECTION);
+      checkAndMarkForkliftQuotaError(error);
+      handleFirestoreError(error, OperationType.LIST, MH_DAILY_BUCKETS_COLLECTION);
       onError?.(error);
     }
   );
@@ -2344,23 +2981,35 @@ export async function saveMhFuelTransactionToCloud(
   record: MhFuelStockRecord
 ): Promise<boolean> {
   const payload = sanitizeMhFuelStockPayload(record);
-  const docRef = doc(dbForklift, MH_FUEL_STOCK_COLLECTION, payload.id);
-  return runForkliftFirestoreWriteWithGuard(
-    () => setDoc(docRef, payload, { merge: true }),
-    OperationType.WRITE,
-    `${MH_FUEL_STOCK_COLLECTION}/${payload.id}`
-  );
+  const dateYmd = normalizeBucketDateYmd(payload.workingDate || payload.timestamp);
+  saveMhCollectionLocalCache(MH_FUEL_STOCK_COLLECTION, [payload], true);
+  enqueueMhBucketUpsert("fuel", dateYmd, payload);
+  invalidateForkliftMemoryCache(MH_FUEL_STOCK_COLLECTION);
+  return true;
 }
 
 export async function deleteMhFuelTransactionFromCloud(id: string): Promise<boolean> {
   const cleanId = sanitizeDocId(id);
   if (!cleanId) return false;
-  const docRef = doc(dbForklift, MH_FUEL_STOCK_COLLECTION, cleanId);
-  return runForkliftFirestoreWriteWithGuard(
-    () => deleteDoc(docRef),
-    OperationType.DELETE,
-    `${MH_FUEL_STOCK_COLLECTION}/${cleanId}`
+  const localSaved = loadMhCollectionLocalCache<MhFuelStockRecord>(MH_FUEL_STOCK_COLLECTION);
+  const targetRec =
+    localSaved.find((r) => r.id === cleanId) ||
+    getMergedMhMemoryRecords<MhFuelStockRecord>(MH_FUEL_STOCK_COLLECTION).find(
+      (r) => r.id === cleanId
+    );
+  const fallbackDate = normalizeBucketDateYmd(
+    targetRec?.workingDate || targetRec?.timestamp
   );
+  if (localSaved.length > 0) {
+    saveMhCollectionLocalCache(
+      MH_FUEL_STOCK_COLLECTION,
+      localSaved.filter((r) => r.id !== cleanId),
+      false
+    );
+  }
+  enqueueMhBucketDelete("fuel", cleanId, fallbackDate);
+  invalidateForkliftMemoryCache(MH_FUEL_STOCK_COLLECTION);
+  return true;
 }
 
 // ============================================================================
@@ -2495,103 +3144,166 @@ export async function fetchMhTireStockOnce(
   optionsOrForce: boolean | MhDateRangeQueryOptions = false
 ): Promise<MhTireStockRecord[]> {
   const { startDate, endDate, forceRefresh } = normalizeMhFetchArgs(optionsOrForce);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_TIRE_STOCK_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhTireStockRecord) => (r.date || r.updatedAt || "").slice(0, 10);
+
   if (!forceRefresh) {
     const exactCached = getFreshMhCache<MhTireStockRecord[]>(cacheKey);
-    if (exactCached) return exactCached;
-    if (startDate || endDate) {
+    if (exactCached && exactCached.length > 0) {
+      return sortMhTireStock(applyPendingBucketOverlay("tire", exactCached, startDate, endDate));
+    }
+    if (isScoped) {
       const fullCached = getFreshMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION);
-      if (fullCached) {
-        return filterItemsByDateRange(
-          fullCached,
-          (r) => (r.date || r.updatedAt || "").slice(0, 10),
-          startDate,
-          endDate
+      if (fullCached && fullCached.length > 0) {
+        return sortMhTireStock(
+          applyPendingBucketOverlay(
+            "tire",
+            filterItemsByDateRange(fullCached, getDateYmd, startDate, endDate),
+            startDate,
+            endDate
+          )
         );
       }
     }
   }
 
-  try {
-    const targetQuery = buildMhDateRangeQuery(
-      MH_TIRE_STOCK_COLLECTION,
-      "date",
-      startDate,
-      endDate
-    );
-    const snap = await withForkliftTimeout(
-      getDocs(targetQuery),
-      4500,
-      "getDocs(mh_tire_stock)"
-    );
-    const records: MhTireStockRecord[] = [];
-    snap.forEach((docSnap) => {
-      const data = docSnap.data() as MhTireStockRecord;
-      if (data && (data.id || docSnap.id)) {
-        records.push(data.id ? data : { ...data, id: docSnap.id });
-      }
-    });
-    // If SDK returned from local cache (or empty on forced refresh), fetch authoritative data via HTTPS REST
-    if (snap.metadata.fromCache || (records.length === 0 && forceRefresh)) {
-      const restDocs = await fetchForkliftCollectionViaRest<MhTireStockRecord>(
+  const recoverTireFallback = async (): Promise<MhTireStockRecord[]> => {
+    const [bucketCache, idbDocs] = await Promise.all([
+      fetchMhDailyBuckets<MhTireStockRecord>("tire", {
+        startDate,
+        endDate,
+        preferCacheOnly: true,
+      }),
+      fetchMhCollectionFromIndexedDbCache<MhTireStockRecord>(
         MH_TIRE_STOCK_COLLECTION,
-        6500
-      );
-      if (restDocs) {
-        const filteredRest = filterItemsByDateRange(
-          restDocs.filter((d) => Boolean(d && d.id)),
-          (r) => (r.date || r.updatedAt || "").slice(0, 10),
+        "date",
+        startDate,
+        endDate,
+        getDateYmd
+      ),
+    ]);
+    if (bucketCache.records.length > 0 || idbDocs.length > 0) {
+      const mergedIdb = sortMhTireStock(
+        mergeHybridBucketAndLegacyRecords(
+          "tire",
+          idbDocs.filter((d) => Boolean(d && d.id)),
+          bucketCache,
           startDate,
           endDate
-        );
-        const sortedRest = sortMhTireStock(filteredRest);
-        if (!startDate && !endDate) {
-          setMhCache(MH_TIRE_STOCK_COLLECTION, sortedRest);
-        }
-        setMhCache(cacheKey, sortedRest);
-        return sortedRest;
-      }
+        )
+      );
+      setMhCache(cacheKey, mergedIdb);
+      saveMhCollectionLocalCache(MH_TIRE_STOCK_COLLECTION, mergedIdb, true);
+      return mergedIdb;
     }
-    const sorted = sortMhTireStock(records);
+    const exactFallback = getAnyMhCache<MhTireStockRecord[]>(cacheKey);
+    if (exactFallback && exactFallback.length > 0) {
+      return sortMhTireStock(applyPendingBucketOverlay("tire", exactFallback, startDate, endDate));
+    }
+    const mergedMem = getMergedMhMemoryRecords<MhTireStockRecord>(MH_TIRE_STOCK_COLLECTION);
+    if (mergedMem.length > 0) {
+      return sortMhTireStock(
+        applyPendingBucketOverlay(
+          "tire",
+          filterItemsByDateRange(mergedMem, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
+    }
+    const localSaved = loadMhCollectionLocalCache<MhTireStockRecord>(MH_TIRE_STOCK_COLLECTION);
+    if (localSaved.length > 0) {
+      return sortMhTireStock(
+        applyPendingBucketOverlay(
+          "tire",
+          filterItemsByDateRange(localSaved, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
+    }
+    return sortMhTireStock(applyPendingBucketOverlay("tire", [], startDate, endDate));
+  };
+
+  if (isForkliftQuotaLimited() && !forceRefresh) {
+    return recoverTireFallback();
+  }
+
+  try {
+    const skipLegacy = isRangeMarkedMigratedForDomain("tire", startDate, endDate);
+    const bucketPromise = fetchMhDailyBuckets<MhTireStockRecord>("tire", {
+      startDate,
+      endDate,
+    });
+    const legacyPromise = skipLegacy
+      ? Promise.resolve<MhTireStockRecord[]>([])
+      : (async () => {
+          const targetQuery = buildMhDateRangeQuery(
+            MH_TIRE_STOCK_COLLECTION,
+            "date",
+            startDate,
+            endDate
+          );
+          const snap = await withForkliftTimeout(
+            getDocs(targetQuery),
+            4500,
+            "getDocs(mh_tire_stock)"
+          );
+          const records: MhTireStockRecord[] = [];
+          snap.forEach((docSnap) => {
+            const data = docSnap.data() as MhTireStockRecord;
+            if (data && (data.id || docSnap.id)) {
+              records.push(data.id ? data : { ...data, id: docSnap.id });
+            }
+          });
+          return records;
+        })();
+
+    const [bucketRes, legacyRes] = await Promise.allSettled([bucketPromise, legacyPromise]);
+    const bucketData =
+      bucketRes.status === "fulfilled"
+        ? bucketRes.value
+        : { records: [], deletedIds: {}, bucketDocCount: 0, fromCache: true };
+    let legacyRecords: MhTireStockRecord[] = [];
+    if (legacyRes.status === "fulfilled") {
+      legacyRecords = legacyRes.value;
+    } else {
+      checkAndMarkForkliftQuotaError(legacyRes.reason);
+      try {
+        handleFirestoreError(legacyRes.reason, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
+      } catch {
+        // continue with fallback
+      }
+      legacyRecords = await fetchMhCollectionFromIndexedDbCache<MhTireStockRecord>(
+        MH_TIRE_STOCK_COLLECTION,
+        "date",
+        startDate,
+        endDate,
+        getDateYmd
+      );
+    }
+
+    const sorted = sortMhTireStock(
+      mergeHybridBucketAndLegacyRecords("tire", legacyRecords, bucketData, startDate, endDate)
+    );
+    if (sorted.length > 0) {
+      setMhCache(cacheKey, sorted);
+      saveMhCollectionLocalCache(MH_TIRE_STOCK_COLLECTION, sorted, isScoped);
+      return sorted;
+    }
+    const fallback = await recoverTireFallback();
+    if (fallback.length > 0) return fallback;
     setMhCache(cacheKey, sorted);
     return sorted;
   } catch (error) {
-    // WebChannel/IndexedDB timeout or failure -> direct HTTPS REST fallback
-    const restDocs = await fetchForkliftCollectionViaRest<MhTireStockRecord>(
-      MH_TIRE_STOCK_COLLECTION,
-      7000
-    );
-    if (restDocs) {
-      const validDocs = restDocs.filter((d) => Boolean(d && d.id));
-      const sortedAll = sortMhTireStock(validDocs);
-      setMhCache(MH_TIRE_STOCK_COLLECTION, sortedAll);
-      const filtered = filterItemsByDateRange(
-        sortedAll,
-        (r) => (r.date || r.updatedAt || "").slice(0, 10),
-        startDate,
-        endDate
-      );
-      setMhCache(cacheKey, filtered);
-      return filtered;
-    }
-
+    checkAndMarkForkliftQuotaError(error);
     try {
       handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
     } catch {
-      // Keep UI responsive with cached fallback when offline/unavailable
+      // Keep UI responsive with cached fallback
     }
-    const fallback = getAnyMhCache<MhTireStockRecord[]>(cacheKey);
-    if (fallback) return fallback;
-    const fullFallback = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION);
-    if (fullFallback) {
-      return filterItemsByDateRange(
-        fullFallback,
-        (r) => (r.date || r.updatedAt || "").slice(0, 10),
-        startDate,
-        endDate
-      );
-    }
-    return [];
+    return recoverTireFallback();
   }
 }
 
@@ -2602,6 +3314,7 @@ export function subscribeToMhTireStock(
 ): () => void {
   const channelKey = "mh_tire_stock_listener";
   const { startDate, endDate } = normalizeMhFetchArgs(options);
+  const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_TIRE_STOCK_COLLECTION, startDate, endDate);
 
   if (!forkliftCloudRealtimeEnabled) {
@@ -2612,126 +3325,139 @@ export function subscribeToMhTireStock(
   }
 
   let isDisposed = false;
-  let receivedServerData = false;
-
   const warm = getAnyMhCache<MhTireStockRecord[]>(cacheKey);
-  if (warm) onData(warm);
+  if (warm) {
+    onData(sortMhTireStock(applyPendingBucketOverlay("tire", warm, startDate, endDate)));
+  }
 
-  // Watchdog: if Firestore WebChannel stalls > 4s, pull via direct REST fallback so data always loads
-  const watchdogTimer = setTimeout(() => {
-    if (isDisposed || receivedServerData) return;
-    void fetchMhTireStockOnce({ startDate, endDate, forceRefresh: true })
-      .then((records) => {
-        if (isDisposed || receivedServerData) return;
-        receivedServerData = true;
-        onData(records);
+  let legacySnapshot: MhTireStockRecord[] = [];
+  if (!isRangeMarkedMigratedForDomain("tire", startDate, endDate)) {
+    const legacyQuery = buildMhDateRangeQuery(
+      MH_TIRE_STOCK_COLLECTION,
+      "date",
+      startDate,
+      endDate
+    );
+    void getDocs(legacyQuery)
+      .then((snap) => {
+        const rows: MhTireStockRecord[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as MhTireStockRecord;
+          if (data && (data.id || d.id)) rows.push(data.id ? data : { ...data, id: d.id });
+        });
+        legacySnapshot = rows;
       })
-      .catch((err) => {
-        if (!isDisposed) onError?.(err);
+      .catch(() => {
+        // non-blocking
       });
-  }, 4000);
+  }
 
-  const targetQuery = buildMhDateRangeQuery(
-    MH_TIRE_STOCK_COLLECTION,
-    "date",
-    startDate,
-    endDate
+  const lowerBound = startDate ? `tire_${startDate}_` : "tire_";
+  const upperBound = endDate ? `tire_${endDate}_\uf8ff` : "tire_\uf8ff";
+  const bucketQuery = query(
+    collection(dbForklift, MH_DAILY_BUCKETS_COLLECTION),
+    where("id", ">=", lowerBound),
+    where("id", "<=", upperBound)
   );
   const unsub = onSnapshot(
-    targetQuery,
+    bucketQuery,
     (snapshot) => {
       if (isDisposed) return;
-      const records: MhTireStockRecord[] = [];
+      const bucketRecords: MhTireStockRecord[] = [];
+      const deletedIds: Record<string, string> = {};
       snapshot.forEach((docSnap) => {
-        const data = docSnap.data() as MhTireStockRecord;
-        if (data && (data.id || docSnap.id)) {
-          records.push(data.id ? data : { ...data, id: docSnap.id });
+        const data = docSnap.data() as {
+          domain?: string;
+          items?: Record<string, MhTireStockRecord>;
+          deletedIds?: Record<string, string>;
+        };
+        if (!data || data.domain !== "tire") return;
+        if (data.deletedIds) Object.assign(deletedIds, data.deletedIds);
+        if (data.items) {
+          for (const [recId, rec] of Object.entries(data.items)) {
+            if (rec) bucketRecords.push(rec.id ? rec : { ...rec, id: recId });
+          }
         }
       });
-      // Ignore empty local-cache snapshot while waiting for server/watchdog
-      if (records.length === 0 && snapshot.metadata.fromCache) {
-        return;
-      }
-      if (!snapshot.metadata.fromCache || records.length > 0) {
-        receivedServerData = true;
-        clearTimeout(watchdogTimer);
-      }
-      const sorted = sortMhTireStock(records);
+      const sorted = sortMhTireStock(
+        mergeHybridBucketAndLegacyRecords(
+          "tire",
+          legacySnapshot,
+          {
+            records: bucketRecords,
+            deletedIds,
+            bucketDocCount: snapshot.size,
+            fromCache: snapshot.metadata.fromCache,
+          },
+          startDate,
+          endDate
+        )
+      );
       setMhCache(cacheKey, sorted);
+      if (sorted.length > 0) {
+        saveMhCollectionLocalCache(MH_TIRE_STOCK_COLLECTION, sorted, isScoped);
+      }
       onData(sorted);
     },
     (error) => {
       if (isDisposed) return;
-      clearTimeout(watchdogTimer);
-      // Try REST fallback before surfacing error
-      void fetchMhTireStockOnce({ startDate, endDate, forceRefresh: true })
-        .then((records) => {
-          if (!isDisposed) onData(records);
-        })
-        .catch(() => {
-          try {
-            handleFirestoreError(error, OperationType.LIST, MH_TIRE_STOCK_COLLECTION);
-          } catch {
-            // surfaced via onError
-          }
-          onError?.(error);
-        });
+      checkAndMarkForkliftQuotaError(error);
+      try {
+        handleFirestoreError(error, OperationType.LIST, MH_DAILY_BUCKETS_COLLECTION);
+      } catch {
+        // surfaced via onError
+      }
+      onError?.(error);
     }
   );
 
-  const unregister = registerForkliftFirestoreListener(channelKey, () => {
+  return registerForkliftFirestoreListener(channelKey, () => {
     isDisposed = true;
-    clearTimeout(watchdogTimer);
     unsub();
   });
-  return unregister;
 }
 
 export async function saveMhTireTransactionToCloud(
   record: MhTireStockRecord
 ): Promise<boolean> {
   const payload = sanitizeMhTireStockPayload(record);
-  const docRef = doc(dbForklift, MH_TIRE_STOCK_COLLECTION, payload.id);
-  const ok = await runForkliftFirestoreWriteWithGuard(
-    () => setDoc(docRef, payload, { merge: true }),
-    OperationType.WRITE,
-    `${MH_TIRE_STOCK_COLLECTION}/${payload.id}`,
-    () =>
-      upsertForkliftDocViaRest(
-        MH_TIRE_STOCK_COLLECTION,
-        payload.id,
-        payload as unknown as Record<string, unknown>
-      )
-  );
-  if (ok) {
-    const existing = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION) || [];
-    const next = sortMhTireStock([
-      payload,
-      ...existing.filter((item) => item.id !== payload.id),
-    ]);
-    setMhCache(MH_TIRE_STOCK_COLLECTION, next);
-  }
-  return ok;
+  const dateYmd = normalizeBucketDateYmd(payload.date || payload.updatedAt);
+  saveMhCollectionLocalCache(MH_TIRE_STOCK_COLLECTION, [payload], true);
+  enqueueMhBucketUpsert("tire", dateYmd, payload);
+  const existing = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION) || [];
+  const next = sortMhTireStock([
+    payload,
+    ...existing.filter((item) => item.id !== payload.id),
+  ]);
+  invalidateForkliftMemoryCache(MH_TIRE_STOCK_COLLECTION);
+  setMhCache(MH_TIRE_STOCK_COLLECTION, next);
+  return true;
 }
 
 export async function deleteMhTireTransactionFromCloud(id: string): Promise<boolean> {
   const cleanId = sanitizeDocId(id);
   if (!cleanId) return false;
-  const docRef = doc(dbForklift, MH_TIRE_STOCK_COLLECTION, cleanId);
-  const ok = await runForkliftFirestoreWriteWithGuard(
-    () => deleteDoc(docRef),
-    OperationType.DELETE,
-    `${MH_TIRE_STOCK_COLLECTION}/${cleanId}`,
-    () => deleteForkliftDocViaRest(MH_TIRE_STOCK_COLLECTION, cleanId)
-  );
-  if (ok) {
-    const existing = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION) || [];
+  const localSaved = loadMhCollectionLocalCache<MhTireStockRecord>(MH_TIRE_STOCK_COLLECTION);
+  const existing = getAnyMhCache<MhTireStockRecord[]>(MH_TIRE_STOCK_COLLECTION) || [];
+  const targetRec =
+    localSaved.find((r) => r.id === cleanId) || existing.find((r) => r.id === cleanId);
+  const fallbackDate = normalizeBucketDateYmd(targetRec?.date || targetRec?.updatedAt);
+  if (localSaved.length > 0) {
+    saveMhCollectionLocalCache(
+      MH_TIRE_STOCK_COLLECTION,
+      localSaved.filter((r) => r.id !== cleanId),
+      false
+    );
+  }
+  enqueueMhBucketDelete("tire", cleanId, fallbackDate);
+  invalidateForkliftMemoryCache(MH_TIRE_STOCK_COLLECTION);
+  if (existing.length > 0) {
     setMhCache(
       MH_TIRE_STOCK_COLLECTION,
       existing.filter((item) => item.id !== cleanId)
     );
   }
-  return ok;
+  return true;
 }
 
 // ============================================================================
@@ -3105,103 +3831,177 @@ export async function fetchMhDailyDutiesOnce(
   const { startDate, endDate, forceRefresh } = normalizeMhFetchArgs(optionsOrForce);
   const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_DAILY_DUTY_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhDailyDutyRecord) => (r.workingDate || r.createdAt || "").slice(0, 10);
+
   if (!forceRefresh) {
     const exactCached = getFreshMhCache<MhDailyDutyRecord[]>(cacheKey);
-    if (exactCached) return exactCached;
+    if (exactCached && exactCached.length > 0) {
+      return sortMhDailyDuties(
+        applyPendingBucketOverlay("daily_duty", exactCached, startDate, endDate)
+      );
+    }
     if (isScoped) {
       const fullCached = getFreshMhCache<MhDailyDutyRecord[]>(MH_DAILY_DUTY_COLLECTION);
-      if (fullCached) {
-        return filterItemsByDateRange(
-          fullCached,
-          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
-          startDate,
-          endDate
+      if (fullCached && fullCached.length > 0) {
+        return sortMhDailyDuties(
+          applyPendingBucketOverlay(
+            "daily_duty",
+            filterItemsByDateRange(fullCached, getDateYmd, startDate, endDate),
+            startDate,
+            endDate
+          )
         );
       }
     }
   }
-  const fetchViaRest = async (): Promise<MhDailyDutyRecord[] | null> => {
-    const restDocs = await fetchForkliftCollectionViaRest<MhDailyDutyRecord>(
-      MH_DAILY_DUTY_COLLECTION,
-      10000
-    );
-    if (!restDocs) return null;
-    const valid = sortMhDailyDuties(restDocs.filter((d) => Boolean(d && d.id)));
-    if (valid.length > 0) {
-      saveCachedMhDailyDuties(valid);
-      setMhCache(MH_DAILY_DUTY_COLLECTION, valid);
-    }
-    const scoped = isScoped
-      ? filterItemsByDateRange(
-          valid,
-          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
+
+  const recoverDutiesFallback = async (): Promise<MhDailyDutyRecord[]> => {
+    const [bucketCache, idbDocs] = await Promise.all([
+      fetchMhDailyBuckets<MhDailyDutyRecord>("daily_duty", {
+        startDate,
+        endDate,
+        preferCacheOnly: true,
+      }),
+      fetchMhCollectionFromIndexedDbCache<MhDailyDutyRecord>(
+        MH_DAILY_DUTY_COLLECTION,
+        "workingDate",
+        startDate,
+        endDate,
+        getDateYmd
+      ),
+    ]);
+    if (bucketCache.records.length > 0 || idbDocs.length > 0) {
+      const sortedIdb = sortMhDailyDuties(
+        mergeHybridBucketAndLegacyRecords(
+          "daily_duty",
+          idbDocs.filter((d) => Boolean(d && d.id)),
+          bucketCache,
           startDate,
           endDate
         )
-      : valid;
-    if (isScoped) {
-      setMhCache(cacheKey, scoped);
-    }
-    return scoped;
-  };
-
-  try {
-    const targetQuery = buildMhDateRangeQuery(
-      MH_DAILY_DUTY_COLLECTION,
-      "workingDate",
-      startDate,
-      endDate
-    );
-    const snap = await withForkliftTimeout(
-      getDocs(targetQuery),
-      4500,
-      "getDocs(mh_daily_duty)"
-    );
-    const records: MhDailyDutyRecord[] = [];
-    snap.forEach((docSnap) => {
-      const data = docSnap.data() as MhDailyDutyRecord;
-      if (data && data.id) {
-        records.push(data);
+      );
+      setMhCache(cacheKey, sortedIdb);
+      if (!isScoped) {
+        saveCachedMhDailyDuties(sortedIdb);
       }
-    });
-    if (snap.metadata.fromCache || (records.length === 0 && forceRefresh)) {
-      const restResult = await fetchViaRest();
-      if (restResult !== null) {
-        return restResult;
-      }
+      return sortedIdb;
     }
-    const sorted = sortMhDailyDuties(records);
-    if (isScoped) {
-      setMhCache(cacheKey, sorted);
-      return sorted;
+    const exactFallback = getAnyMhCache<MhDailyDutyRecord[]>(cacheKey);
+    if (exactFallback && exactFallback.length > 0) {
+      return sortMhDailyDuties(
+        applyPendingBucketOverlay("daily_duty", exactFallback, startDate, endDate)
+      );
     }
-    if (sorted.length > 0) {
-      saveCachedMhDailyDuties(sorted);
-      setMhCache(MH_DAILY_DUTY_COLLECTION, sorted);
-      return sorted;
+    const mergedMem = getMergedMhMemoryRecords<MhDailyDutyRecord>(MH_DAILY_DUTY_COLLECTION);
+    if (mergedMem.length > 0) {
+      return sortMhDailyDuties(
+        applyPendingBucketOverlay(
+          "daily_duty",
+          filterItemsByDateRange(mergedMem, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
     }
     const fallback = loadCachedMhDailyDuties();
-    setMhCache(MH_DAILY_DUTY_COLLECTION, fallback);
-    return fallback;
-  } catch (error) {
-    const restResult = await fetchViaRest();
-    if (restResult !== null) {
-      return restResult;
+    return sortMhDailyDuties(
+      applyPendingBucketOverlay(
+        "daily_duty",
+        isScoped ? filterItemsByDateRange(fallback, getDateYmd, startDate, endDate) : fallback,
+        startDate,
+        endDate
+      )
+    );
+  };
+
+  if (isForkliftQuotaLimited() && !forceRefresh) {
+    return recoverDutiesFallback();
+  }
+
+  try {
+    const skipLegacy = isRangeMarkedMigratedForDomain("daily_duty", startDate, endDate);
+    const bucketPromise = fetchMhDailyBuckets<MhDailyDutyRecord>("daily_duty", {
+      startDate,
+      endDate,
+    });
+    const legacyPromise = skipLegacy
+      ? Promise.resolve<MhDailyDutyRecord[]>([])
+      : (async () => {
+          const targetQuery = buildMhDateRangeQuery(
+            MH_DAILY_DUTY_COLLECTION,
+            "workingDate",
+            startDate,
+            endDate
+          );
+          const snap = await withForkliftTimeout(
+            getDocs(targetQuery),
+            4500,
+            "getDocs(mh_daily_duty)"
+          );
+          const records: MhDailyDutyRecord[] = [];
+          snap.forEach((docSnap) => {
+            const data = docSnap.data() as MhDailyDutyRecord;
+            if (data && (data.id || docSnap.id)) {
+              records.push(data.id ? data : { ...data, id: docSnap.id });
+            }
+          });
+          return records;
+        })();
+
+    const [bucketRes, legacyRes] = await Promise.allSettled([bucketPromise, legacyPromise]);
+    const bucketData =
+      bucketRes.status === "fulfilled"
+        ? bucketRes.value
+        : { records: [], deletedIds: {}, bucketDocCount: 0, fromCache: true };
+    let legacyRecords: MhDailyDutyRecord[] = [];
+    if (legacyRes.status === "fulfilled") {
+      legacyRecords = legacyRes.value;
+    } else {
+      checkAndMarkForkliftQuotaError(legacyRes.reason);
+      try {
+        handleFirestoreError(legacyRes.reason, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
+      } catch {
+        // continue with fallback
+      }
+      legacyRecords = await fetchMhCollectionFromIndexedDbCache<MhDailyDutyRecord>(
+        MH_DAILY_DUTY_COLLECTION,
+        "workingDate",
+        startDate,
+        endDate,
+        getDateYmd
+      );
     }
+
+    const sorted = sortMhDailyDuties(
+      mergeHybridBucketAndLegacyRecords(
+        "daily_duty",
+        legacyRecords,
+        bucketData,
+        startDate,
+        endDate
+      )
+    );
+    if (sorted.length > 0) {
+      if (isScoped) {
+        setMhCache(cacheKey, sorted);
+      } else {
+        saveCachedMhDailyDuties(sorted);
+        setMhCache(MH_DAILY_DUTY_COLLECTION, sorted);
+      }
+      return sorted;
+    }
+    const fallback = await recoverDutiesFallback();
+    if (fallback.length > 0) return fallback;
+    setMhCache(cacheKey, sorted);
+    return sorted;
+  } catch (error) {
+    checkAndMarkForkliftQuotaError(error);
     try {
       handleFirestoreError(error, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
     } catch {
       // swallow so UI falls back cleanly to local cache
     }
-    const fallback = loadCachedMhDailyDuties();
-    return isScoped
-      ? filterItemsByDateRange(
-          fallback,
-          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
-          startDate,
-          endDate
-        )
-      : fallback;
+    return recoverDutiesFallback();
   }
 }
 
@@ -3223,63 +4023,74 @@ export function subscribeToMhDailyDuties(
   }
 
   let isDisposed = false;
-  let receivedServerData = false;
-
   const warm = getAnyMhCache<MhDailyDutyRecord[]>(cacheKey);
   if (warm) {
-    onData(warm);
-  } else if (isScoped) {
-    const fullWarm = getAnyMhCache<MhDailyDutyRecord[]>(MH_DAILY_DUTY_COLLECTION);
-    if (fullWarm) {
-      onData(
-        filterItemsByDateRange(
-          fullWarm,
-          (r) => (r.workingDate || r.createdAt || "").slice(0, 10),
+    onData(sortMhDailyDuties(applyPendingBucketOverlay("daily_duty", warm, startDate, endDate)));
+  }
+
+  let legacySnapshot: MhDailyDutyRecord[] = [];
+  if (!isRangeMarkedMigratedForDomain("daily_duty", startDate, endDate)) {
+    const legacyQuery = buildMhDateRangeQuery(
+      MH_DAILY_DUTY_COLLECTION,
+      "workingDate",
+      startDate,
+      endDate
+    );
+    void getDocs(legacyQuery)
+      .then((snap) => {
+        const rows: MhDailyDutyRecord[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as MhDailyDutyRecord;
+          if (data && (data.id || d.id)) rows.push(data.id ? data : { ...data, id: d.id });
+        });
+        legacySnapshot = rows;
+      })
+      .catch(() => {
+        // non-blocking
+      });
+  }
+
+  const lowerBound = startDate ? `daily_duty_${startDate}_` : "daily_duty_";
+  const upperBound = endDate ? `daily_duty_${endDate}_\uf8ff` : "daily_duty_\uf8ff";
+  const bucketQuery = query(
+    collection(dbForklift, MH_DAILY_BUCKETS_COLLECTION),
+    where("id", ">=", lowerBound),
+    where("id", "<=", upperBound)
+  );
+  const unsub = onSnapshot(
+    bucketQuery,
+    (snapshot) => {
+      if (isDisposed) return;
+      const bucketRecords: MhDailyDutyRecord[] = [];
+      const deletedIds: Record<string, string> = {};
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data() as {
+          domain?: string;
+          items?: Record<string, MhDailyDutyRecord>;
+          deletedIds?: Record<string, string>;
+        };
+        if (!data || data.domain !== "daily_duty") return;
+        if (data.deletedIds) Object.assign(deletedIds, data.deletedIds);
+        if (data.items) {
+          for (const [recId, rec] of Object.entries(data.items)) {
+            if (rec) bucketRecords.push(rec.id ? rec : { ...rec, id: recId });
+          }
+        }
+      });
+      const sorted = sortMhDailyDuties(
+        mergeHybridBucketAndLegacyRecords(
+          "daily_duty",
+          legacySnapshot,
+          {
+            records: bucketRecords,
+            deletedIds,
+            bucketDocCount: snapshot.size,
+            fromCache: snapshot.metadata.fromCache,
+          },
           startDate,
           endDate
         )
       );
-    }
-  }
-
-  const watchdogTimer = setTimeout(() => {
-    if (isDisposed || receivedServerData) return;
-    void fetchMhDailyDutiesOnce({ startDate, endDate, forceRefresh: true })
-      .then((records) => {
-        if (isDisposed || receivedServerData) return;
-        receivedServerData = true;
-        onData(records);
-      })
-      .catch((err) => {
-        if (!isDisposed) onError?.(err);
-      });
-  }, 3500);
-
-  const targetQuery = buildMhDateRangeQuery(
-    MH_DAILY_DUTY_COLLECTION,
-    "workingDate",
-    startDate,
-    endDate
-  );
-  const unsub = onSnapshot(
-    targetQuery,
-    (snapshot) => {
-      if (isDisposed) return;
-      const records: MhDailyDutyRecord[] = [];
-      snapshot.forEach((docSnap) => {
-        const data = docSnap.data() as MhDailyDutyRecord;
-        if (data && data.id) {
-          records.push(data);
-        }
-      });
-      if (records.length === 0 && snapshot.metadata.fromCache) {
-        return;
-      }
-      if (!snapshot.metadata.fromCache || records.length > 0) {
-        receivedServerData = true;
-        clearTimeout(watchdogTimer);
-      }
-      const sorted = sortMhDailyDuties(records);
       if (isScoped) {
         setMhCache(cacheKey, sorted);
       } else if (sorted.length > 0 || !snapshot.metadata.fromCache) {
@@ -3290,25 +4101,18 @@ export function subscribeToMhDailyDuties(
     },
     (error) => {
       if (isDisposed) return;
-      clearTimeout(watchdogTimer);
-      void fetchMhDailyDutiesOnce({ startDate, endDate, forceRefresh: true })
-        .then((records) => {
-          if (!isDisposed) onData(records);
-        })
-        .catch(() => {
-          try {
-            handleFirestoreError(error, OperationType.LIST, MH_DAILY_DUTY_COLLECTION);
-          } catch {
-            // surfaced via onError
-          }
-          onError?.(error);
-        });
+      checkAndMarkForkliftQuotaError(error);
+      try {
+        handleFirestoreError(error, OperationType.LIST, MH_DAILY_BUCKETS_COLLECTION);
+      } catch {
+        // surfaced via onError
+      }
+      onError?.(error);
     }
   );
 
   return registerForkliftFirestoreListener(channelKey, () => {
     isDisposed = true;
-    clearTimeout(watchdogTimer);
     unsub();
   });
 }
@@ -3317,22 +4121,13 @@ export async function saveMhDailyDutyToCloud(
   record: Partial<MhDailyDutyRecord> & { workingDate: string; employeeName: string }
 ): Promise<boolean> {
   const payload = sanitizeMhDailyDutyPayload(record);
+  const dateYmd = normalizeBucketDateYmd(payload.workingDate || payload.createdAt);
   const cached = loadCachedMhDailyDuties();
   const nextCache = [payload, ...cached.filter((item) => item.id !== payload.id)];
   saveCachedMhDailyDuties(nextCache);
-
-  const docRef = doc(dbForklift, MH_DAILY_DUTY_COLLECTION, payload.id);
-  return runForkliftFirestoreWriteWithGuard(
-    () => setDoc(docRef, payload, { merge: true }),
-    OperationType.WRITE,
-    `${MH_DAILY_DUTY_COLLECTION}/${payload.id}`,
-    () =>
-      upsertForkliftDocViaRest(
-        MH_DAILY_DUTY_COLLECTION,
-        payload.id,
-        payload as unknown as Record<string, unknown>
-      )
-  );
+  enqueueMhBucketUpsert("daily_duty", dateYmd, payload);
+  invalidateForkliftMemoryCache(MH_DAILY_DUTY_COLLECTION);
+  return true;
 }
 
 export async function saveMhDailyDutiesBatchToCloud(
@@ -3344,61 +4139,33 @@ export async function saveMhDailyDutiesBatchToCloud(
   const cached = loadCachedMhDailyDuties();
   const nextCache = [...payloads, ...cached.filter((item) => !payloadIds.has(item.id))];
   saveCachedMhDailyDuties(nextCache);
-
-  if (payloads.length === 1) {
-    const docRef = doc(dbForklift, MH_DAILY_DUTY_COLLECTION, payloads[0].id);
-    return runForkliftFirestoreWriteWithGuard(
-      () => setDoc(docRef, payloads[0], { merge: true }),
-      OperationType.WRITE,
-      `${MH_DAILY_DUTY_COLLECTION}/${payloads[0].id}`,
-      () =>
-        upsertForkliftDocViaRest(
-          MH_DAILY_DUTY_COLLECTION,
-          payloads[0].id,
-          payloads[0] as unknown as Record<string, unknown>
-        )
-    );
-  }
-
-  return runForkliftFirestoreWriteWithGuard(
-    async () => {
-      const batch = writeBatch(dbForklift);
-      payloads.forEach((payload) => {
-        const docRef = doc(dbForklift, MH_DAILY_DUTY_COLLECTION, payload.id);
-        batch.set(docRef, payload, { merge: true });
-      });
-      await batch.commit();
-    },
-    OperationType.WRITE,
-    MH_DAILY_DUTY_COLLECTION,
-    async () => {
-      const results = await Promise.all(
-        payloads.map((payload) =>
-          upsertForkliftDocViaRest(
-            MH_DAILY_DUTY_COLLECTION,
-            payload.id,
-            payload as unknown as Record<string, unknown>
-          )
-        )
-      );
-      return results.every(Boolean);
-    }
+  enqueueMhBucketUpsertsBatch(
+    "daily_duty",
+    payloads.map((p) => ({
+      dateYmd: normalizeBucketDateYmd(p.workingDate || p.createdAt),
+      record: p,
+    }))
   );
+  invalidateForkliftMemoryCache(MH_DAILY_DUTY_COLLECTION);
+  return true;
 }
 
 export async function deleteMhDailyDutyFromCloud(id: string): Promise<boolean> {
   const cleanId = sanitizeDocId(id);
   if (!cleanId) return false;
   const cached = loadCachedMhDailyDuties();
-  saveCachedMhDailyDuties(cached.filter((item) => item.id !== cleanId));
-
-  const docRef = doc(dbForklift, MH_DAILY_DUTY_COLLECTION, cleanId);
-  return runForkliftFirestoreWriteWithGuard(
-    () => deleteDoc(docRef),
-    OperationType.DELETE,
-    `${MH_DAILY_DUTY_COLLECTION}/${cleanId}`,
-    () => deleteForkliftDocViaRest(MH_DAILY_DUTY_COLLECTION, cleanId)
+  const targetRec =
+    cached.find((item) => item.id === cleanId) ||
+    getMergedMhMemoryRecords<MhDailyDutyRecord>(MH_DAILY_DUTY_COLLECTION).find(
+      (item) => item.id === cleanId
+    );
+  const fallbackDate = normalizeBucketDateYmd(
+    targetRec?.workingDate || targetRec?.createdAt
   );
+  saveCachedMhDailyDuties(cached.filter((item) => item.id !== cleanId));
+  enqueueMhBucketDelete("daily_duty", cleanId, fallbackDate);
+  invalidateForkliftMemoryCache(MH_DAILY_DUTY_COLLECTION);
+  return true;
 }
 
 // ============================================================================
@@ -4122,16 +4889,50 @@ export async function fetchMhPmSchedulesOnce(
 ): Promise<MhPmScheduleRecord[]> {
   if (!forceRefresh) {
     const cached = getFreshMhCache<MhPmScheduleRecord[]>(MH_PM_SCHEDULES_COLLECTION);
-    if (cached) return cached;
+    if (cached && cached.length > 0) return cached;
   }
+
+  const recoverPmSchedulesFallback = async (): Promise<MhPmScheduleRecord[]> => {
+    const idbDocs = await fetchMhCollectionFromIndexedDbCache<MhPmScheduleRecord>(
+      MH_PM_SCHEDULES_COLLECTION,
+      "nextPmDate"
+    );
+    if (idbDocs.length > 0) {
+      const validIdb = idbDocs
+        .filter((d) => Boolean(d && d.id && d.vehicleId))
+        .map((d) => ({
+          ...d,
+          history: Array.isArray(d.history) ? d.history : [],
+        }));
+      if (validIdb.length > 0) {
+        const sortedIdb = sortMhPmSchedules(validIdb);
+        saveCachedMhPmSchedules(sortedIdb);
+        setMhCache(MH_PM_SCHEDULES_COLLECTION, sortedIdb);
+        return sortedIdb;
+      }
+    }
+    const memFallback = getAnyMhCache<MhPmScheduleRecord[]>(MH_PM_SCHEDULES_COLLECTION);
+    if (memFallback && memFallback.length > 0) return memFallback;
+    return loadCachedMhPmSchedules();
+  };
+
+  if (isForkliftQuotaLimited() && !forceRefresh) {
+    return recoverPmSchedulesFallback();
+  }
+
   try {
-    const snap = await getDocs(collection(dbForklift, MH_PM_SCHEDULES_COLLECTION));
+    const snap = await withForkliftTimeout(
+      getDocs(collection(dbForklift, MH_PM_SCHEDULES_COLLECTION)),
+      4500,
+      "getDocs(mh_pm_schedules)"
+    );
     const records: MhPmScheduleRecord[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as MhPmScheduleRecord;
-      if (data && data.id && data.vehicleId) {
+      if (data && (data.id || docSnap.id) && data.vehicleId) {
         records.push({
           ...data,
+          id: data.id || docSnap.id,
           history: Array.isArray(data.history) ? data.history : [],
         });
       }
@@ -4142,12 +4943,13 @@ export async function fetchMhPmSchedulesOnce(
       setMhCache(MH_PM_SCHEDULES_COLLECTION, sorted);
       return sorted;
     }
-    const fallback = loadCachedMhPmSchedules();
+    const fallback = await recoverPmSchedulesFallback();
     setMhCache(MH_PM_SCHEDULES_COLLECTION, fallback);
     return fallback;
   } catch (error) {
+    checkAndMarkForkliftQuotaError(error);
     handleFirestoreError(error, OperationType.LIST, MH_PM_SCHEDULES_COLLECTION);
-    return loadCachedMhPmSchedules();
+    return recoverPmSchedulesFallback();
   }
 }
 
@@ -4162,7 +4964,12 @@ export function subscribeToMhPmSchedules(
   }
 
   const warm = getAnyMhCache<MhPmScheduleRecord[]>(MH_PM_SCHEDULES_COLLECTION);
-  if (warm) onData(warm);
+  if (warm && warm.length > 0) {
+    onData(warm);
+  } else {
+    const localWarm = loadCachedMhPmSchedules();
+    if (localWarm.length > 0) onData(localWarm);
+  }
 
   const colRef = collection(dbForklift, MH_PM_SCHEDULES_COLLECTION);
   const unsub = onSnapshot(
@@ -4171,9 +4978,10 @@ export function subscribeToMhPmSchedules(
       const records: MhPmScheduleRecord[] = [];
       snapshot.forEach((docSnap) => {
         const data = docSnap.data() as MhPmScheduleRecord;
-        if (data && data.id && data.vehicleId) {
+        if (data && (data.id || docSnap.id) && data.vehicleId) {
           records.push({
             ...data,
+            id: data.id || docSnap.id,
             history: Array.isArray(data.history) ? data.history : [],
           });
         }
@@ -4186,6 +4994,7 @@ export function subscribeToMhPmSchedules(
       onData(sorted);
     },
     (error) => {
+      checkAndMarkForkliftQuotaError(error);
       handleFirestoreError(error, OperationType.LIST, MH_PM_SCHEDULES_COLLECTION);
       onError?.(error);
     }
@@ -4403,69 +5212,212 @@ export async function fetchMhPreStartInspectionsOnce(
   const { startDate, endDate, forceRefresh } = normalizeMhFetchArgs(optionsOrForce);
   const isScoped = Boolean(startDate || endDate);
   const cacheKey = getMhRangeCacheKey(MH_PRESTART_INSPECTIONS_COLLECTION, startDate, endDate);
+  const getDateYmd = (r: MhPreStartInspectionRecord) =>
+    (r.inspectionDate || r.createdAt || "").slice(0, 10);
+
+  const normalizeInspectionDoc = (
+    data: MhPreStartInspectionRecord
+  ): MhPreStartInspectionRecord => ({
+    ...data,
+    mileageKm:
+      typeof data.mileageKm === "number" && !isNaN(data.mileageKm)
+        ? data.mileageKm
+        : Number(data.operatingHours) || 0,
+    items: Array.isArray(data.items) ? data.items : [],
+  });
+
   if (!forceRefresh) {
     const exactCached = getFreshMhCache<MhPreStartInspectionRecord[]>(cacheKey);
-    if (exactCached) return exactCached;
+    if (exactCached && exactCached.length > 0) {
+      return sortMhPreStartInspections(
+        applyPendingBucketOverlay("prestart", exactCached, startDate, endDate)
+      );
+    }
     if (isScoped) {
       const fullCached = getFreshMhCache<MhPreStartInspectionRecord[]>(
         MH_PRESTART_INSPECTIONS_COLLECTION
       );
-      if (fullCached) {
-        return filterItemsByDateRange(
-          fullCached,
-          (r) => (r.inspectionDate || r.createdAt || "").slice(0, 10),
-          startDate,
-          endDate
+      if (fullCached && fullCached.length > 0) {
+        return sortMhPreStartInspections(
+          applyPendingBucketOverlay(
+            "prestart",
+            filterItemsByDateRange(fullCached, getDateYmd, startDate, endDate),
+            startDate,
+            endDate
+          )
         );
       }
     }
   }
-  try {
-    const targetQuery = buildMhDateRangeQuery(
-      MH_PRESTART_INSPECTIONS_COLLECTION,
-      "inspectionDate",
-      startDate,
-      endDate
-    );
-    const snap = await getDocs(targetQuery);
-    const records: MhPreStartInspectionRecord[] = [];
-    snap.forEach((docSnap) => {
-      const data = docSnap.data() as MhPreStartInspectionRecord;
-      if (data && data.id && data.vehicleId) {
-        records.push({
-          ...data,
-          mileageKm:
-            typeof data.mileageKm === "number" && !isNaN(data.mileageKm)
-              ? data.mileageKm
-              : Number(data.operatingHours) || 0,
-          items: Array.isArray(data.items) ? data.items : [],
-        });
-      }
-    });
-    const sorted = sortMhPreStartInspections(records);
-    if (isScoped) {
-      setMhCache(cacheKey, sorted);
-      return sorted;
-    }
-    if (sorted.length > 0) {
-      saveCachedMhPreStartInspections(sorted);
-      setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, sorted);
-      return sorted;
-    }
-    const fallback = loadCachedMhPreStartInspections();
-    setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, fallback);
-    return fallback;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, MH_PRESTART_INSPECTIONS_COLLECTION);
-    const fallback = loadCachedMhPreStartInspections();
-    return isScoped
-      ? filterItemsByDateRange(
-          fallback,
-          (r) => (r.inspectionDate || r.createdAt || "").slice(0, 10),
+
+  const recoverPreStartFallback = async (): Promise<MhPreStartInspectionRecord[]> => {
+    const [bucketCache, idbDocs] = await Promise.all([
+      fetchMhDailyBuckets<MhPreStartInspectionRecord>("prestart", {
+        startDate,
+        endDate,
+        preferCacheOnly: true,
+      }),
+      fetchMhCollectionFromIndexedDbCache<MhPreStartInspectionRecord>(
+        MH_PRESTART_INSPECTIONS_COLLECTION,
+        "inspectionDate",
+        startDate,
+        endDate,
+        getDateYmd
+      ),
+    ]);
+    if (bucketCache.records.length > 0 || idbDocs.length > 0) {
+      const mergedIdb = sortMhPreStartInspections(
+        mergeHybridBucketAndLegacyRecords(
+          "prestart",
+          idbDocs.filter((d) => Boolean(d && d.id && d.vehicleId)).map(normalizeInspectionDoc),
+          {
+            ...bucketCache,
+            records: bucketCache.records
+              .filter((d) => Boolean(d && d.id && d.vehicleId))
+              .map(normalizeInspectionDoc),
+          },
           startDate,
           endDate
         )
-      : fallback;
+      );
+      if (mergedIdb.length > 0) {
+        setMhCache(cacheKey, mergedIdb);
+        return mergedIdb;
+      }
+    }
+    const exactFallback = getAnyMhCache<MhPreStartInspectionRecord[]>(cacheKey);
+    if (exactFallback && exactFallback.length > 0) {
+      return sortMhPreStartInspections(
+        applyPendingBucketOverlay("prestart", exactFallback, startDate, endDate)
+      );
+    }
+    const mergedMem = getMergedMhMemoryRecords<MhPreStartInspectionRecord>(
+      MH_PRESTART_INSPECTIONS_COLLECTION
+    );
+    if (mergedMem.length > 0) {
+      return sortMhPreStartInspections(
+        applyPendingBucketOverlay(
+          "prestart",
+          filterItemsByDateRange(mergedMem, getDateYmd, startDate, endDate),
+          startDate,
+          endDate
+        )
+      );
+    }
+    const fallback = loadCachedMhPreStartInspections();
+    return sortMhPreStartInspections(
+      applyPendingBucketOverlay(
+        "prestart",
+        isScoped ? filterItemsByDateRange(fallback, getDateYmd, startDate, endDate) : fallback,
+        startDate,
+        endDate
+      )
+    );
+  };
+
+  if (isForkliftQuotaLimited() && !forceRefresh) {
+    return recoverPreStartFallback();
+  }
+
+  try {
+    const skipLegacy = isRangeMarkedMigratedForDomain("prestart", startDate, endDate);
+    const bucketPromise = fetchMhDailyBuckets<MhPreStartInspectionRecord>("prestart", {
+      startDate,
+      endDate,
+    });
+    const legacyPromise = skipLegacy
+      ? Promise.resolve<MhPreStartInspectionRecord[]>([])
+      : (async () => {
+          const targetQuery = buildMhDateRangeQuery(
+            MH_PRESTART_INSPECTIONS_COLLECTION,
+            "inspectionDate",
+            startDate,
+            endDate
+          );
+          const snap = await withForkliftTimeout(
+            getDocs(targetQuery),
+            4500,
+            "getDocs(mh_prestart_inspections)"
+          );
+          const records: MhPreStartInspectionRecord[] = [];
+          snap.forEach((docSnap) => {
+            const data = docSnap.data() as MhPreStartInspectionRecord;
+            if (data && (data.id || docSnap.id) && data.vehicleId) {
+              records.push(
+                normalizeInspectionDoc({
+                  ...data,
+                  id: data.id || docSnap.id,
+                })
+              );
+            }
+          });
+          return records;
+        })();
+
+    const [bucketRes, legacyRes] = await Promise.allSettled([bucketPromise, legacyPromise]);
+    const rawBucket =
+      bucketRes.status === "fulfilled"
+        ? bucketRes.value
+        : { records: [], deletedIds: {}, bucketDocCount: 0, fromCache: true };
+    const bucketData = {
+      ...rawBucket,
+      records: rawBucket.records
+        .filter((d) => Boolean(d && d.id && d.vehicleId))
+        .map(normalizeInspectionDoc),
+    };
+
+    let legacyRecords: MhPreStartInspectionRecord[] = [];
+    if (legacyRes.status === "fulfilled") {
+      legacyRecords = legacyRes.value;
+    } else {
+      checkAndMarkForkliftQuotaError(legacyRes.reason);
+      try {
+        handleFirestoreError(
+          legacyRes.reason,
+          OperationType.LIST,
+          MH_PRESTART_INSPECTIONS_COLLECTION
+        );
+      } catch {
+        // continue with fallback
+      }
+      const idbLegacy = await fetchMhCollectionFromIndexedDbCache<MhPreStartInspectionRecord>(
+        MH_PRESTART_INSPECTIONS_COLLECTION,
+        "inspectionDate",
+        startDate,
+        endDate,
+        getDateYmd
+      );
+      legacyRecords = idbLegacy
+        .filter((d) => Boolean(d && d.id && d.vehicleId))
+        .map(normalizeInspectionDoc);
+    }
+
+    const sorted = sortMhPreStartInspections(
+      mergeHybridBucketAndLegacyRecords(
+        "prestart",
+        legacyRecords,
+        bucketData,
+        startDate,
+        endDate
+      )
+    );
+    if (sorted.length > 0) {
+      if (isScoped) {
+        setMhCache(cacheKey, sorted);
+      } else {
+        saveCachedMhPreStartInspections(sorted);
+        setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, sorted);
+      }
+      return sorted;
+    }
+    const fallback = await recoverPreStartFallback();
+    if (fallback.length > 0) return fallback;
+    setMhCache(cacheKey, sorted);
+    return sorted;
+  } catch (error) {
+    checkAndMarkForkliftQuotaError(error);
+    handleFirestoreError(error, OperationType.LIST, MH_PRESTART_INSPECTIONS_COLLECTION);
+    return recoverPreStartFallback();
   }
 }
 
@@ -4491,7 +5443,11 @@ export function subscribeToMhPreStartInspections(
         )
       : loadCachedMhPreStartInspections());
   if (cached.length > 0) {
-    onData(cached);
+    onData(
+      sortMhPreStartInspections(
+        applyPendingBucketOverlay("prestart", cached, startDate, endDate)
+      )
+    );
   }
   if (!forkliftCloudRealtimeEnabled) {
     fetchMhPreStartInspectionsOnce({ startDate, endDate, forceRefresh: false })
@@ -4509,62 +5465,74 @@ export function subscribeToMhPreStartInspections(
     items: Array.isArray(data.items) ? data.items : [],
   });
 
-  let sdkSettled = false;
   let disposed = false;
-
-  const deliverViaRestFallback = async () => {
-    const restDocs = await fetchForkliftCollectionViaRest<MhPreStartInspectionRecord>(
-      MH_PRESTART_INSPECTIONS_COLLECTION
+  let legacySnapshot: MhPreStartInspectionRecord[] = [];
+  if (!isRangeMarkedMigratedForDomain("prestart", startDate, endDate)) {
+    const legacyQuery = buildMhDateRangeQuery(
+      MH_PRESTART_INSPECTIONS_COLLECTION,
+      "inspectionDate",
+      startDate,
+      endDate
     );
-    if (disposed || !restDocs) return;
-    const valid = restDocs
-      .filter((d) => Boolean(d && d.id && d.vehicleId))
-      .map(normalizeInspectionDoc);
-    const sortedAll = sortMhPreStartInspections(valid);
-    saveCachedMhPreStartInspections(sortedAll);
-    setMhCache(MH_PRESTART_INSPECTIONS_COLLECTION, sortedAll);
-    const scoped = isScoped
-      ? filterItemsByDateRange(
-          sortedAll,
-          (r) => (r.inspectionDate || r.createdAt || "").slice(0, 10),
+    void getDocs(legacyQuery)
+      .then((snap) => {
+        const rows: MhPreStartInspectionRecord[] = [];
+        snap.forEach((d) => {
+          const data = d.data() as MhPreStartInspectionRecord;
+          if (data && (data.id || d.id) && data.vehicleId) {
+            rows.push(normalizeInspectionDoc({ ...data, id: data.id || d.id }));
+          }
+        });
+        legacySnapshot = rows;
+      })
+      .catch(() => {
+        // non-blocking
+      });
+  }
+
+  const lowerBound = startDate ? `prestart_${startDate}_` : "prestart_";
+  const upperBound = endDate ? `prestart_${endDate}_\uf8ff` : "prestart_\uf8ff";
+  const bucketQuery = query(
+    collection(dbForklift, MH_DAILY_BUCKETS_COLLECTION),
+    where("id", ">=", lowerBound),
+    where("id", "<=", upperBound)
+  );
+  const unsub = onSnapshot(
+    bucketQuery,
+    (snapshot) => {
+      if (disposed) return;
+      const bucketRecords: MhPreStartInspectionRecord[] = [];
+      const deletedIds: Record<string, string> = {};
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data() as {
+          domain?: string;
+          items?: Record<string, MhPreStartInspectionRecord>;
+          deletedIds?: Record<string, string>;
+        };
+        if (!data || data.domain !== "prestart") return;
+        if (data.deletedIds) Object.assign(deletedIds, data.deletedIds);
+        if (data.items) {
+          for (const [recId, rec] of Object.entries(data.items)) {
+            if (rec && rec.vehicleId) {
+              bucketRecords.push(normalizeInspectionDoc(rec.id ? rec : { ...rec, id: recId }));
+            }
+          }
+        }
+      });
+      const sorted = sortMhPreStartInspections(
+        mergeHybridBucketAndLegacyRecords(
+          "prestart",
+          legacySnapshot,
+          {
+            records: bucketRecords,
+            deletedIds,
+            bucketDocCount: snapshot.size,
+            fromCache: snapshot.metadata.fromCache,
+          },
           startDate,
           endDate
         )
-      : sortedAll;
-    if (isScoped) {
-      setMhCache(cacheKey, scoped);
-    }
-    onData(scoped);
-  };
-
-  const watchdogTimer = setTimeout(() => {
-    if (!sdkSettled && !disposed) {
-      void deliverViaRestFallback();
-    }
-  }, 3500);
-
-  const targetQuery = buildMhDateRangeQuery(
-    MH_PRESTART_INSPECTIONS_COLLECTION,
-    "inspectionDate",
-    startDate,
-    endDate
-  );
-  const unsub = onSnapshot(
-    targetQuery,
-    (snapshot) => {
-      const records: MhPreStartInspectionRecord[] = [];
-      snapshot.forEach((docSnap) => {
-        const data = docSnap.data() as MhPreStartInspectionRecord;
-        if (data && data.id && data.vehicleId) {
-          records.push(normalizeInspectionDoc(data));
-        }
-      });
-      if (records.length === 0 && snapshot.metadata.fromCache) {
-        return;
-      }
-      sdkSettled = true;
-      clearTimeout(watchdogTimer);
-      const sorted = sortMhPreStartInspections(records);
+      );
       if (isScoped) {
         setMhCache(cacheKey, sorted);
       } else if (sorted.length > 0 || !snapshot.metadata.fromCache) {
@@ -4574,10 +5542,9 @@ export function subscribeToMhPreStartInspections(
       onData(sorted);
     },
     (error) => {
-      sdkSettled = true;
-      clearTimeout(watchdogTimer);
-      handleFirestoreError(error, OperationType.LIST, MH_PRESTART_INSPECTIONS_COLLECTION);
-      void deliverViaRestFallback();
+      if (disposed) return;
+      checkAndMarkForkliftQuotaError(error);
+      handleFirestoreError(error, OperationType.LIST, MH_DAILY_BUCKETS_COLLECTION);
       onError?.(error);
     }
   );
@@ -4585,41 +5552,26 @@ export function subscribeToMhPreStartInspections(
   const unregister = registerForkliftFirestoreListener(channelKey, unsub);
   return () => {
     disposed = true;
-    clearTimeout(watchdogTimer);
     unregister();
   };
 }
 
 /**
- * Saves a Pre-Start Inspection record and automatically syncs its latest mileageKm
- * into any active PM Schedules for that vehicle so the PM Calendar immediately flags
- * vehicles that have reached their target mileage.
+ * Saves a Pre-Start Inspection record into the Daily Bucket Write Buffer and automatically
+ * syncs its latest mileageKm into any active PM Schedules for that vehicle.
  */
 export async function saveMhPreStartInspectionToCloud(
   record: Partial<MhPreStartInspectionRecord> & { vehicleId: string }
 ): Promise<{ saved: boolean; duePmSchedules: MhPmScheduleRecord[] }> {
   const payload = sanitizeMhPreStartInspectionPayload(record);
+  const dateYmd = normalizeBucketDateYmd(payload.inspectionDate || payload.createdAt);
   const cached = loadCachedMhPreStartInspections();
   const nextCache = [payload, ...cached.filter((item) => item.id !== payload.id)];
   saveCachedMhPreStartInspections(nextCache);
 
-  const docRef = doc(dbForklift, MH_PRESTART_INSPECTIONS_COLLECTION, payload.id);
-  const saved = await runForkliftFirestoreWriteWithGuard(
-    () =>
-      withForkliftTimeout(
-        setDoc(docRef, payload, { merge: true }),
-        5000,
-        `${MH_PRESTART_INSPECTIONS_COLLECTION}/${payload.id}`
-      ),
-    OperationType.WRITE,
-    `${MH_PRESTART_INSPECTIONS_COLLECTION}/${payload.id}`,
-    () =>
-      upsertForkliftDocViaRest(
-        MH_PRESTART_INSPECTIONS_COLLECTION,
-        payload.id,
-        payload as unknown as Record<string, unknown>
-      )
-  );
+  enqueueMhBucketUpsert("prestart", dateYmd, payload);
+  invalidateForkliftMemoryCache(MH_PRESTART_INSPECTIONS_COLLECTION);
+  const saved = true;
 
   // Sync latest mileage to active PM Schedules for this vehicle
   const duePmSchedules: MhPmScheduleRecord[] = [];
@@ -4664,7 +5616,6 @@ export async function saveMhPreStartInspectionToCloud(
 
 /**
  * Supervisor review & confirmation for a vehicle's daily pre-start inspection record.
- * Automatically persists the logged-in supervisor's name, employeeId, timestamp, and optional remark to Firestore.
  */
 export async function confirmMhPreStartInspectionBySupervisorToCloud(
   record: MhPreStartInspectionRecord,
@@ -4698,6 +5649,7 @@ export async function confirmMhPreStartInspectionBySupervisorToCloud(
     updatedAt,
   });
 
+  const dateYmd = normalizeBucketDateYmd(updatedRecord.inspectionDate || updatedRecord.createdAt);
   const cached = loadCachedMhPreStartInspections();
   const nextCache = [
     updatedRecord,
@@ -4705,25 +5657,10 @@ export async function confirmMhPreStartInspectionBySupervisorToCloud(
   ];
   saveCachedMhPreStartInspections(nextCache);
 
-  const docRef = doc(dbForklift, MH_PRESTART_INSPECTIONS_COLLECTION, updatedRecord.id);
-  const saved = await runForkliftFirestoreWriteWithGuard(
-    () =>
-      withForkliftTimeout(
-        setDoc(docRef, updatedRecord, { merge: true }),
-        5000,
-        `${MH_PRESTART_INSPECTIONS_COLLECTION}/${updatedRecord.id}`
-      ),
-    OperationType.WRITE,
-    `${MH_PRESTART_INSPECTIONS_COLLECTION}/${updatedRecord.id}`,
-    () =>
-      upsertForkliftDocViaRest(
-        MH_PRESTART_INSPECTIONS_COLLECTION,
-        updatedRecord.id,
-        updatedRecord as unknown as Record<string, unknown>
-      )
-  );
+  enqueueMhBucketUpsert("prestart", dateYmd, updatedRecord);
+  invalidateForkliftMemoryCache(MH_PRESTART_INSPECTIONS_COLLECTION);
 
-  return { saved, updatedRecord };
+  return { saved: true, updatedRecord };
 }
 
 // ============================================================================

@@ -23,15 +23,18 @@ import {
   CalendarClock,
   ClipboardList,
   Calculator,
+  Database,
 } from "lucide-react";
 import { Employee, Vehicle } from "../types/officer";
 import { useLanguage } from "../contexts/LanguageContext";
 import {
+  FORKLIFT_FIREBASE_UPGRADE_URL,
   MH_SHIFTS,
   MH_TEAMS,
   MhDailyDutyRecord,
   MhFuelStockRecord,
   MhMaintenanceRecord,
+  MhMonthlySummaryDoc,
   MhPmScheduleRecord,
   MhPreStartInspectionRecord,
   MhTireStockRecord,
@@ -39,20 +42,25 @@ import {
   fetchMhDailyDutiesOnce,
   fetchMhFuelStockOnce,
   fetchMhMaintenanceOnce,
+  fetchMhMonthlySummariesForYear,
   fetchMhPmSchedulesOnce,
   fetchMhPreStartInspectionsOnce,
   fetchMhTireStockOnce,
   fetchMhTransfersOnce,
+  isForkliftQuotaLimited,
   isRmTransferRecord,
 } from "../services/forkliftDataService";
 import {
   MOVING_GROUP_ORDER,
   MovingScope,
   computeAnnualMovingCostSummary,
+  computeAnnualMovingCostSummaryFromMonthlyDocs,
   computePeriodMovingCostSummary,
   getMovingGroupDisplayMeta,
 } from "../utils/movingCostReport";
 import { MonthlyMovingCostTab } from "./MonthlyMovingCostTab";
+import { MhSyncBufferBadge } from "./MhSyncBufferBadge";
+import { MhQuotaOptimizationModal } from "./MhQuotaOptimizationModal";
 
 interface MaterialHandlingReportViewProps {
   vehicles: Vehicle[];
@@ -285,7 +293,11 @@ export function MaterialHandlingReportView({
   const [annualTransfersByYear, setAnnualTransfersByYear] = useState<
     Record<number, MhTransferRecord[]>
   >({});
+  const [monthlySummariesByYear, setMonthlySummariesByYear] = useState<
+    Record<number, MhMonthlySummaryDoc[]>
+  >({});
   const [isLoadingAnnualTransfers, setIsLoadingAnnualTransfers] = useState<boolean>(false);
+  const [isQuotaModalOpen, setIsQuotaModalOpen] = useState<boolean>(false);
 
   // Live datasets fetched from isolated Material Handling Firestore collections
   const [transfers, setTransfers] = useState<MhTransferRecord[]>([]);
@@ -300,6 +312,7 @@ export function MaterialHandlingReportView({
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
   const [loadWarning, setLoadWarning] = useState<string | null>(null);
+  const [isQuotaLimited, setIsQuotaLimited] = useState<boolean>(() => isForkliftQuotaLimited());
   const [headingActionsEl, setHeadingActionsEl] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
@@ -335,28 +348,57 @@ export function MaterialHandlingReportView({
           fetchMhPreStartInspectionsOnce(scopedRangeOptions),
         ]);
 
+        const quotaActive = isForkliftQuotaLimited();
+        setIsQuotaLimited(quotaActive);
+
         let failedCount = 0;
 
-        if (results[0].status === "fulfilled") setTransfers(results[0].value);
-        else failedCount++;
+        if (results[0].status === "fulfilled") {
+          const val = results[0].value;
+          setTransfers((prev) => (val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val));
+        } else failedCount++;
 
-        if (results[1].status === "fulfilled") setMaintenanceRecords(results[1].value);
-        else failedCount++;
+        if (results[1].status === "fulfilled") {
+          const val = results[1].value;
+          setMaintenanceRecords((prev) =>
+            val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val
+          );
+        } else failedCount++;
 
-        if (results[2].status === "fulfilled") setFuelRecords(results[2].value);
-        else failedCount++;
+        if (results[2].status === "fulfilled") {
+          const val = results[2].value;
+          setFuelRecords((prev) =>
+            val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val
+          );
+        } else failedCount++;
 
-        if (results[3].status === "fulfilled") setTireRecords(results[3].value);
-        else failedCount++;
+        if (results[3].status === "fulfilled") {
+          const val = results[3].value;
+          setTireRecords((prev) =>
+            val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val
+          );
+        } else failedCount++;
 
-        if (results[4].status === "fulfilled") setDailyDuties(results[4].value);
-        else failedCount++;
+        if (results[4].status === "fulfilled") {
+          const val = results[4].value;
+          setDailyDuties((prev) =>
+            val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val
+          );
+        } else failedCount++;
 
-        if (results[5].status === "fulfilled") setPmSchedules(results[5].value);
-        else failedCount++;
+        if (results[5].status === "fulfilled") {
+          const val = results[5].value;
+          setPmSchedules((prev) =>
+            val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val
+          );
+        } else failedCount++;
 
-        if (results[6].status === "fulfilled") setPreStartRecords(results[6].value);
-        else failedCount++;
+        if (results[6].status === "fulfilled") {
+          const val = results[6].value;
+          setPreStartRecords((prev) =>
+            val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val
+          );
+        } else failedCount++;
 
         if (failedCount > 0) {
           setLoadWarning(
@@ -369,15 +411,36 @@ export function MaterialHandlingReportView({
         const now = new Date();
         setLastSyncedAt(now.toTimeString().slice(0, 8));
 
-        // If user forced a refresh and we already cached the selected Moving Cost year, refresh it too
-        if (forceRefresh) {
+        // Always load lightweight pre-aggregated monthly summaries (max 12 reads/year)
+        let refreshedYearSummaries: MhMonthlySummaryDoc[] = [];
+        try {
+          refreshedYearSummaries = await fetchMhMonthlySummariesForYear(movingYear, forceRefresh);
+          if (refreshedYearSummaries.length > 0) {
+            setMonthlySummariesByYear((prev) => ({
+              ...prev,
+              [movingYear]: refreshedYearSummaries,
+            }));
+          }
+        } catch {
+          // Non-blocking
+        }
+
+        const hasPreAggregatedCostDocs = refreshedYearSummaries.some(
+          (d) => Boolean(d.transfers || d.movingCostByGroup)
+        );
+
+        // Only scan full-year raw transfers on manual refresh when pre-aggregated monthly summaries do not exist yet
+        if (forceRefresh && !hasPreAggregatedCostDocs) {
           try {
             const yearRows = await fetchMhTransfersOnce({
               startDate: `${movingYear}-01-01`,
               endDate: `${movingYear}-12-31`,
               forceRefresh: true,
             });
-            setAnnualTransfersByYear((prev) => ({ ...prev, [movingYear]: yearRows }));
+            setIsQuotaLimited(isForkliftQuotaLimited());
+            if (yearRows.length > 0) {
+              setAnnualTransfersByYear((prev) => ({ ...prev, [movingYear]: yearRows }));
+            }
           } catch {
             // Non-blocking: existing cached annual data remains intact
           }
@@ -394,34 +457,56 @@ export function MaterialHandlingReportView({
     void loadAllDatasets(false);
   }, [loadAllDatasets]);
 
-  // Fetch full-year transfers lazily (and cache per year) when Monthly Moving Cost tab is active
+  // Prefer 12-read pre-aggregated monthly summaries when Monthly Moving Cost tab is active;
+  // only fall back to full-year transfer fetch if no monthly summaries exist yet for movingYear
   useEffect(() => {
     if (activeTab !== "moving_cost") return;
-    if (annualTransfersByYear[movingYear]) return;
+
+    const existingSummaries = monthlySummariesByYear[movingYear];
+    if (
+      existingSummaries &&
+      existingSummaries.some((d) => Boolean(d.transfers || d.movingCostByGroup))
+    ) {
+      return;
+    }
+    if (annualTransfersByYear[movingYear] && annualTransfersByYear[movingYear].length > 0) return;
 
     let cancelled = false;
     setIsLoadingAnnualTransfers(true);
-    fetchMhTransfersOnce({
-      startDate: `${movingYear}-01-01`,
-      endDate: `${movingYear}-12-31`,
-      forceRefresh: false,
-    })
-      .then((rows) => {
-        if (!cancelled) {
-          setAnnualTransfersByYear((prev) => ({ ...prev, [movingYear]: rows }));
+
+    (async () => {
+      try {
+        const summaries = await fetchMhMonthlySummariesForYear(movingYear, false);
+        if (cancelled) return;
+        if (summaries.length > 0) {
+          setMonthlySummariesByYear((prev) => ({ ...prev, [movingYear]: summaries }));
+          if (summaries.some((d) => Boolean(d.transfers || d.movingCostByGroup))) {
+            return; // Fast-path succeeded (<=12 reads)! Skip full-year transfer scan.
+          }
         }
-      })
-      .catch(() => {
+
+        const rows = await fetchMhTransfersOnce({
+          startDate: `${movingYear}-01-01`,
+          endDate: `${movingYear}-12-31`,
+          forceRefresh: false,
+        });
+        if (!cancelled) {
+          setIsQuotaLimited(isForkliftQuotaLimited());
+          if (rows.length > 0) {
+            setAnnualTransfersByYear((prev) => ({ ...prev, [movingYear]: rows }));
+          }
+        }
+      } catch {
         // Fallback smoothly to currently loaded transfers if annual fetch fails
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled) setIsLoadingAnnualTransfers(false);
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
     };
-  }, [activeTab, movingYear, annualTransfersByYear]);
+  }, [activeTab, movingYear, annualTransfersByYear, monthlySummariesByYear]);
 
   const handleChangeMovingYear = useCallback((year: number) => {
     setMovingYear(year);
@@ -1158,7 +1243,22 @@ export function MaterialHandlingReportView({
   ]);
 
   // 12-Month Annual Moving Cost (Baht/Ton) Summary by 4 Fleet Categories
+  // Fast-path: use pre-aggregated mh_monthly_summaries (max 12 reads/year) when built
   const annualMovingSummary = useMemo(() => {
+    const preAggregated = monthlySummariesByYear[movingYear];
+    const hasPreAggregated =
+      Array.isArray(preAggregated) &&
+      preAggregated.some((d) => Boolean(d.transfers || d.movingCostByGroup));
+
+    if (hasPreAggregated) {
+      return computeAnnualMovingCostSummaryFromMonthlyDocs({
+        year: movingYear,
+        scope: movingScope,
+        vehicles,
+        monthlyDocs: preAggregated,
+      });
+    }
+
     const yearTransfers = annualTransfersByYear[movingYear] ?? transfers;
     return computeAnnualMovingCostSummary({
       year: movingYear,
@@ -1171,6 +1271,7 @@ export function MaterialHandlingReportView({
       tireRecords,
     });
   }, [
+    monthlySummariesByYear,
     annualTransfersByYear,
     movingYear,
     transfers,
@@ -1470,7 +1571,21 @@ export function MaterialHandlingReportView({
 
   // Portal header actions into App's #page-heading-actions container
   const headerActionsNode = (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
+      <MhSyncBufferBadge isEn={isEn} />
+      <button
+        type="button"
+        onClick={() => setIsQuotaModalOpen(true)}
+        className={FIORI_BTN_GHOST}
+        title={
+          isEn
+            ? "Manage Daily Buckets, Legacy Migration & Monthly Summaries"
+            : "จัดการ Daily Bucket, ย้ายข้อมูลเก่า และสร้างสรุปรายเดือน (ประหยัดโควต้า)"
+        }
+      >
+        <Database size={14} className="shrink-0" />
+        <span>{isEn ? "Daily Bucket" : "จัดการ Daily Bucket"}</span>
+      </button>
       <button
         type="button"
         onClick={handleExportExcel}
@@ -1836,6 +1951,35 @@ export function MaterialHandlingReportView({
           {shiftFilter === "all" ? (isEn ? "All" : "ทุกกะ") : shiftFilter}
         </p>
       </div>
+
+      {/* Firebase AI Shared Quota Limit Notice */}
+      {isQuotaLimited && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[4px] border border-[#f5c16c] bg-[#fff8eb] px-3.5 py-2.5 text-[12px] text-[#8c4a00] dark:border-[#784910] dark:bg-[#23180a] dark:text-[#fbbf24] print:hidden">
+          <div className="flex items-start gap-2">
+            <AlertTriangle size={15} className="mt-0.5 shrink-0 text-[#c66900] dark:text-[#fbbf24]" />
+            <div className="space-y-0.5 leading-snug">
+              <div className="font-semibold">
+                {isEn
+                  ? "Firestore database reached free daily AI shared quota limit — Displaying cached & local data"
+                  : "ฐานข้อมูล Firebase ถึงเพดานโควต้าอ่าน/เขียนรายวัน (AI Shared Quota Limits) — ระบบกำลังแสดงข้อมูลจากแคชในเครื่องโดยไม่ลบข้อมูลเดิม"}
+              </div>
+              <div className="text-[11.5px] opacity-90">
+                {isEn
+                  ? "Free daily quota resets automatically the next day, or move the database to pay-as-you-go billing in Firebase Console to remove restrictions immediately."
+                  : "โควต้าฟรีรายวันจะรีเซ็ตอัตโนมัติในวันถัดไป หรืออัปเกรดฐานข้อมูลเป็น Pay-as-you-go (Blaze) ใน Firebase Console เพื่อปลดล็อกโควต้าทันที"}
+              </div>
+            </div>
+          </div>
+          <a
+            href={FORKLIFT_FIREBASE_UPGRADE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#d69122] bg-white px-2.5 !text-[11.5px] !font-semibold !leading-none whitespace-nowrap shrink-0 text-[#8c4a00] transition-colors hover:bg-[#fef0d6] dark:border-[#a16207] dark:bg-[#1c1306] dark:text-[#fbbf24] dark:hover:bg-[#2d1f0b]"
+          >
+            <span>{isEn ? "Open Firebase Console" : "จัดการโควต้าใน Firebase Console"}</span>
+          </a>
+        </div>
+      )}
 
       {/* Warning Notice if Partial Fetch Failed */}
       {loadWarning && (
@@ -3045,6 +3189,23 @@ export function MaterialHandlingReportView({
           </section>
         </div>
       )}
+
+      <MhQuotaOptimizationModal
+        isOpen={isQuotaModalOpen}
+        onClose={() => setIsQuotaModalOpen(false)}
+        vehicles={vehicles}
+        defaultYear={movingYear}
+        isEn={isEn}
+        onDataUpdated={(year, updatedSummaries) => {
+          if (updatedSummaries && updatedSummaries.length > 0) {
+            setMonthlySummariesByYear((prev) => ({
+              ...prev,
+              [year]: updatedSummaries,
+            }));
+          }
+          void loadAllDatasets(true);
+        }}
+      />
     </div>
   );
 }

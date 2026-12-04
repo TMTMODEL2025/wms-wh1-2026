@@ -36,6 +36,7 @@ import {
   MessageSquareText,
   Settings2,
 } from "lucide-react";
+import { MhSyncBufferBadge } from "./MhSyncBufferBadge";
 import { Employee, Vehicle, VehicleAssignment } from "../types/officer";
 import {
   MH_TEAMS,
@@ -1743,6 +1744,7 @@ export function TransportOperations({
 
   const cloudControlButtons = (
     <div className="flex flex-wrap items-center gap-2 shrink-0">
+      <MhSyncBufferBadge isEn={false} />
       <button
         type="button"
         onClick={() => setForkliftCloudRealtimeEnabled(!cloudRealtime)}

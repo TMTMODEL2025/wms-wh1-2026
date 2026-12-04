@@ -855,6 +855,47 @@
         "updatedAt": { "type": "string", "maxLength": 64 }
       },
       "required": ["id", "optionType", "value", "createdAt", "updatedAt"]
+    },
+    "MhDailyBucketDoc": {
+      "title": "Material Handling Daily Bucket Document",
+      "description": "Size-sharded daily bucket bundling high-frequency Material Handling records (transfers, fuel, tire, daily_duty, prestart) as a conflict-safe ID-keyed map to reduce Firestore reads and writes by >95%",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "domain": { "type": "string", "enum": ["transfers", "fuel", "tire", "daily_duty", "prestart"], "maxLength": 32 },
+        "dateYmd": { "type": "string", "maxLength": 10 },
+        "monthKey": { "type": "string", "maxLength": 7 },
+        "shardIndex": { "type": "number" },
+        "itemCount": { "type": "number" },
+        "approxBytes": { "type": "number" },
+        "items": { "type": "object" },
+        "deletedIds": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "domain", "dateYmd", "monthKey", "shardIndex", "updatedAt"]
+    },
+    "MhMonthlySummaryDoc": {
+      "title": "Material Handling Monthly Pre-Aggregated Summary",
+      "description": "Pre-aggregated monthly summary for Material Handling reports and Moving Cost (Baht/Ton) by 4 vehicle groups, enabling 12-read annual reporting and tracking migrated legacy domains",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "monthKey": { "type": "string", "maxLength": 7 },
+        "year": { "type": "number" },
+        "month": { "type": "number" },
+        "transfers": { "type": "object" },
+        "movingCostByGroup": { "type": "object" },
+        "fuel": { "type": "object" },
+        "tire": { "type": "object" },
+        "maintenance": { "type": "object" },
+        "dailyDutyCount": { "type": "number" },
+        "preStart": { "type": "object" },
+        "migratedDomains": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "monthKey", "year", "month", "updatedAt"]
     }
   },
   "firestore": {
@@ -969,6 +1010,14 @@
     "/mh_equipment_checks/{checkId}": {
       "schema": "MhEquipmentCheckRecord",
       "description": "Dedicated collection for supervisor-allocated tractor and trailer equipment check assignments and operator results"
+    },
+    "/mh_daily_buckets/{bucketId}": {
+      "schema": "MhDailyBucketDoc",
+      "description": "Dedicated collection for Material Handling Daily Bucket shards bundling transfers, fuel, tire, daily_duty, and prestart records"
+    },
+    "/mh_monthly_summaries/{summaryId}": {
+      "schema": "MhMonthlySummaryDoc",
+      "description": "Dedicated collection for pre-aggregated Material Handling monthly KPIs, Moving Cost (Baht/Ton) rollups, and legacy migration flags"
     },
     "/wms_employees/{employeeId}": {
       "schema": "WmsEmployee",
