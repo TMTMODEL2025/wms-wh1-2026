@@ -170,6 +170,81 @@ function formatThaiDateLabel(ymd: string): string {
   return `${d}/${m}/${y}`;
 }
 
+function extractRecordHour(record: MhTransferRecord): number | null {
+  if (record.startTime && /^\d{1,2}:\d{2}/.test(record.startTime.trim())) {
+    const h = Number(record.startTime.trim().split(":")[0]);
+    if (!isNaN(h) && h >= 0 && h <= 23) return h;
+  }
+  if (typeof record.startTimeMs === "number" && record.startTimeMs > 0) {
+    return new Date(record.startTimeMs).getHours();
+  }
+  if (record.createdAt) {
+    const match = record.createdAt.match(/[\sT](\d{2}):\d{2}/);
+    if (match) {
+      const h = Number(match[1]);
+      if (!isNaN(h) && h >= 0 && h <= 23) return h;
+    }
+  }
+  return null;
+}
+
+interface ProductivityAverageRow {
+  key: string;
+  label: string;
+  isTotal: boolean;
+  trips: number;
+  driverCount: number;
+  operatingHours: number;
+  weightTon: number;
+  avgTonPerTrip: number | null;
+  avgTonPerPerson: number | null;
+  avgTonPerHour: number | null;
+  avgTripsPerHour: number | null;
+}
+
+function computeProductivityAverageRow(
+  key: string,
+  label: string,
+  records: MhTransferRecord[],
+  isTotal: boolean
+): ProductivityAverageRow {
+  let weightKg = 0;
+  const driverSet = new Set<string>();
+  const activeHourKeys = new Set<string>();
+
+  for (const r of records) {
+    weightKg += getRecordWeightKg(r);
+    const rawDrv = (r.driverName || "").trim();
+    if (rawDrv && rawDrv !== "-") {
+      driverSet.add(rawDrv.toLowerCase());
+    }
+    const hour = extractRecordHour(r);
+    if (hour !== null) {
+      const ymd = normalizeDateYmd(r) || "unknown";
+      activeHourKeys.add(`${ymd}|${hour}`);
+    }
+  }
+
+  const trips = records.length;
+  const driverCount = driverSet.size;
+  const operatingHours = activeHourKeys.size;
+  const weightTon = weightKg / 1000;
+
+  return {
+    key,
+    label,
+    isTotal,
+    trips,
+    driverCount,
+    operatingHours,
+    weightTon,
+    avgTonPerTrip: trips > 0 ? weightTon / trips : null,
+    avgTonPerPerson: driverCount > 0 ? weightTon / driverCount : null,
+    avgTonPerHour: operatingHours > 0 ? weightTon / operatingHours : null,
+    avgTripsPerHour: operatingHours > 0 ? trips / operatingHours : null,
+  };
+}
+
 export function TransportStatisticsView({
   vehicles,
   employees = [],
@@ -866,6 +941,68 @@ export function TransportStatisticsView({
     [stats.driverRows]
   );
 
+  const teamShiftColumns = useMemo(() => {
+    const grouped = new Map<string, typeof stats.teamShiftRows>();
+    for (const row of stats.teamShiftRows) {
+      const list = grouped.get(row.shift) || [];
+      list.push(row);
+      grouped.set(row.shift, list);
+    }
+
+    const orderedShiftKeys: string[] = [];
+    if (selectedShift === "all") {
+      for (const sh of MH_SHIFTS) {
+        orderedShiftKeys.push(sh);
+      }
+      for (const sh of grouped.keys()) {
+        if (!orderedShiftKeys.includes(sh)) orderedShiftKeys.push(sh);
+      }
+    } else {
+      orderedShiftKeys.push(selectedShift);
+      for (const sh of grouped.keys()) {
+        if (!orderedShiftKeys.includes(sh)) orderedShiftKeys.push(sh);
+      }
+    }
+
+    return orderedShiftKeys.map((shiftName) => {
+      const rows = [...(grouped.get(shiftName) || [])].sort((a, b) => {
+        if (b.trips !== a.trips) return b.trips - a.trips;
+        return b.weightKg - a.weightKg;
+      });
+      const totalTrips = rows.reduce((sum, r) => sum + r.trips, 0);
+      const totalWeightKg = rows.reduce((sum, r) => sum + r.weightKg, 0);
+      return {
+        shiftName,
+        rows,
+        totalTrips,
+        totalWeightTon: totalWeightKg / 1000,
+      };
+    });
+  }, [stats.teamShiftRows, selectedShift]);
+
+  const productivityAverageRows = useMemo<ProductivityAverageRow[]>(() => {
+    const scopeLabel =
+      transferScopeFilter === "FG"
+        ? "รวมทั้งหมด (ย้ายงาน FG)"
+        : transferScopeFilter === "RM"
+        ? "รวมทั้งหมด (ย้ายงาน RM)"
+        : "รวมทั้งหมด";
+    const totalRow = computeProductivityAverageRow("total", scopeLabel, scopedTransfers, true);
+    if (transferScopeFilter !== "all" || scopedTransfers.length === 0) {
+      return [totalRow];
+    }
+    const fgRecords = scopedTransfers.filter((r) => !isRmTransferRecord(r));
+    const rmRecords = scopedTransfers.filter((r) => isRmTransferRecord(r));
+    if (fgRecords.length > 0 && rmRecords.length > 0) {
+      return [
+        totalRow,
+        computeProductivityAverageRow("fg", "ย้ายงาน FG", fgRecords, false),
+        computeProductivityAverageRow("rm", "ย้ายงาน RM", rmRecords, false),
+      ];
+    }
+    return [totalRow];
+  }, [scopedTransfers, transferScopeFilter]);
+
   const hasActiveFilterOverrides =
     Boolean(searchQuery.trim()) ||
     transferScopeFilter !== "all" ||
@@ -1236,6 +1373,91 @@ export function TransportStatisticsView({
               </span>
             </p>
           </div>
+        </div>
+      </section>
+
+      {/* ===================================================================== */}
+      {/* 2B. PRODUCTIVITY AVERAGES SUMMARY TABLE (Below Status/KPI Card)       */}
+      {/* ===================================================================== */}
+      <section aria-label="ตารางค่าเฉลี่ยประสิทธิภาพการย้ายงาน" className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="min-w-0">
+            <h3 className="text-[13px] font-bold sm:text-[13.5px] text-[#1D2D3E] dark:text-[#F5F6F7]">
+              ตารางค่าเฉลี่ยประสิทธิภาพการย้ายงาน
+            </h3>
+            <p className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
+              สรุปค่าเฉลี่ยน้ำหนัก (ตัน/รอบ, ตัน/คน, ตัน/ชั่วโมง) และเฉลี่ยรอบ/ชั่วโมง จากชั่วโมงปฏิบัติงานจริงตามตัวกรองปัจจุบัน
+            </p>
+          </div>
+          <span className="font-mono text-[11.5px] font-semibold tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#A3B1BF]">
+            {activeDateRangeLabel}
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="ts-stats-table w-full border-collapse text-left text-[12.5px]">
+            <thead>
+              <tr className={FIORI_TABLE_HEAD_ROW}>
+                <th className="ts-left font-semibold whitespace-nowrap">กลุ่มงาน</th>
+                <th className="ts-right font-semibold whitespace-nowrap">รอบทั้งหมด</th>
+                <th className="ts-right font-semibold whitespace-nowrap">คนขับ (คน)</th>
+                <th className="ts-right font-semibold whitespace-nowrap">ชม.ปฏิบัติงาน</th>
+                <th className="ts-right font-semibold whitespace-nowrap">น้ำหนักรวม (ตัน)</th>
+                <th className="ts-right font-semibold whitespace-nowrap text-[#0A6ED1] dark:text-[#4DB1FF]">
+                  เฉลี่ยน้ำหนัก (ตัน/รอบ)
+                </th>
+                <th className="ts-right font-semibold whitespace-nowrap text-[#0A6ED1] dark:text-[#4DB1FF]">
+                  เฉลี่ยน้ำหนัก (ตัน/คน)
+                </th>
+                <th className="ts-right font-semibold whitespace-nowrap text-[#107E3E] dark:text-[#5DC122]">
+                  เฉลี่ยน้ำหนัก (ตัน/ชั่วโมง)
+                </th>
+                <th className="ts-right font-semibold whitespace-nowrap text-[#C35500] dark:text-[#F5B04D]">
+                  เฉลี่ยรอบ (รอบ/ชั่วโมง)
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {productivityAverageRows.map((row) => (
+                <tr
+                  key={row.key}
+                  className={
+                    row.isTotal
+                      ? "bg-[#F4F8FC] font-semibold transition-colors dark:bg-[#132645]/80"
+                      : "transition-colors"
+                  }
+                >
+                  <td className="ts-left whitespace-nowrap text-[#1D2D3E] dark:text-[#F5F6F7]">
+                    <span className={row.isTotal ? "font-bold" : "font-semibold"}>{row.label}</span>
+                  </td>
+                  <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
+                    {formatNumber(row.trips)}
+                  </td>
+                  <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
+                    {formatNumber(row.driverCount)}
+                  </td>
+                  <td className="ts-right font-mono tabular-nums text-[#354A5F] whitespace-nowrap dark:text-[#D1D9E2]">
+                    {formatNumber(row.operatingHours)} ชม.
+                  </td>
+                  <td className="ts-right font-mono tabular-nums text-[#1D2D3E] whitespace-nowrap dark:text-[#F5F6F7]">
+                    {formatNumber(row.weightTon, 2)}
+                  </td>
+                  <td className="ts-right font-mono font-bold tabular-nums text-[#0A6ED1] whitespace-nowrap dark:text-[#4DB1FF]">
+                    {row.avgTonPerTrip !== null ? formatNumber(row.avgTonPerTrip, 2) : "-"}
+                  </td>
+                  <td className="ts-right font-mono font-bold tabular-nums text-[#0A6ED1] whitespace-nowrap dark:text-[#4DB1FF]">
+                    {row.avgTonPerPerson !== null ? formatNumber(row.avgTonPerPerson, 2) : "-"}
+                  </td>
+                  <td className="ts-right font-mono font-bold tabular-nums text-[#107E3E] whitespace-nowrap dark:text-[#5DC122]">
+                    {row.avgTonPerHour !== null ? formatNumber(row.avgTonPerHour, 2) : "-"}
+                  </td>
+                  <td className="ts-right font-mono font-bold tabular-nums text-[#C35500] whitespace-nowrap dark:text-[#F5B04D]">
+                    {row.avgTripsPerHour !== null ? formatNumber(row.avgTripsPerHour, 2) : "-"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -1655,33 +1877,79 @@ export function TransportStatisticsView({
                     </div>
 
                     <div>
-                      <div className="border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2 text-[12px] font-semibold text-[#354A5F] dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#A3B1BF]">
-                        สรุปตามทีมและกะทำงาน
+                      <div className="flex items-center justify-between gap-2 border-b border-[#E5E9EE] bg-[#F7F8FA] px-4 py-2 text-[12px] font-semibold text-[#354A5F] dark:border-[#1E3A5F] dark:bg-[#0D1B33] dark:text-[#A3B1BF]">
+                        <span>สรุปตามทีมและกะทำงาน</span>
+                        <span className="text-[11px] font-normal text-[#5B738B] dark:text-[#8D99A6]">
+                          แยกคอลัมน์ตามกะ
+                        </span>
                       </div>
-                      <div className="divide-y divide-[#EDF0F3] dark:divide-[#172B4D]">
-                        {stats.teamShiftRows.map((ts) => (
-                          <div
-                            key={`${ts.team}-${ts.shift}`}
-                            className="flex items-center justify-between gap-2 px-4 py-2.5 text-[12.5px] transition-colors hover:bg-[#EEF4FA] dark:hover:bg-[#152646]"
-                          >
-                            <div className="min-w-0">
-                              <div className="truncate font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
-                                {ts.team} · {ts.shift}
+                      <div
+                        className={`grid grid-cols-1 divide-y divide-[#DCE2E8] dark:divide-[#1E3A5F] ${
+                          teamShiftColumns.length >= 2
+                            ? "sm:grid-cols-2 sm:divide-x sm:divide-y-0"
+                            : ""
+                        }`}
+                      >
+                        {teamShiftColumns.map((col, colIdx) => {
+                          const isNightShift = col.shiftName.includes("ดึก");
+                          const isDayShift = col.shiftName.includes("เช้า");
+                          return (
+                            <div
+                              key={col.shiftName}
+                              className={`min-w-0 flex flex-col ${
+                                colIdx >= 2 ? "sm:col-span-2 sm:border-t sm:border-[#DCE2E8] dark:sm:border-[#1E3A5F]" : ""
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1.5 border-b border-[#E5E9EE] bg-[#FBFDFE] px-3 py-1.5 dark:border-[#1E3A5F] dark:bg-[#0F2140]">
+                                <span
+                                  className={`truncate text-[11.5px] font-bold ${
+                                    isDayShift
+                                      ? "text-[#0A6ED1] dark:text-[#4DB1FF]"
+                                      : isNightShift
+                                      ? "text-[#6C5CE7] dark:text-[#A5B4FC]"
+                                      : "text-[#354A5F] dark:text-[#D1D9E2]"
+                                  }`}
+                                >
+                                  {col.shiftName}
+                                </span>
+                                <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[#475E75] dark:text-[#A3B1BF]">
+                                  {formatNumber(col.totalTrips)} ท. · {formatNumber(col.totalWeightTon, 1)} ต.
+                                </span>
                               </div>
-                              <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
-                                รถ {ts.vehicles.size} คัน · คนขับ {ts.drivers.size} คน
-                              </div>
+                              {col.rows.length === 0 ? (
+                                <div className="px-3 py-4 text-center text-[11.5px] text-[#788FA6] dark:text-[#707F8F]">
+                                  ไม่มีรายการในกะนี้
+                                </div>
+                              ) : (
+                                <div className="divide-y divide-[#EDF0F3] dark:divide-[#172B4D]">
+                                  {col.rows.map((ts) => (
+                                    <div
+                                      key={`${ts.team}-${ts.shift}`}
+                                      className="px-3 py-2 text-[12px] transition-colors hover:bg-[#EEF4FA] dark:hover:bg-[#152646]"
+                                    >
+                                      <div className="flex items-baseline justify-between gap-1.5">
+                                        <span className="truncate font-semibold text-[#1D2D3E] dark:text-[#F5F6F7]">
+                                          {ts.team}
+                                        </span>
+                                        <span className="shrink-0 font-mono font-bold tabular-nums text-[#1D2D3E] dark:text-[#F5F6F7]">
+                                          {formatNumber(ts.trips)} เที่ยว
+                                        </span>
+                                      </div>
+                                      <div className="mt-0.5 flex items-baseline justify-between gap-1.5 text-[11px] text-[#5B738B] dark:text-[#8D99A6]">
+                                        <span className="truncate">
+                                          รถ {ts.vehicles.size} · คนขับ {ts.drivers.size}
+                                        </span>
+                                        <span className="shrink-0 font-mono tabular-nums">
+                                          {formatNumber(ts.weightKg / 1000, 2)} ตัน
+                                        </span>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
-                            <div className="shrink-0 text-right font-mono tabular-nums">
-                              <div className="font-bold text-[#1D2D3E] dark:text-[#F5F6F7]">
-                                {formatNumber(ts.trips)} เที่ยว
-                              </div>
-                              <div className="text-[11.5px] text-[#5B738B] dark:text-[#8D99A6]">
-                                {formatNumber(ts.weightKg / 1000, 2)} ตัน
-                              </div>
-                            </div>
-                          </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
                   </div>
