@@ -1026,7 +1026,10 @@ export function TransportOperations({
     }
   };
 
-  const persistCustomQuickOptionsFromDrafts = async (drafts: QueuedTripDraft[]) => {
+  const persistCustomQuickOptionsFromDrafts = async (
+    drafts: QueuedTripDraft[],
+    syncFormSelection = true
+  ) => {
     if (drafts.length === 0) return;
     const existingProductKeys = new Set(productOptions.map((v) => v.trim().toLowerCase()));
     const existingFacilityKeys = new Set(facilityOptions.map((v) => v.trim().toLowerCase()));
@@ -1072,50 +1075,52 @@ export function TransportOperations({
           ...prev.filter((item) => !savedIds.has(item.id)),
         ]);
 
-        const currentProductClean = itemName.trim().toLowerCase();
-        if (
-          savedPayloads.some(
-            (p) => p.optionType === "product" && p.value.trim().toLowerCase() === currentProductClean
-          )
-        ) {
-          setItemName(itemName.trim());
-          setIsCustomProductMode(false);
-        }
+        if (syncFormSelection) {
+          const currentProductClean = itemName.trim().toLowerCase();
+          if (
+            savedPayloads.some(
+              (p) => p.optionType === "product" && p.value.trim().toLowerCase() === currentProductClean
+            )
+          ) {
+            setItemName(itemName.trim());
+            setIsCustomProductMode(false);
+          }
 
-        const currentTransferTypeClean = transferType.trim().toLowerCase();
-        if (
-          savedPayloads.some(
-            (p) =>
-              p.optionType === "transfer_type" &&
-              p.value.trim().toLowerCase() === currentTransferTypeClean
-          )
-        ) {
-          setTransferType(transferType.trim());
-          setIsCustomTransferTypeMode(false);
-        }
+          const currentTransferTypeClean = transferType.trim().toLowerCase();
+          if (
+            savedPayloads.some(
+              (p) =>
+                p.optionType === "transfer_type" &&
+                p.value.trim().toLowerCase() === currentTransferTypeClean
+            )
+          ) {
+            setTransferType(transferType.trim());
+            setIsCustomTransferTypeMode(false);
+          }
 
-        const currentOriginClean = originFacility.trim().toLowerCase();
-        if (
-          savedPayloads.some(
-            (p) =>
-              (p.optionType === "origin" || p.optionType === "destination") &&
-              p.value.trim().toLowerCase() === currentOriginClean
-          )
-        ) {
-          setOriginFacility(originFacility.trim());
-          setIsCustomOriginMode(false);
-        }
+          const currentOriginClean = originFacility.trim().toLowerCase();
+          if (
+            savedPayloads.some(
+              (p) =>
+                (p.optionType === "origin" || p.optionType === "destination") &&
+                p.value.trim().toLowerCase() === currentOriginClean
+            )
+          ) {
+            setOriginFacility(originFacility.trim());
+            setIsCustomOriginMode(false);
+          }
 
-        const currentDestClean = destinationFacility.trim().toLowerCase();
-        if (
-          savedPayloads.some(
-            (p) =>
-              (p.optionType === "origin" || p.optionType === "destination") &&
-              p.value.trim().toLowerCase() === currentDestClean
-          )
-        ) {
-          setDestinationFacility(destinationFacility.trim());
-          setIsCustomDestMode(false);
+          const currentDestClean = destinationFacility.trim().toLowerCase();
+          if (
+            savedPayloads.some(
+              (p) =>
+                (p.optionType === "origin" || p.optionType === "destination") &&
+                p.value.trim().toLowerCase() === currentDestClean
+            )
+          ) {
+            setDestinationFacility(destinationFacility.trim());
+            setIsCustomDestMode(false);
+          }
         }
       }
     } catch {
@@ -1310,20 +1315,38 @@ export function TransportOperations({
 
     if (!confirmed) return;
 
+    const clearQuickTransferForm = () => {
+      const now = new Date();
+      setTrailerNumber("");
+      setIsCustomTrailerMode(false);
+      setItemName("");
+      setIsCustomProductMode(false);
+      lastAutoAppliedProductRef.current = "";
+      setTransferType("");
+      setIsCustomTransferTypeMode(false);
+      setOriginFacility("");
+      setIsCustomOriginMode(false);
+      setDestinationFacility("");
+      setIsCustomDestMode(false);
+      setFullBundlesInput("");
+      setWeightPerBundleInput("");
+      setRemainderWeightInput("");
+      setTripCount(1);
+      setNotes("");
+      setQueuedTrips([]);
+      setShowOptionalFields(false);
+      setIsDateTimeEdited(false);
+      setWorkingDate(getLocalDateStr(now));
+      setWorkingTime(getLocalTimeHmStr(now));
+    };
+
     setIsSubmitting(true);
     try {
       setTransfers((prev) => [...allNewRecords, ...prev]);
-      setQueuedTrips([]);
-      setTripCount(1);
-      setNotes("");
-      if (!isDateTimeEdited) {
-        const now = new Date();
-        setWorkingDate(getLocalDateStr(now));
-        setWorkingTime(getLocalTimeHmStr(now));
-      }
+      clearQuickTransferForm();
       await Promise.all([
         saveMhTransfersBatchToCloud(allNewRecords),
-        persistCustomQuickOptionsFromDrafts(draftsToCreate),
+        persistCustomQuickOptionsFromDrafts(draftsToCreate, false),
       ]);
       void appendWmsActivityLog({
         module: "Transport Operations",
@@ -2424,13 +2447,15 @@ export function TransportOperations({
                       <span className="truncate">2. สินค้า *</span>
                     </label>
                     {(() => {
+                      const isEmptyProduct = !isCustomProductMode && itemName === "";
                       const isPresetProduct =
                         !isCustomProductMode && productOptions.includes(itemName);
+                      const showCustomProductInput = !isEmptyProduct && !isPresetProduct;
                       return (
                         <>
                           <select
                             id="mh-product-select"
-                            value={isPresetProduct ? itemName : "__CUSTOM__"}
+                            value={isEmptyProduct ? "" : isPresetProduct ? itemName : "__CUSTOM__"}
                             onChange={(e) => {
                               if (e.target.value === "__CUSTOM__") {
                                 setIsCustomProductMode(true);
@@ -2442,6 +2467,7 @@ export function TransportOperations({
                             }}
                             className={FIORI_CONTROL_SELECT}
                           >
+                            <option value="">-- เลือกสินค้า --</option>
                             {productOptions.map((prod) => (
                               <option key={prod} value={prod}>
                                 {prod}
@@ -2452,7 +2478,7 @@ export function TransportOperations({
                             ))}
                             <option value="__CUSTOM__">อื่นๆ (พิมพ์เอง)...</option>
                           </select>
-                          {!isPresetProduct && (
+                          {showCustomProductInput && (
                             <div className="mt-1.5 space-y-1">
                               <input
                                 type="text"
@@ -2491,13 +2517,23 @@ export function TransportOperations({
                       </button>
                     </div>
                     {(() => {
+                      const isEmptyTransferType =
+                        !isCustomTransferTypeMode && transferType === "";
                       const isPresetTransferType =
                         !isCustomTransferTypeMode && transferTypeOptions.includes(transferType);
+                      const showCustomTransferTypeInput =
+                        !isEmptyTransferType && !isPresetTransferType;
                       return (
                         <>
                           <select
                             id="mh-transfer-type-select"
-                            value={isPresetTransferType ? transferType : "__CUSTOM__"}
+                            value={
+                              isEmptyTransferType
+                                ? ""
+                                : isPresetTransferType
+                                ? transferType
+                                : "__CUSTOM__"
+                            }
                             onChange={(e) => {
                               if (e.target.value === "__CUSTOM__") {
                                 setIsCustomTransferTypeMode(true);
@@ -2509,6 +2545,7 @@ export function TransportOperations({
                             }}
                             className={FIORI_CONTROL_SELECT}
                           >
+                            <option value="">-- เลือกประเภทการย้าย --</option>
                             {transferTypeOptions.map((type) => (
                               <option key={type} value={type}>
                                 {type}
@@ -2516,7 +2553,7 @@ export function TransportOperations({
                             ))}
                             <option value="__CUSTOM__">อื่นๆ (พิมพ์เอง)...</option>
                           </select>
-                          {!isPresetTransferType && (
+                          {showCustomTransferTypeInput && (
                             <div className="mt-1.5 space-y-1">
                               <input
                                 type="text"
@@ -2545,10 +2582,16 @@ export function TransportOperations({
 
                 {/* (3) Origin -> [Swap] -> Destination */}
                 {(() => {
+                  const isEmptyOrigin = !isCustomOriginMode && originFacility === "";
                   const isPresetOrigin =
                     !isCustomOriginMode && facilityOptions.includes(originFacility);
+                  const showCustomOriginInput = !isEmptyOrigin && !isPresetOrigin;
+
+                  const isEmptyDest = !isCustomDestMode && destinationFacility === "";
                   const isPresetDest =
                     !isCustomDestMode && facilityOptions.includes(destinationFacility);
+                  const showCustomDestInput = !isEmptyDest && !isPresetDest;
+
                   return (
                     <div className="grid grid-cols-12 items-end gap-2 border-t border-[#edf1f4] pt-3 sm:gap-3 dark:border-[#1e3a5f]">
                       <div className="col-span-5 min-w-0">
@@ -2560,7 +2603,9 @@ export function TransportOperations({
                         </label>
                         <select
                           id="mh-origin-select"
-                          value={isPresetOrigin ? originFacility : "__CUSTOM__"}
+                          value={
+                            isEmptyOrigin ? "" : isPresetOrigin ? originFacility : "__CUSTOM__"
+                          }
                           onChange={(e) => {
                             if (e.target.value === "__CUSTOM__") {
                               setIsCustomOriginMode(true);
@@ -2572,6 +2617,7 @@ export function TransportOperations({
                           }}
                           className={FIORI_CONTROL_SELECT}
                         >
+                          <option value="">-- เลือกต้นทาง --</option>
                           {facilityOptions.map((b) => (
                             <option key={`orig-${b}`} value={b}>
                               {b}
@@ -2602,7 +2648,9 @@ export function TransportOperations({
                         </label>
                         <select
                           id="mh-dest-select"
-                          value={isPresetDest ? destinationFacility : "__CUSTOM__"}
+                          value={
+                            isEmptyDest ? "" : isPresetDest ? destinationFacility : "__CUSTOM__"
+                          }
                           onChange={(e) => {
                             if (e.target.value === "__CUSTOM__") {
                               setIsCustomDestMode(true);
@@ -2616,6 +2664,7 @@ export function TransportOperations({
                           }}
                           className={FIORI_CONTROL_SELECT}
                         >
+                          <option value="">-- เลือกปลายทาง --</option>
                           {facilityOptions.map((b) => (
                             <option key={`dest-${b}`} value={b}>
                               {b}
@@ -2625,10 +2674,10 @@ export function TransportOperations({
                         </select>
                       </div>
 
-                      {(!isPresetOrigin || !isPresetDest) && (
+                      {(showCustomOriginInput || showCustomDestInput) && (
                         <>
                           <div className="col-span-5 min-w-0">
-                            {!isPresetOrigin && (
+                            {showCustomOriginInput && (
                               <div className="space-y-1">
                                 <input
                                   type="text"
@@ -2645,7 +2694,7 @@ export function TransportOperations({
                           </div>
                           <div className="col-span-2" />
                           <div className="col-span-5 min-w-0">
-                            {!isPresetDest && (
+                            {showCustomDestInput && (
                               <div className="space-y-1">
                                 <input
                                   type="text"
@@ -2684,6 +2733,7 @@ export function TransportOperations({
                         type="number"
                         min={0}
                         step={1}
+                        placeholder="0"
                         value={fullBundlesInput}
                         onChange={(e) => setFullBundlesInput(e.target.value)}
                         className={`${FIORI_CONTROL_INPUT} font-mono font-semibold tabular-nums`}
@@ -2698,6 +2748,7 @@ export function TransportOperations({
                         type="number"
                         min={0}
                         step="any"
+                        placeholder="0"
                         value={weightPerBundleInput}
                         onChange={(e) => setWeightPerBundleInput(e.target.value)}
                         className={`${FIORI_CONTROL_INPUT} font-mono font-semibold tabular-nums`}
@@ -2712,6 +2763,7 @@ export function TransportOperations({
                         type="number"
                         min={0}
                         step="any"
+                        placeholder="0"
                         value={remainderWeightInput}
                         onChange={(e) => setRemainderWeightInput(e.target.value)}
                         className={`${FIORI_CONTROL_INPUT} font-mono font-semibold tabular-nums`}
