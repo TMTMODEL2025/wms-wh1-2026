@@ -30,12 +30,22 @@ import {
 } from "../utils/vehiclePerformanceAnalytics";
 import { THAI_MONTHS } from "../utils/movingCostReport";
 
+const MODAL_LABEL =
+  "mb-1 flex items-center gap-1.5 truncate text-[11.5px] font-semibold leading-tight whitespace-nowrap text-[#32363a] dark:text-slate-200";
 const MODAL_INPUT =
-  "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 text-[12.5px] font-medium text-[#1d2d3e] tabular-nums transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
-const BTN_PRIMARY =
-  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border border-[#087eaf] bg-[#087eaf] px-3.5 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#075985] disabled:opacity-45 cursor-pointer";
-const BTN_SECONDARY =
-  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border border-[#b9c9d2] bg-white px-3 text-[12.5px] font-semibold text-[#1d2d3e] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:opacity-45 cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-200 dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+  "h-[32px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-medium leading-none text-[#1d2d3e] tabular-nums placeholder:text-slate-400 transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
+const MODAL_SELECT = `${MODAL_INPUT} cursor-pointer`;
+const BTN_BASE =
+  "inline-flex h-[32px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const BTN_PRIMARY = `${BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985]`;
+const BTN_SECONDARY = `${BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const BTN_COMPACT_SECONDARY =
+  "inline-flex h-[24px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold leading-none text-[#075985] whitespace-nowrap shrink-0 transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+const BTN_ICON_CLOSE =
+  "inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] p-0 !text-[12px] leading-none text-slate-500 transition-colors hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-[#1a2e52] cursor-pointer";
+const THEAD_ROW =
+  "border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300";
+const TBODY_DIVIDE = "divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]";
 
 const GROUP_KEYS: VehiclePerfGroupKey[] = ["tt_sc", "ttev", "fl", "ttl"];
 
@@ -139,16 +149,16 @@ export function TargetKmConfigModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 backdrop-blur-[1px]">
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-xl dark:border-[#1e3a5f] dark:bg-[#111e38]">
-        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
+            <SlidersHorizontal size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
             <div>
-              <h3 className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              <h3 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 {isEn
                   ? "Monthly Target Distance Configuration (KM/Month)"
                   : "ตั้งค่าเป้าหมายระยะทางต่อเดือน (Target KM)"}
               </h3>
-              <p className="text-[11.5px] text-[#556b82] dark:text-slate-400">
+              <p className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                 {isEn
                   ? "Set group defaults and optional per-vehicle overrides. Blank per-vehicle rows inherit the group default."
                   : "กำหนดค่าเริ่มต้นตามกลุ่มรถ และระบุเป้าหมายเฉพาะรายคันได้ (หากเว้นว่างจะใช้ค่าเริ่มต้นของกลุ่มอัตโนมัติ)"}
@@ -158,23 +168,23 @@ export function TargetKmConfigModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[4px] p-1 text-slate-500 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-[#1a2e52] cursor-pointer"
+            className={BTN_ICON_CLOSE}
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5">
             {/* Group Defaults */}
             <div className="rounded-[6px] border border-[#d9e0e5] bg-[#f8fafc] p-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
               <div className="mb-2 text-[12px] font-bold text-[#1d2d3e] dark:text-slate-200">
                 {isEn ? "1. Default Monthly Target by Vehicle Group (KM/Month)" : "1. ค่าเป้าหมายเริ่มต้นตามกลุ่มรถ (กม./เดือน)"}
               </div>
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                 {GROUP_KEYS.map((gk) => (
                   <div key={gk}>
-                    <label className="mb-1 block text-[11.5px] font-semibold text-[#32363a] dark:text-slate-300">
+                    <label className={MODAL_LABEL}>
                       {getPerfGroupLabel(gk, isEn)}
                     </label>
                     <input
@@ -200,11 +210,11 @@ export function TargetKmConfigModal({
                 <div className="text-[12px] font-bold text-[#1d2d3e] dark:text-slate-200">
                   {isEn ? "2. Per-Vehicle Target Overrides (Optional)" : "2. กำหนดเป้าหมายเฉพาะรายคัน (ไม่บังคับ)"}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <select
                     value={groupFilter}
                     onChange={(e) => setGroupFilter(e.target.value)}
-                    className="h-[30px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 text-[12px] text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-200"
+                    className="h-[28px] cursor-pointer rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11.5px] font-medium leading-none text-[#1d2d3e] hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-200"
                   >
                     <option value="all">{isEn ? "All Groups" : "ทุกกลุ่มรถ"}</option>
                     {GROUP_KEYS.map((gk) => (
@@ -215,7 +225,7 @@ export function TargetKmConfigModal({
                   </select>
                   <div className="relative">
                     <Search
-                      size={13}
+                      size={12}
                       className="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-slate-400"
                     />
                     <input
@@ -223,24 +233,24 @@ export function TargetKmConfigModal({
                       value={searchText}
                       onChange={(e) => setSearchText(e.target.value)}
                       placeholder={isEn ? "Search ID..." : "ค้นหารหัสรถ..."}
-                      className="h-[30px] w-40 rounded-[4px] border border-[#b9c9d2] bg-white pr-2 pl-7 text-[12px] text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-200"
+                      className="h-[28px] w-36 rounded-[4px] border border-[#b9c9d2] bg-white pr-2 pl-6.5 !text-[11.5px] font-medium leading-none text-[#1d2d3e] hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-200"
                     />
                   </div>
                 </div>
               </div>
 
               <div className="max-h-[300px] overflow-y-auto rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]">
-                <table className="w-full border-collapse text-left text-[12px]">
-                  <thead className="sticky top-0 z-10 bg-[#f7f9fb] text-[11px] font-semibold text-[#556b82] dark:bg-[#0d1b33] dark:text-slate-300">
-                    <tr className="border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
-                      <th className="px-3 py-2">{isEn ? "Vehicle ID" : "รหัสรถ"}</th>
-                      <th className="px-3 py-2">{isEn ? "Group" : "กลุ่มรถ"}</th>
-                      <th className="px-3 py-2 text-right">{isEn ? "Group Default" : "ค่ากลุ่ม (KM)"}</th>
-                      <th className="px-3 py-2 text-right">{isEn ? "Custom Target (KM)" : "เป้าหมายเฉพาะคัน (KM)"}</th>
-                      <th className="px-3 py-2 text-right">{isEn ? "Effective" : "ค่าที่ใช้จริง"}</th>
+                <table className="w-full border-collapse text-left text-[11.5px]">
+                  <thead className="sticky top-0 z-10">
+                    <tr className={THEAD_ROW}>
+                      <th className="px-3 py-2 whitespace-nowrap">{isEn ? "Vehicle ID" : "รหัสรถ"}</th>
+                      <th className="px-2.5 py-2 whitespace-nowrap">{isEn ? "Group" : "กลุ่มรถ"}</th>
+                      <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Group Default" : "ค่ากลุ่ม (KM)"}</th>
+                      <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Custom Target (KM)" : "เป้าหมายเฉพาะคัน (KM)"}</th>
+                      <th className="px-3 py-2 text-right whitespace-nowrap">{isEn ? "Effective" : "ค่าที่ใช้จริง"}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1a2e52]">
+                  <tbody className={TBODY_DIVIDE}>
                     {filteredProfiles.map((p) => {
                       const grpDefault =
                         p.groupId !== "other" ? Math.max(0, Number(groupDraft[p.groupId]) || 0) : 0;
@@ -252,17 +262,17 @@ export function TargetKmConfigModal({
                           : grpDefault;
 
                       return (
-                        <tr key={p.vehicleId} className="hover:bg-[#f8fafc] dark:hover:bg-[#152646]/60">
-                          <td className="px-3 py-1.5 font-semibold text-[#1d2d3e] dark:text-slate-100">
+                        <tr key={p.vehicleId} className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]">
+                          <td className="px-3 py-1.5 font-semibold whitespace-nowrap text-[#1d2d3e] dark:text-slate-100">
                             {p.vehicleId}
                           </td>
-                          <td className="px-3 py-1.5 text-[#556b82] dark:text-slate-300">
+                          <td className="px-2.5 py-1.5 whitespace-nowrap text-[#556b82] dark:text-slate-300">
                             {getPerfGroupLabel(p.groupId, isEn)}
                           </td>
-                          <td className="px-3 py-1.5 text-right tabular-nums text-[#556b82] dark:text-slate-400">
+                          <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap text-[#556b82] dark:text-slate-400">
                             {grpDefault > 0 ? grpDefault.toLocaleString() : "—"}
                           </td>
-                          <td className="px-3 py-1.5 text-right">
+                          <td className="px-2.5 py-1.5 text-right whitespace-nowrap">
                             <input
                               type="number"
                               min={0}
@@ -276,10 +286,10 @@ export function TargetKmConfigModal({
                                   [p.vehicleId]: e.target.value,
                                 }))
                               }
-                              className="h-[28px] w-32 rounded-[4px] border border-[#b9c9d2] bg-white px-2 text-right text-[12px] tabular-nums text-[#1d2d3e] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100"
+                              className="h-[26px] w-32 rounded-[4px] border border-[#b9c9d2] bg-white px-2 text-right !text-[11.5px] font-medium leading-none tabular-nums text-[#1d2d3e] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100"
                             />
                           </td>
-                          <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                          <td className="px-3 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap text-[#087eaf] dark:text-[#38bdf8]">
                             {effective > 0 ? `${effective.toLocaleString()} KM` : "—"}
                           </td>
                         </tr>
@@ -470,16 +480,16 @@ export function MonthlyMeterOverrideModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 p-3 backdrop-blur-[1px]">
       <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-xl dark:border-[#1e3a5f] dark:bg-[#111e38]">
-        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <div className="flex items-center gap-2">
-            <Gauge size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
+            <Gauge size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
             <div>
-              <h3 className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              <h3 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 {isEn
                   ? "Monthly Closing Meter Override (KM & Hour-Meter)"
                   : "บันทึกปิดงวดเลขไมล์และชั่วโมงมิเตอร์เสริมรายเดือน"}
               </h3>
-              <p className="text-[11.5px] text-[#556b82] dark:text-slate-400">
+              <p className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                 {isEn
                   ? "Leave any field blank to keep the auto-pulled Pre-Start Inspection reading. Enter values only when correcting or closing missing meters."
                   : "ช่องที่เว้นว่างจะใช้ค่าอัตโนมัติจากใบเช็ครถก่อนเริ่มงาน กรอกเฉพาะช่องที่ต้องการปิดงวดหรือแก้ไข"}
@@ -489,24 +499,24 @@ export function MonthlyMeterOverrideModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[4px] p-1 text-slate-500 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-[#1a2e52] cursor-pointer"
+            className={BTN_ICON_CLOSE}
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
         <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 space-y-4 overflow-y-auto p-4">
+          <div className="flex-1 space-y-3.5 overflow-y-auto p-3.5">
             {/* Month & Vehicle Selector */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+                <label className={MODAL_LABEL}>
                   {isEn ? "Month" : "เดือนที่ต้องการปิดงวด"} ({year})
                 </label>
                 <select
                   value={monthNum}
                   onChange={(e) => setMonthNum(Number(e.target.value))}
-                  className={MODAL_INPUT}
+                  className={MODAL_SELECT}
                 >
                   {THAI_MONTHS.map((m) => (
                     <option key={m.index} value={m.index}>
@@ -516,13 +526,13 @@ export function MonthlyMeterOverrideModal({
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+                <label className={MODAL_LABEL}>
                   {isEn ? "Vehicle" : "เลือกรหัสรถ"}
                 </label>
                 <select
                   value={vehicleId}
                   onChange={(e) => setVehicleId(e.target.value)}
-                  className={MODAL_INPUT}
+                  className={MODAL_SELECT}
                 >
                   {vehiclesData.map((v) => (
                     <option key={v.profile.vehicleId} value={v.profile.vehicleId}>
@@ -584,9 +594,9 @@ export function MonthlyMeterOverrideModal({
             </div>
 
             {/* Override Inputs */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+                <label className={MODAL_LABEL}>
                   {isEn ? "Override Start KM" : "เลขไมล์เริ่มต้นปิดงวด (KM)"}
                 </label>
                 <input
@@ -607,7 +617,7 @@ export function MonthlyMeterOverrideModal({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+                <label className={MODAL_LABEL}>
                   {isEn ? "Override End KM" : "เลขไมล์สิ้นสุดปิดงวด (KM)"}
                 </label>
                 <input
@@ -628,7 +638,7 @@ export function MonthlyMeterOverrideModal({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+                <label className={MODAL_LABEL}>
                   {isEn ? "Override Start Hour-Meter" : "ชั่วโมงมิเตอร์เริ่มต้น (ชม.)"}
                 </label>
                 <input
@@ -649,7 +659,7 @@ export function MonthlyMeterOverrideModal({
                 />
               </div>
               <div>
-                <label className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+                <label className={MODAL_LABEL}>
                   {isEn ? "Override End Hour-Meter" : "ชั่วโมงมิเตอร์สิ้นสุด (ชม.)"}
                 </label>
                 <input
@@ -672,7 +682,7 @@ export function MonthlyMeterOverrideModal({
             </div>
 
             <div>
-              <label className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+              <label className={MODAL_LABEL}>
                 {isEn ? "Closing Note / Reason (Optional)" : "หมายเหตุการปิดงวด / เหตุผลในการปรับแก้"}
               </label>
               <input
@@ -691,13 +701,13 @@ export function MonthlyMeterOverrideModal({
 
             {/* Live Delta Preview */}
             <div
-              className={`rounded-[6px] border p-3 ${
+              className={`rounded-[6px] border p-2.5 ${
                 hasValidationError
                   ? "border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40"
                   : "border-[#b9dce8] bg-[#edf7fb] dark:border-[#1e496e] dark:bg-[#0d2238]"
               }`}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[12px]">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                 <div className="flex items-center gap-1.5 font-semibold text-[#1d2d3e] dark:text-slate-100">
                   {hasValidationError ? (
                     <AlertTriangle size={14} className="text-rose-600 dark:text-rose-400" />
@@ -739,9 +749,9 @@ export function MonthlyMeterOverrideModal({
                   type="button"
                   disabled={isSaving}
                   onClick={handleClear}
-                  className="inline-flex h-[32px] items-center gap-1.5 rounded-[4px] border border-rose-300 bg-white px-2.5 text-[12px] font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-[#0d1b33] dark:text-rose-300 dark:hover:bg-rose-950/40 cursor-pointer"
+                  className="inline-flex h-[32px] items-center justify-center gap-1.5 rounded-[4px] border border-[#fca5a5] bg-white px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap text-[#b91c1c] transition-colors hover:border-[#ef4444] hover:bg-[#fee2e2] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] cursor-pointer"
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={12} />
                   {isEn ? "Revert to Auto" : "ล้างค่าปิดงวด (กลับไปใช้อัตโนมัติ)"}
                 </button>
               )}
@@ -803,26 +813,26 @@ export function VehicleDrilldownDrawer({
     <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/45 backdrop-blur-[1px]">
       <div className="flex h-full w-full max-w-4xl flex-col border-l border-[#d9e0e5] bg-white shadow-2xl dark:border-[#1e3a5f] dark:bg-[#111e38]">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-5 py-3.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-[6px] border border-[#b9dce8] bg-[#edf7fb] text-[#087eaf] dark:border-[#1e496e] dark:bg-[#0d2238] dark:text-[#38bdf8]">
+        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[6px] border border-[#b9dce8] bg-[#edf7fb] text-[#087eaf] dark:border-[#1e496e] dark:bg-[#0d2238] dark:text-[#38bdf8]">
               {vehicle.profile.powerType === "ev" ? (
-                <Zap size={18} />
+                <Zap size={16} />
               ) : vehicle.profile.powerType === "ice" ? (
-                <Fuel size={18} />
+                <Fuel size={16} />
               ) : (
-                <Truck size={18} />
+                <Truck size={16} />
               )}
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-[15px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
                   {vehicle.profile.vehicleId}
                 </h3>
-                <span className="rounded-[4px] border border-[#d9e0e5] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#556b82] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300">
+                <span className="rounded-[4px] border border-[#d9e0e5] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#556b82] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300">
                   {getPerfGroupLabel(vehicle.profile.groupId, isEn)}
                 </span>
-                <span className="rounded-[4px] border border-[#d9e0e5] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-[#38bdf8]">
+                <span className="rounded-[4px] border border-[#d9e0e5] bg-white px-1.5 py-0.5 text-[10.5px] font-semibold text-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-[#38bdf8]">
                   {vehicle.profile.powerType === "ev"
                     ? "EV"
                     : vehicle.profile.powerType === "trailer"
@@ -832,7 +842,7 @@ export function VehicleDrilldownDrawer({
                     : "ICE"}
                 </span>
               </div>
-              <p className="text-[12px] text-[#556b82] dark:text-slate-400">
+              <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                 {vehicle.profile.description || vehicle.profile.vehicleType} •{" "}
                 {isEn ? vehicle.periodLabelEn : vehicle.periodLabelTh}
                 {vehicle.profile.capacityTon > 0
@@ -846,92 +856,94 @@ export function VehicleDrilldownDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-[4px] p-1.5 text-slate-500 hover:bg-slate-200/70 dark:text-slate-400 dark:hover:bg-[#1a2e52] cursor-pointer"
+            className={BTN_ICON_CLOSE}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          {/* Summary KPI Grid */}
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-5">
-            <div className="rounded-[6px] border border-[#d9e0e5] bg-[#f8fafc] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
-              <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
-                {isEn ? "Actual / Target" : "ระยะทางจริง / เป้า"}
+        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+          {/* Summary KPI Strip */}
+          <div className="overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+            <div className="grid grid-cols-2 divide-x divide-y divide-[#e5eaee] sm:grid-cols-5 sm:divide-y-0 dark:divide-[#1e3a5f]">
+              <div className="flex min-w-0 flex-col justify-center px-3 py-2">
+                <div className="truncate text-[11px] font-semibold leading-tight text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "Actual / Target" : "ระยะทางจริง / เป้า"}
+                </div>
+                <div className="mt-0.5 font-mono text-[14px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                  {fmtNum(vehicle.actualDistanceKm, 0)} /{" "}
+                  {vehicle.targetDistanceKm > 0 ? fmtNum(vehicle.targetDistanceKm, 0) : "—"} KM
+                </div>
+                <div className="mt-0.5 text-[10.5px] font-semibold tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                  {vehicle.achievementPct !== null ? `${fmtNum(vehicle.achievementPct, 1)}%` : "—"}
+                </div>
               </div>
-              <div className="mt-0.5 text-[14px] font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
-                {fmtNum(vehicle.actualDistanceKm, 0)} /{" "}
-                {vehicle.targetDistanceKm > 0 ? fmtNum(vehicle.targetDistanceKm, 0) : "—"} KM
-              </div>
-              <div className="text-[11px] font-semibold tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
-                {vehicle.achievementPct !== null ? `${fmtNum(vehicle.achievementPct, 1)}%` : "—"}
-              </div>
-            </div>
 
-            <div className="rounded-[6px] border border-[#d9e0e5] bg-[#f8fafc] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
-              <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
-                {isEn ? "Trips / Hours" : "เที่ยววิ่ง / ชม.มิเตอร์"}
+              <div className="flex min-w-0 flex-col justify-center px-3 py-2">
+                <div className="truncate text-[11px] font-semibold leading-tight text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "Trips / Hours" : "เที่ยววิ่ง / ชม.มิเตอร์"}
+                </div>
+                <div className="mt-0.5 font-mono text-[14px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                  {vehicle.totalTrips.toLocaleString()} / {fmtNum(vehicle.operatingHours, 1)}
+                </div>
+                <div className="mt-0.5 text-[10.5px] font-semibold tabular-nums text-[#6a6d70] dark:text-slate-300">
+                  {vehicle.tripsPerHour !== null
+                    ? `${fmtNum(vehicle.tripsPerHour, 2)} ${isEn ? "trips/hr" : "เที่ยว/ชม."}`
+                    : "—"}
+                </div>
               </div>
-              <div className="mt-0.5 text-[14px] font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
-                {vehicle.totalTrips.toLocaleString()} / {fmtNum(vehicle.operatingHours, 1)}
-              </div>
-              <div className="text-[11px] font-semibold tabular-nums text-[#556b82] dark:text-slate-300">
-                {vehicle.tripsPerHour !== null
-                  ? `${fmtNum(vehicle.tripsPerHour, 2)} ${isEn ? "trips/hr" : "เที่ยว/ชม."}`
-                  : "—"}
-              </div>
-            </div>
 
-            <div className="rounded-[6px] border border-[#d9e0e5] bg-[#f8fafc] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
-              <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
-                {isEn ? "Cost / Ton" : "ต้นทุนต่อตัน"}
+              <div className="flex min-w-0 flex-col justify-center px-3 py-2">
+                <div className="truncate text-[11px] font-semibold leading-tight text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "Cost / Ton" : "ต้นทุนต่อตัน"}
+                </div>
+                <div className="mt-0.5 font-mono text-[14px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                  {vehicle.costPerTon !== null ? `฿${fmtNum(vehicle.costPerTon, 2)}` : "—"}
+                </div>
+                <div className="mt-0.5 text-[10.5px] tabular-nums text-[#6a6d70] dark:text-slate-400">
+                  {fmtNum(vehicle.totalTon, 1)} {isEn ? "Ton" : "ตัน"}
+                </div>
               </div>
-              <div className="mt-0.5 text-[14px] font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
-                {vehicle.costPerTon !== null ? `฿${fmtNum(vehicle.costPerTon, 2)}` : "—"}
-              </div>
-              <div className="text-[11px] tabular-nums text-[#556b82] dark:text-slate-400">
-                {fmtNum(vehicle.totalTon, 1)} {isEn ? "Ton" : "ตัน"}
-              </div>
-            </div>
 
-            <div className="rounded-[6px] border border-[#d9e0e5] bg-[#f8fafc] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
-              <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
-                {vehicle.profile.powerType === "ev"
-                  ? isEn
-                    ? "EV Energy Rate"
-                    : "อัตราใช้ไฟฟ้า"
-                  : isEn
-                  ? "Fuel Rate (L/Hr)"
-                  : "อัตราใช้น้ำมัน"}
+              <div className="flex min-w-0 flex-col justify-center px-3 py-2">
+                <div className="truncate text-[11px] font-semibold leading-tight text-[#6a6d70] dark:text-slate-400">
+                  {vehicle.profile.powerType === "ev"
+                    ? isEn
+                      ? "EV Energy Rate"
+                      : "อัตราใช้ไฟฟ้า"
+                    : isEn
+                    ? "Fuel Rate (L/Hr)"
+                    : "อัตราใช้น้ำมัน"}
+                </div>
+                <div className="mt-0.5 font-mono text-[14px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                  {vehicle.profile.powerType === "ev"
+                    ? "—"
+                    : vehicle.fuelLitersPerHour !== null
+                    ? `${fmtNum(vehicle.fuelLitersPerHour, 2)} ${isEn ? "L/Hr" : "ลิตร/ชม."}`
+                    : "—"}
+                </div>
+                <div className="mt-0.5 truncate text-[10.5px] tabular-nums text-[#6a6d70] dark:text-slate-400">
+                  {vehicle.profile.powerType === "ev"
+                    ? isEn
+                      ? "Pending EV data"
+                      : "รอเชื่อมต่อภายนอก"
+                    : `${fmtNum(vehicle.fuelLiters, 1)} ${isEn ? "L" : "ลิตร"}`}
+                </div>
               </div>
-              <div className="mt-0.5 text-[14px] font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
-                {vehicle.profile.powerType === "ev"
-                  ? "—"
-                  : vehicle.fuelLitersPerHour !== null
-                  ? `${fmtNum(vehicle.fuelLitersPerHour, 2)} ${isEn ? "L/Hr" : "ลิตร/ชม."}`
-                  : "—"}
-              </div>
-              <div className="text-[11px] tabular-nums text-[#556b82] dark:text-slate-400">
-                {vehicle.profile.powerType === "ev"
-                  ? isEn
-                    ? "Pending EV data"
-                    : "รอเชื่อมต่อภายนอก"
-                  : `${fmtNum(vehicle.fuelLiters, 1)} ${isEn ? "L" : "ลิตร"}`}
-              </div>
-            </div>
 
-            <div className="rounded-[6px] border border-[#d9e0e5] bg-[#f8fafc] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
-              <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
-                {isEn ? "Total Direct Cost" : "ต้นทุนรวมทุกหมวด"}
-              </div>
-              <div className="mt-0.5 text-[14px] font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
-                ฿{Math.round(vehicle.totalCost).toLocaleString()}
-              </div>
-              <div className="text-[10.5px] tabular-nums text-[#556b82] dark:text-slate-400">
-                {isEn ? "R:" : "ซ่อม:"}
-                {Math.round(vehicle.repairCost).toLocaleString()} · {isEn ? "F:" : "น้ำมัน:"}
-                {Math.round(vehicle.fuelCost).toLocaleString()}
+              <div className="flex min-w-0 flex-col justify-center px-3 py-2">
+                <div className="truncate text-[11px] font-semibold leading-tight text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "Total Direct Cost" : "ต้นทุนรวมทุกหมวด"}
+                </div>
+                <div className="mt-0.5 font-mono text-[14px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                  ฿{Math.round(vehicle.totalCost).toLocaleString()}
+                </div>
+                <div className="mt-0.5 truncate text-[10.5px] tabular-nums text-[#6a6d70] dark:text-slate-400">
+                  {isEn ? "R:" : "ซ่อม:"}
+                  {Math.round(vehicle.repairCost).toLocaleString()} · {isEn ? "F:" : "น้ำมัน:"}
+                  {Math.round(vehicle.fuelCost).toLocaleString()}
+                </div>
               </div>
             </div>
           </div>
@@ -1004,33 +1016,33 @@ export function VehicleDrilldownDrawer({
             </div>
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-[11.5px]">
-                <thead className="bg-[#f8fafc] text-[11px] font-semibold text-[#556b82] dark:bg-[#0c1930] dark:text-slate-300">
-                  <tr className="border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
-                    <th className="px-2.5 py-2 text-left">{isEn ? "Month" : "เดือน"}</th>
-                    <th className="px-2.5 py-2 text-right">{isEn ? "Actual KM" : "ระยะทาง"}</th>
-                    <th className="px-2.5 py-2 text-right">{isEn ? "Gap KM" : "Gap"}</th>
-                    <th className="px-2.5 py-2 text-right">{isEn ? "Ach %" : "สำเร็จ%"}</th>
-                    <th className="px-2.5 py-2 text-right">{isEn ? "Trips" : "เที่ยว"}</th>
-                    <th className="px-2.5 py-2 text-right">{isEn ? "Hours" : "ชม."}</th>
-                    <th className="px-2.5 py-2 text-right">{isEn ? "Trips/Hr" : "เที่ยว/ชม."}</th>
-                    <th className="px-2.5 py-2 text-right">{isEn ? "Cost/Ton" : "บาท/ตัน"}</th>
-                    <th className="px-2.5 py-2 text-right">
+                <thead>
+                  <tr className={THEAD_ROW}>
+                    <th className="px-2.5 py-2 text-left whitespace-nowrap">{isEn ? "Month" : "เดือน"}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Actual KM" : "ระยะทาง"}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Gap KM" : "Gap"}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Ach %" : "สำเร็จ%"}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Trips" : "เที่ยว"}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Hours" : "ชม."}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Trips/Hr" : "เที่ยว/ชม."}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Cost/Ton" : "บาท/ตัน"}</th>
+                    <th className="px-2.5 py-2 text-right whitespace-nowrap">
                       {vehicle.profile.powerType === "ev" ? "kWh/Hr" : isEn ? "L/Hr" : "ลิตร/ชม."}
                     </th>
-                    <th className="px-2.5 py-2 text-center">{isEn ? "Meter" : "ปิดงวด"}</th>
+                    <th className="px-2.5 py-2 text-center whitespace-nowrap">{isEn ? "Meter" : "ปิดงวด"}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1a2e52]">
+                <tbody className={TBODY_DIVIDE}>
                   {vehicle.monthlySeries.map((m, idx) => (
-                    <tr key={m.monthKey} className="hover:bg-[#f8fafc] dark:hover:bg-[#152646]/50">
-                      <td className="px-2.5 py-1.5 font-semibold text-[#1d2d3e] dark:text-slate-200">
+                    <tr key={m.monthKey} className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]">
+                      <td className="px-2.5 py-1.5 font-semibold whitespace-nowrap text-[#1d2d3e] dark:text-slate-200">
                         {isEn ? THAI_MONTHS[idx].enShort : THAI_MONTHS[idx].thShort}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {fmtNum(m.actualDistanceKm, 1)}
                       </td>
                       <td
-                        className={`px-2.5 py-1.5 text-right font-semibold tabular-nums ${
+                        className={`px-2.5 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap ${
                           m.performanceGapKm === null
                             ? "text-slate-400"
                             : m.performanceGapKm >= 0
@@ -1042,31 +1054,31 @@ export function VehicleDrilldownDrawer({
                           ? `${m.performanceGapKm >= 0 ? "+" : ""}${fmtNum(m.performanceGapKm, 1)}`
                           : "—"}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {m.achievementPct !== null ? `${fmtNum(m.achievementPct, 1)}%` : "—"}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {m.totalTrips > 0 ? m.totalTrips.toLocaleString() : "—"}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {fmtNum(m.operatingHours, 1)}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {fmtNum(m.tripsPerHour, 2)}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {m.costPerTon !== null ? `฿${fmtNum(m.costPerTon, 2)}` : "—"}
                       </td>
-                      <td className="px-2.5 py-1.5 text-right tabular-nums">
+                      <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {vehicle.profile.powerType === "ev"
                           ? "—"
                           : fmtNum(m.fuelLitersPerHour, 2)}
                       </td>
-                      <td className="px-2.5 py-1.5 text-center">
+                      <td className="px-2.5 py-1.5 text-center whitespace-nowrap">
                         <button
                           type="button"
                           onClick={() => onEditMeter(vehicle.profile.vehicleId, m.monthIndex)}
-                          className="inline-flex items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 py-0.5 text-[11px] font-semibold text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] cursor-pointer"
+                          className={BTN_COMPACT_SECONDARY}
                         >
                           <Edit3 size={11} />
                           {m.meterSource === "override" || m.meterSource === "mixed"
