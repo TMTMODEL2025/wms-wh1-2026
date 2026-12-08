@@ -2395,8 +2395,8 @@ export function VehiclePerformanceView({
                   </div>
                   <p className="mt-0.5 text-[11px] opacity-90">
                     {isEn
-                      ? "Completed sessions from the EV Charging module (CS-01–CS-05) automatically feed kWh, electricity cost (Peak / Off-Peak / Normal), kWh/Hr, and EV Cost/Ton into this analysis."
-                      : "ข้อมูลพลังงานไฟฟ้า (kWh) และค่าไฟฟ้าสุทธิจากหน้าชาร์จไฟรถไฟฟ้า (ตู้ CS-01 ถึง CS-05) ที่ชาร์จเสร็จสิ้นแล้ว จะถูกดึงมาคำนวณอัตราใช้ไฟฟ้า (kWh/ชม.) และต้นทุนบาท/ตัน ของรถ EV แต่ละคันอัตโนมัติ"}
+                      ? "Completed sessions from all EV Charging station bays automatically feed kWh, electricity cost (Peak / Off-Peak / Normal), kWh/Hr, and EV Cost/Ton into this analysis."
+                      : "ข้อมูลพลังงานไฟฟ้า (kWh) และค่าไฟฟ้าสุทธิจากตู้ชาร์จไฟรถไฟฟ้าทุกตู้ที่ชาร์จเสร็จสิ้นแล้ว จะถูกดึงมาคำนวณอัตราใช้ไฟฟ้า (kWh/ชม.) และต้นทุนบาท/ตัน ของรถ EV แต่ละคันอัตโนมัติ"}
                   </p>
                 </div>
               </div>

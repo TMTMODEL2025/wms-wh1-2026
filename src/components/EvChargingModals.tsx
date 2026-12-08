@@ -4,17 +4,20 @@
  */
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Square, Wrench, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Plus, Square, Trash2, Wrench, X, Zap } from "lucide-react";
 import {
   EvChargerBayConfig,
   EvChargingSessionRecord,
   EvChargingSessionStatus,
 } from "../services/evChargingService";
 import {
+  EV_CHARGER_POWER_KW,
   EV_TARIFF_META,
   computePostChargingMetrics,
-  formatMinutesAsHm,
   formatShortDateTime,
+  isValidChargerBayCode,
+  normalizeChargerBayCode,
+  suggestNextChargerBayCode,
 } from "../utils/evChargingCalculations";
 
 const MODAL_OVERLAY =
@@ -38,34 +41,69 @@ const BTN_SECONDARY =
 const BTN_CLOSE =
   "inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] text-[#5b6770] transition-colors hover:bg-[#e5eaee] hover:text-[#1d2d3e] cursor-pointer dark:text-slate-400 dark:hover:bg-[#152b4f] dark:hover:text-slate-100";
 
-interface BayMaintenanceModalProps {
-  bay: EvChargerBayConfig;
+interface AddChargerBayModalProps {
+  existingBayCodes: string[];
   isEn: boolean;
   isSaving: boolean;
   onClose: () => void;
-  onConfirm: (nextStatus: "available" | "maintenance", maintenanceNote: string) => void;
+  onConfirm: (payload: { bayCode: string; label: string; powerKw: number }) => void;
 }
 
-export const BayMaintenanceModal: React.FC<BayMaintenanceModalProps> = ({
-  bay,
+export const AddChargerBayModal: React.FC<AddChargerBayModalProps> = ({
+  existingBayCodes,
   isEn,
   isSaving,
   onClose,
   onConfirm,
 }) => {
-  const [nextStatus, setNextStatus] = useState<"available" | "maintenance">(
-    bay.bayStatus === "maintenance" ? "available" : "maintenance"
+  const suggestedCode = useMemo(
+    () => suggestNextChargerBayCode(existingBayCodes),
+    [existingBayCodes]
   );
-  const [note, setNote] = useState(bay.maintenanceNote || "");
+  const existingSet = useMemo(
+    () => new Set(existingBayCodes.map((c) => normalizeChargerBayCode(c))),
+    [existingBayCodes]
+  );
+
+  const [bayCodeInput, setBayCodeInput] = useState(suggestedCode);
+  const [labelInput, setLabelInput] = useState(`ตู้ชาร์จ ${suggestedCode}`);
+  const [labelTouched, setLabelTouched] = useState(false);
+  const [powerKwInput, setPowerKwInput] = useState(String(EV_CHARGER_POWER_KW));
+
+  const normalizedCode = normalizeChargerBayCode(bayCodeInput);
+  const isCodeValid = isValidChargerBayCode(normalizedCode);
+  const isDuplicate = normalizedCode.length > 0 && existingSet.has(normalizedCode);
+  const powerKwNum = Number(powerKwInput);
+  const isPowerValid = Number.isFinite(powerKwNum) && powerKwNum >= 1 && powerKwNum <= 500;
+
+  const canSubmit = !isSaving && isCodeValid && !isDuplicate && isPowerValid;
+
+  const handleCodeChange = (nextRaw: string) => {
+    const cleaned = nextRaw.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 16);
+    setBayCodeInput(cleaned);
+    if (!labelTouched) {
+      setLabelInput(cleaned ? `ตู้ชาร์จ ${cleaned}` : "");
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+    onConfirm({
+      bayCode: normalizedCode,
+      label: labelInput.trim() || `ตู้ชาร์จ ${normalizedCode}`,
+      powerKw: Number(powerKwNum.toFixed(2)),
+    });
+  };
 
   return (
     <div className={MODAL_OVERLAY} role="dialog" aria-modal="true">
-      <div className={MODAL_CARD}>
+      <form onSubmit={handleSubmit} className={MODAL_CARD}>
         <div className={MODAL_HEADER}>
           <div className="flex items-center gap-2">
-            <Wrench className="h-4 w-4 text-[#087eaf] dark:text-[#38bdf8]" />
+            <Zap className="h-4 w-4 text-[#087eaf] dark:text-[#38bdf8]" />
             <h3 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
-              {isEn ? `Manage Charger Bay ${bay.bayCode}` : `จัดการสถานะตู้ชาร์จ ${bay.bayCode}`}
+              {isEn ? "Add New EV Charger Bay" : "เพิ่มตู้ชาร์จไฟรถไฟฟ้าใหม่"}
             </h3>
           </div>
           <button type="button" onClick={onClose} className={BTN_CLOSE} aria-label="Close">
@@ -75,8 +113,163 @@ export const BayMaintenanceModal: React.FC<BayMaintenanceModalProps> = ({
 
         <div className="space-y-3 p-4">
           <div className="text-[12px] text-[#5b6770] dark:text-slate-300">
-            {bay.label} · {bay.powerKw} kW ·{" "}
-            {isEn ? "Current:" : "สถานะปัจจุบัน:"}{" "}
+            {isEn
+              ? "New charger bays sync immediately to Operator Field, Supervisor Dashboard, filters, and reports."
+              : "ตู้ชาร์จที่เพิ่มใหม่จะแสดงผลและใช้งานได้ทันทีทั้งหน้าพนักงานหน้างาน ศูนย์ควบคุมหัวหน้างาน ตัวกรอง และรายงาน"}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label className={MODAL_LABEL}>
+                {isEn ? "Charger Bay Code *" : "รหัสตู้ชาร์จ *"}
+              </label>
+              <input
+                type="text"
+                value={bayCodeInput}
+                onChange={(e) => handleCodeChange(e.target.value)}
+                maxLength={16}
+                required
+                placeholder="CS-06"
+                className={`${MODAL_INPUT} font-mono font-bold uppercase ${
+                  bayCodeInput.trim() !== "" && (!isCodeValid || isDuplicate)
+                    ? "border-[#bb0000] dark:border-rose-500"
+                    : ""
+                }`}
+              />
+              {bayCodeInput.trim() !== "" && isDuplicate ? (
+                <div className="mt-1 text-[11px] font-semibold text-[#bb0000] dark:text-rose-400">
+                  {isEn
+                    ? `Bay code "${normalizedCode}" already exists.`
+                    : `รหัสตู้ชาร์จ "${normalizedCode}" มีอยู่ในระบบแล้ว`}
+                </div>
+              ) : bayCodeInput.trim() !== "" && !isCodeValid ? (
+                <div className="mt-1 text-[11px] font-semibold text-[#bb0000] dark:text-rose-400">
+                  {isEn
+                    ? "Use 2–16 chars: A–Z, 0–9, and hyphen (e.g., CS-06, EV-01)."
+                    : "ใช้ตัวอักษร A–Z, ตัวเลข 0–9 หรือขีดกลาง 2–16 ตัว (เช่น CS-06)"}
+                </div>
+              ) : (
+                <div className="mt-1 text-[10.5px] text-[#5b6770] dark:text-slate-400">
+                  {isEn ? `Auto-suggested: ${suggestedCode}` : `รหัสถัดไปแนะนำ: ${suggestedCode}`}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className={MODAL_LABEL}>
+                {isEn ? "Charger Power Rating (kW) *" : "กำลังไฟตู้ชาร์จ (kW) *"}
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="500"
+                value={powerKwInput}
+                onChange={(e) => setPowerKwInput(e.target.value)}
+                required
+                className={`${MODAL_INPUT} font-mono tabular-nums`}
+              />
+              <div className="mt-1 text-[10.5px] text-[#5b6770] dark:text-slate-400">
+                {isEn ? "Default fleet charger: 16 kW" : "ค่ามาตรฐานตู้ชาร์จเดิม: 16 kW"}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label className={MODAL_LABEL}>
+              {isEn ? "Bay Display Label / Location" : "ชื่อแสดงผล / ตำแหน่งช่องจอด"}
+            </label>
+            <input
+              type="text"
+              value={labelInput}
+              onChange={(e) => {
+                setLabelTouched(true);
+                setLabelInput(e.target.value);
+              }}
+              maxLength={80}
+              placeholder={
+                isEn
+                  ? `e.g., Charger ${suggestedCode} (Zone B)`
+                  : `เช่น ตู้ชาร์จ ${suggestedCode} (ช่องจอด 6)`
+              }
+              className={MODAL_INPUT}
+            />
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <button type="button" onClick={onClose} className={BTN_SECONDARY} disabled={isSaving}>
+            {isEn ? "Cancel" : "ยกเลิก"}
+          </button>
+          <button type="submit" disabled={!canSubmit} className={BTN_PRIMARY}>
+            <Plus className="h-3.5 w-3.5" />
+            {isSaving
+              ? isEn
+                ? "Adding..."
+                : "กำลังเพิ่มตู้ชาร์จ..."
+              : isEn
+              ? `Add ${normalizedCode || "Bay"}`
+              : `เพิ่มตู้ชาร์จ ${normalizedCode || ""}`}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+interface BayMaintenanceModalProps {
+  bay: EvChargerBayConfig;
+  isActiveCharging?: boolean;
+  isEn: boolean;
+  isSaving: boolean;
+  onClose: () => void;
+  onConfirm: (payload: {
+    bayStatus: "available" | "maintenance";
+    label: string;
+    powerKw: number;
+    maintenanceNote: string;
+  }) => void;
+  onDeleteBay?: (bayCode: string) => void;
+}
+
+export const BayMaintenanceModal: React.FC<BayMaintenanceModalProps> = ({
+  bay,
+  isActiveCharging = false,
+  isEn,
+  isSaving,
+  onClose,
+  onConfirm,
+  onDeleteBay,
+}) => {
+  const [nextStatus, setNextStatus] = useState<"available" | "maintenance">(bay.bayStatus);
+  const [label, setLabel] = useState(bay.label || `ตู้ชาร์จ ${bay.bayCode}`);
+  const [powerKw, setPowerKw] = useState(String(bay.powerKw || EV_CHARGER_POWER_KW));
+  const [note, setNote] = useState(bay.maintenanceNote || "");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  const powerKwNum = Number(powerKw);
+  const isPowerValid = Number.isFinite(powerKwNum) && powerKwNum >= 1 && powerKwNum <= 500;
+  const canDelete = !bay.isDefault && Boolean(onDeleteBay) && !isActiveCharging;
+
+  return (
+    <div className={MODAL_OVERLAY} role="dialog" aria-modal="true">
+      <div className={MODAL_CARD}>
+        <div className={MODAL_HEADER}>
+          <div className="flex items-center gap-2">
+            <Wrench className="h-4 w-4 text-[#087eaf] dark:text-[#38bdf8]" />
+            <h3 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              {isEn ? `Manage Charger Bay ${bay.bayCode}` : `จัดการตู้ชาร์จ ${bay.bayCode}`}
+            </h3>
+          </div>
+          <button type="button" onClick={onClose} className={BTN_CLOSE} aria-label="Close">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-3 p-4">
+          <div className="text-[12px] text-[#5b6770] dark:text-slate-300">
+            <span className="font-mono font-bold text-[#1d2d3e] dark:text-slate-100">{bay.bayCode}</span>{" "}
+            · {isEn ? "Current Status:" : "สถานะปัจจุบัน:"}{" "}
             <span
               className={
                 bay.bayStatus === "maintenance"
@@ -94,9 +287,38 @@ export const BayMaintenanceModal: React.FC<BayMaintenanceModalProps> = ({
             </span>
           </div>
 
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="sm:col-span-2">
+              <label className={MODAL_LABEL}>
+                {isEn ? "Bay Display Label" : "ชื่อแสดงผล / ตำแหน่งตู้ชาร์จ"}
+              </label>
+              <input
+                type="text"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                maxLength={80}
+                className={MODAL_INPUT}
+              />
+            </div>
+            <div>
+              <label className={MODAL_LABEL}>
+                {isEn ? "Power (kW)" : "กำลังไฟ (kW)"}
+              </label>
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="500"
+                value={powerKw}
+                onChange={(e) => setPowerKw(e.target.value)}
+                className={`${MODAL_INPUT} font-mono tabular-nums`}
+              />
+            </div>
+          </div>
+
           <div>
             <label className={MODAL_LABEL}>
-              {isEn ? "New Bay Status" : "กำหนดสถานะใหม่"}
+              {isEn ? "Bay Operational Status" : "สถานะการใช้งานตู้ชาร์จ"}
             </label>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -145,6 +367,59 @@ export const BayMaintenanceModal: React.FC<BayMaintenanceModalProps> = ({
               />
             </div>
           )}
+
+          {!bay.isDefault && onDeleteBay && (
+            <div className="rounded-[4px] border border-[#f5c2c7] bg-[#fff5f5] p-2.5 dark:border-rose-500/35 dark:bg-rose-950/25">
+              {!confirmDelete ? (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11.5px] text-[#7a0000] dark:text-rose-200">
+                    {isActiveCharging
+                      ? isEn
+                        ? "Stop active charging before deleting this custom bay."
+                        : "กรุณาหยุดการชาร์จก่อนจึงจะลบตู้ชาร์จนี้ได้"
+                      : isEn
+                      ? "Custom-added charger bay (historical logs are preserved if deleted)."
+                      : "ตู้ชาร์จที่เพิ่มใหม่ (ประวัติการชาร์จเดิมยังคงถูกเก็บไว้หากลบตู้)"}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={!canDelete || isSaving}
+                    onClick={() => setConfirmDelete(true)}
+                    className="inline-flex h-[28px] shrink-0 items-center gap-1 rounded-[4px] border border-[#f5c2c7] bg-white px-2.5 !text-[11px] font-semibold !leading-none text-[#bb0000] hover:bg-[#ffe4e6] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer dark:border-rose-500/40 dark:bg-[#0d1b33] dark:text-rose-300"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    {isEn ? "Delete Bay" : "ลบตู้ชาร์จ"}
+                  </button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-semibold text-[#7a0000] dark:text-rose-200">
+                    {isEn
+                      ? `Confirm deleting charger bay ${bay.bayCode}?`
+                      : `ยืนยันลบตู้ชาร์จ ${bay.bayCode} ออกจากระบบ?`}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => setConfirmDelete(false)}
+                      className="h-[26px] rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold !leading-none text-[#1d2d3e] cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-200"
+                    >
+                      {isEn ? "Cancel" : "ยกเลิก"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSaving}
+                      onClick={() => onDeleteBay(bay.bayCode)}
+                      className="h-[26px] rounded-[4px] bg-[#bb0000] px-2.5 !text-[11px] font-semibold !leading-none text-white hover:bg-[#990000] cursor-pointer"
+                    >
+                      {isEn ? "Confirm Delete" : "ยืนยันลบตู้"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
@@ -153,8 +428,17 @@ export const BayMaintenanceModal: React.FC<BayMaintenanceModalProps> = ({
           </button>
           <button
             type="button"
-            disabled={isSaving || (nextStatus === "maintenance" && !note.trim())}
-            onClick={() => onConfirm(nextStatus, note.trim())}
+            disabled={
+              isSaving || !isPowerValid || (nextStatus === "maintenance" && !note.trim())
+            }
+            onClick={() =>
+              onConfirm({
+                bayStatus: nextStatus,
+                label: label.trim() || `ตู้ชาร์จ ${bay.bayCode}`,
+                powerKw: Number(powerKwNum.toFixed(2)),
+                maintenanceNote: note.trim(),
+              })
+            }
             className={nextStatus === "maintenance" ? BTN_DANGER : BTN_PRIMARY}
           >
             {isSaving
@@ -162,8 +446,8 @@ export const BayMaintenanceModal: React.FC<BayMaintenanceModalProps> = ({
                 ? "Saving..."
                 : "กำลังบันทึก..."
               : isEn
-              ? "Save Bay Status"
-              : "บันทึกสถานะตู้ชาร์จ"}
+              ? "Save Changes"
+              : "บันทึกการตั้งค่าตู้ชาร์จ"}
           </button>
         </div>
       </div>

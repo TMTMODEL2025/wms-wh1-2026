@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Edit3,
   FileSpreadsheet,
+  Plus,
   RefreshCw,
   Search,
   Square,
@@ -25,17 +26,18 @@ import {
   EvChargingSessionStatus,
 } from "../services/evChargingService";
 import {
-  EV_CHARGER_BAY_CODES,
   EV_TARIFF_META,
   EV_TARIFF_RATES,
   EvChargerBayCode,
   EvTariffPeriod,
   computeRealTimeChargingMetrics,
+  formatBayRangeLabel,
   formatCountdownHms,
   formatMinutesAsHm,
   formatShortDateTime,
   formatTimeHm,
   getLocalMonthKey,
+  sortChargerBayCodes,
 } from "../utils/evChargingCalculations";
 
 interface EvChargingSupervisorViewProps {
@@ -47,6 +49,7 @@ interface EvChargingSupervisorViewProps {
   isEn: boolean;
   isLoading: boolean;
   onRefresh: () => void;
+  onOpenAddBayModal: () => void;
   onOpenBayModal: (bay: EvChargerBayConfig) => void;
   onOpenForceStopModal: (session: EvChargingSessionRecord) => void;
   onOpenEditModal: (session: EvChargingSessionRecord) => void;
@@ -92,6 +95,7 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
   isEn,
   isLoading,
   onRefresh,
+  onOpenAddBayModal,
   onOpenBayModal,
   onOpenForceStopModal,
   onOpenEditModal,
@@ -145,6 +149,20 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [allSessions]);
 
+  const bayFilterOptions = useMemo(() => {
+    const set = new Set<string>();
+    bays.forEach((b) => set.add(b.bayCode));
+    allSessions.forEach((s) => {
+      if (s.chargerId) set.add(s.chargerId);
+    });
+    return Array.from(set).sort(sortChargerBayCodes);
+  }, [bays, allSessions]);
+
+  const bayRangeLabel = useMemo(
+    () => formatBayRangeLabel(bays.map((b) => b.bayCode), isEn),
+    [bays, isEn]
+  );
+
   // Filtered sessions
   const filteredSessions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -188,8 +206,16 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
       string,
       { key: string; count: number; kwh: number; cost: number; minutes: number; pctGainSum: number; peakKwh: number }
     >();
-    EV_CHARGER_BAY_CODES.forEach((code) => {
-      byBay.set(code, { key: code, count: 0, kwh: 0, cost: 0, minutes: 0, pctGainSum: 0, peakKwh: 0 });
+    bays.forEach((b) => {
+      byBay.set(b.bayCode, {
+        key: b.bayCode,
+        count: 0,
+        kwh: 0,
+        cost: 0,
+        minutes: 0,
+        pctGainSum: 0,
+        peakKwh: 0,
+      });
     });
 
     for (const s of filteredSessions) {
@@ -230,13 +256,22 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
       if (s.tariffPeriod === "peak") vEntry.peakKwh += kwh;
       byVehicle.set(s.vehicleId, vEntry);
 
-      const bEntry = byBay.get(s.chargerId)!;
+      const bEntry = byBay.get(s.chargerId) || {
+        key: s.chargerId,
+        count: 0,
+        kwh: 0,
+        cost: 0,
+        minutes: 0,
+        pctGainSum: 0,
+        peakKwh: 0,
+      };
       bEntry.count += 1;
       bEntry.kwh += kwh;
       bEntry.cost += cost;
       bEntry.minutes += mins;
       bEntry.pctGainSum += gain;
       if (s.tariffPeriod === "peak") bEntry.peakKwh += kwh;
+      byBay.set(s.chargerId, bEntry);
     }
 
     const avgRate = totalKwh > 0 ? totalCost / totalKwh : 0;
@@ -257,9 +292,9 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
       overrideCount,
       byTariff,
       vehicleRows: Array.from(byVehicle.values()).sort((a, b) => b.cost - a.cost),
-      bayRows: Array.from(byBay.values()),
+      bayRows: Array.from(byBay.values()).sort((a, b) => sortChargerBayCodes(a.key, b.key)),
     };
-  }, [filteredSessions]);
+  }, [filteredSessions, bays]);
 
   const handleExportExcel = () => {
     const rows = filteredSessions.map((s, idx) => ({
@@ -337,42 +372,52 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
         </div>
       )}
 
-      {/* 2. 5-Bay Supervisor Control Deck (CS-01..CS-05) */}
+      {/* 2. Dynamic Supervisor Control Deck */}
       <div className={PANEL}>
         <div className={PANEL_HEADER}>
           <div className="flex items-center gap-2">
             <Zap className="h-4 w-4 text-[#087eaf] dark:text-[#38bdf8]" />
             <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
               {isEn
-                ? "Live Charger Station Control (CS-01 – CS-05)"
-                : "แผงควบคุมสถานะตู้ชาร์จ CS-01 ถึง CS-05 (เรียลไทม์)"}
+                ? `Live Charger Station Control (${bayRangeLabel} · ${bays.length} Bays)`
+                : `แผงควบคุมสถานะตู้ชาร์จ ${bayRangeLabel} (${bays.length} ตู้ · เรียลไทม์)`}
             </h3>
           </div>
-          <div className="flex items-center gap-2 text-[11.5px] text-[#5b6770] dark:text-slate-300">
-            <span>
-              {isEn ? "Active:" : "กำลังชาร์จ:"}{" "}
-              <strong className="font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
-                {activeSessions.length}
-              </strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {isEn ? "Ready:" : "ว่าง:"}{" "}
-              <strong className="font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
-                {bays.filter((b) => b.bayStatus === "available" && !activeByBay.has(b.bayCode)).length}
-              </strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {isEn ? "Maint:" : "ซ่อมบำรุง:"}{" "}
-              <strong className="font-mono tabular-nums text-[#bb0000] dark:text-rose-400">
-                {bays.filter((b) => b.bayStatus === "maintenance").length}
-              </strong>
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5 text-[11.5px] text-[#5b6770] dark:text-slate-300">
+            <div className="flex items-center gap-2">
+              <span>
+                {isEn ? "Active:" : "กำลังชาร์จ:"}{" "}
+                <strong className="font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                  {activeSessions.length}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {isEn ? "Ready:" : "ว่าง:"}{" "}
+                <strong className="font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
+                  {bays.filter((b) => b.bayStatus === "available" && !activeByBay.has(b.bayCode)).length}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {isEn ? "Maint:" : "ซ่อมบำรุง:"}{" "}
+                <strong className="font-mono tabular-nums text-[#bb0000] dark:text-rose-400">
+                  {bays.filter((b) => b.bayStatus === "maintenance").length}
+                </strong>
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenAddBayModal}
+              className="inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] bg-[#087eaf] px-2.5 !text-[11px] font-semibold !leading-none text-white transition-colors hover:bg-[#076a94] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              {isEn ? "Add Charger" : "เพิ่มตู้ชาร์จ"}
+            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 divide-y divide-[#e5eaee] sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-5 dark:divide-[#1e3a5f]">
+        <div className="grid grid-cols-1 gap-2.5 p-3 sm:grid-cols-2 lg:grid-cols-5">
           {bays.map((bay) => {
             const active = activeByBay.get(bay.bayCode);
             const isMaint = bay.bayStatus === "maintenance";
@@ -387,10 +432,24 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
               : null;
 
             return (
-              <div key={bay.bayCode} className="flex flex-col justify-between p-3">
+              <div
+                key={bay.bayCode}
+                className={`flex flex-col justify-between rounded-[5px] border p-3 ${
+                  isMaint
+                    ? "border-[#f5c2c7] bg-[#fff5f5]/50 dark:border-rose-500/35 dark:bg-rose-950/20"
+                    : active
+                    ? live?.isFull
+                      ? "border-[#b7e4c7] bg-[#f0fdf4]/60 dark:border-emerald-500/40 dark:bg-emerald-950/20"
+                      : "border-[#b8dff0] bg-[#edf7fb]/50 dark:border-[#087eaf]/50 dark:bg-[#0f294a]/40"
+                    : "border-[#d9e0e5] bg-white dark:border-[#1e3a5f] dark:bg-[#0c1930]"
+                }`}
+              >
                 <div>
                   <div className="flex items-center justify-between gap-1">
-                    <span className="font-mono text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                    <span
+                      className="font-mono text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100"
+                      title={bay.label}
+                    >
                       {bay.bayCode}
                     </span>
                     <span
@@ -493,12 +552,12 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
                       {isMaint ? (
                         <>
                           <CheckCircle2 className="h-3 w-3 text-[#107e3e] dark:text-emerald-400" />
-                          {isEn ? "Set Available" : "เปิดใช้งานตู้"}
+                          {isEn ? "Manage / Enable" : "เปิดใช้งาน / ตั้งค่า"}
                         </>
                       ) : (
                         <>
                           <Wrench className="h-3 w-3" />
-                          {isEn ? "Set Maintenance" : "แจ้งชำรุด/ซ่อม"}
+                          {isEn ? "Manage Bay" : "ตั้งค่า / แจ้งชำรุด"}
                         </>
                       )}
                     </button>
@@ -553,7 +612,7 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
               className={SELECT_CLS}
             >
               <option value="all">{isEn ? "All" : "ทุกตู้"}</option>
-              {EV_CHARGER_BAY_CODES.map((c) => (
+              {bayFilterOptions.map((c) => (
                 <option key={c} value={c}>
                   {c}
                 </option>
@@ -757,8 +816,8 @@ export const EvChargingSupervisorView: React.FC<EvChargingSupervisorViewProps> =
                     ? "Consumption by EV Vehicle"
                     : "สรุปการใช้ไฟฟ้าแยกตามเบอร์รถ"
                   : isEn
-                  ? "Utilization by Charger Bay"
-                  : "สรุปการใช้งานแยกตามตู้ชาร์จ (CS-01–CS-05)"}
+                  ? `Utilization by Charger Bay (${bayRangeLabel})`
+                  : `สรุปการใช้งานแยกตามตู้ชาร์จ (${bayRangeLabel} · ${bays.length} ตู้)`}
               </h3>
             </div>
             <div className="inline-flex h-[26px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:divide-[#1e3a5f]">

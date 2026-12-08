@@ -932,7 +932,7 @@
       "properties": {
         "id": { "type": "string", "maxLength": 128 },
         "sessionCode": { "type": "string", "maxLength": 64 },
-        "chargerId": { "type": "string", "enum": ["CS-01", "CS-02", "CS-03", "CS-04", "CS-05"], "maxLength": 16 },
+        "chargerId": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9][A-Z0-9-]{1,15}$" },
         "vehicleId": { "type": "string", "maxLength": 64 },
         "driverName": { "type": "string", "maxLength": 128 },
         "driverEmployeeId": { "type": "string", "maxLength": 64 },
@@ -976,11 +976,11 @@
     },
     "MhEvChargerBay": {
       "title": "Material Handling EV Charger Bay Configuration",
-      "description": "Operational readiness and maintenance state for the 5 EV charging bays CS-01 through CS-05",
+      "description": "Dynamic operational readiness, power rating, and maintenance state for EV charging bays (CS-01 through CS-05 and any future added bays)",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "enum": ["CS-01", "CS-02", "CS-03", "CS-04", "CS-05"], "maxLength": 16 },
-        "bayCode": { "type": "string", "enum": ["CS-01", "CS-02", "CS-03", "CS-04", "CS-05"], "maxLength": 16 },
+        "id": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9][A-Z0-9-]{1,15}$" },
+        "bayCode": { "type": "string", "minLength": 2, "maxLength": 16, "pattern": "^[A-Z0-9][A-Z0-9-]{1,15}$" },
         "label": { "type": "string", "maxLength": 80 },
         "powerKw": { "type": "number" },
         "bayStatus": { "type": "string", "enum": ["available", "maintenance"], "maxLength": 24 },

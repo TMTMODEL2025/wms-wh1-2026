@@ -11,6 +11,7 @@ import {
   Clock,
   Lock,
   Play,
+  Plus,
   ShieldCheck,
   Square,
   Wrench,
@@ -24,7 +25,6 @@ import {
   StartEvChargingInput,
 } from "../services/evChargingService";
 import {
-  EV_CHARGER_BAY_CODES,
   EV_CHARGER_POWER_KW,
   EV_METER_MAX_JUMP,
   EV_MINUTES_PER_PERCENT,
@@ -33,11 +33,13 @@ import {
   LatestVehicleMeterSnapshot,
   computePostChargingMetrics,
   computeRealTimeChargingMetrics,
+  formatBayRangeLabel,
   formatCountdownHms,
   formatMinutesAsHm,
   formatTimeHm,
   isEvChargeableVehicle,
   resolveElectricityTariff,
+  sortChargerBayCodes,
   validatePreChargeMeterReading,
 } from "../utils/evChargingCalculations";
 
@@ -57,6 +59,7 @@ interface EvChargingOperatorViewProps {
   isSubmitting: boolean;
   onStartCharging: (input: StartEvChargingInput) => Promise<boolean>;
   onStopCharging: (session: EvChargingSessionRecord) => Promise<boolean>;
+  onOpenAddBayModal?: () => void;
 }
 
 const PANEL =
@@ -92,6 +95,7 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
   isSubmitting,
   onStartCharging,
   onStopCharging,
+  onOpenAddBayModal,
 }) => {
   // Active sessions indexed by chargerId & vehicleId
   const activeByBay = useMemo(() => {
@@ -189,12 +193,22 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
   useEffect(() => {
     const isBaySelectable = (code: EvChargerBayCode) => {
       const bay = bays.find((b) => b.bayCode === code);
-      return bay?.bayStatus !== "maintenance" && !activeByBay.has(code);
+      return Boolean(bay) && bay?.bayStatus !== "maintenance" && !activeByBay.has(code);
     };
     if (chargerId && isBaySelectable(chargerId)) return;
-    const firstOpen = EV_CHARGER_BAY_CODES.find((c) => isBaySelectable(c)) || "";
+    const firstOpen = bays.find((b) => isBaySelectable(b.bayCode))?.bayCode || "";
     setChargerId(firstOpen);
   }, [bays, activeByBay, chargerId]);
+
+  const selectedBay = useMemo(
+    () => bays.find((b) => b.bayCode === chargerId) || null,
+    [bays, chargerId]
+  );
+  const selectedBayPowerKw = selectedBay?.powerKw ?? EV_CHARGER_POWER_KW;
+  const bayRangeLabel = useMemo(
+    () => formatBayRangeLabel(bays.map((b) => b.bayCode), isEn),
+    [bays, isEn]
+  );
 
   // When operator switches driver manually, auto-suggest vehicle from today's duty if available
   const handleDriverChange = (nextDriver: string) => {
@@ -267,10 +281,10 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
     const pct = Number(startBatteryPct);
     const totalMin = Math.max(0, (100 - pct) * EV_MINUTES_PER_PERCENT);
     const estFullMs = nowMs + totalMin * 60000;
-    const estKwh = (totalMin * EV_CHARGER_POWER_KW) / 60;
+    const estKwh = (totalMin * selectedBayPowerKw) / 60;
     const estCost = estKwh * currentTariff.ratePerKwh;
     return { totalMin, estFullMs, estKwh, estCost };
-  }, [batteryValidation.valid, startBatteryPct, nowMs, currentTariff]);
+  }, [batteryValidation.valid, startBatteryPct, nowMs, currentTariff, selectedBayPowerKw]);
 
   // Identify full or overdue active sessions for alert banner
   const alertActiveSessions = useMemo(() => {
@@ -295,7 +309,7 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
       const aMine = cleanMe && a.driverName.toLowerCase() === cleanMe ? 1 : 0;
       const bMine = cleanMe && b.driverName.toLowerCase() === cleanMe ? 1 : 0;
       if (aMine !== bMine) return bMine - aMine;
-      return a.chargerId.localeCompare(b.chargerId);
+      return sortChargerBayCodes(a.chargerId, b.chargerId);
     });
   }, [activeSessions, currentUserName]);
 
@@ -348,6 +362,7 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
 
     const ok = await onStartCharging({
       chargerId,
+      chargerPowerKw: selectedBayPowerKw,
       vehicleId: vehicleId.toUpperCase(),
       driverName: driverName.trim(),
       driverEmployeeId: driverOpt?.employeeId || currentUserEmployeeId || undefined,
@@ -415,36 +430,50 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
         </div>
       )}
 
-      {/* 2. 5-Bay Live Status Strip (CS-01..CS-05) */}
+      {/* 2. Dynamic Live Charger Bays Status Strip */}
       <div className={PANEL}>
         <div className={PANEL_HEADER}>
           <div className="flex items-center gap-2">
             <Zap className="h-4 w-4 text-[#087eaf] dark:text-[#38bdf8]" />
             <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
-              {isEn ? "Charging Bays CS-01 – CS-05 (Live)" : "สถานะตู้ชาร์จ CS-01 ถึง CS-05 (เรียลไทม์)"}
+              {isEn
+                ? `Charging Bays ${bayRangeLabel} (${bays.length} · Live)`
+                : `สถานะตู้ชาร์จ ${bayRangeLabel} (${bays.length} ตู้ · เรียลไทม์)`}
             </h3>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-[11.5px] text-[#5b6770] dark:text-slate-300">
-            <span>
-              {isEn ? "Available:" : "ว่าง:"}{" "}
-              <strong className="font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
-                {bays.filter((b) => b.bayStatus === "available" && !activeByBay.has(b.bayCode)).length}
-              </strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {isEn ? "Charging:" : "กำลังชาร์จ:"}{" "}
-              <strong className="font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
-                {activeSessions.length}
-              </strong>
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>
-              {isEn ? "Maintenance:" : "ชำรุด:"}{" "}
-              <strong className="font-mono tabular-nums text-[#bb0000] dark:text-rose-400">
-                {bays.filter((b) => b.bayStatus === "maintenance").length}
-              </strong>
-            </span>
+          <div className="flex flex-wrap items-center gap-2.5 text-[11.5px] text-[#5b6770] dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-2">
+              <span>
+                {isEn ? "Available:" : "ว่าง:"}{" "}
+                <strong className="font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
+                  {bays.filter((b) => b.bayStatus === "available" && !activeByBay.has(b.bayCode)).length}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {isEn ? "Charging:" : "กำลังชาร์จ:"}{" "}
+                <strong className="font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                  {activeSessions.length}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {isEn ? "Maintenance:" : "ชำรุด:"}{" "}
+                <strong className="font-mono tabular-nums text-[#bb0000] dark:text-rose-400">
+                  {bays.filter((b) => b.bayStatus === "maintenance").length}
+                </strong>
+              </span>
+            </div>
+            {isSupervisor && onOpenAddBayModal && (
+              <button
+                type="button"
+                onClick={onOpenAddBayModal}
+                className="inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] bg-[#087eaf] px-2.5 !text-[11px] font-semibold !leading-none text-white transition-colors hover:bg-[#076a94] cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {isEn ? "Add Charger" : "เพิ่มตู้ชาร์จ"}
+              </button>
+            )}
           </div>
         </div>
 
@@ -577,7 +606,7 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
                 </h3>
               </div>
               <span className="font-mono text-[11.5px] font-semibold tabular-nums text-[#5b6770] dark:text-slate-300">
-                {sortedActiveSessions.length} / {EV_CHARGER_BAY_CODES.length}{" "}
+                {sortedActiveSessions.length} / {bays.length}{" "}
                 {isEn ? "bays active" : "ตู้ใช้งาน"}
               </span>
             </div>
@@ -590,8 +619,8 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
                 </div>
                 <p className="mt-1 text-[12px] text-[#5b6770] dark:text-slate-400">
                   {isEn
-                    ? "Select an available charger bay (CS-01–CS-05) and fill the form to start a new session."
-                    : "เลือกตู้ชาร์จที่ว่าง (CS-01 ถึง CS-05) และกรอกแบบฟอร์มเพื่อกดเริ่มชาร์จไฟได้เลย"}
+                    ? `Select an available charger bay (${bayRangeLabel}) and fill the form to start a new session.`
+                    : `เลือกตู้ชาร์จที่ว่าง (${bayRangeLabel}) และกรอกแบบฟอร์มเพื่อกดเริ่มชาร์จไฟได้เลย`}
                 </p>
               </div>
             ) : (
@@ -966,12 +995,14 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
               </select>
             </div>
 
-            {/* 3. Charger Bay Selector (CS-01..CS-05) */}
+            {/* 3. Dynamic Charger Bay Selector */}
             <div>
               <label className={FIELD_LABEL}>
-                {isEn ? "Charger Bay (CS-01 – CS-05) *" : "เลือกตู้ชาร์จ (CS-01 ถึง CS-05) *"}
+                {isEn
+                  ? `Charger Bay (${bayRangeLabel}) *`
+                  : `เลือกตู้ชาร์จ (${bayRangeLabel}) *`}
               </label>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-5">
                 {bays.map((bay) => {
                   const busy = activeByBay.has(bay.bayCode);
                   const maint = bay.bayStatus === "maintenance";
@@ -1173,22 +1204,6 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
                 required
                 className={`${FIELD_INPUT} font-mono tabular-nums`}
               />
-              <div className="mt-1.5 grid grid-cols-5 gap-1.5">
-                {[20, 30, 40, 50, 60].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => setStartBatteryPct(String(pct))}
-                    className={`min-h-[34px] sm:min-h-[28px] rounded-[4px] border font-mono !text-[11.5px] font-semibold !leading-none transition-colors cursor-pointer ${
-                      startBatteryPct === String(pct)
-                        ? "border-[#087eaf] bg-[#edf7fb] text-[#087eaf] dark:border-[#38bdf8] dark:bg-[#132c4e] dark:text-[#38bdf8]"
-                        : "border-[#d9e0e5] bg-[#f7f9fb] text-[#32363a] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-300"
-                    }`}
-                  >
-                    {pct}%
-                  </button>
-                ))}
-              </div>
               {batteryValidation.message && (
                 <div className="mt-1 text-[11px] font-semibold text-[#bb0000] dark:text-rose-400">
                   {batteryValidation.message}
@@ -1257,7 +1272,11 @@ export const EvChargingOperatorView: React.FC<EvChargingOperatorViewProps> = ({
             </button>
 
             <div className="flex items-center justify-between text-[11px] text-[#5b6770] dark:text-slate-400">
-              <span>{isEn ? "16 kW · 1.45 min / 1% SoC" : "กำลังไฟ 16 kW · 1.45 นาที ต่อ 1% แบต"}</span>
+              <span>
+                {isEn
+                  ? `${selectedBayPowerKw} kW · 1.45 min / 1% SoC`
+                  : `กำลังไฟ ${selectedBayPowerKw} kW · 1.45 นาที ต่อ 1% แบต`}
+              </span>
               <span className="inline-flex items-center gap-1">
                 <Wrench className="h-3 w-3" />
                 {isEn ? "Auto-syncs to KPIs" : "ส่งข้อมูลเข้า KPI อัตโนมัติ"}

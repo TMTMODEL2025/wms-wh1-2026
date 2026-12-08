@@ -24,7 +24,10 @@ import {
   computePostChargingMetrics,
   getLocalDateYmd,
   getLocalMonthKey,
+  isValidChargerBayCode,
+  normalizeChargerBayCode,
   resolveElectricityTariff,
+  sortChargerBayCodes,
 } from "../utils/evChargingCalculations";
 
 export const MH_EV_CHARGING_SESSIONS_COLLECTION = "mh_ev_charging_sessions";
@@ -99,9 +102,12 @@ export interface EvChargerBayConfig {
   powerKw: number;
   bayStatus: EvChargerBayStatus;
   maintenanceNote?: string;
+  isDefault?: boolean;
   updatedAt: string;
   updatedBy?: string;
 }
+
+const DEFAULT_BAY_CODE_SET = new Set<string>(EV_CHARGER_BAY_CODES);
 
 export const DEFAULT_EV_CHARGER_BAYS: EvChargerBayConfig[] = EV_CHARGER_BAY_CODES.map((code, idx) => ({
   id: code,
@@ -110,6 +116,7 @@ export const DEFAULT_EV_CHARGER_BAYS: EvChargerBayConfig[] = EV_CHARGER_BAY_CODE
   powerKw: EV_CHARGER_POWER_KW,
   bayStatus: "available",
   maintenanceNote: "",
+  isDefault: true,
   updatedAt: "",
   updatedBy: "",
 }));
@@ -194,27 +201,28 @@ function saveCachedEvChargerBays(bays: EvChargerBayConfig[]): void {
 }
 
 function mergeBayConfigs(rawList: Partial<EvChargerBayConfig>[]): EvChargerBayConfig[] {
-  const map = new Map<EvChargerBayCode, EvChargerBayConfig>();
+  const map = new Map<string, EvChargerBayConfig>();
   DEFAULT_EV_CHARGER_BAYS.forEach((b) => map.set(b.bayCode, { ...b }));
 
   for (const item of rawList) {
-    const code = String(item.bayCode || item.id || "").trim().toUpperCase() as EvChargerBayCode;
-    if (!EV_CHARGER_BAY_CODES.includes(code)) continue;
-    const base = map.get(code)!;
+    const code = normalizeChargerBayCode(String(item.bayCode || item.id || ""));
+    if (!isValidChargerBayCode(code)) continue;
+    const base = map.get(code);
+    const defaultLabel = base?.label || `ตู้ชาร์จ ${code}`;
     map.set(code, {
-      ...base,
       id: code,
       bayCode: code,
-      label: sanitizeStr(item.label, 80) || base.label,
-      powerKw: sanitizeNum(item.powerKw ?? base.powerKw, 1, 500, 2),
+      label: sanitizeStr(item.label, 80) || defaultLabel,
+      powerKw: sanitizeNum(item.powerKw ?? base?.powerKw ?? EV_CHARGER_POWER_KW, 1, 500, 2),
       bayStatus: item.bayStatus === "maintenance" ? "maintenance" : "available",
       maintenanceNote: sanitizeStr(item.maintenanceNote, 300),
+      isDefault: DEFAULT_BAY_CODE_SET.has(code),
       updatedAt: sanitizeStr(item.updatedAt, 64),
       updatedBy: sanitizeStr(item.updatedBy, 128),
     });
   }
 
-  return EV_CHARGER_BAY_CODES.map((c) => map.get(c)!);
+  return Array.from(map.values()).sort((a, b) => sortChargerBayCodes(a.bayCode, b.bayCode));
 }
 
 let memorySessionsCache: EvChargingSessionRecord[] | null = null;
@@ -240,8 +248,8 @@ function removeSessionFromMemory(sessionId: string): void {
 }
 
 function normalizeSessionDoc(id: string, raw: Record<string, unknown>): EvChargingSessionRecord | null {
-  const chargerRaw = String(raw.chargerId || "").trim().toUpperCase() as EvChargerBayCode;
-  if (!EV_CHARGER_BAY_CODES.includes(chargerRaw)) return null;
+  const chargerRaw = normalizeChargerBayCode(String(raw.chargerId || ""));
+  if (!isValidChargerBayCode(chargerRaw)) return null;
   const vehicleId = sanitizeStr(raw.vehicleId, 64).toUpperCase();
   if (!vehicleId) return null;
 
@@ -422,7 +430,7 @@ export function subscribeToActiveEvChargingSessions(
   onUpdate: (activeSessions: EvChargingSessionRecord[]) => void
 ): () => void {
   const colRef = collection(dbForklift, MH_EV_CHARGING_SESSIONS_COLLECTION);
-  const q = query(colRef, where("status", "==", "charging"), limit(20));
+  const q = query(colRef, where("status", "==", "charging"), limit(50));
 
   return onSnapshot(
     q,
@@ -450,7 +458,7 @@ export function subscribeToActiveEvChargingSessions(
 }
 
 /**
- * Quota-efficient real-time listener for the 5 fixed charger bays (CS-01..CS-05).
+ * Quota-efficient real-time listener for all EV charger bays (defaults CS-01..CS-05 plus any added bays).
  */
 export function subscribeToEvChargerBays(
   onUpdate: (bays: EvChargerBayConfig[]) => void
@@ -459,14 +467,14 @@ export function subscribeToEvChargerBays(
   onUpdate(loadCachedEvChargerBays());
 
   const colRef = collection(dbForklift, MH_EV_CHARGERS_COLLECTION);
-  const q = query(colRef, limit(10));
+  const q = query(colRef, limit(50));
 
   return onSnapshot(
     q,
     (snap) => {
       const rawList: Partial<EvChargerBayConfig>[] = [];
       snap.forEach((d) => {
-        rawList.push({ id: d.id as EvChargerBayCode, ...(d.data() as Partial<EvChargerBayConfig>) });
+        rawList.push({ id: d.id, ...(d.data() as Partial<EvChargerBayConfig>) });
       });
       const merged = mergeBayConfigs(rawList);
       saveCachedEvChargerBays(merged);
@@ -485,6 +493,7 @@ export function subscribeToEvChargerBays(
 
 export interface StartEvChargingInput {
   chargerId: EvChargerBayCode;
+  chargerPowerKw?: number;
   vehicleId: string;
   driverName: string;
   driverEmployeeId?: string;
@@ -504,6 +513,10 @@ export interface StartEvChargingInput {
 export async function startEvChargingSession(
   input: StartEvChargingInput
 ): Promise<EvChargingSessionRecord> {
+  const normalizedChargerId = normalizeChargerBayCode(input.chargerId);
+  if (!isValidChargerBayCode(normalizedChargerId)) {
+    throw new Error("Invalid charger bay code");
+  }
   const now = new Date();
   const startTimeMs = now.getTime();
   const startTimeIso = now.toISOString();
@@ -524,10 +537,12 @@ export async function startEvChargingSession(
     now.getMinutes()
   ).padStart(2, "0")}-${randSuffix.slice(0, 2)}`;
 
+  const powerKw = sanitizeNum(input.chargerPowerKw ?? EV_CHARGER_POWER_KW, 1, 500, 2);
+
   const record: EvChargingSessionRecord = {
     id,
     sessionCode,
-    chargerId: input.chargerId,
+    chargerId: normalizedChargerId,
     vehicleId: sanitizeStr(input.vehicleId, 64).toUpperCase(),
     driverName: sanitizeStr(input.driverName, 128),
     driverEmployeeId: input.driverEmployeeId ? sanitizeStr(input.driverEmployeeId, 64) : undefined,
@@ -553,7 +568,7 @@ export async function startEvChargingSession(
     meterOverrideBy: input.meterOverrideBy ? sanitizeStr(input.meterOverrideBy, 128) : undefined,
     tariffPeriod: tariff.period,
     tariffRatePerKwh: tariff.ratePerKwh,
-    chargerPowerKw: EV_CHARGER_POWER_KW,
+    chargerPowerKw: powerKw,
     status: "charging",
     startTimeIso,
     startTimeMs,
@@ -745,19 +760,65 @@ export async function deleteEvChargingSessionBySupervisor(sessionId: string): Pr
   dispatchEvChargingUpdated();
 }
 
+export async function createEvChargerBay(params: {
+  bayCode: string;
+  label?: string;
+  powerKw?: number;
+  updatedBy: string;
+}): Promise<EvChargerBayConfig> {
+  const code = normalizeChargerBayCode(params.bayCode);
+  if (!isValidChargerBayCode(code)) {
+    throw new Error("Invalid charger bay code format (use A-Z, 0-9, -, 2–16 chars)");
+  }
+  const nowIso = getNowIso();
+  const firestorePayload = {
+    id: code,
+    bayCode: code,
+    label: sanitizeStr(params.label, 80) || `ตู้ชาร์จ ${code}`,
+    powerKw: sanitizeNum(params.powerKw ?? EV_CHARGER_POWER_KW, 1, 500, 2),
+    bayStatus: "available" as EvChargerBayStatus,
+    maintenanceNote: "",
+    updatedAt: nowIso,
+    updatedBy: sanitizeStr(params.updatedBy, 128),
+  };
+
+  const ref = doc(dbForklift, MH_EV_CHARGERS_COLLECTION, code);
+  try {
+    await setDoc(ref, firestorePayload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `${MH_EV_CHARGERS_COLLECTION}/${code}`);
+  }
+
+  const saved: EvChargerBayConfig = {
+    ...firestorePayload,
+    isDefault: DEFAULT_BAY_CODE_SET.has(code),
+  };
+  const cached = loadCachedEvChargerBays();
+  const next = mergeBayConfigs([...cached.filter((b) => b.bayCode !== code), saved]);
+  saveCachedEvChargerBays(next);
+  return saved;
+}
+
 export async function saveEvChargerBayStatus(params: {
   bayCode: EvChargerBayCode;
   bayStatus: EvChargerBayStatus;
+  label?: string;
+  powerKw?: number;
   maintenanceNote?: string;
   updatedBy: string;
 }): Promise<EvChargerBayConfig> {
-  const idx = EV_CHARGER_BAY_CODES.indexOf(params.bayCode);
+  const code = normalizeChargerBayCode(params.bayCode);
+  if (!isValidChargerBayCode(code)) {
+    throw new Error("Invalid charger bay code");
+  }
+  const cached = loadCachedEvChargerBays();
+  const existing = cached.find((b) => b.bayCode === code);
   const nowIso = getNowIso();
-  const payload: EvChargerBayConfig = {
-    id: params.bayCode,
-    bayCode: params.bayCode,
-    label: `ตู้ชาร์จ ${params.bayCode} (ช่องจอด ${idx + 1})`,
-    powerKw: EV_CHARGER_POWER_KW,
+  const firestorePayload = {
+    id: code,
+    bayCode: code,
+    label: sanitizeStr(params.label, 80) || existing?.label || `ตู้ชาร์จ ${code}`,
+    powerKw: sanitizeNum(params.powerKw ?? existing?.powerKw ?? EV_CHARGER_POWER_KW, 1, 500, 2),
     bayStatus: params.bayStatus,
     maintenanceNote:
       params.bayStatus === "maintenance" ? sanitizeStr(params.maintenanceNote, 300) : "",
@@ -765,19 +826,37 @@ export async function saveEvChargerBayStatus(params: {
     updatedBy: sanitizeStr(params.updatedBy, 128),
   };
 
-  const ref = doc(dbForklift, MH_EV_CHARGERS_COLLECTION, params.bayCode);
+  const ref = doc(dbForklift, MH_EV_CHARGERS_COLLECTION, code);
   try {
-    await setDoc(ref, payload, { merge: true });
+    await setDoc(ref, firestorePayload, { merge: true });
   } catch (err) {
-    handleFirestoreError(
-      err,
-      OperationType.WRITE,
-      `${MH_EV_CHARGERS_COLLECTION}/${params.bayCode}`
-    );
+    handleFirestoreError(err, OperationType.WRITE, `${MH_EV_CHARGERS_COLLECTION}/${code}`);
   }
 
-  const cached = loadCachedEvChargerBays();
-  const next = mergeBayConfigs(cached.map((b) => (b.bayCode === params.bayCode ? payload : b)));
+  const saved: EvChargerBayConfig = {
+    ...firestorePayload,
+    isDefault: DEFAULT_BAY_CODE_SET.has(code),
+  };
+  const next = mergeBayConfigs([...cached.filter((b) => b.bayCode !== code), saved]);
   saveCachedEvChargerBays(next);
-  return payload;
+  return saved;
+}
+
+export async function deleteEvChargerBay(bayCode: string): Promise<void> {
+  const code = normalizeChargerBayCode(bayCode);
+  if (!isValidChargerBayCode(code)) {
+    throw new Error("Invalid charger bay code");
+  }
+  if (DEFAULT_BAY_CODE_SET.has(code)) {
+    throw new Error("Default charger bays CS-01 through CS-05 cannot be deleted");
+  }
+  const ref = doc(dbForklift, MH_EV_CHARGERS_COLLECTION, code);
+  try {
+    await deleteDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `${MH_EV_CHARGERS_COLLECTION}/${code}`);
+  }
+  const cached = loadCachedEvChargerBays();
+  const next = mergeBayConfigs(cached.filter((b) => b.bayCode !== code));
+  saveCachedEvChargerBays(next);
 }

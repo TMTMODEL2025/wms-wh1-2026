@@ -8,7 +8,49 @@ import { MhPreStartInspectionRecord } from "../services/forkliftDataService";
 import { isElectricTractorVehicle } from "./vehicleHelpers";
 
 export const EV_CHARGER_BAY_CODES = ["CS-01", "CS-02", "CS-03", "CS-04", "CS-05"] as const;
-export type EvChargerBayCode = (typeof EV_CHARGER_BAY_CODES)[number];
+export type EvChargerBayCode = string;
+
+export const EV_CHARGER_CODE_PATTERN = /^[A-Z0-9][A-Z0-9-]{1,15}$/;
+
+export function normalizeChargerBayCode(raw: string): string {
+  return String(raw ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "-")
+    .slice(0, 16);
+}
+
+export function isValidChargerBayCode(code: string): boolean {
+  return EV_CHARGER_CODE_PATTERN.test(normalizeChargerBayCode(code));
+}
+
+export function sortChargerBayCodes(a: string, b: string): number {
+  return a.localeCompare(b, "en", { numeric: true, sensitivity: "base" });
+}
+
+export function suggestNextChargerBayCode(existingCodes: string[]): string {
+  const existingSet = new Set(existingCodes.map((c) => normalizeChargerBayCode(c)));
+  let maxCsNum = 5;
+  for (const code of existingSet) {
+    const m = /^CS-(\d+)$/.exec(code);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > maxCsNum) maxCsNum = n;
+    }
+  }
+  let candidateNum = maxCsNum + 1;
+  while (existingSet.has(`CS-${String(candidateNum).padStart(2, "0")}`) && candidateNum < 999) {
+    candidateNum += 1;
+  }
+  return `CS-${String(candidateNum).padStart(2, "0")}`;
+}
+
+export function formatBayRangeLabel(bayCodes: string[], isEn: boolean): string {
+  if (bayCodes.length === 0) return isEn ? "0 bays" : "0 ตู้";
+  const sorted = [...bayCodes].sort(sortChargerBayCodes);
+  if (sorted.length === 1) return sorted[0];
+  return `${sorted[0]} – ${sorted[sorted.length - 1]}`;
+}
 
 export const EV_MINUTES_PER_PERCENT = 1.45;
 export const EV_CHARGER_POWER_KW = 16;

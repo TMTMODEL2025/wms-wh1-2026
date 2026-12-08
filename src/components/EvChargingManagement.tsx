@@ -28,6 +28,8 @@ import {
   EvChargingSessionRecord,
   EvChargingSessionStatus,
   StartEvChargingInput,
+  createEvChargerBay,
+  deleteEvChargerBay,
   deleteEvChargingSessionBySupervisor,
   fetchEvChargingSessionsOnce,
   loadCachedEvChargingSessions,
@@ -39,12 +41,14 @@ import {
   updateEvChargingSessionBySupervisor,
 } from "../services/evChargingService";
 import {
+  formatBayRangeLabel,
   getLocalDateYmd,
   resolveLatestVehicleMeters,
 } from "../utils/evChargingCalculations";
 import { EvChargingOperatorView } from "./EvChargingOperatorView";
 import { EvChargingSupervisorView } from "./EvChargingSupervisorView";
 import {
+  AddChargerBayModal,
   BayMaintenanceModal,
   EditSessionModal,
   ForceStopSessionModal,
@@ -124,6 +128,7 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
   const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   // Supervisor modal states
+  const [isAddBayModalOpen, setIsAddBayModalOpen] = useState(false);
   const [bayModalTarget, setBayModalTarget] = useState<EvChargerBayConfig | null>(null);
   const [forceStopTarget, setForceStopTarget] = useState<EvChargingSessionRecord | null>(null);
   const [editTarget, setEditTarget] = useState<EvChargingSessionRecord | null>(null);
@@ -293,23 +298,61 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
     [forceStopTarget, currentUserName, isEn, showToast]
   );
 
+  const handleCreateBay = useCallback(
+    async (payload: { bayCode: string; label: string; powerKw: number }) => {
+      setIsSubmitting(true);
+      try {
+        const created = await createEvChargerBay({
+          bayCode: payload.bayCode,
+          label: payload.label,
+          powerKw: payload.powerKw,
+          updatedBy: currentUserName || "Supervisor",
+        });
+        setIsAddBayModalOpen(false);
+        showToast(
+          "success",
+          isEn
+            ? `Added new charger bay ${created.bayCode} (${created.powerKw} kW)`
+            : `เพิ่มตู้ชาร์จ ${created.bayCode} (${created.powerKw} kW) เรียบร้อยแล้ว`
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast("error", isEn ? `Failed to add charger bay: ${msg}` : `เพิ่มตู้ชาร์จไม่สำเร็จ: ${msg}`);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [currentUserName, isEn, showToast]
+  );
+
   const handleSaveBayStatus = useCallback(
-    async (nextStatus: "available" | "maintenance", maintenanceNote: string) => {
+    async (payload: {
+      bayStatus: "available" | "maintenance";
+      label: string;
+      powerKw: number;
+      maintenanceNote: string;
+    }) => {
       if (!bayModalTarget) return;
       setIsSubmitting(true);
       try {
         await saveEvChargerBayStatus({
           bayCode: bayModalTarget.bayCode,
-          bayStatus: nextStatus,
-          maintenanceNote,
+          bayStatus: payload.bayStatus,
+          label: payload.label,
+          powerKw: payload.powerKw,
+          maintenanceNote: payload.maintenanceNote,
           updatedBy: currentUserName || "Supervisor",
         });
         setBayModalTarget(null);
         showToast(
           "success",
           isEn
-            ? `Updated ${bayModalTarget.bayCode} to ${nextStatus === "maintenance" ? "Maintenance" : "Available"}`
-            : `อัปเดตสถานะตู้ ${bayModalTarget.bayCode} เป็น ${nextStatus === "maintenance" ? "ชำรุด/ซ่อมบำรุง" : "พร้อมใช้งาน"} แล้ว`
+            ? `Updated ${bayModalTarget.bayCode} (${payload.powerKw} kW · ${
+                payload.bayStatus === "maintenance" ? "Maintenance" : "Available"
+              })`
+            : `อัปเดตตู้ชาร์จ ${bayModalTarget.bayCode} (${payload.powerKw} kW · ${
+                payload.bayStatus === "maintenance" ? "ชำรุด/ซ่อมบำรุง" : "พร้อมใช้งาน"
+              }) แล้ว`
         );
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -319,6 +362,35 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
       }
     },
     [bayModalTarget, currentUserName, isEn, showToast]
+  );
+
+  const handleDeleteBay = useCallback(
+    async (bayCode: string) => {
+      if (activeSessions.some((s) => s.chargerId === bayCode)) {
+        showToast(
+          "error",
+          isEn
+            ? `Cannot delete ${bayCode} while a vehicle is actively charging.`
+            : `ไม่สามารถลบตู้ ${bayCode} ได้ขณะมีรถกำลังชาร์จอยู่`
+        );
+        return;
+      }
+      setIsSubmitting(true);
+      try {
+        await deleteEvChargerBay(bayCode);
+        setBayModalTarget(null);
+        showToast(
+          "success",
+          isEn ? `Deleted charger bay ${bayCode}` : `ลบตู้ชาร์จ ${bayCode} ออกจากระบบแล้ว`
+        );
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        showToast("error", isEn ? `Failed to delete bay: ${msg}` : `ลบตู้ชาร์จไม่สำเร็จ: ${msg}`);
+      } finally {
+        setIsSubmitting(false);
+      }
+    },
+    [activeSessions, isEn, showToast]
   );
 
   const handleSaveEditedSession = useCallback(
@@ -380,6 +452,20 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
     [isEn, showToast]
   );
 
+  const bayRangeLabel = useMemo(
+    () => formatBayRangeLabel(bays.map((b) => b.bayCode), isEn),
+    [bays, isEn]
+  );
+
+  const powerSummaryLabel = useMemo(() => {
+    const kws = Array.from(new Set(bays.map((b) => b.powerKw).filter((n) => Number.isFinite(n)))).sort(
+      (a, b) => a - b
+    );
+    if (kws.length === 0) return "16 kW";
+    if (kws.length === 1) return `${kws[0]} kW`;
+    return `${kws[0]}–${kws[kws.length - 1]} kW`;
+  }, [bays]);
+
   return (
     <div className="space-y-3.5">
       {/* Compact Module Toolbar & Role Mode Switcher */}
@@ -390,12 +476,14 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
           </div>
           <div className="min-w-0">
             <h2 className="truncate text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
-              {isEn ? "EV Charging Management (CS-01 – CS-05)" : "ระบบชาร์จไฟรถไฟฟ้า (EV Charging · CS-01 – CS-05)"}
+              {isEn
+                ? `EV Charging Management (${bayRangeLabel} · ${bays.length} Bays)`
+                : `ระบบชาร์จไฟรถไฟฟ้า (EV Charging · ${bayRangeLabel} · ${bays.length} ตู้)`}
             </h2>
             <div className="truncate text-[11.5px] text-[#5b6770] dark:text-slate-400">
               {isEn
-                ? "16 kW · TOU Peak/Off-Peak/Normal · Auto-synced to Vehicle Performance & Moving Cost (฿/Ton)"
-                : "ตู้ชาร์จ 16 kW · คิดค่าไฟตามช่วงเวลา Peak/Off-Peak/Normal · เชื่อมประสิทธิภาพรถและรายงานบาท/ตันอัตโนมัติ"}
+                ? `${powerSummaryLabel} · TOU Peak/Off-Peak/Normal · Auto-synced to Vehicle Performance & Moving Cost (฿/Ton)`
+                : `ตู้ชาร์จ ${powerSummaryLabel} · คิดค่าไฟตามช่วงเวลา Peak/Off-Peak/Normal · เชื่อมประสิทธิภาพรถและรายงานบาท/ตันอัตโนมัติ`}
             </div>
           </div>
         </div>
@@ -477,6 +565,7 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
           isSubmitting={isSubmitting}
           onStartCharging={handleStartCharging}
           onStopCharging={handleOperatorStopCharging}
+          onOpenAddBayModal={isSupervisor ? () => setIsAddBayModalOpen(true) : undefined}
         />
       ) : (
         <EvChargingSupervisorView
@@ -488,6 +577,7 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
           isEn={isEn}
           isLoading={isLoading}
           onRefresh={() => loadSupportingData(true)}
+          onOpenAddBayModal={() => setIsAddBayModalOpen(true)}
           onOpenBayModal={(bay) => setBayModalTarget(bay)}
           onOpenForceStopModal={(session) => setForceStopTarget(session)}
           onOpenEditModal={(session) => setEditTarget(session)}
@@ -496,13 +586,25 @@ export const EvChargingManagement: React.FC<EvChargingManagementProps> = ({
       )}
 
       {/* Supervisor Modals */}
+      {isAddBayModalOpen && (
+        <AddChargerBayModal
+          existingBayCodes={bays.map((b) => b.bayCode)}
+          isEn={isEn}
+          isSaving={isSubmitting}
+          onClose={() => setIsAddBayModalOpen(false)}
+          onConfirm={handleCreateBay}
+        />
+      )}
+
       {bayModalTarget && (
         <BayMaintenanceModal
           bay={bayModalTarget}
+          isActiveCharging={activeSessions.some((s) => s.chargerId === bayModalTarget.bayCode)}
           isEn={isEn}
           isSaving={isSubmitting}
           onClose={() => setBayModalTarget(null)}
           onConfirm={handleSaveBayStatus}
+          onDeleteBay={handleDeleteBay}
         />
       )}
 

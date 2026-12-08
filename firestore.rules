@@ -433,10 +433,14 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
+    function isValidEvChargerCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 16 && code.matches('^[A-Z0-9][A-Z0-9-]{1,15}$');
+    }
+
     function isValidMhEvChargingSession(data) {
       return data.id is string && data.id.size() > 0 && data.id.size() <= 128
         && data.sessionCode is string && data.sessionCode.size() > 0 && data.sessionCode.size() <= 64
-        && data.chargerId in ['CS-01', 'CS-02', 'CS-03', 'CS-04', 'CS-05']
+        && isValidEvChargerCode(data.chargerId)
         && data.vehicleId is string && data.vehicleId.size() > 0 && data.vehicleId.size() <= 64
         && data.driverName is string && data.driverName.size() > 0 && data.driverName.size() <= 128
         && data.workDate is string && data.workDate.size() >= 8 && data.workDate.size() <= 16
@@ -478,8 +482,9 @@ service cloud.firestore {
     }
 
     function isValidMhEvCharger(data) {
-      return data.id in ['CS-01', 'CS-02', 'CS-03', 'CS-04', 'CS-05']
-        && data.bayCode in ['CS-01', 'CS-02', 'CS-03', 'CS-04', 'CS-05']
+      return isValidEvChargerCode(data.id)
+        && isValidEvChargerCode(data.bayCode)
+        && data.id == data.bayCode
         && data.bayStatus in ['available', 'maintenance']
         && data.updatedAt is string && data.updatedAt.size() <= 64
         && (!('label' in data) || (data.label is string && data.label.size() <= 80))
