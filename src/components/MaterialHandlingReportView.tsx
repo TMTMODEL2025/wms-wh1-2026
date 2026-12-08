@@ -58,6 +58,11 @@ import {
   computePeriodMovingCostSummary,
   getMovingGroupDisplayMeta,
 } from "../utils/movingCostReport";
+import {
+  EV_CHARGING_UPDATED_EVENT,
+  EvChargingSessionRecord,
+  fetchEvChargingSessionsOnce,
+} from "../services/evChargingService";
 import { MonthlyMovingCostTab } from "./MonthlyMovingCostTab";
 import { MhSyncBufferBadge } from "./MhSyncBufferBadge";
 import { MhQuotaOptimizationModal } from "./MhQuotaOptimizationModal";
@@ -307,6 +312,7 @@ export function MaterialHandlingReportView({
   const [dailyDuties, setDailyDuties] = useState<MhDailyDutyRecord[]>([]);
   const [pmSchedules, setPmSchedules] = useState<MhPmScheduleRecord[]>([]);
   const [preStartRecords, setPreStartRecords] = useState<MhPreStartInspectionRecord[]>([]);
+  const [evChargingSessions, setEvChargingSessions] = useState<EvChargingSessionRecord[]>([]);
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -349,6 +355,7 @@ export function MaterialHandlingReportView({
           fetchMhDailyDutiesOnce(scopedRangeOptions),
           fetchMhPmSchedulesOnce(forceRefresh),
           fetchMhPreStartInspectionsOnce(scopedRangeOptions),
+          fetchEvChargingSessionsOnce({ forceRefresh, maxDocs: 1000 }),
         ]);
         const results = [...wave1, ...wave2] as [
           PromiseSettledResult<MhTransferRecord[]>,
@@ -358,6 +365,7 @@ export function MaterialHandlingReportView({
           PromiseSettledResult<MhDailyDutyRecord[]>,
           PromiseSettledResult<MhPmScheduleRecord[]>,
           PromiseSettledResult<MhPreStartInspectionRecord[]>,
+          PromiseSettledResult<EvChargingSessionRecord[]>,
         ];
 
         const quotaActive = isForkliftQuotaLimited();
@@ -412,11 +420,18 @@ export function MaterialHandlingReportView({
           );
         } else failedCount++;
 
+        if (results[7].status === "fulfilled") {
+          const val = results[7].value;
+          setEvChargingSessions((prev) =>
+            val.length === 0 && prev.length > 0 && (forceRefresh || quotaActive) ? prev : val
+          );
+        } else failedCount++;
+
         if (failedCount > 0) {
           setLoadWarning(
             isEn
-              ? `Some cloud datasets (${failedCount}/7) could not be refreshed. Showing available cached records.`
-              : `ไม่สามารถดึงข้อมูลบางส่วนจากระบบได้ (${failedCount}/7 รายการ) กำลังแสดงข้อมูลล่าสุดที่มีอยู่`
+              ? `Some cloud datasets (${failedCount}/8) could not be refreshed. Showing available cached records.`
+              : `ไม่สามารถดึงข้อมูลบางส่วนจากระบบได้ (${failedCount}/8 รายการ) กำลังแสดงข้อมูลล่าสุดที่มีอยู่`
           );
         }
 
@@ -614,6 +629,30 @@ export function MaterialHandlingReportView({
       return isYmdInRange(ymd, startDate, endDate, isAllDates);
     });
   }, [tireRecords, startDate, endDate, isAllDates]);
+
+  const filteredEvSessions = useMemo(() => {
+    return evChargingSessions.filter((s) => {
+      if (s.status !== "completed") return false;
+      const ymd = extractYmd(s.workDate, s.startTimeIso);
+      return isYmdInRange(ymd, startDate, endDate, isAllDates);
+    });
+  }, [evChargingSessions, startDate, endDate, isAllDates]);
+
+  const evElectricityCostInPeriod = useMemo(() => {
+    return filteredEvSessions.reduce((acc, s) => acc + (Number(s.netCostThb) || 0), 0);
+  }, [filteredEvSessions]);
+
+  useEffect(() => {
+    const handleEvUpdated = () => {
+      fetchEvChargingSessionsOnce({ forceRefresh: true, maxDocs: 1000 })
+        .then((rows) => setEvChargingSessions(rows))
+        .catch(() => {
+          // Non-blocking refresh
+        });
+    };
+    window.addEventListener(EV_CHARGING_UPDATED_EVENT, handleEvUpdated);
+    return () => window.removeEventListener(EV_CHARGING_UPDATED_EVENT, handleEvUpdated);
+  }, []);
 
   // ============================================================================
   // 2. Aggregated Analytics Across All 6 Material Handling Pillars
@@ -1222,11 +1261,12 @@ export function MaterialHandlingReportView({
     };
   }, [employees, filteredDuties, filteredTransfers, isEn]);
 
-  // Combined Total Operational Cost (Maintenance + PM + Fuel + Tire Replacement)
+  // Combined Total Operational Cost (Maintenance + PM + Fuel + EV Electricity + Tire Replacement)
   const totalOperationalCost =
     maintenanceAndPmStats.totalCost +
     maintenanceAndPmStats.pmCostInPeriod +
     fuelStats.outboundCost +
+    evElectricityCostInPeriod +
     tireStats.outboundCost;
 
   // Moving Cost (Baht/Ton) for the active Executive period
@@ -1238,6 +1278,7 @@ export function MaterialHandlingReportView({
       pmSchedules,
       filteredFuel,
       filteredTires,
+      filteredEvSessions,
       startDate,
       endDate,
       isAllDates,
@@ -1249,6 +1290,7 @@ export function MaterialHandlingReportView({
     pmSchedules,
     filteredFuel,
     filteredTires,
+    filteredEvSessions,
     startDate,
     endDate,
     isAllDates,
@@ -1268,6 +1310,7 @@ export function MaterialHandlingReportView({
         scope: movingScope,
         vehicles,
         monthlyDocs: preAggregated,
+        evChargingSessions,
       });
     }
 
@@ -1281,6 +1324,7 @@ export function MaterialHandlingReportView({
       pmSchedules,
       fuelRecords,
       tireRecords,
+      evChargingSessions,
     });
   }, [
     monthlySummariesByYear,
@@ -1293,6 +1337,7 @@ export function MaterialHandlingReportView({
     pmSchedules,
     fuelRecords,
     tireRecords,
+    evChargingSessions,
   ]);
 
   // ============================================================================

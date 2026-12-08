@@ -924,6 +924,71 @@
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "monthKey", "year", "month", "vehicles", "updatedAt"]
+    },
+    "MhEvChargingSession": {
+      "title": "Material Handling EV Charging Session",
+      "description": "EV vehicle charging session record with pre-charge odometer/hour meter readings, TOU electricity tariff snapshot, real-time charging timeline, and post-charging kWh and cost outputs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "sessionCode": { "type": "string", "maxLength": 64 },
+        "chargerId": { "type": "string", "enum": ["CS-01", "CS-02", "CS-03", "CS-04", "CS-05"], "maxLength": 16 },
+        "vehicleId": { "type": "string", "maxLength": 64 },
+        "driverName": { "type": "string", "maxLength": 128 },
+        "driverEmployeeId": { "type": "string", "maxLength": 64 },
+        "shift": { "type": "string", "maxLength": 64 },
+        "workDate": { "type": "string", "maxLength": 16 },
+        "monthKey": { "type": "string", "maxLength": 10 },
+        "year": { "type": "number" },
+        "startOdometerKm": { "type": "number" },
+        "startHourMeter": { "type": "number" },
+        "previousOdometerKm": { "type": "number" },
+        "previousHourMeter": { "type": "number" },
+        "startBatteryPct": { "type": "number" },
+        "meterOverrideUsed": { "type": "boolean" },
+        "meterOverrideReason": { "type": "string", "maxLength": 300 },
+        "meterOverrideBy": { "type": "string", "maxLength": 128 },
+        "tariffPeriod": { "type": "string", "enum": ["peak", "off_peak", "normal"], "maxLength": 16 },
+        "tariffRatePerKwh": { "type": "number" },
+        "chargerPowerKw": { "type": "number" },
+        "status": { "type": "string", "enum": ["charging", "completed", "cancelled"], "maxLength": 16 },
+        "startTimeIso": { "type": "string", "maxLength": 64 },
+        "startTimeMs": { "type": "number" },
+        "estimatedTotalMinutes": { "type": "number" },
+        "estimatedFullTimeIso": { "type": "string", "maxLength": 64 },
+        "estimatedFullTimeMs": { "type": "number" },
+        "endTimeIso": { "type": "string", "maxLength": 64 },
+        "endTimeMs": { "type": "number" },
+        "endBatteryPct": { "type": "number" },
+        "totalChargingMinutes": { "type": "number" },
+        "actualElapsedMinutes": { "type": "number" },
+        "overtimeMinutes": { "type": "number" },
+        "energyKwh": { "type": "number" },
+        "netCostThb": { "type": "number" },
+        "stoppedBy": { "type": "string", "maxLength": 128 },
+        "stopMethod": { "type": "string", "enum": ["operator", "supervisor_force"], "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "sessionCode", "chargerId", "vehicleId", "driverName", "workDate", "monthKey", "year", "startOdometerKm", "startHourMeter", "startBatteryPct", "tariffPeriod", "tariffRatePerKwh", "status", "startTimeIso", "startTimeMs", "createdAt", "updatedAt"]
+    },
+    "MhEvChargerBay": {
+      "title": "Material Handling EV Charger Bay Configuration",
+      "description": "Operational readiness and maintenance state for the 5 EV charging bays CS-01 through CS-05",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "enum": ["CS-01", "CS-02", "CS-03", "CS-04", "CS-05"], "maxLength": 16 },
+        "bayCode": { "type": "string", "enum": ["CS-01", "CS-02", "CS-03", "CS-04", "CS-05"], "maxLength": 16 },
+        "label": { "type": "string", "maxLength": 80 },
+        "powerKw": { "type": "number" },
+        "bayStatus": { "type": "string", "enum": ["available", "maintenance"], "maxLength": 24 },
+        "maintenanceNote": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "bayCode", "bayStatus", "updatedAt"]
     }
   },
   "firestore": {
@@ -1054,6 +1119,14 @@
     "/mh_vehicle_meter_overrides/{monthKey}": {
       "schema": "MhVehicleMeterOverrideDoc",
       "description": "Compact monthly storage (YYYY-MM) for manual closing odometer KM and hour-meter overrides per vehicle"
+    },
+    "/mh_ev_charging_sessions/{sessionId}": {
+      "schema": "MhEvChargingSession",
+      "description": "EV vehicle charging session logs with TOU electricity tariff, pre-charge meters, live progress, and completed kWh/cost records"
+    },
+    "/mh_ev_chargers/{bayCode}": {
+      "schema": "MhEvChargerBay",
+      "description": "EV charging bay operational readiness and maintenance configuration for CS-01 through CS-05"
     },
     "/wms_employees/{employeeId}": {
       "schema": "WmsEmployee",

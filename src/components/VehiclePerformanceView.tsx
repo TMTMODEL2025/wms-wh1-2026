@@ -58,6 +58,11 @@ import {
   saveVehiclePerfTargetConfig,
 } from "../services/vehiclePerformanceService";
 import {
+  EV_CHARGING_UPDATED_EVENT,
+  EvChargingSessionRecord,
+  fetchEvChargingSessionsOnce,
+} from "../services/evChargingService";
+import {
   FleetAggregatedKpis,
   KpiComparisonDelta,
   VehiclePeriodPerformance,
@@ -257,6 +262,7 @@ export function VehiclePerformanceView({
   const [maintenanceRecords, setMaintenanceRecords] = useState<MhMaintenanceRecord[]>([]);
   const [pmSchedules, setPmSchedules] = useState<MhPmScheduleRecord[]>([]);
   const [tireRecords, setTireRecords] = useState<MhTireStockRecord[]>([]);
+  const [evChargingSessions, setEvChargingSessions] = useState<EvChargingSessionRecord[]>([]);
   const [targetConfig, setTargetConfig] = useState<VehiclePerfTargetConfig>(EMPTY_TARGET_CONFIG);
   const [meterOverrides, setMeterOverrides] = useState<
     Record<string, VehicleMonthlyMeterOverrideDoc>
@@ -295,12 +301,13 @@ export function VehiclePerformanceView({
           ),
         ]);
 
-        // Wave 2: Direct cost datasets
+        // Wave 2: Direct cost & EV energy datasets
         const wave2 = await Promise.allSettled([
           fetchMhFuelStockOnce({ startDate: startTwoYear, endDate: endTwoYear, forceRefresh }),
           fetchMhMaintenanceOnce({ startDate: startTwoYear, endDate: endTwoYear, forceRefresh }),
           fetchMhPmSchedulesOnce(forceRefresh),
           fetchMhTireStockOnce({ startDate: startTwoYear, endDate: endTwoYear, forceRefresh }),
+          fetchEvChargingSessionsOnce({ forceRefresh, maxDocs: 1000 }),
         ]);
 
         let failedCount = 0;
@@ -320,6 +327,8 @@ export function VehiclePerformanceView({
         if (wave2[2].status === "fulfilled") setPmSchedules(wave2[2].value);
         else failedCount++;
         if (wave2[3].status === "fulfilled") setTireRecords(wave2[3].value);
+        else failedCount++;
+        if (wave2[4].status === "fulfilled") setEvChargingSessions(wave2[4].value);
         else failedCount++;
 
         if (failedCount > 0) {
@@ -344,6 +353,18 @@ export function VehiclePerformanceView({
     loadData(false);
   }, [loadData]);
 
+  useEffect(() => {
+    const handleEvUpdated = () => {
+      fetchEvChargingSessionsOnce({ forceRefresh: true, maxDocs: 1000 })
+        .then((rows) => setEvChargingSessions(rows))
+        .catch(() => {
+          // Non-blocking refresh
+        });
+    };
+    window.addEventListener(EV_CHARGING_UPDATED_EVENT, handleEvUpdated);
+    return () => window.removeEventListener(EV_CHARGING_UPDATED_EVENT, handleEvUpdated);
+  }, []);
+
   // Compute full dataset from real WMS records
   const fullDataset = useMemo(() => {
     return buildVehiclePerformanceDataset({
@@ -356,6 +377,7 @@ export function VehiclePerformanceView({
       maintenanceRecords,
       pmSchedules,
       tireRecords,
+      evChargingSessions,
       targetConfig,
       meterOverrides,
     });
@@ -369,6 +391,7 @@ export function VehiclePerformanceView({
     maintenanceRecords,
     pmSchedules,
     tireRecords,
+    evChargingSessions,
     targetConfig,
     meterOverrides,
   ]);
@@ -438,7 +461,13 @@ export function VehiclePerformanceView({
     let sumIceHrsWithFuel = 0;
     let sumIceDistWithFuel = 0;
     let sumIceFuelWithDist = 0;
+    let sumEvEnergyKwh = 0;
+    let hasEvEnergyData = false;
+    let sumEvKwhWithHrs = 0;
+    let sumEvHrsWithKwh = 0;
     let sumFuelCost = 0;
+    let sumEvEnergyCost = 0;
+    let hasEvCostData = false;
     let sumRepairCost = 0;
     let sumPmCost = 0;
     let sumTireCost = 0;
@@ -477,6 +506,18 @@ export function VehiclePerformanceView({
           sumIceFuelWithDist += v.fuelLiters;
         }
       }
+      if (v.evEnergyKwh !== null && v.evEnergyKwh > 0) {
+        hasEvEnergyData = true;
+        sumEvEnergyKwh += v.evEnergyKwh;
+        if (v.operatingHours !== null && v.operatingHours > 0) {
+          sumEvKwhWithHrs += v.evEnergyKwh;
+          sumEvHrsWithKwh += v.operatingHours;
+        }
+      }
+      if (v.evEnergyCost !== null && v.evEnergyCost > 0) {
+        hasEvCostData = true;
+        sumEvEnergyCost += v.evEnergyCost;
+      }
       sumFuelCost += v.fuelCost;
       sumRepairCost += v.repairCost;
       sumPmCost += v.pmCost;
@@ -514,10 +555,10 @@ export function VehiclePerformanceView({
         sumIceHrsWithFuel > 0 ? sumIceFuelWithHrs / sumIceHrsWithFuel : null,
       kmPerLiter:
         sumIceFuelWithDist > 0 ? sumIceDistWithFuel / sumIceFuelWithDist : null,
-      evEnergyKwh: null,
-      evKwhPerHour: null,
+      evEnergyKwh: hasEvEnergyData ? sumEvEnergyKwh : null,
+      evKwhPerHour: sumEvHrsWithKwh > 0 ? sumEvKwhWithHrs / sumEvHrsWithKwh : null,
       fuelCost: sumFuelCost,
-      evEnergyCost: null,
+      evEnergyCost: hasEvCostData ? sumEvEnergyCost : null,
       repairCost: sumRepairCost,
       pmCost: sumPmCost,
       tireCost: sumTireCost,
@@ -525,7 +566,7 @@ export function VehiclePerformanceView({
       costPerTon: sumTon > 0 ? sumTotalCost / sumTon : null,
       repairCostPerTon: sumTon > 0 ? sumRepairCost / sumTon : null,
       pmCostPerTon: sumTon > 0 ? sumPmCost / sumTon : null,
-      fuelCostPerTon: sumTon > 0 ? sumFuelCost / sumTon : null,
+      fuelCostPerTon: sumTon > 0 ? (sumFuelCost + sumEvEnergyCost) / sumTon : null,
       tireCostPerTon: sumTon > 0 ? sumTireCost / sumTon : null,
     };
   }, [isFilteredSubset, fullDataset.fleetSummary, filteredVehicles]);
@@ -1222,20 +1263,32 @@ export function VehiclePerformanceView({
                   </div>
 
                   {/* KPI 10: EV Energy Consumption */}
-                  <div className={`${KPI_CELL} bg-[#f8fafc]/70 dark:bg-[#0d1b33]/50`}>
+                  <div className={KPI_CELL}>
                     <div className={KPI_LABEL}>
                       10. {isEn ? "EV Energy Rate" : "อัตราใช้ไฟฟ้า (EV)"}
                     </div>
                     <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
-                      <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-slate-400 dark:text-slate-500">
-                        —
+                      <span
+                        className={`font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums ${
+                          scopedFleetSummary.evKwhPerHour !== null
+                            ? "text-emerald-700 dark:text-emerald-400"
+                            : "text-slate-400 dark:text-slate-500"
+                        }`}
+                      >
+                        {fmt(scopedFleetSummary.evKwhPerHour, 2)}
                       </span>
-                      <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">
+                      <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
                         {isEn ? "kWh/Hr" : "kWh/ชม."}
                       </span>
                     </div>
                     <div className="mt-0.5 truncate text-[10.5px] font-medium text-[#087eaf] dark:text-[#38bdf8]">
-                      {isEn ? "Pending external EV data" : "รอเชื่อมต่อข้อมูลภายนอก"}
+                      {scopedFleetSummary.evEnergyKwh !== null
+                        ? `${fmt(scopedFleetSummary.evEnergyKwh, 1)} kWh (${fmtCurrency(
+                            scopedFleetSummary.evEnergyCost || 0
+                          )})`
+                        : isEn
+                        ? "Synced with EV Charging"
+                        : "เชื่อมระบบชาร์จไฟ EV อัตโนมัติ"}
                     </div>
                   </div>
                 </div>
@@ -1337,13 +1390,18 @@ export function VehiclePerformanceView({
                           <span className="text-[#556b82] dark:text-slate-400">
                             {isEn ? "EV Energy (kWh)" : "พลังงานไฟฟ้า (kWh)"}
                           </span>
-                          <span className="font-medium text-slate-400">
-                            — ({isEn ? "Pending" : "รอเชื่อมต่อ"})
+                          <span className="font-semibold tabular-nums">
+                            {fullDataset.evSummary.evEnergyKwh !== null
+                              ? `${fmt(fullDataset.evSummary.evEnergyKwh, 1)} kWh (${fmt(
+                                  fullDataset.evSummary.evKwhPerHour,
+                                  2
+                                )} ${isEn ? "kWh/Hr" : "kWh/ชม."})`
+                              : "—"}
                           </span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-[#556b82] dark:text-slate-400">
-                            {isEn ? "Cost/Ton (Maint+Tire)" : "บาท/ตัน (ซ่อม+ยาง)"}
+                            {isEn ? "Cost per Ton (Incl. EV Power)" : "ต้นทุนต่อตัน (รวมค่าไฟ EV)"}
                           </span>
                           <span className="font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
                             {fullDataset.evSummary.costPerTon !== null
@@ -2326,26 +2384,26 @@ export function VehiclePerformanceView({
           ================================================================== */}
           {activeTab === "ev" && (
             <div className="space-y-2.5">
-              {/* Explicit EV Integration Status Banner */}
-              <div className="flex items-start gap-2.5 rounded-[6px] border border-[#b9dce8] bg-[#edf7fb] px-3.5 py-2.5 text-[11.5px] text-[#075985] dark:border-[#1e496e] dark:bg-[#0d2238] dark:text-[#7dd3fc]">
-                <Zap size={15} className="mt-0.5 shrink-0" />
+              {/* Live EV Charging Sync Banner */}
+              <div className="flex items-start gap-2.5 rounded-[6px] border border-emerald-200 bg-emerald-50/80 px-3.5 py-2.5 text-[11.5px] text-emerald-900 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">
+                <Zap size={15} className="mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <div>
                   <div className="font-bold">
                     {isEn
-                      ? "EV Charging Telemetry (kWh & Electricity Cost) — Awaiting External Integration"
-                      : "ข้อมูลพลังงานไฟฟ้ารถ EV (kWh และค่าไฟฟ้า) — รอเชื่อมต่อข้อมูลจากระบบภายนอก"}
+                      ? "EV Charging Telemetry (kWh & TOU Electricity Cost) — Connected Live"
+                      : "เชื่อมต่อข้อมูลพลังงานไฟฟ้ารถ EV (kWh และค่าไฟฟ้าตามช่วงเวลา TOU) อัตโนมัติ"}
                   </div>
                   <p className="mt-0.5 text-[11px] opacity-90">
                     {isEn
-                      ? "Per policy, zero synthetic/mock kWh values are generated. All existing WMS operational metrics for EV tractors (Actual KM, Target/Gap, Trips, Hour-Meter, Repair/PM/Tire Costs) are calculated live below while kWh & kWh/Hr columns remain cleanly reserved."
-                      : "ระบบไม่สร้างตัวเลข kWh จำลอง โดยช่องพลังงานไฟฟ้า (kWh), ค่าไฟฟ้า และอัตราการใช้ไฟฟ้า (kWh/ชม.) จะแสดงเป็นค่าว่าง (—) จนกว่าจะเชื่อมต่อข้อมูลจริงจากภายนอก ขณะที่ข้อมูลจริงที่มีอยู่ใน WMS (ระยะทาง, เป้าหมาย/Gap, เที่ยววิ่ง, ชั่วโมงมิเตอร์ และค่าซ่อม/PM/ยาง) แสดงผลครบถ้วนตามจริง"}
+                      ? "Completed sessions from the EV Charging module (CS-01–CS-05) automatically feed kWh, electricity cost (Peak / Off-Peak / Normal), kWh/Hr, and EV Cost/Ton into this analysis."
+                      : "ข้อมูลพลังงานไฟฟ้า (kWh) และค่าไฟฟ้าสุทธิจากหน้าชาร์จไฟรถไฟฟ้า (ตู้ CS-01 ถึง CS-05) ที่ชาร์จเสร็จสิ้นแล้ว จะถูกดึงมาคำนวณอัตราใช้ไฟฟ้า (kWh/ชม.) และต้นทุนบาท/ตัน ของรถ EV แต่ละคันอัตโนมัติ"}
                   </p>
                 </div>
               </div>
 
               {/* EV Fleet Real KPIs */}
               <div className={PANEL}>
-                <div className="grid grid-cols-2 divide-x divide-y divide-[#e5eaee] sm:grid-cols-5 sm:divide-y-0 dark:divide-[#1e3a5f]">
+                <div className="grid grid-cols-2 divide-x divide-y divide-[#e5eaee] sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0 dark:divide-[#1e3a5f]">
                   <div className={KPI_CELL}>
                     <div className={KPI_LABEL}>
                       {isEn ? "EV Fleet Count" : "จำนวนรถไฟฟ้า (EV)"}
@@ -2383,18 +2441,34 @@ export function VehiclePerformanceView({
                     <div className={KPI_LABEL}>
                       {isEn ? "EV Energy (kWh)" : "ไฟฟ้าที่ใช้ (kWh)"}
                     </div>
-                    <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap text-slate-400">
-                      <span className="font-mono text-[16px] font-bold leading-tight tabular-nums">—</span>
-                      <span className="text-[11px] font-medium">kWh</span>
+                    <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+                      <span className="font-mono text-[16px] font-bold leading-tight tabular-nums text-emerald-700 dark:text-emerald-400">
+                        {fmt(fullDataset.evSummary.evEnergyKwh, 1)}
+                      </span>
+                      <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">kWh</span>
+                    </div>
+                  </div>
+                  <div className={KPI_CELL}>
+                    <div className={KPI_LABEL}>
+                      {isEn ? "Electricity Cost" : "ค่าไฟฟ้าสะสม EV"}
+                    </div>
+                    <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+                      <span className="font-mono text-[16px] font-bold leading-tight tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                        {fullDataset.evSummary.evEnergyCost !== null
+                          ? fmtCurrency(fullDataset.evSummary.evEnergyCost, 0)
+                          : "—"}
+                      </span>
                     </div>
                   </div>
                   <div className={KPI_CELL}>
                     <div className={KPI_LABEL}>
                       {isEn ? "EV Rate (kWh/Hr)" : "อัตราใช้ไฟฟ้า (kWh/ชม.)"}
                     </div>
-                    <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap text-slate-400">
-                      <span className="font-mono text-[16px] font-bold leading-tight tabular-nums">—</span>
-                      <span className="text-[11px] font-medium">kWh/ชม.</span>
+                    <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+                      <span className="font-mono text-[16px] font-bold leading-tight tabular-nums text-emerald-700 dark:text-emerald-400">
+                        {fmt(fullDataset.evSummary.evKwhPerHour, 2)}
+                      </span>
+                      <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">kWh/ชม.</span>
                     </div>
                   </div>
                 </div>
@@ -2419,9 +2493,10 @@ export function VehiclePerformanceView({
                         <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Op. Hours" : "ชม.มิเตอร์"}</th>
                         <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Trips/Hr" : "เที่ยว/ชม."}</th>
                         <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "kWh" : "ไฟฟ้า (kWh)"}</th>
+                        <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Elec. Cost" : "ค่าไฟฟ้า"}</th>
                         <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "kWh/Hr" : "kWh/ชม."}</th>
-                        <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Maint+Tire" : "ซ่อม/PM/ยาง"}</th>
-                        <th className="px-3 py-2 text-right whitespace-nowrap">{isEn ? "Cost/Ton*" : "บาท/ตัน*"}</th>
+                        <th className="px-2.5 py-2 text-right whitespace-nowrap">{isEn ? "Total Cost" : "ต้นทุนรวม"}</th>
+                        <th className="px-3 py-2 text-right whitespace-nowrap">{isEn ? "Cost/Ton" : "บาท/ตัน"}</th>
                       </tr>
                     </thead>
                     <tbody className={TBODY_DIVIDE}>
@@ -2462,8 +2537,17 @@ export function VehiclePerformanceView({
                           <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                             {fmt(v.tripsPerHour, 2)}
                           </td>
-                          <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap text-slate-400">—</td>
-                          <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap text-slate-400">—</td>
+                          <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap text-emerald-700 dark:text-emerald-400">
+                            {fmt(v.evEnergyKwh, 1)}
+                          </td>
+                          <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap text-[#087eaf] dark:text-[#38bdf8]">
+                            {v.evEnergyCost !== null && v.evEnergyCost > 0
+                              ? fmtCurrency(v.evEnergyCost, 0)
+                              : "—"}
+                          </td>
+                          <td className="px-2.5 py-1.5 text-right font-semibold tabular-nums whitespace-nowrap">
+                            {fmt(v.evKwhPerHour, 2)}
+                          </td>
                           <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                             {v.totalCost > 0 ? fmtCurrency(v.totalCost) : "—"}
                           </td>
@@ -2474,7 +2558,7 @@ export function VehiclePerformanceView({
                       ))}
                       {evVehicles.length === 0 && (
                         <tr>
-                          <td colSpan={11} className="px-4 py-6 text-center text-[12px] text-[#6a6d70]">
+                          <td colSpan={12} className="px-4 py-6 text-center text-[12px] text-[#6a6d70]">
                             {isEn ? "No EV vehicles found in current filter." : "ไม่พบรถไฟฟ้า (EV) ในตัวกรองปัจจุบัน"}
                           </td>
                         </tr>
@@ -2483,10 +2567,9 @@ export function VehiclePerformanceView({
                   </table>
                 </div>
                 <div className="border-t border-[#e5eaee] bg-[#f8fafc] px-3.5 py-1.5 text-[11px] text-[#6a6d70] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-400">
-                  *{" "}
                   {isEn
-                    ? "EV Cost/Ton currently reflects direct Maintenance, PM, and Tire costs only (excluding external electricity billing)."
-                    : "บาท/ตัน ของรถ EV ในปัจจุบันคำนวณจากค่าซ่อมบำรุง ค่า PM และค่ายางเท่านั้น (ยังไม่รวมค่าไฟฟ้าจากระบบภายนอก)"}
+                    ? "Total Cost & Cost/Ton for EV vehicles automatically include completed EV Charging electricity costs plus Maintenance, PM, and Tire costs."
+                    : "ต้นทุนรวมและบาท/ตัน ของรถ EV คำนวณรวมค่าไฟฟ้าจากการชาร์จจริง พร้อมค่าซ่อมบำรุง ค่า PM และค่ายางครบทั้ง 4 หมวดอัตโนมัติ"}
                 </div>
               </div>
             </div>
@@ -2664,7 +2747,12 @@ export function VehiclePerformanceView({
                           {
                             no: 10,
                             name: isEn ? "EV Energy Consumption" : "อัตราการใช้ไฟฟ้ารถ EV (EV Energy Consumption)",
-                            val: isEn ? "Pending External Data" : "รอเชื่อมต่อข้อมูลภายนอก",
+                            val:
+                              scopedFleetSummary.evKwhPerHour !== null
+                                ? fmt(scopedFleetSummary.evKwhPerHour, 2)
+                                : scopedFleetSummary.evEnergyKwh !== null
+                                ? `${fmt(scopedFleetSummary.evEnergyKwh, 1)} kWh`
+                                : "—",
                             unit: isEn ? "kWh/Hr" : "kWh/ชม.",
                             mom: "—",
                             yoy: "—",

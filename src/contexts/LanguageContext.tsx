@@ -38,6 +38,7 @@ export interface Translations {
   vehicleManagement: string;
   employeeManagement: string;
   fuelManagement: string;
+  evCharging: string;
 
   // Inventory Submenu
   slitFilm: string;
@@ -61,6 +62,7 @@ export interface Translations {
   vehiclesSubtitle: string;
   employeesSubtitle: string;
   fuelSubtitle: string;
+  evChargingSubtitle: string;
   slitSubtitle: string;
   rmSubtitle: string;
   coilSubtitle: string;
@@ -231,6 +233,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     vehicleManagement: "การจัดการยานพาหนะ",
     employeeManagement: "การจัดการพนักงาน",
     fuelManagement: "การจัดการน้ำมันเชื้อเพลิง",
+    evCharging: "ชาร์จไฟรถไฟฟ้า",
 
     // Inventory Submenu
     slitFilm: "เหล็กสลิต / ฟิล์ม",
@@ -254,6 +257,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     vehiclesSubtitle: "ข้อมูลทะเบียนยานพาหนะ สถานะการทำงาน และการจัดสรรคนขับ",
     employeesSubtitle: "บัญชีรายชื่อกำลังพลฝ่ายขนย้าย บทบาทหน้าที่ และคุณสมบัติการจัดสรร",
     fuelSubtitle: "ประวัติการจ่ายน้ำมันดีเซลยานพาหนะ การติดตามสต็อกหัวจ่าย และอัตราสิ้นเปลือง",
+    evChargingSubtitle: "ระบบควบคุมตู้ชาร์จไฟรถไฟฟ้า CS-01 ถึง CS-05 คำนวณพลังงาน kWh และค่าไฟฟ้าตามช่วงเวลา Peak/Off-Peak/Normal",
     slitSubtitle: "สินค้าคงคลังเหล็กสลิตและประวัติการเคลื่อนไหว",
     rmSubtitle: "การจัดการคลังวัตถุดิบเหล็กแผ่น",
     coilSubtitle: "คลังเหล็กม้วนและการจ่ายเข้าสู่สายการผลิต",
@@ -422,6 +426,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     vehicleManagement: "Vehicle Management",
     employeeManagement: "Employee Management",
     fuelManagement: "Fuel Management",
+    evCharging: "EV Charging",
 
     // Inventory Submenu
     slitFilm: "Slit / Film",
@@ -445,6 +450,7 @@ const TRANSLATIONS: Record<Language, Translations> = {
     vehiclesSubtitle: "Fleet asset configuration, operational status and driver allocation",
     employeesSubtitle: "Material Handling workforce roster, operator roles and dispatch eligibility",
     fuelSubtitle: "Fleet diesel issue records, dispenser stock monitoring and fuel consumption",
+    evChargingSubtitle: "EV charging bays CS-01 to CS-05 with live kWh tracking and Peak/Off-Peak/Normal electricity tariff",
     slitSubtitle: "Slit steel inventory and transactions",
     rmSubtitle: "Raw material inventory management",
     coilSubtitle: "Coil inventory and production supply",

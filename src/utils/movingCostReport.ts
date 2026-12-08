@@ -15,6 +15,7 @@ import {
   isRmTransferRecord,
 } from "../services/forkliftDataService";
 import type { MhMonthlySummaryDoc } from "../services/mhDailyBucketEngine";
+import type { EvChargingSessionRecord } from "../services/evChargingService";
 import {
   isClampTruckVehicle,
   isElectricTractorVehicle,
@@ -364,8 +365,8 @@ function finalizeBuckets(
   totalCostPerTon: number | null;
   categoryShares: MovingCategoryShares;
 } {
-  // Active Moving groups exclude TTEV (reserved until EV electricity module is added)
-  const activeGroupIds: MovingVehicleGroupId[] = ["tt_sc", "fl", "ttl", "unassigned"];
+  // All fleet groups including Electric Tractor (TTEV-) are active now that EV Charging is live
+  const activeGroupIds: MovingVehicleGroupId[] = ["tt_sc", "ttev", "fl", "ttl", "unassigned"];
 
   let totalRepairCost = 0;
   let totalPmCost = 0;
@@ -401,23 +402,6 @@ function finalizeBuckets(
     const repairPmCost = r.repairCost + r.pmCost;
     const rawTotal = repairPmCost + r.fuelCost + r.tireCost;
 
-    if (gid === "ttev") {
-      groups[gid] = {
-        groupId: "ttev",
-        repairCost: 0,
-        pmCost: 0,
-        repairPmCost: 0,
-        fuelCost: 0,
-        tireCost: 0,
-        totalCost: 0,
-        sharePct: 0,
-        costPerTon: null,
-        isReservedPlaceholder: true,
-        deferredCostNote: rawTotal > 0 ? rawTotal : 0,
-      };
-      return;
-    }
-
     groups[gid] = {
       groupId: gid,
       repairCost: r.repairCost,
@@ -428,6 +412,7 @@ function finalizeBuckets(
       totalCost: rawTotal,
       sharePct: totalCost > 0 ? (rawTotal / totalCost) * 100 : 0,
       costPerTon: scopedTon > 0 ? rawTotal / scopedTon : null,
+      isReservedPlaceholder: false,
     };
   });
 
@@ -461,6 +446,7 @@ export function computeAnnualMovingCostSummary(params: {
   pmSchedules: MhPmScheduleRecord[];
   fuelRecords: MhFuelStockRecord[];
   tireRecords: MhTireStockRecord[];
+  evChargingSessions?: EvChargingSessionRecord[];
 }): AnnualMovingCostSummary {
   const {
     year,
@@ -471,6 +457,7 @@ export function computeAnnualMovingCostSummary(params: {
     pmSchedules,
     fuelRecords,
     tireRecords,
+    evChargingSessions = [],
   } = params;
 
   const yearPrefix = `${year}-`;
@@ -575,6 +562,19 @@ export function computeAnnualMovingCostSummary(params: {
     slot.rawBuckets[gid].tireCost += cost;
   });
 
+  // 6. EV Charging Electricity Cost (rolled into energy/fuel cost of the EV fleet group)
+  evChargingSessions.forEach((sess) => {
+    if (sess.status !== "completed") return;
+    const ymd = extractYmdSafe(sess.workDate, sess.startTimeIso);
+    const slot = getMonthSlot(ymd);
+    if (!slot) return;
+    const cost = typeof sess.netCostThb === "number" && !isNaN(sess.netCostThb) && sess.netCostThb > 0 ? sess.netCostThb : 0;
+    if (cost <= 0) return;
+    const resolved = resolveVehicleGroupFromRef(sess.vehicleId, lookup);
+    const gid: MovingVehicleGroupId = resolved === "unassigned" ? "ttev" : resolved;
+    slot.rawBuckets[gid].fuelCost += cost;
+  });
+
   // Build finalized 12 monthly rows & annual rollup
   const annualRaw = createEmptyRawBuckets();
   let annualTrips = 0;
@@ -676,6 +676,7 @@ export function computePeriodMovingCostSummary(params: {
   pmSchedules: MhPmScheduleRecord[];
   filteredFuel: MhFuelStockRecord[];
   filteredTires: MhTireStockRecord[];
+  filteredEvSessions?: EvChargingSessionRecord[];
   startDate: string;
   endDate: string;
   isAllDates: boolean;
@@ -687,6 +688,7 @@ export function computePeriodMovingCostSummary(params: {
     pmSchedules,
     filteredFuel,
     filteredTires,
+    filteredEvSessions = [],
     startDate,
     endDate,
     isAllDates,
@@ -737,6 +739,15 @@ export function computePeriodMovingCostSummary(params: {
     if (cost <= 0) return;
     const gid = resolveVehicleGroupFromRef(r.vehicleNumber || r.vehicleId, lookup);
     raw[gid].tireCost += cost;
+  });
+
+  filteredEvSessions.forEach((sess) => {
+    if (sess.status !== "completed") return;
+    const cost = typeof sess.netCostThb === "number" && !isNaN(sess.netCostThb) && sess.netCostThb > 0 ? sess.netCostThb : 0;
+    if (cost <= 0) return;
+    const resolved = resolveVehicleGroupFromRef(sess.vehicleId, lookup);
+    const gid: MovingVehicleGroupId = resolved === "unassigned" ? "ttev" : resolved;
+    raw[gid].fuelCost += cost;
   });
 
   const totalTon = totalWeightKg / 1000;
@@ -1084,10 +1095,12 @@ export function computeAnnualMovingCostSummaryFromMonthlyDocs(params: {
   scope: MovingScope;
   vehicles: Vehicle[];
   monthlyDocs: MhMonthlySummaryDoc[];
+  evChargingSessions?: EvChargingSessionRecord[];
   availableYears?: number[];
 }): AnnualMovingCostSummary {
-  const { year, scope, vehicles, monthlyDocs, availableYears } = params;
+  const { year, scope, vehicles, monthlyDocs, evChargingSessions = [], availableYears } = params;
   const fleetCounts = computeFleetGroupCounts(vehicles);
+  const lookup = buildVehicleGroupLookup(vehicles);
   const byMonth = new Map<number, MhMonthlySummaryDoc>();
   const yearsSet = new Set<number>([new Date().getFullYear(), year, ...(availableYears || [])]);
 
@@ -1098,6 +1111,25 @@ export function computeAnnualMovingCostSummaryFromMonthlyDocs(params: {
         byMonth.set(d.month, d);
       }
     }
+  });
+
+  // Aggregate EV electricity cost by month (1..12) and vehicle group
+  const evCostByMonthGroup = new Map<number, Record<MovingVehicleGroupId, number>>();
+  evChargingSessions.forEach((sess) => {
+    if (sess.status !== "completed") return;
+    const ymd = extractYmdSafe(sess.workDate, sess.startTimeIso);
+    if (!ymd) return;
+    const y = Number(ymd.slice(0, 4));
+    const mo = Number(ymd.slice(5, 7));
+    if (y >= 2020 && y <= 2100) yearsSet.add(y);
+    if (y !== year || mo < 1 || mo > 12) return;
+    const cost = typeof sess.netCostThb === "number" && !isNaN(sess.netCostThb) && sess.netCostThb > 0 ? sess.netCostThb : 0;
+    if (cost <= 0) return;
+    const resolved = resolveVehicleGroupFromRef(sess.vehicleId, lookup);
+    const gid: MovingVehicleGroupId = resolved === "unassigned" ? "ttev" : resolved;
+    const rec = evCostByMonthGroup.get(mo) || { tt_sc: 0, ttev: 0, fl: 0, ttl: 0, unassigned: 0 };
+    rec[gid] += cost;
+    evCostByMonthGroup.set(mo, rec);
   });
 
   const annualRaw = createEmptyRawBuckets();
@@ -1117,6 +1149,12 @@ export function computeAnnualMovingCostSummaryFromMonthlyDocs(params: {
           raw[gid].fuelCost = Number(g.fuelCost) || 0;
           raw[gid].tireCost = Number(g.tireCost) || 0;
         }
+      });
+    }
+    const evMo = evCostByMonthGroup.get(m.index);
+    if (evMo) {
+      (["tt_sc", "ttev", "fl", "ttl", "unassigned"] as MovingVehicleGroupId[]).forEach((gid) => {
+        raw[gid].fuelCost += evMo[gid] || 0;
       });
     }
 

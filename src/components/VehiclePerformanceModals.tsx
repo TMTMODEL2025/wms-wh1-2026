@@ -918,16 +918,20 @@ export function VehicleDrilldownDrawer({
                 </div>
                 <div className="mt-0.5 font-mono text-[14px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-slate-100">
                   {vehicle.profile.powerType === "ev"
-                    ? "—"
+                    ? vehicle.evKwhPerHour !== null
+                      ? `${fmtNum(vehicle.evKwhPerHour, 2)} ${isEn ? "kWh/Hr" : "kWh/ชม."}`
+                      : "—"
                     : vehicle.fuelLitersPerHour !== null
                     ? `${fmtNum(vehicle.fuelLitersPerHour, 2)} ${isEn ? "L/Hr" : "ลิตร/ชม."}`
                     : "—"}
                 </div>
                 <div className="mt-0.5 truncate text-[10.5px] tabular-nums text-[#6a6d70] dark:text-slate-400">
                   {vehicle.profile.powerType === "ev"
-                    ? isEn
-                      ? "Pending EV data"
-                      : "รอเชื่อมต่อภายนอก"
+                    ? vehicle.evEnergyKwh !== null
+                      ? `${fmtNum(vehicle.evEnergyKwh, 1)} kWh`
+                      : isEn
+                      ? "No charge logs"
+                      : "ยังไม่มีรอบชาร์จ"
                     : `${fmtNum(vehicle.fuelLiters, 1)} ${isEn ? "L" : "ลิตร"}`}
                 </div>
               </div>
@@ -941,8 +945,10 @@ export function VehicleDrilldownDrawer({
                 </div>
                 <div className="mt-0.5 truncate text-[10.5px] tabular-nums text-[#6a6d70] dark:text-slate-400">
                   {isEn ? "R:" : "ซ่อม:"}
-                  {Math.round(vehicle.repairCost).toLocaleString()} · {isEn ? "F:" : "น้ำมัน:"}
-                  {Math.round(vehicle.fuelCost).toLocaleString()}
+                  {Math.round(vehicle.repairCost).toLocaleString()} ·{" "}
+                  {vehicle.profile.powerType === "ev"
+                    ? `${isEn ? "EV:" : "ค่าไฟ:"}${Math.round(vehicle.evEnergyCost || 0).toLocaleString()}`
+                    : `${isEn ? "F:" : "น้ำมัน:"}${Math.round(vehicle.fuelCost).toLocaleString()}`}
                 </div>
               </div>
             </div>
@@ -1071,7 +1077,7 @@ export function VehicleDrilldownDrawer({
                       </td>
                       <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                         {vehicle.profile.powerType === "ev"
-                          ? "—"
+                          ? fmtNum(m.evKwhPerHour, 2)
                           : fmtNum(m.fuelLitersPerHour, 2)}
                       </td>
                       <td className="px-2.5 py-1.5 text-center whitespace-nowrap">

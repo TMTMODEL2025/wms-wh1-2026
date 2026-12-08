@@ -119,7 +119,7 @@ export function exportVehiclePerformanceExcel(params: {
     {
       [isEn ? "Section" : "หมวด"]: "KPI 10",
       [isEn ? "Metric" : "ตัวชี้วัด"]: isEn ? "EV Energy Consumption" : "อัตราการใช้พลังงานไฟฟ้า (รถ EV)",
-      [isEn ? "Value" : "ค่าจริง"]: isEn ? "Pending External EV Data" : "รอเชื่อมต่อข้อมูลภายนอก",
+      [isEn ? "Value" : "ค่าจริง"]: roundOrBlank(fs.evKwhPerHour, 2),
       [isEn ? "Unit" : "หน่วย"]: isEn ? "kWh/Hr" : "kWh/ชม.",
       [isEn ? "MoM Delta" : "เทียบเดือนก่อน (MoM)"]: "",
       [isEn ? "YoY Delta" : "เทียบปีก่อน (YoY)"]: "",
@@ -154,8 +154,9 @@ export function exportVehiclePerformanceExcel(params: {
     [isEn ? "Trips/Hr" : "เที่ยว/ชม."]: roundOrBlank(v.tripsPerHour, 2),
     [isEn ? "Fuel (Liters)" : "น้ำมัน (ลิตร)"]: roundOrBlank(v.fuelLiters, 2),
     [isEn ? "Fuel Rate (L/Hr)" : "อัตราใช้น้ำมัน (ลิตร/ชม.)"]: roundOrBlank(v.fuelLitersPerHour, 2),
-    [isEn ? "EV Energy (kWh)" : "ไฟฟ้า (kWh)"]: "",
-    [isEn ? "EV Rate (kWh/Hr)" : "อัตราใช้ไฟฟ้า (kWh/ชม.)"]: "",
+    [isEn ? "EV Energy (kWh)" : "ไฟฟ้า (kWh)"]: roundOrBlank(v.evEnergyKwh, 2),
+    [isEn ? "EV Rate (kWh/Hr)" : "อัตราใช้ไฟฟ้า (kWh/ชม.)"]: roundOrBlank(v.evKwhPerHour, 2),
+    [isEn ? "EV Electricity Cost (THB)" : "ค่าไฟฟ้า EV (บาท)"]: roundOrBlank(v.evEnergyCost, 2),
     [isEn ? "Fuel Cost (THB)" : "ค่าน้ำมัน (บาท)"]: roundOrBlank(v.fuelCost, 2),
     [isEn ? "Repair Cost (THB)" : "ค่าซ่อม (บาท)"]: roundOrBlank(v.repairCost, 2),
     [isEn ? "PM Cost (THB)" : "ค่า PM (บาท)"]: roundOrBlank(v.pmCost, 2),
@@ -219,11 +220,11 @@ export function exportVehiclePerformanceExcel(params: {
       [isEn ? "Trips" : "จำนวนเที่ยว"]: v.totalTrips,
       [isEn ? "Operating Hours" : "ชั่วโมงมิเตอร์"]: roundOrBlank(v.operatingHours, 1),
       [isEn ? "Trips/Hr" : "เที่ยว/ชม."]: roundOrBlank(v.tripsPerHour, 2),
-      [isEn ? "EV Energy (kWh)" : "พลังงานไฟฟ้า (kWh)"]: isEn ? "Pending External Integration" : "รอเชื่อมต่อข้อมูลภายนอก",
-      [isEn ? "EV Rate (kWh/Hr)" : "อัตราใช้ไฟฟ้า (kWh/ชม.)"]: "",
-      [isEn ? "Electricity Cost" : "ค่าไฟฟ้า (บาท)"]: "",
-      [isEn ? "Maint+PM+Tire Cost" : "ค่าซ่อม/PM/ยาง (บาท)"]: roundOrBlank(v.totalCost, 2),
-      [isEn ? "Cost/Ton (Excl. Elec)" : "บาท/ตัน (ไม่รวมค่าไฟ)"]: roundOrBlank(v.costPerTon, 2),
+      [isEn ? "EV Energy (kWh)" : "พลังงานไฟฟ้า (kWh)"]: roundOrBlank(v.evEnergyKwh, 2),
+      [isEn ? "EV Rate (kWh/Hr)" : "อัตราใช้ไฟฟ้า (kWh/ชม.)"]: roundOrBlank(v.evKwhPerHour, 2),
+      [isEn ? "Electricity Cost (THB)" : "ค่าไฟฟ้า (บาท)"]: roundOrBlank(v.evEnergyCost, 2),
+      [isEn ? "Total Cost (THB)" : "ต้นทุนรวม (บาท)"]: roundOrBlank(v.totalCost, 2),
+      [isEn ? "Cost/Ton (THB)" : "บาท/ตัน"]: roundOrBlank(v.costPerTon, 2),
     }));
   const wsEv = XLSX.utils.json_to_sheet(evRows);
   XLSX.utils.book_append_sheet(wb, wsEv, "5_EV_Energy_Analysis");

@@ -46,6 +46,7 @@ import {
   BarChart3,
   CalendarClock,
   Gauge,
+  BatteryCharging,
 } from "lucide-react";
 import type { AdminWorkforceTab } from "./components/AdminWorkforcePortal";
 import { LoginGateModal } from "./components/LoginGateModal";
@@ -86,6 +87,9 @@ const TireStockManagement = lazy(() =>
 );
 const FuelManagement = lazy(() =>
   import("./components/FuelManagement").then((m) => ({ default: m.FuelManagement }))
+);
+const EvChargingManagement = lazy(() =>
+  import("./components/EvChargingManagement").then((m) => ({ default: m.EvChargingManagement }))
 );
 const PreStartInspection = lazy(() =>
   import("./components/PreStartInspection").then((m) => ({ default: m.PreStartInspection }))
@@ -189,6 +193,7 @@ const getMaterialHandlingSubmenu = (t: (key: keyof Translations) => string) => [
   { id: "vehicles", label: t("vehicleManagement"), icon: Truck },
   { id: "employees", label: t("employeeManagement"), icon: UserCheck },
   { id: "fuel", label: t("fuelManagement"), icon: Fuel },
+  { id: "ev-charging", label: t("evCharging"), icon: BatteryCharging },
 ];
 
 const getWarehouseInventoryItems = (t: (key: keyof Translations) => string) => [
@@ -301,6 +306,11 @@ function getModuleInfo(t: (key: keyof Translations) => string): Record<string, M
         { key: "unit", label: t("colUnit") },
         { key: "status", label: t("colStatus") },
       ],
+    },
+    "ev-charging": {
+      title: t("evCharging"),
+      subtitle: t("evChargingSubtitle"),
+      columns: [],
     },
     slit: {
       title: t("slitFilm"),
@@ -5439,6 +5449,7 @@ function WmsApp({
         "vehicles",
         "employees",
         "fuel",
+        "ev-charging",
       ].includes(active)
     ) {
       unsubscribeAllForkliftFirestoreListeners();
@@ -5490,6 +5501,7 @@ function WmsApp({
     "vehicles",
     "employees",
     "fuel",
+    "ev-charging",
   ].includes(active);
   const isWarehouseInventoryActive = ["slit", "rm", "coil"].includes(active);
   const [inventory, setInventory] = useState<RecordItem[]>(INITIAL_INVENTORY);
@@ -6724,6 +6736,7 @@ function WmsApp({
                     active !== "vehicles" &&
                     active !== "employees" &&
                     active !== "fuel" &&
+                    active !== "ev-charging" &&
                     activeInfo?.subtitle && (
                       <div className="page-subtitle">
                         {activeInfo.subtitle}
@@ -6731,7 +6744,7 @@ function WmsApp({
                     )}
                 </div>
 
-                {active !== "dashboard" && active !== "pre-start" && active !== "vehicles" && active !== "employees" && active !== "coil" && active !== "rm" && active !== "admin" && (
+                {active !== "dashboard" && active !== "pre-start" && active !== "vehicles" && active !== "employees" && active !== "coil" && active !== "rm" && active !== "admin" && active !== "ev-charging" && (
                   <div
                     id="page-heading-actions"
                     className={active === "slit" ? "heading-actions absolute top-0 right-0 z-10 flex items-center gap-2" : "heading-actions"}
@@ -6871,6 +6884,8 @@ function WmsApp({
               />
             ) : active === "fuel" ? (
               <FuelManagement vehicles={vehicles} />
+            ) : active === "ev-charging" ? (
+              <EvChargingManagement vehicles={vehicles} employees={employeeRoster} />
             ) : active === "delivery-points" ? (
               <DeliveryPointsManagement
                 onNavigateToTransport={() => {

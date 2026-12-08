@@ -18,6 +18,7 @@ import {
   VehiclePerfGroupKey,
   VehiclePerfTargetConfig,
 } from "../services/vehiclePerformanceService";
+import { EvChargingSessionRecord } from "../services/evChargingService";
 import {
   THAI_MONTHS,
   classifyRegisteredVehicle,
@@ -549,6 +550,8 @@ function aggregateVehiclesToFleet(
     timedTripsCount: number;
     fuelLiters: number;
     fuelCost: number;
+    evEnergyKwh?: number | null;
+    evEnergyCost?: number | null;
     repairCost: number;
     pmCost: number;
     tireCost: number;
@@ -578,6 +581,11 @@ function aggregateVehiclesToFleet(
   let sumIceHoursWithFuel = 0;
   let sumIceDistWithFuel = 0;
   let sumIceFuelLitersWithDist = 0;
+
+  let sumEvEnergyKwh = 0;
+  let sumEvKwhWithHours = 0;
+  let sumEvHoursWithKwh = 0;
+  let sumEvEnergyCost = 0;
 
   let sumFuelCost = 0;
   let sumRepairCost = 0;
@@ -623,6 +631,17 @@ function aggregateVehiclesToFleet(
       }
     }
 
+    if (item.evEnergyKwh != null && item.evEnergyKwh > 0) {
+      sumEvEnergyKwh += item.evEnergyKwh;
+      if (item.operatingHours !== null && item.operatingHours > 0) {
+        sumEvKwhWithHours += item.evEnergyKwh;
+        sumEvHoursWithKwh += item.operatingHours;
+      }
+    }
+    if (item.evEnergyCost != null && item.evEnergyCost > 0) {
+      sumEvEnergyCost += item.evEnergyCost;
+    }
+
     sumFuelCost += item.fuelCost;
     sumRepairCost += item.repairCost;
     sumPmCost += item.pmCost;
@@ -651,6 +670,11 @@ function aggregateVehiclesToFleet(
   const kmPerLiter =
     sumIceFuelLitersWithDist > 0 ? sumIceDistWithFuel / sumIceFuelLitersWithDist : null;
 
+  const evEnergyKwh = sumEvEnergyKwh > 0 ? Number(sumEvEnergyKwh.toFixed(2)) : null;
+  const evEnergyCost = sumEvEnergyCost > 0 ? Number(sumEvEnergyCost.toFixed(2)) : null;
+  const evKwhPerHour =
+    sumEvHoursWithKwh > 0 ? Number((sumEvKwhWithHours / sumEvHoursWithKwh).toFixed(2)) : null;
+
   const costPerTon = sumTon > 0 ? sumTotalCost / sumTon : null;
 
   return {
@@ -673,10 +697,10 @@ function aggregateVehiclesToFleet(
     fuelLiters: sumFuelLiters,
     fuelLitersPerHour,
     kmPerLiter,
-    evEnergyKwh: null,
-    evKwhPerHour: null,
+    evEnergyKwh,
+    evKwhPerHour,
     fuelCost: sumFuelCost,
-    evEnergyCost: null,
+    evEnergyCost,
     repairCost: sumRepairCost,
     pmCost: sumPmCost,
     tireCost: sumTireCost,
@@ -684,7 +708,7 @@ function aggregateVehiclesToFleet(
     costPerTon,
     repairCostPerTon: sumTon > 0 ? sumRepairCost / sumTon : null,
     pmCostPerTon: sumTon > 0 ? sumPmCost / sumTon : null,
-    fuelCostPerTon: sumTon > 0 ? sumFuelCost / sumTon : null,
+    fuelCostPerTon: sumTon > 0 ? (sumFuelCost + sumEvEnergyCost) / sumTon : null,
     tireCostPerTon: sumTon > 0 ? sumTireCost / sumTon : null,
   };
 }
@@ -707,6 +731,8 @@ interface RawMonthBucket {
   timedTripsCount: number;
   fuelLiters: number;
   fuelCost: number;
+  evEnergyKwh: number;
+  evEnergyCost: number;
   repairCost: number;
   pmCost: number;
   tireCost: number;
@@ -721,6 +747,8 @@ function createEmptyRawMonthBucket(): RawMonthBucket {
     timedTripsCount: 0,
     fuelLiters: 0,
     fuelCost: 0,
+    evEnergyKwh: 0,
+    evEnergyCost: 0,
     repairCost: 0,
     pmCost: 0,
     tireCost: 0,
@@ -735,6 +763,7 @@ export function buildVehiclePerformanceDataset(params: {
   preStartRecords: MhPreStartInspectionRecord[];
   transfers: MhTransferRecord[];
   fuelRecords: MhFuelStockRecord[];
+  evChargingSessions?: EvChargingSessionRecord[];
   maintenanceRecords: MhMaintenanceRecord[];
   pmSchedules: MhPmScheduleRecord[];
   tireRecords: MhTireStockRecord[];
@@ -748,6 +777,7 @@ export function buildVehiclePerformanceDataset(params: {
     preStartRecords,
     transfers,
     fuelRecords,
+    evChargingSessions = [],
     maintenanceRecords,
     pmSchedules,
     tireRecords,
@@ -932,6 +962,25 @@ export function buildVehiclePerformanceDataset(params: {
     if (cost <= 0) return;
     const slot = getRawSlot(vid, ymd.slice(0, 7));
     slot.tireCost += cost;
+  });
+
+  // 7. EV Charging Sessions (Completed kWh & Electricity Cost)
+  evChargingSessions.forEach((sess) => {
+    if (sess.status !== "completed") return;
+    const ymd = extractYmd(sess.workDate, sess.startTimeIso);
+    registerYearFromYmd(ymd);
+    if (!ymd) return;
+    const y = Number(ymd.slice(0, 4));
+    if (!relevantYears.has(y)) return;
+    const vid = resolveId(sess.vehicleId);
+    if (!vid) return;
+
+    const kwh = Math.max(0, Number(sess.energyKwh) || 0);
+    const cost = Math.max(0, Number(sess.netCostThb) || 0);
+    if (kwh <= 0 && cost <= 0) return;
+    const slot = getRawSlot(vid, ymd.slice(0, 7));
+    slot.evEnergyKwh += kwh;
+    slot.evEnergyCost += cost;
   });
 
   // Sort pre-start points chronologically inside every bucket
@@ -1148,7 +1197,7 @@ export function buildVehiclePerformanceDataset(params: {
         : null;
 
     const totalCost =
-      bucket.fuelCost + bucket.repairCost + bucket.pmCost + bucket.tireCost;
+      bucket.fuelCost + bucket.evEnergyCost + bucket.repairCost + bucket.pmCost + bucket.tireCost;
     const costPerTon = totalTon > 0 ? Number((totalCost / totalTon).toFixed(2)) : null;
 
     const fuelLitersPerHour =
@@ -1157,6 +1206,16 @@ export function buildVehiclePerformanceDataset(params: {
       operatingHours > 0 &&
       bucket.fuelLiters > 0
         ? Number((bucket.fuelLiters / operatingHours).toFixed(2))
+        : null;
+
+    const evEnergyKwh = bucket.evEnergyKwh > 0 ? Number(bucket.evEnergyKwh.toFixed(2)) : null;
+    const evEnergyCost = bucket.evEnergyCost > 0 ? Number(bucket.evEnergyCost.toFixed(2)) : null;
+    const evKwhPerHour =
+      profile.powerType === "ev" &&
+      operatingHours !== null &&
+      operatingHours > 0 &&
+      bucket.evEnergyKwh > 0
+        ? Number((bucket.evEnergyKwh / operatingHours).toFixed(2))
         : null;
 
     const kmPerLiter =
@@ -1183,6 +1242,7 @@ export function buildVehiclePerformanceDataset(params: {
       totalTon > 0 ||
       totalCost > 0 ||
       bucket.fuelLiters > 0 ||
+      bucket.evEnergyKwh > 0 ||
       actualDistanceKm !== null ||
       operatingHours !== null;
 
@@ -1237,7 +1297,7 @@ export function buildVehiclePerformanceDataset(params: {
       tripsPerHour,
       costPerTon,
       fuelLitersPerHour,
-      evKwhPerHour: null, // Strictly reserved empty per user choice
+      evKwhPerHour,
       totalTon,
       transferDurationMinutes: bucket.transferDurationMinutes,
       timedTripsCount: bucket.timedTripsCount,
@@ -1246,16 +1306,17 @@ export function buildVehiclePerformanceDataset(params: {
       capacityUtilizationPct,
       fuelLiters: bucket.fuelLiters,
       kmPerLiter,
-      evEnergyKwh: null, // Strictly reserved empty per user choice
+      evEnergyKwh,
       fuelCost: bucket.fuelCost,
-      evEnergyCost: null, // Strictly reserved empty per user choice
+      evEnergyCost,
       repairCost: bucket.repairCost,
       pmCost: bucket.pmCost,
       tireCost: bucket.tireCost,
       totalCost,
       repairCostPerTon: totalTon > 0 ? bucket.repairCost / totalTon : null,
       pmCostPerTon: totalTon > 0 ? bucket.pmCost / totalTon : null,
-      fuelCostPerTon: totalTon > 0 ? bucket.fuelCost / totalTon : null,
+      fuelCostPerTon:
+        totalTon > 0 ? (bucket.fuelCost + bucket.evEnergyCost) / totalTon : null,
       tireCostPerTon: totalTon > 0 ? bucket.tireCost / totalTon : null,
       anomalies,
       hasAnyActivity,
@@ -1314,6 +1375,8 @@ export function buildVehiclePerformanceDataset(params: {
     let timedTrips = 0;
     let fuelLiters = 0;
     let fuelCost = 0;
+    let evEnergyKwhSum = 0;
+    let evEnergyCostSum = 0;
     let repairCost = 0;
     let pmCost = 0;
     let tireCost = 0;
@@ -1350,6 +1413,8 @@ export function buildVehiclePerformanceDataset(params: {
       timedTrips += m.timedTripsCount;
       fuelLiters += m.fuelLiters;
       fuelCost += m.fuelCost;
+      if (m.evEnergyKwh !== null && m.evEnergyKwh > 0) evEnergyKwhSum += m.evEnergyKwh;
+      if (m.evEnergyCost !== null && m.evEnergyCost > 0) evEnergyCostSum += m.evEnergyCost;
       repairCost += m.repairCost;
       pmCost += m.pmCost;
       tireCost += m.tireCost;
@@ -1368,7 +1433,7 @@ export function buildVehiclePerformanceDataset(params: {
       actualDistanceKm !== null && targetDistanceKm > 0
         ? Number(((actualDistanceKm / targetDistanceKm) * 100).toFixed(1))
         : null;
-    const totalCost = fuelCost + repairCost + pmCost + tireCost;
+    const totalCost = fuelCost + evEnergyCostSum + repairCost + pmCost + tireCost;
     const costPerTon = ton > 0 ? Number((totalCost / ton).toFixed(2)) : null;
     const tripsPerHour =
       operatingHours !== null && operatingHours > 0
@@ -1380,6 +1445,15 @@ export function buildVehiclePerformanceDataset(params: {
       operatingHours > 0 &&
       fuelLiters > 0
         ? Number((fuelLiters / operatingHours).toFixed(2))
+        : null;
+    const evEnergyKwh = evEnergyKwhSum > 0 ? Number(evEnergyKwhSum.toFixed(2)) : null;
+    const evEnergyCost = evEnergyCostSum > 0 ? Number(evEnergyCostSum.toFixed(2)) : null;
+    const evKwhPerHour =
+      profile.powerType === "ev" &&
+      operatingHours !== null &&
+      operatingHours > 0 &&
+      evEnergyKwhSum > 0
+        ? Number((evEnergyKwhSum / operatingHours).toFixed(2))
         : null;
     const kmPerLiter =
       profile.powerType === "ice" &&
@@ -1428,7 +1502,7 @@ export function buildVehiclePerformanceDataset(params: {
       tripsPerHour,
       costPerTon,
       fuelLitersPerHour,
-      evKwhPerHour: null,
+      evKwhPerHour,
       totalTon: ton,
       transferDurationMinutes: transferMins,
       timedTripsCount: timedTrips,
@@ -1437,16 +1511,16 @@ export function buildVehiclePerformanceDataset(params: {
       capacityUtilizationPct,
       fuelLiters,
       kmPerLiter,
-      evEnergyKwh: null,
+      evEnergyKwh,
       fuelCost,
-      evEnergyCost: null,
+      evEnergyCost,
       repairCost,
       pmCost,
       tireCost,
       totalCost,
       repairCostPerTon: ton > 0 ? repairCost / ton : null,
       pmCostPerTon: ton > 0 ? pmCost / ton : null,
-      fuelCostPerTon: ton > 0 ? fuelCost / ton : null,
+      fuelCostPerTon: ton > 0 ? (fuelCost + evEnergyCostSum) / ton : null,
       tireCostPerTon: ton > 0 ? tireCost / ton : null,
       anomalies,
       hasAnyActivity:
@@ -1454,6 +1528,7 @@ export function buildVehiclePerformanceDataset(params: {
         ton > 0 ||
         totalCost > 0 ||
         fuelLiters > 0 ||
+        evEnergyKwhSum > 0 ||
         actualDistanceKm !== null ||
         operatingHours !== null,
     };
@@ -1529,7 +1604,7 @@ export function buildVehiclePerformanceDataset(params: {
       tripsPerHour: curr.tripsPerHour,
       costPerTon: curr.costPerTon,
       fuelLitersPerHour: curr.fuelLitersPerHour,
-      evKwhPerHour: null,
+      evKwhPerHour: curr.evKwhPerHour,
       totalTon: curr.totalTon,
       transferDurationMinutes: curr.transferDurationMinutes,
       timedTripsCount: curr.timedTripsCount,
@@ -1538,9 +1613,9 @@ export function buildVehiclePerformanceDataset(params: {
       capacityUtilizationPct: curr.capacityUtilizationPct,
       fuelLiters: curr.fuelLiters,
       kmPerLiter: curr.kmPerLiter,
-      evEnergyKwh: null,
+      evEnergyKwh: curr.evEnergyKwh,
       fuelCost: curr.fuelCost,
-      evEnergyCost: null,
+      evEnergyCost: curr.evEnergyCost,
       repairCost: curr.repairCost,
       pmCost: curr.pmCost,
       tireCost: curr.tireCost,
