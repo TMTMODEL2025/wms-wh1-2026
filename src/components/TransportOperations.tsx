@@ -429,13 +429,13 @@ export function TransportOperations({
   const [team, setTeam] = useState<string>(MH_TEAMS[0]);
   const [manualDutyOverride, setManualDutyOverride] = useState<boolean>(false);
 
-  const [itemName, setItemName] = useState<string>("ท่อดำ");
+  const [itemName, setItemName] = useState<string>("");
   const [isCustomProductMode, setIsCustomProductMode] = useState<boolean>(false);
-  const [transferType, setTransferType] = useState<string>("งาน Stock");
+  const [transferType, setTransferType] = useState<string>("");
   const [isCustomTransferTypeMode, setIsCustomTransferTypeMode] = useState<boolean>(false);
-  const [originFacility, setOriginFacility] = useState<string>("อาคาร A");
+  const [originFacility, setOriginFacility] = useState<string>("");
   const [isCustomOriginMode, setIsCustomOriginMode] = useState<boolean>(false);
-  const [destinationFacility, setDestinationFacility] = useState<string>("อาคาร B");
+  const [destinationFacility, setDestinationFacility] = useState<string>("");
   const [isCustomDestMode, setIsCustomDestMode] = useState<boolean>(false);
 
   // Product -> Transfer Type Mapping Configuration Modal state
@@ -449,10 +449,10 @@ export function TransportOperations({
   const [isSavingTransferTypeRules, setIsSavingTransferTypeRules] = useState<boolean>(false);
   const lastAutoAppliedProductRef = useRef<string>("");
 
-  // 3-field Weight Calculator
-  const [fullBundlesInput, setFullBundlesInput] = useState<string>("1");
-  const [weightPerBundleInput, setWeightPerBundleInput] = useState<string>("0");
-  const [remainderWeightInput, setRemainderWeightInput] = useState<string>("0");
+  // 3-field Weight Calculator (blank by default for clean entry)
+  const [fullBundlesInput, setFullBundlesInput] = useState<string>("");
+  const [weightPerBundleInput, setWeightPerBundleInput] = useState<string>("");
+  const [remainderWeightInput, setRemainderWeightInput] = useState<string>("");
 
   // Multi-trip batch & queue
   const [tripCount, setTripCount] = useState<number>(1);
@@ -624,20 +624,6 @@ export function TransportOperations({
     return result;
   }, [configuredDeliveryPointNames, fgQuickOptions]);
 
-  useEffect(() => {
-    if (configuredDeliveryPointNames.length === 0) return;
-    setOriginFacility((prev) =>
-      prev === "อาคาร A" && !configuredDeliveryPointNames.includes(prev)
-        ? configuredDeliveryPointNames[0]
-        : prev
-    );
-    setDestinationFacility((prev) =>
-      prev === "อาคาร B" && !configuredDeliveryPointNames.includes(prev)
-        ? configuredDeliveryPointNames[1] || configuredDeliveryPointNames[0]
-        : prev
-    );
-  }, [configuredDeliveryPointNames]);
-
   // Persist last used vehicle locally
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -688,7 +674,7 @@ export function TransportOperations({
     return null;
   }, [dailyDuties, driverName, currentUser?.employeeId, workingDate]);
 
-  // Auto-fill vehicle, workArea, originFacility, shift, team when matchedDailyDuty changes
+  // Auto-fill vehicle, workArea, shift, team when matchedDailyDuty changes (keep manual route fields blank)
   useEffect(() => {
     if (!matchedDailyDuty) {
       lastAppliedDutyKeyRef.current = "";
@@ -704,7 +690,6 @@ export function TransportOperations({
         : "";
     setVehicleNumber(assignedVeh);
     setWorkArea(matchedDailyDuty.workArea || "อาคาร A");
-    setOriginFacility(matchedDailyDuty.workArea || "อาคาร A");
     setShift(matchedDailyDuty.shift || MH_SHIFTS[0]);
     setTeam(matchedDailyDuty.team || MH_TEAMS[0]);
     setManualDutyOverride(false);
@@ -1247,6 +1232,31 @@ export function TransportOperations({
     setQueuedTrips((prev) => prev.filter((q) => q.queueId !== queueId));
   };
 
+  const clearQuickTransferForm = () => {
+    const now = new Date();
+    setTrailerNumber("");
+    setIsCustomTrailerMode(false);
+    setItemName("");
+    setIsCustomProductMode(false);
+    lastAutoAppliedProductRef.current = "";
+    setTransferType("");
+    setIsCustomTransferTypeMode(false);
+    setOriginFacility("");
+    setIsCustomOriginMode(false);
+    setDestinationFacility("");
+    setIsCustomDestMode(false);
+    setFullBundlesInput("");
+    setWeightPerBundleInput("");
+    setRemainderWeightInput("");
+    setTripCount(1);
+    setNotes("");
+    setQueuedTrips([]);
+    setShowOptionalFields(false);
+    setIsDateTimeEdited(false);
+    setWorkingDate(getLocalDateStr(now));
+    setWorkingTime(getLocalTimeHmStr(now));
+  };
+
   const handleConfirmDispatch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -1314,31 +1324,6 @@ export function TransportOperations({
     });
 
     if (!confirmed) return;
-
-    const clearQuickTransferForm = () => {
-      const now = new Date();
-      setTrailerNumber("");
-      setIsCustomTrailerMode(false);
-      setItemName("");
-      setIsCustomProductMode(false);
-      lastAutoAppliedProductRef.current = "";
-      setTransferType("");
-      setIsCustomTransferTypeMode(false);
-      setOriginFacility("");
-      setIsCustomOriginMode(false);
-      setDestinationFacility("");
-      setIsCustomDestMode(false);
-      setFullBundlesInput("");
-      setWeightPerBundleInput("");
-      setRemainderWeightInput("");
-      setTripCount(1);
-      setNotes("");
-      setQueuedTrips([]);
-      setShowOptionalFields(false);
-      setIsDateTimeEdited(false);
-      setWorkingDate(getLocalDateStr(now));
-      setWorkingTime(getLocalTimeHmStr(now));
-    };
 
     setIsSubmitting(true);
     try {
@@ -2175,7 +2160,12 @@ export function TransportOperations({
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => setIsQuickFormExpanded((v) => !v)}
+                onClick={() => {
+                  if (!isQuickFormExpanded) {
+                    clearQuickTransferForm();
+                  }
+                  setIsQuickFormExpanded((v) => !v);
+                }}
                 className={isQuickFormExpanded ? FIORI_BTN_SECONDARY : FIORI_BTN_PRIMARY}
               >
                 {isQuickFormExpanded ? <X size={13} className="shrink-0" /> : <Plus size={14} className="shrink-0" />}

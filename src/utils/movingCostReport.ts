@@ -25,6 +25,14 @@ import {
 
 export type MovingScope = "all" | "fg" | "rm";
 export type MovingVehicleGroupId = "tt_sc" | "ttev" | "fl" | "ttl" | "unassigned";
+export type MovingExpenseCategoryId = "repair" | "pm" | "fuel" | "tire";
+
+export interface MovingCategoryShares {
+  repairPct: number;
+  pmPct: number;
+  fuelPct: number;
+  tirePct: number;
+}
 
 export interface FleetGroupCounts {
   ttCount: number;
@@ -69,7 +77,13 @@ export interface MonthlyMovingCostRow {
   totalFuelCost: number;
   totalTireCost: number;
   totalCost: number;
+  repairCostPerTon: number | null;
+  pmCostPerTon: number | null;
+  repairPmCostPerTon: number | null;
+  fuelCostPerTon: number | null;
+  tireCostPerTon: number | null;
   totalCostPerTon: number | null;
+  categoryShares: MovingCategoryShares;
   hasAnyData: boolean;
 }
 
@@ -91,7 +105,13 @@ export interface AnnualMovingCostSummary {
     totalFuelCost: number;
     totalTireCost: number;
     totalCost: number;
+    repairCostPerTon: number | null;
+    pmCostPerTon: number | null;
+    repairPmCostPerTon: number | null;
+    fuelCostPerTon: number | null;
+    tireCostPerTon: number | null;
     totalCostPerTon: number | null;
+    categoryShares: MovingCategoryShares;
   };
   availableYears: number[];
 }
@@ -336,7 +356,13 @@ function finalizeBuckets(
   totalFuelCost: number;
   totalTireCost: number;
   totalCost: number;
+  repairCostPerTon: number | null;
+  pmCostPerTon: number | null;
+  repairPmCostPerTon: number | null;
+  fuelCostPerTon: number | null;
+  tireCostPerTon: number | null;
   totalCostPerTon: number | null;
+  categoryShares: MovingCategoryShares;
 } {
   // Active Moving groups exclude TTEV (reserved until EV electricity module is added)
   const activeGroupIds: MovingVehicleGroupId[] = ["tt_sc", "fl", "ttl", "unassigned"];
@@ -355,7 +381,18 @@ function finalizeBuckets(
 
   const totalRepairPmCost = totalRepairCost + totalPmCost;
   const totalCost = totalRepairPmCost + totalFuelCost + totalTireCost;
+  const repairCostPerTon = scopedTon > 0 ? totalRepairCost / scopedTon : null;
+  const pmCostPerTon = scopedTon > 0 ? totalPmCost / scopedTon : null;
+  const repairPmCostPerTon = scopedTon > 0 ? totalRepairPmCost / scopedTon : null;
+  const fuelCostPerTon = scopedTon > 0 ? totalFuelCost / scopedTon : null;
+  const tireCostPerTon = scopedTon > 0 ? totalTireCost / scopedTon : null;
   const totalCostPerTon = scopedTon > 0 ? totalCost / scopedTon : null;
+  const categoryShares: MovingCategoryShares = {
+    repairPct: totalCost > 0 ? (totalRepairCost / totalCost) * 100 : 0,
+    pmPct: totalCost > 0 ? (totalPmCost / totalCost) * 100 : 0,
+    fuelPct: totalCost > 0 ? (totalFuelCost / totalCost) * 100 : 0,
+    tirePct: totalCost > 0 ? (totalTireCost / totalCost) * 100 : 0,
+  };
 
   const groups = {} as Record<MovingVehicleGroupId, GroupCostBucket>;
 
@@ -402,7 +439,13 @@ function finalizeBuckets(
     totalFuelCost,
     totalTireCost,
     totalCost,
+    repairCostPerTon,
+    pmCostPerTon,
+    repairPmCostPerTon,
+    fuelCostPerTon,
+    tireCostPerTon,
     totalCostPerTon,
+    categoryShares,
   };
 }
 
@@ -577,7 +620,13 @@ export function computeAnnualMovingCostSummary(params: {
       totalFuelCost: fin.totalFuelCost,
       totalTireCost: fin.totalTireCost,
       totalCost: fin.totalCost,
+      repairCostPerTon: fin.repairCostPerTon,
+      pmCostPerTon: fin.pmCostPerTon,
+      repairPmCostPerTon: fin.repairPmCostPerTon,
+      fuelCostPerTon: fin.fuelCostPerTon,
+      tireCostPerTon: fin.tireCostPerTon,
       totalCostPerTon: fin.totalCostPerTon,
+      categoryShares: fin.categoryShares,
       hasAnyData: scopedTon > 0 || fin.totalCost > 0,
     };
   });
@@ -605,7 +654,13 @@ export function computeAnnualMovingCostSummary(params: {
       totalFuelCost: annualFin.totalFuelCost,
       totalTireCost: annualFin.totalTireCost,
       totalCost: annualFin.totalCost,
+      repairCostPerTon: annualFin.repairCostPerTon,
+      pmCostPerTon: annualFin.pmCostPerTon,
+      repairPmCostPerTon: annualFin.repairPmCostPerTon,
+      fuelCostPerTon: annualFin.fuelCostPerTon,
+      tireCostPerTon: annualFin.tireCostPerTon,
       totalCostPerTon: annualFin.totalCostPerTon,
+      categoryShares: annualFin.categoryShares,
     },
     availableYears: Array.from(yearsSet).sort((a, b) => b - a),
   };
@@ -1110,7 +1165,13 @@ export function computeAnnualMovingCostSummaryFromMonthlyDocs(params: {
       totalFuelCost: fin.totalFuelCost,
       totalTireCost: fin.totalTireCost,
       totalCost: fin.totalCost,
+      repairCostPerTon: fin.repairCostPerTon,
+      pmCostPerTon: fin.pmCostPerTon,
+      repairPmCostPerTon: fin.repairPmCostPerTon,
+      fuelCostPerTon: fin.fuelCostPerTon,
+      tireCostPerTon: fin.tireCostPerTon,
       totalCostPerTon: fin.totalCostPerTon,
+      categoryShares: fin.categoryShares,
       hasAnyData: scopedTon > 0 || fin.totalCost > 0,
     };
   });
@@ -1138,7 +1199,13 @@ export function computeAnnualMovingCostSummaryFromMonthlyDocs(params: {
       totalFuelCost: annualFin.totalFuelCost,
       totalTireCost: annualFin.totalTireCost,
       totalCost: annualFin.totalCost,
+      repairCostPerTon: annualFin.repairCostPerTon,
+      pmCostPerTon: annualFin.pmCostPerTon,
+      repairPmCostPerTon: annualFin.repairPmCostPerTon,
+      fuelCostPerTon: annualFin.fuelCostPerTon,
+      tireCostPerTon: annualFin.tireCostPerTon,
       totalCostPerTon: annualFin.totalCostPerTon,
+      categoryShares: annualFin.categoryShares,
     },
     availableYears: Array.from(yearsSet).sort((a, b) => b - a),
   };

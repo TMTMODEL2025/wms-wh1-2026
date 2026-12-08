@@ -142,18 +142,24 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   const errMsg = error instanceof Error ? error.message : String(error);
   const errCode = (error as { code?: string })?.code || "";
 
-  // Ignore transient network/offline/quota states so app continues operating smoothly with server sync
+  // Ignore transient network/offline/timeout/quota states so app continues operating smoothly with cache fallback
+  const lowerMsg = errMsg.toLowerCase();
   if (
     errCode === "unavailable" ||
     errCode === "resource-exhausted" ||
+    errCode === "deadline-exceeded" ||
+    errCode === "aborted" ||
     errMsg.includes("code=unavailable") ||
     errMsg.includes("resource-exhausted") ||
     errMsg.includes("RESOURCE_EXHAUSTED") ||
+    errMsg.includes("DEADLINE_EXCEEDED") ||
     errMsg.includes("Quota limit exceeded") ||
     errMsg.includes("the client is offline") ||
-    errMsg.includes("Could not reach Cloud Firestore backend")
+    errMsg.includes("Could not reach Cloud Firestore backend") ||
+    lowerMsg.includes("timeout") ||
+    lowerMsg.includes("timed out")
   ) {
-    console.warn("Firestore transient offline/quota state:", errMsg);
+    console.warn("Firestore transient offline/timeout/quota state:", errMsg);
     return;
   }
 

@@ -896,6 +896,34 @@
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "monthKey", "year", "month", "updatedAt"]
+    },
+    "MhVehiclePerfTargetConfig": {
+      "title": "Material Handling Vehicle Performance Target KM Config",
+      "description": "Compact single-document configuration storing default monthly Target KM per vehicle group and per-vehicle overrides for Vehicle Performance Analytics",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "groupDefaults": { "type": "object" },
+        "vehicleTargets": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "groupDefaults", "vehicleTargets", "updatedAt"]
+    },
+    "MhVehicleMeterOverrideDoc": {
+      "title": "Material Handling Monthly Vehicle Closing Meter Override",
+      "description": "Compact monthly document (YYYY-MM) storing optional manual closing Start/End Odometer KM and Hour-Meter overrides per vehicle to complement Pre-Start Inspection logs",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "monthKey": { "type": "string", "maxLength": 7 },
+        "year": { "type": "number" },
+        "month": { "type": "number" },
+        "vehicles": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "monthKey", "year", "month", "vehicles", "updatedAt"]
     }
   },
   "firestore": {
@@ -1018,6 +1046,14 @@
     "/mh_monthly_summaries/{summaryId}": {
       "schema": "MhMonthlySummaryDoc",
       "description": "Dedicated collection for pre-aggregated Material Handling monthly KPIs, Moving Cost (Baht/Ton) rollups, and legacy migration flags"
+    },
+    "/mh_vehicle_perf_targets/{configId}": {
+      "schema": "MhVehiclePerfTargetConfig",
+      "description": "Compact single-document storage for monthly Target Distance (KM) defaults per vehicle group and per-vehicle overrides"
+    },
+    "/mh_vehicle_meter_overrides/{monthKey}": {
+      "schema": "MhVehicleMeterOverrideDoc",
+      "description": "Compact monthly storage (YYYY-MM) for manual closing odometer KM and hour-meter overrides per vehicle"
     },
     "/wms_employees/{employeeId}": {
       "schema": "WmsEmployee",

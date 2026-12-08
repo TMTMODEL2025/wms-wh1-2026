@@ -338,15 +338,27 @@ export function MaterialHandlingReportView({
             };
 
       try {
-        const results = await Promise.allSettled([
+        // Load in 2 staggered waves to avoid saturating Firestore WebChannel on cold start
+        const wave1 = await Promise.allSettled([
           fetchMhTransfersOnce(scopedRangeOptions),
           fetchMhMaintenanceOnce(forceRefresh),
           fetchMhFuelStockOnce(forceRefresh),
           fetchMhTireStockOnce(forceRefresh),
+        ]);
+        const wave2 = await Promise.allSettled([
           fetchMhDailyDutiesOnce(scopedRangeOptions),
           fetchMhPmSchedulesOnce(forceRefresh),
           fetchMhPreStartInspectionsOnce(scopedRangeOptions),
         ]);
+        const results = [...wave1, ...wave2] as [
+          PromiseSettledResult<MhTransferRecord[]>,
+          PromiseSettledResult<MhMaintenanceRecord[]>,
+          PromiseSettledResult<MhFuelStockRecord[]>,
+          PromiseSettledResult<MhTireStockRecord[]>,
+          PromiseSettledResult<MhDailyDutyRecord[]>,
+          PromiseSettledResult<MhPmScheduleRecord[]>,
+          PromiseSettledResult<MhPreStartInspectionRecord[]>,
+        ];
 
         const quotaActive = isForkliftQuotaLimited();
         setIsQuotaLimited(quotaActive);
@@ -1714,15 +1726,15 @@ export function MaterialHandlingReportView({
       },
       {
         id: "moving_cost",
-        module: isEn ? "7. Moving Cost per Ton (4 Fleet Groups)" : "7. ต้นทุน Moving ต่อตัน (แยก 4 ชนิดรถ)",
+        module: isEn ? "7. Moving Cost per Ton (4 Categories & Fleet)" : "7. ต้นทุน Moving ต่อตัน (4 หมวดค่าใช้จ่าย & 4 ชนิดรถ)",
         source: "mh_maintenance · mh_pm_schedules · mh_fuel_stock · mh_tire_stock ÷ mh_transfers",
         primaryMetric:
           periodMovingCost.totalCostPerTon !== null
             ? `${formatNumber(periodMovingCost.totalCostPerTon, 2)} ${isEn ? "THB/Ton" : "บาท/ตัน"} · ${formatCurrency(periodMovingCost.totalCost)}`
             : `${formatCurrency(periodMovingCost.totalCost)} (${isEn ? "No tonnage" : "ยังไม่พบน้ำหนักย้าย"})`,
         secondaryMetric: isEn
-          ? `TT+SC ${periodMovingCost.groups.tt_sc.costPerTon !== null ? formatNumber(periodMovingCost.groups.tt_sc.costPerTon, 2) : "—"} · FL ${periodMovingCost.groups.fl.costPerTon !== null ? formatNumber(periodMovingCost.groups.fl.costPerTon, 2) : "—"} · TTL ${periodMovingCost.groups.ttl.costPerTon !== null ? formatNumber(periodMovingCost.groups.ttl.costPerTon, 2) : "—"} THB/t · TTEV Reserved`
-          : `TT+SC ${periodMovingCost.groups.tt_sc.costPerTon !== null ? formatNumber(periodMovingCost.groups.tt_sc.costPerTon, 2) : "—"} · FL ${periodMovingCost.groups.fl.costPerTon !== null ? formatNumber(periodMovingCost.groups.fl.costPerTon, 2) : "—"} · TTL ${periodMovingCost.groups.ttl.costPerTon !== null ? formatNumber(periodMovingCost.groups.ttl.costPerTon, 2) : "—"} บ./ตัน · TTEV เว้นไว้ก่อน`,
+          ? `Repair ${periodMovingCost.repairCostPerTon !== null ? formatNumber(periodMovingCost.repairCostPerTon, 2) : "—"} · PM ${periodMovingCost.pmCostPerTon !== null ? formatNumber(periodMovingCost.pmCostPerTon, 2) : "—"} · Fuel ${periodMovingCost.fuelCostPerTon !== null ? formatNumber(periodMovingCost.fuelCostPerTon, 2) : "—"} · Tires ${periodMovingCost.tireCostPerTon !== null ? formatNumber(periodMovingCost.tireCostPerTon, 2) : "—"} THB/t | TT+SC ${periodMovingCost.groups.tt_sc.costPerTon !== null ? formatNumber(periodMovingCost.groups.tt_sc.costPerTon, 2) : "—"} · FL ${periodMovingCost.groups.fl.costPerTon !== null ? formatNumber(periodMovingCost.groups.fl.costPerTon, 2) : "—"} · TTL ${periodMovingCost.groups.ttl.costPerTon !== null ? formatNumber(periodMovingCost.groups.ttl.costPerTon, 2) : "—"}`
+          : `ซ่อม ${periodMovingCost.repairCostPerTon !== null ? formatNumber(periodMovingCost.repairCostPerTon, 2) : "—"} · PM ${periodMovingCost.pmCostPerTon !== null ? formatNumber(periodMovingCost.pmCostPerTon, 2) : "—"} · น้ำมัน ${periodMovingCost.fuelCostPerTon !== null ? formatNumber(periodMovingCost.fuelCostPerTon, 2) : "—"} · ยาง ${periodMovingCost.tireCostPerTon !== null ? formatNumber(periodMovingCost.tireCostPerTon, 2) : "—"} บ./ตัน | TT+SC ${periodMovingCost.groups.tt_sc.costPerTon !== null ? formatNumber(periodMovingCost.groups.tt_sc.costPerTon, 2) : "—"} · FL ${periodMovingCost.groups.fl.costPerTon !== null ? formatNumber(periodMovingCost.groups.fl.costPerTon, 2) : "—"} · TTL ${periodMovingCost.groups.ttl.costPerTon !== null ? formatNumber(periodMovingCost.groups.ttl.costPerTon, 2) : "—"}`,
         status: periodMovingCost.totalCostPerTon !== null ? "good" : "neutral",
         targetTab: "moving_cost" as ReportTab,
       },
@@ -2252,6 +2264,112 @@ export function MaterialHandlingReportView({
       {/* ===================================================================== */}
       {activeTab === "executive" && (
         <div className="space-y-3">
+          {/* 4-Category Moving Cost per Ton Executive KPI Strip */}
+          <section className={FIORI_PANEL}>
+            <div className={FIORI_PANEL_HEADER}>
+              <div className="flex items-center gap-2">
+                <Calculator size={15} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+                <div>
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
+                    {isEn
+                      ? "Moving Cost per Ton by 4 Expense Categories (THB / Ton)"
+                      : "สรุปต้นทุน Moving ต่อตัน แยกตาม 4 หมวดค่าใช้จ่าย (บาท/ตัน)"}
+                  </h3>
+                  <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+                    {isEn
+                      ? `Repair + PM + Fuel + Tires divided by period moving tonnage (${formatNumber(periodMovingCost.totalTon, 2)} t)`
+                      : `ค่าซ่อม + PM + น้ำมัน + ยาง หารด้วยน้ำหนักย้ายรวมของงวด (${formatNumber(periodMovingCost.totalTon, 2)} ตัน) — ผลรวม 4 หมวดเท่ากับต้นทุนรวม`}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="tabular-nums text-[13px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                  {periodMovingCost.totalCostPerTon !== null
+                    ? `${isEn ? "Total" : "รวม"} ${formatNumber(periodMovingCost.totalCostPerTon, 2)} ${isEn ? "THB/t" : "บ./ตัน"}`
+                    : isEn
+                    ? "Total —"
+                    : "รวม —"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("moving_cost")}
+                  className={`${FIORI_BTN_COMPACT_SECONDARY} print:hidden`}
+                >
+                  {isEn ? "12-Month Analysis →" : "วิเคราะห์รายเดือน →"}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0">
+              {[
+                {
+                  id: "repair",
+                  label: isEn ? "Repair / Ton" : "ค่าซ่อม (บาท/ตัน)",
+                  rate: periodMovingCost.repairCostPerTon,
+                  amount: periodMovingCost.totalRepairCost,
+                  share: periodMovingCost.categoryShares.repairPct,
+                  valueClass: "text-[#087eaf] dark:text-[#38bdf8]",
+                  icon: <Wrench size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />,
+                },
+                {
+                  id: "pm",
+                  label: isEn ? "PM / Ton" : "ค่าบำรุงรักษา PM (บาท/ตัน)",
+                  rate: periodMovingCost.pmCostPerTon,
+                  amount: periodMovingCost.totalPmCost,
+                  share: periodMovingCost.categoryShares.pmPct,
+                  valueClass: "text-[#107e3e] dark:text-emerald-400",
+                  icon: <CalendarClock size={13} className="shrink-0 text-[#107e3e] dark:text-emerald-400" />,
+                },
+                {
+                  id: "fuel",
+                  label: isEn ? "Fuel / Ton" : "ค่าน้ำมัน (บาท/ตัน)",
+                  rate: periodMovingCost.fuelCostPerTon,
+                  amount: periodMovingCost.totalFuelCost,
+                  share: periodMovingCost.categoryShares.fuelPct,
+                  valueClass: "text-[#c66900] dark:text-amber-400",
+                  icon: <Fuel size={13} className="shrink-0 text-[#d97706] dark:text-amber-400" />,
+                },
+                {
+                  id: "tire",
+                  label: isEn ? "Tires / Ton" : "ค่ายาง (บาท/ตัน)",
+                  rate: periodMovingCost.tireCostPerTon,
+                  amount: periodMovingCost.totalTireCost,
+                  share: periodMovingCost.categoryShares.tirePct,
+                  valueClass: "text-[#6d28d9] dark:text-violet-400",
+                  icon: <Disc size={13} className="shrink-0 text-[#6d28d9] dark:text-violet-400" />,
+                },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => setActiveTab("moving_cost")}
+                  className={`${FIORI_KPI_CELL} text-left cursor-pointer hover:bg-[#f7f9fb] dark:hover:bg-[#152b4f]/60`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#556b82] dark:text-slate-300">
+                      {cat.label}
+                    </span>
+                    {cat.icon}
+                  </div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className={`tabular-nums text-[18px] font-bold leading-tight ${cat.valueClass}`}>
+                      {cat.rate !== null ? formatNumber(cat.rate, 2) : "—"}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                      {isEn ? "THB/t" : "บ./ตัน"}
+                    </span>
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                    <span className="truncate">{formatCurrency(cat.amount)}</span>
+                    <span className="shrink-0 font-semibold">
+                      {periodMovingCost.totalCost > 0 ? `${cat.share.toFixed(1)}%` : "—"}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          </section>
+
           {/* Cross-Module Operational Scorecard */}
           <section className={FIORI_PANEL}>
             <div className={FIORI_PANEL_HEADER}>
@@ -2405,31 +2523,44 @@ export function MaterialHandlingReportView({
                     {
                       label: isEn ? "Repair & Maintenance" : "ค่าซ่อมบำรุง (Fix & Flush)",
                       amount: maintenanceAndPmStats.totalCost,
+                      ratePerTon: periodMovingCost.repairCostPerTon,
                       color: "bg-[#087eaf] dark:bg-[#38bdf8]",
+                      rateClass: "text-[#087eaf] dark:text-[#38bdf8]",
                     },
                     {
                       label: isEn ? "Preventive Maintenance (PM)" : "ค่าบำรุงรักษาตามรอบ (PM)",
                       amount: maintenanceAndPmStats.pmCostInPeriod,
+                      ratePerTon: periodMovingCost.pmCostPerTon,
                       color: "bg-[#107e3e] dark:bg-emerald-500",
+                      rateClass: "text-[#107e3e] dark:text-emerald-400",
                     },
                     {
                       label: isEn ? "Fuel Consumption" : "ค่าน้ำมันเชื้อเพลิง (เบิกจ่าย)",
                       amount: fuelStats.outboundCost,
+                      ratePerTon: periodMovingCost.fuelCostPerTon,
                       color: "bg-[#d97706] dark:bg-amber-500",
+                      rateClass: "text-[#c66900] dark:text-amber-400",
                     },
                     {
                       label: isEn ? "Tire Replacement" : "ค่ายางโฟล์คลิฟท์ (เบิกเปลี่ยน)",
                       amount: tireStats.outboundCost,
+                      ratePerTon: periodMovingCost.tireCostPerTon,
                       color: "bg-[#6d28d9] dark:bg-violet-400",
+                      rateClass: "text-[#6d28d9] dark:text-violet-400",
                     },
                   ].map((item) => {
                     const share = totalOperationalCost > 0 ? (item.amount / totalOperationalCost) * 100 : 0;
                     return (
                       <div key={item.label} className="space-y-1">
-                        <div className="flex items-center justify-between text-[12px]">
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[12px]">
                           <span className="font-medium text-[#354A5F] dark:text-slate-300">{item.label}</span>
                           <span className="tabular-nums font-semibold text-[#1d2d3e] dark:text-white">
-                            {formatCurrency(item.amount)}{" "}
+                            {formatCurrency(item.amount)}
+                            {item.ratePerTon !== null && (
+                              <span className={`ml-1.5 font-bold ${item.rateClass}`}>
+                                · {formatNumber(item.ratePerTon, 2)} {isEn ? "฿/t" : "บ./ตัน"}
+                              </span>
+                            )}{" "}
                             <span className="text-[11px] font-normal text-[#6a6d70] dark:text-slate-400">
                               ({share.toFixed(1)}%)
                             </span>

@@ -45,6 +45,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   CalendarClock,
+  Gauge,
 } from "lucide-react";
 import type { AdminWorkforceTab } from "./components/AdminWorkforcePortal";
 import { LoginGateModal } from "./components/LoginGateModal";
@@ -67,6 +68,9 @@ const TransportStatisticsView = lazy(() =>
 );
 const MaterialHandlingReportView = lazy(() =>
   import("./components/MaterialHandlingReportView").then((m) => ({ default: m.MaterialHandlingReportView }))
+);
+const VehiclePerformanceView = lazy(() =>
+  import("./components/VehiclePerformanceView").then((m) => ({ default: m.VehiclePerformanceView }))
 );
 const DeliveryPointsManagement = lazy(() =>
   import("./components/DeliveryPointsManagement").then((m) => ({ default: m.DeliveryPointsManagement }))
@@ -175,6 +179,7 @@ const getMaterialHandlingSubmenu = (t: (key: keyof Translations) => string) => [
   { id: "transport", label: t("transportOperation"), icon: Activity },
   { id: "transport-stats", label: t("transportStats"), icon: BarChart3 },
   { id: "mh-report", label: t("mhReport"), icon: FileSpreadsheet },
+  { id: "vehicle-performance", label: t("vehiclePerformance"), icon: Gauge },
   { id: "manpower-planning", label: t("manpowerPlanning"), icon: Users },
   { id: "delivery-points", label: t("deliveryPoints"), icon: MapPin },
   { id: "fix-flush", label: t("fixFlushStatus"), icon: Wrench },
@@ -231,6 +236,11 @@ function getModuleInfo(t: (key: keyof Translations) => string): Record<string, M
     "mh-report": {
       title: t("mhReport"),
       subtitle: t("mhReportSubtitle"),
+      columns: [],
+    },
+    "vehicle-performance": {
+      title: t("vehiclePerformance"),
+      subtitle: t("vehiclePerformanceSubtitle"),
       columns: [],
     },
     "manpower-planning": {
@@ -5419,6 +5429,7 @@ function WmsApp({
         "transport",
         "transport-stats",
         "mh-report",
+        "vehicle-performance",
         "manpower-planning",
         "delivery-points",
         "fix-flush",
@@ -5469,6 +5480,7 @@ function WmsApp({
     "transport",
     "transport-stats",
     "mh-report",
+    "vehicle-performance",
     "manpower-planning",
     "delivery-points",
     "fix-flush",
@@ -6733,14 +6745,14 @@ function WmsApp({
                         <Printer size={14} className="shrink-0" />
                         <span>{translations.printExport}</span>
                       </button>
-                    ) : active !== "transport" && active !== "slit" && active !== "fuel" && active !== "pm-schedule" ? (
+                    ) : active !== "transport" && active !== "vehicle-performance" && active !== "slit" && active !== "fuel" && active !== "pm-schedule" ? (
                       <button className="button secondary print-export-btn hidden sm:inline-flex" onClick={() => window.print()}>
                         <Printer size={13} />
                         <span>{translations.printExport}</span>
                       </button>
                     ) : null}
 
-                    {active !== "vehicles" && active !== "employees" && active !== "transport" && active !== "transport-stats" && active !== "mh-report" && active !== "fuel" && active !== "slit" && active !== "admin" && active !== "fix-flush" && active !== "pm-schedule" && active !== "tire-stock" ? (
+                    {active !== "vehicles" && active !== "employees" && active !== "transport" && active !== "transport-stats" && active !== "mh-report" && active !== "vehicle-performance" && active !== "fuel" && active !== "slit" && active !== "admin" && active !== "fix-flush" && active !== "pm-schedule" && active !== "tire-stock" ? (
                       <button className="button" onClick={() => setShowModal(true)}>
                         <Plus size={14} />
                         {translations.newEntry}
@@ -6880,6 +6892,15 @@ function WmsApp({
               <MaterialHandlingReportView
                 vehicles={vehicles}
                 employees={employeeRoster}
+              />
+            ) : active === "vehicle-performance" ? (
+              <VehiclePerformanceView
+                vehicles={vehicles}
+                currentUserName={
+                  currentUser
+                    ? `${currentUser.employeeName} (${currentUser.employeeId})`
+                    : "WMS User"
+                }
               />
             ) : active === "transport" ? (
               <TransportOperations

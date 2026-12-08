@@ -1718,7 +1718,7 @@ export async function fetchMhTransfersOnce(
           );
           const snap = await withForkliftTimeout(
             getDocs(targetQuery),
-            4500,
+            12000,
             "getDocs(mh_transfers)"
           );
           const records: MhTransferRecord[] = [];
@@ -1777,7 +1777,11 @@ export async function fetchMhTransfersOnce(
     return sorted;
   } catch (error) {
     checkAndMarkForkliftQuotaError(error);
-    handleFirestoreError(error, OperationType.LIST, MH_TRANSFERS_COLLECTION);
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_TRANSFERS_COLLECTION);
+    } catch {
+      // Fallback to cached records
+    }
     return recoverTransfersFallback();
   }
 }
@@ -2515,7 +2519,7 @@ export async function fetchMhMaintenanceOnce(
     );
     const snap = await withForkliftTimeout(
       getDocs(targetQuery),
-      4500,
+      12000,
       "getDocs(mh_maintenance)"
     );
     const records: MhMaintenanceRecord[] = [];
@@ -2539,7 +2543,11 @@ export async function fetchMhMaintenanceOnce(
     return sorted;
   } catch (error) {
     checkAndMarkForkliftQuotaError(error);
-    handleFirestoreError(error, OperationType.LIST, MH_MAINTENANCE_COLLECTION);
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_MAINTENANCE_COLLECTION);
+    } catch {
+      // Fallback to cached records
+    }
     return recoverMaintenanceFallback();
   }
 }
@@ -2800,7 +2808,7 @@ export async function fetchMhFuelStockOnce(
           );
           const snap = await withForkliftTimeout(
             getDocs(targetQuery),
-            4500,
+            12000,
             "getDocs(mh_fuel_stock)"
           );
           const records: MhFuelStockRecord[] = [];
@@ -2853,7 +2861,11 @@ export async function fetchMhFuelStockOnce(
     return sorted;
   } catch (error) {
     checkAndMarkForkliftQuotaError(error);
-    handleFirestoreError(error, OperationType.LIST, MH_FUEL_STOCK_COLLECTION);
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_FUEL_STOCK_COLLECTION);
+    } catch {
+      // Fallback to cached records
+    }
     return recoverFuelFallback();
   }
 }
@@ -3247,7 +3259,7 @@ export async function fetchMhTireStockOnce(
           );
           const snap = await withForkliftTimeout(
             getDocs(targetQuery),
-            4500,
+            12000,
             "getDocs(mh_tire_stock)"
           );
           const records: MhTireStockRecord[] = [];
@@ -3579,7 +3591,7 @@ export async function fetchMhTireStockPoliciesOnce(
   try {
     const snap = await withForkliftTimeout(
       getDocs(collection(dbForklift, MH_TIRE_STOCK_POLICIES_COLLECTION)),
-      4500,
+      12000,
       "getDocs(mh_tire_stock_policies)"
     );
     const docs: MhTireStockPolicyDoc[] = [];
@@ -3935,7 +3947,7 @@ export async function fetchMhDailyDutiesOnce(
           );
           const snap = await withForkliftTimeout(
             getDocs(targetQuery),
-            4500,
+            12000,
             "getDocs(mh_daily_duty)"
           );
           const records: MhDailyDutyRecord[] = [];
@@ -4923,7 +4935,7 @@ export async function fetchMhPmSchedulesOnce(
   try {
     const snap = await withForkliftTimeout(
       getDocs(collection(dbForklift, MH_PM_SCHEDULES_COLLECTION)),
-      4500,
+      12000,
       "getDocs(mh_pm_schedules)"
     );
     const records: MhPmScheduleRecord[] = [];
@@ -4948,7 +4960,11 @@ export async function fetchMhPmSchedulesOnce(
     return fallback;
   } catch (error) {
     checkAndMarkForkliftQuotaError(error);
-    handleFirestoreError(error, OperationType.LIST, MH_PM_SCHEDULES_COLLECTION);
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_PM_SCHEDULES_COLLECTION);
+    } catch {
+      // Fallback to cached records
+    }
     return recoverPmSchedulesFallback();
   }
 }
@@ -5336,7 +5352,7 @@ export async function fetchMhPreStartInspectionsOnce(
           );
           const snap = await withForkliftTimeout(
             getDocs(targetQuery),
-            4500,
+            12000,
             "getDocs(mh_prestart_inspections)"
           );
           const records: MhPreStartInspectionRecord[] = [];
@@ -5416,7 +5432,11 @@ export async function fetchMhPreStartInspectionsOnce(
     return sorted;
   } catch (error) {
     checkAndMarkForkliftQuotaError(error);
-    handleFirestoreError(error, OperationType.LIST, MH_PRESTART_INSPECTIONS_COLLECTION);
+    try {
+      handleFirestoreError(error, OperationType.LIST, MH_PRESTART_INSPECTIONS_COLLECTION);
+    } catch {
+      // Fallback to cached records
+    }
     return recoverPreStartFallback();
   }
 }
@@ -6468,7 +6488,7 @@ export async function fetchMhPreStartTemplatesOnce(
   try {
     const snap = await withForkliftTimeout(
       getDocs(collection(dbForklift, MH_PRESTART_TEMPLATES_COLLECTION)),
-      4500,
+      12000,
       MH_PRESTART_TEMPLATES_COLLECTION
     );
     const docs: MhPreStartTemplateDoc[] = [];

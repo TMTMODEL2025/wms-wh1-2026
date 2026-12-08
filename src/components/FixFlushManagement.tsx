@@ -117,6 +117,36 @@ const SPARE_PART_UNITS = ["ชิ้น", "ชุด", "เส้น", "ลิ�
 const MAX_REPAIR_PHOTOS = 9;
 const MAX_TOTAL_PHOTO_BYTES = 660 * 1024; // Keep total photos safely under Firestore's 1MB doc limit
 
+// SAP Fiori Horizon compact surface, control, and button tokens (aligned with TransportOperations)
+const FIORI_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38]";
+const FIORI_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const FIORI_LABEL =
+  "mb-1 flex items-center gap-1.5 text-[12px] font-semibold leading-tight text-[#32363a] dark:text-slate-200";
+const FIORI_BTN_BASE =
+  "inline-flex h-[34px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:border-[#075985] dark:hover:bg-[#075985]`;
+const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const FIORI_BTN_NEUTRAL = `${FIORI_BTN_BASE} border-[#c7d3db] bg-white text-[#32363a] hover:border-[#087eaf] hover:bg-[#f5f8fa] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-200 dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const FIORI_BTN_SUCCESS = `${FIORI_BTN_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:text-white dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
+const FIORI_BTN_DANGER = `${FIORI_BTN_BASE} border-[#bb0000] bg-[#bb0000] text-white hover:border-[#990000] hover:bg-[#990000] dark:border-rose-600 dark:bg-rose-600 dark:text-white dark:hover:border-rose-700 dark:hover:bg-rose-700`;
+const FIORI_BTN_COMPACT_BASE =
+  "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const FIORI_BTN_COMPACT_SUCCESS = `${FIORI_BTN_COMPACT_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:text-white dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
+const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const FIORI_BTN_COMPACT_AMBER = `${FIORI_BTN_COMPACT_BASE} border-amber-600 bg-amber-600 text-white hover:border-amber-700 hover:bg-amber-700`;
+const FIORI_BTN_COMPACT_ORANGE = `${FIORI_BTN_COMPACT_BASE} border-orange-600 bg-orange-600 text-white hover:border-orange-700 hover:bg-orange-700`;
+const FIORI_BTN_COMPACT_PURPLE = `${FIORI_BTN_COMPACT_BASE} border-purple-700 bg-purple-700 text-white hover:border-purple-800 hover:bg-purple-800`;
+const FIORI_BTN_COMPACT_PURPLE_OUTLINE = `${FIORI_BTN_COMPACT_BASE} border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/50 dark:text-purple-300 dark:hover:bg-purple-950`;
+const FIORI_CONTROL_INPUT =
+  "h-[34px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12.5px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+const FIORI_CONTROL_SELECT = `${FIORI_CONTROL_INPUT} cursor-pointer`;
+const FIORI_CONTROL_TEXTAREA =
+  "w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-2 !text-[12.5px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+const FIORI_CONTROL_COMPACT_INPUT =
+  "h-[28px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+
 async function compressRepairImageFile(
   file: File,
   indexOffset: number
@@ -1669,10 +1699,10 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
       <button
         type="button"
         onClick={() => setForkliftCloudRealtimeEnabled(!cloudRealtime)}
-        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold border transition-colors whitespace-nowrap shrink-0 ${
+        className={`${FIORI_BTN_BASE} ${
           cloudRealtime
-            ? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-            : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50 dark:bg-[#0d1b33] dark:text-slate-300 dark:border-[#1e3a5f]"
+            ? "border-[#107e3e]/40 bg-[#eef8f1] text-[#107e3e] hover:bg-[#e1f4e7] dark:border-emerald-700/70 dark:bg-emerald-950/45 dark:text-emerald-300 dark:hover:bg-emerald-950/75"
+            : "border-[#b9c9d2] bg-white text-[#556b82] hover:border-[#087eaf] hover:text-[#075985] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300 dark:hover:border-[#38bdf8] dark:hover:text-[#38bdf8]"
         }`}
         title="สลับโหมด Cloud Real-time เพื่อประหยัดโควต้าการอ่านข้อมูล"
       >
@@ -1685,7 +1715,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
           type="button"
           onClick={handleManualReload}
           disabled={isRefreshing}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] whitespace-nowrap shrink-0 disabled:opacity-60"
+          className={FIORI_BTN_SECONDARY}
         >
           <RefreshCw size={13} className={isRefreshing ? "animate-spin" : ""} />
           <span>{isRefreshing ? "กำลังโหลด..." : "ดึงข้อมูลล่าสุด"}</span>
@@ -1695,663 +1725,679 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
   );
 
   return (
-    <div className="fix-flush-management space-y-4">
+    <div className="fix-flush-management space-y-3.5">
       {headingPortalTarget ? createPortal(cloudSyncControls, headingPortalTarget) : null}
 
-      {/* Top Stage Switcher & Action Bar */}
-      <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-1 p-0.5 bg-slate-100 dark:bg-[#091322] rounded-md border border-slate-200 dark:border-[#1e3a5f]">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("requester");
-              setStageFilter("All");
-            }}
-            className={`inline-flex h-[31px] items-center gap-1.5 px-3 rounded text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === "requester"
-                ? "bg-[#087eaf] text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#162744]"
-            }`}
-          >
-            <Wrench size={13} />
-            <span>1. ตารางแจ้งซ่อม / ทั้งหมด</span>
-            <span className="tabular-nums opacity-85">({records.length})</span>
-          </button>
+      {/* Unified SAP Fiori Top Stage Switcher + KPI Summary Strip */}
+      <div className={FIORI_PANEL}>
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 sm:px-4 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="inline-flex flex-wrap items-center gap-1 rounded-[4px] border border-[#d9e0e5] bg-white p-0.5 dark:border-[#1e3a5f] dark:bg-[#091322]">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("requester");
+                setStageFilter("All");
+              }}
+              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[3px] px-2.5 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                activeTab === "requester"
+                  ? "bg-[#087eaf] text-white"
+                  : "text-[#556b82] hover:bg-[#edf7fb] hover:text-[#075985] dark:text-slate-300 dark:hover:bg-[#162744]"
+              }`}
+            >
+              <Wrench size={13} />
+              <span>1. ตารางแจ้งซ่อม / ทั้งหมด</span>
+              <span className="font-mono text-[11px] tabular-nums opacity-85">({records.length})</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("supervisor");
-              setStageFilter("All");
-              setSupervisorSubFilter("all_sup");
-            }}
-            className={`inline-flex h-[31px] items-center gap-1.5 px-3 rounded text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === "supervisor"
-                ? "bg-[#087eaf] text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#162744]"
-            }`}
-          >
-            <ClipboardCheck size={13} />
-            <span>2. หัวหน้างานตรวจสอบ</span>
-            {(pendingSupervisorCount > 0 || inWorkshopCount > 0) && (
-              <span
-                className={`tabular-nums px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                  activeTab === "supervisor"
-                    ? "bg-white text-[#087eaf]"
-                    : pendingSupervisorInfoCount > 0
-                    ? "bg-purple-600 text-white"
-                    : "bg-amber-500 text-white"
-                }`}
-              >
-                {pendingSupervisorCount + inWorkshopCount}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("supervisor");
+                setStageFilter("All");
+                setSupervisorSubFilter("all_sup");
+              }}
+              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[3px] px-2.5 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                activeTab === "supervisor"
+                  ? "bg-[#087eaf] text-white"
+                  : "text-[#556b82] hover:bg-[#edf7fb] hover:text-[#075985] dark:text-slate-300 dark:hover:bg-[#162744]"
+              }`}
+            >
+              <ClipboardCheck size={13} />
+              <span>2. หัวหน้างานตรวจสอบ</span>
+              {(pendingSupervisorCount > 0 || inWorkshopCount > 0) && (
+                <span
+                  className={`font-mono tabular-nums px-1.5 py-0.5 rounded-[3px] text-[10.5px] font-bold leading-none ${
+                    activeTab === "supervisor"
+                      ? "bg-white text-[#087eaf]"
+                      : pendingSupervisorInfoCount > 0
+                      ? "bg-purple-600 text-white"
+                      : "bg-amber-500 text-white"
+                  }`}
+                >
+                  {pendingSupervisorCount + inWorkshopCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("manager");
+                setStageFilter("All");
+              }}
+              className={`inline-flex h-[30px] items-center gap-1.5 rounded-[3px] px-2.5 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                activeTab === "manager"
+                  ? "bg-[#087eaf] text-white"
+                  : "text-[#556b82] hover:bg-[#edf7fb] hover:text-[#075985] dark:text-slate-300 dark:hover:bg-[#162744]"
+              }`}
+            >
+              <ShieldCheck size={13} />
+              <span>3. ผู้จัดการอนุมัติ</span>
+              {pendingManagerCount > 0 && (
+                <span
+                  className={`font-mono tabular-nums px-1.5 py-0.5 rounded-[3px] text-[10.5px] font-bold leading-none ${
+                    activeTab === "manager"
+                      ? "bg-white text-[#087eaf]"
+                      : "bg-rose-600 text-white"
+                  }`}
+                >
+                  {pendingManagerCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {!headingPortalTarget && cloudSyncControls}
+
+            <button
+              type="button"
+              onClick={() => {
+                setReqRequesterName(
+                  currentUser?.employeeName || getActiveRecorderDisplay("").employeeName || ""
+                );
+                setPhotoError(null);
+                setIsRequestModalOpen(true);
+              }}
+              className={FIORI_BTN_PRIMARY}
+            >
+              <Plus size={14} />
+              <span>แจ้งซ่อมใหม่</span>
+            </button>
+          </div>
+        </div>
+
+        {/* SAP Fiori Flush 4-Column KPI Summary Strip (2x2 Mobile / 4-Column Desktop) */}
+        <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-5 sm:py-3">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              ช่วง 1–2 · หัวหน้างานตรวจ / ตอบเพิ่ม
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] font-bold leading-tight text-amber-600 tabular-nums dark:text-amber-400">
+                {pendingSupervisorCount}
               </span>
-            )}
-          </button>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                รายการ
+              </span>
+            </div>
+            <span className="mt-0.5 truncate text-[11px] text-[#6a6d70] tabular-nums dark:text-slate-400">
+              รอตรวจ {pendingSupervisorNewCount} · ขอข้อมูลเพิ่ม {pendingSupervisorInfoCount}
+            </span>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("manager");
-              setStageFilter("All");
-            }}
-            className={`inline-flex h-[31px] items-center gap-1.5 px-3 rounded text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-              activeTab === "manager"
-                ? "bg-[#087eaf] text-white"
-                : "text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#162744]"
-            }`}
-          >
-            <ShieldCheck size={13} />
-            <span>3. ผู้จัดการอนุมัติ</span>
-            {pendingManagerCount > 0 && (
-              <span
-                className={`tabular-nums px-1.5 py-0.5 rounded text-[11px] font-bold ${
-                  activeTab === "manager"
-                    ? "bg-white text-[#087eaf]"
-                    : "bg-rose-600 text-white"
-                }`}
-              >
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-5 sm:py-3">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              ช่วง 3 · รอผู้จัดการอนุมัติ
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
                 {pendingManagerCount}
               </span>
-            )}
-          </button>
-        </div>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                รายการ
+              </span>
+            </div>
+            <span className="mt-0.5 truncate text-[11px] text-[#6a6d70] dark:text-slate-400">
+              ประเมินราคาครบ รอพิจารณาอนุมัติ
+            </span>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {!headingPortalTarget && cloudSyncControls}
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-5 sm:py-3">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              รอคิวซ่อม / กำลังซ่อม
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] font-bold leading-tight text-indigo-600 tabular-nums dark:text-indigo-400">
+                {inWorkshopCount + inRepairCount}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                คัน
+              </span>
+            </div>
+            <span className="mt-0.5 truncate text-[11px] text-[#6a6d70] tabular-nums dark:text-slate-400">
+              รอคิว {inWorkshopCount} · กำลังซ่อม {inRepairCount} · เสร็จ {completedCount}
+            </span>
+          </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setReqRequesterName(
-                currentUser?.employeeName || getActiveRecorderDisplay("").employeeName || ""
-              );
-              setPhotoError(null);
-              setIsRequestModalOpen(true);
-            }}
-            className="inline-flex h-[35px] items-center gap-1.5 px-3.5 rounded-md text-xs font-bold bg-[#087eaf] hover:bg-[#075985] text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            <Plus size={14} />
-            <span>+ แจ้งซ่อมใหม่</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 4-Column KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-lg p-4">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            ช่วงที่ 1–2 · หัวหน้างานตรวจสอบ / ตอบข้อมูลเพิ่ม
-          </div>
-          <div className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">
-            {pendingSupervisorCount}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-            รอตรวจสอบ {pendingSupervisorNewCount} · ผู้จัดการขอข้อมูลเพิ่ม {pendingSupervisorInfoCount}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-lg p-4">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            ช่วงที่ 3 · รอผู้จัดการอนุมัติ
-          </div>
-          <div className="text-2xl font-extrabold text-sky-600 dark:text-sky-400 mt-1 tabular-nums">
-            {pendingManagerCount}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            ตรวจสอบราคาและข้อมูลครบถ้วนแล้ว รอพิจารณาอนุมัติ
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-lg p-4">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            ตารางแจ้งซ่อม · รอคิวซ่อม / กำลังซ่อม
-          </div>
-          <div className="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">
-            {inWorkshopCount + inRepairCount}
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-            รอคิวซ่อม {inWorkshopCount} · กำลังซ่อม {inRepairCount} · ซ่อมเสร็จ {completedCount}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-lg p-4">
-          <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-            งบซ่อมที่อนุมัติแล้วทั้งหมด
-          </div>
-          <div className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
-            {totalApprovedCost.toLocaleString()} <span className="text-sm font-semibold">บาท</span>
-          </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-            ใบแจ้งซ่อมทั้งหมด {records.length} รายการ
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-5 sm:py-3">
+            <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              งบซ่อมที่อนุมัติแล้วทั้งหมด
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[18px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-slate-100">
+                {totalApprovedCost.toLocaleString()}
+              </span>
+              <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                บาท
+              </span>
+            </div>
+            <span className="mt-0.5 truncate text-[11px] text-[#6a6d70] tabular-nums dark:text-slate-400">
+              ใบแจ้งซ่อมทั้งหมด {records.length} รายการ
+            </span>
           </div>
         </div>
       </div>
 
       {/* Main Content Area: 3-Stage Work Orders */}
-      <section className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-lg overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                {activeTab === "supervisor"
-                  ? "งานหัวหน้างาน: ตรวจสอบประเมินราคา · ตอบข้อมูลผู้จัดการ · อัปเดตซ่อมเสร็จ"
-                  : activeTab === "manager"
-                  ? "คิวงานรอผู้จัดการพิจารณาอนุมัติ (Stage 3)"
-                  : "ตารางแจ้งซ่อมและติดตามสถานะ Material Handling"}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {activeTab === "supervisor"
-                  ? "ตรวจสอบใบแจ้งซ่อมใหม่ ตอบข้อมูลเพิ่มเติมเมื่อผู้จัดการสอบถาม (เช่น ชื่อ Vendor) และอัปเดตสถานะรอคิวซ่อมเป็นซ่อมเสร็จ"
-                  : activeTab === "manager"
-                  ? "พิจารณาอนุมัติหรือส่งกลับให้หัวหน้างานตอบข้อมูลเพิ่มเติม (รายการที่ขอข้อมูลเพิ่มจะวิ่งกลับไปที่คิวหัวหน้างาน)"
-                  : "พนักงานแจ้งซ่อม → หัวหน้างานตรวจสอบ → ผู้จัดการอนุมัติ → รอคิวซ่อม → กำลังซ่อม → ซ่อมเสร็จ"}
-              </p>
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
-              <User size={13} />
-              <span>
-                ผู้ใช้งาน:{" "}
-                <strong className="text-slate-800 dark:text-slate-200">
-                  {currentUser?.employeeName || "ผู้ใช้งานทั่วไป"}
-                </strong>
-                {currentUser?.role ? ` · ${currentUser.role}` : ""}
-              </span>
-            </div>
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="min-w-0">
+            <h2 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              {activeTab === "supervisor"
+                ? "งานหัวหน้างาน: ตรวจสอบประเมินราคา · ตอบข้อมูลผู้จัดการ · อัปเดตซ่อมเสร็จ"
+                : activeTab === "manager"
+                ? "คิวงานรอผู้จัดการพิจารณาอนุมัติ (Stage 3)"
+                : "ตารางแจ้งซ่อมและติดตามสถานะ Material Handling"}
+            </h2>
+            <p className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
+              {activeTab === "supervisor"
+                ? "ตรวจสอบใบแจ้งซ่อมใหม่ ตอบข้อมูลเพิ่มเติมเมื่อผู้จัดการสอบถาม และอัปเดตสถานะรอคิวซ่อมเป็นซ่อมเสร็จ"
+                : activeTab === "manager"
+                ? "พิจารณาอนุมัติหรือส่งกลับให้หัวหน้างานตอบข้อมูลเพิ่มเติม (รายการที่ขอข้อมูลเพิ่มจะวิ่งกลับไปที่คิวหัวหน้างาน)"
+                : "พนักงานแจ้งซ่อม → หัวหน้างานตรวจสอบ → ผู้จัดการอนุมัติ → รอคิวซ่อม → กำลังซ่อม → ซ่อมเสร็จ"}
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 text-[11.5px] text-[#6a6d70] whitespace-nowrap dark:text-slate-400">
+            <User size={13} />
+            <span>
+              ผู้ใช้งาน:{" "}
+              <strong className="font-semibold text-[#1d2d3e] dark:text-slate-200">
+                {currentUser?.employeeName || "ผู้ใช้งานทั่วไป"}
+              </strong>
+              {currentUser?.role ? ` · ${currentUser.role}` : ""}
+            </span>
+          </div>
+        </div>
+
+        {/* Supervisor Stage Quick Sub-Filters */}
+        {activeTab === "supervisor" && (
+          <div className="flex flex-wrap items-center gap-1.5 border-b border-[#e5eaee] bg-[#fafbfc] px-4 py-2 dark:border-[#1e3a5f] dark:bg-[#091322]">
+            <button
+              type="button"
+              onClick={() => {
+                setStageFilter("All");
+                setSupervisorSubFilter("all_sup");
+              }}
+              className={`${FIORI_BTN_COMPACT_BASE} ${
+                supervisorSubFilter === "all_sup" && stageFilter === "All"
+                  ? "border-[#087eaf] bg-[#087eaf] text-white"
+                  : "border-[#c7d3db] bg-white text-[#32363a] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
+              }`}
+            >
+              ทั้งหมดในความดูแล ({pendingSupervisorCount + inWorkshopCount + inRepairCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStageFilter("All");
+                setSupervisorSubFilter("Submitted");
+              }}
+              className={`${FIORI_BTN_COMPACT_BASE} ${
+                supervisorSubFilter === "Submitted" && stageFilter === "All"
+                  ? "border-amber-600 bg-amber-600 text-white"
+                  : "border-[#c7d3db] bg-white text-[#32363a] hover:border-amber-500 hover:bg-amber-50 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
+              }`}
+            >
+              รอตรวจสอบใหม่ ({pendingSupervisorNewCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStageFilter("All");
+                setSupervisorSubFilter("MoreInfo");
+              }}
+              className={`${FIORI_BTN_COMPACT_BASE} ${
+                supervisorSubFilter === "MoreInfo" && stageFilter === "All"
+                  ? "border-purple-700 bg-purple-700 text-white"
+                  : "border-purple-300 bg-white text-purple-700 hover:bg-purple-50 dark:border-purple-800 dark:bg-[#111e38] dark:text-purple-300"
+              }`}
+            >
+              ผู้จัดการขอข้อมูลเพิ่ม / Vendor ({pendingSupervisorInfoCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStageFilter("All");
+                setSupervisorSubFilter("ManagerApproved");
+              }}
+              className={`${FIORI_BTN_COMPACT_BASE} ${
+                supervisorSubFilter === "ManagerApproved" && stageFilter === "All"
+                  ? "border-indigo-600 bg-indigo-600 text-white"
+                  : "border-indigo-300 bg-white text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:bg-[#111e38] dark:text-indigo-300"
+              }`}
+            >
+              รอคิวซ่อม ({inWorkshopCount})
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setStageFilter("All");
+                setSupervisorSubFilter("InRepair");
+              }}
+              className={`${FIORI_BTN_COMPACT_BASE} ${
+                supervisorSubFilter === "InRepair" && stageFilter === "All"
+                  ? "border-orange-600 bg-orange-600 text-white"
+                  : "border-orange-300 bg-white text-orange-700 hover:bg-orange-50 dark:border-orange-800 dark:bg-[#111e38] dark:text-orange-300"
+              }`}
+            >
+              กำลังซ่อม → อัปเดตซ่อมเสร็จ ({inRepairCount})
+            </button>
+          </div>
+        )}
+
+        {/* Search & Filters */}
+        <div className="fixflush-filterbar flex flex-wrap items-center gap-2 border-b border-[#e5eaee] bg-white px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#111e38]">
+          <div className="relative min-w-[220px] flex-1">
+            <Search
+              size={14}
+              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="ค้นหาเลขที่ขอซ่อม (TMT-...), เบอร์รถ, ชื่อผู้แจ้ง, Vendor, อาการ..."
+              className={`${FIORI_CONTROL_INPUT} pl-8`}
+            />
           </div>
 
-          {/* Supervisor Stage Quick Sub-Filters */}
-          {activeTab === "supervisor" && (
-            <div className="px-4 py-2 sm:px-[18px] border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50/60 dark:bg-[#091322] flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="flex items-center gap-1.5">
+            <Filter size={13} className="shrink-0 text-slate-400" />
+            <select
+              value={stageFilter}
+              onChange={(e) => setStageFilter(e.target.value)}
+              className={`${FIORI_CONTROL_SELECT} !w-auto max-w-[220px]`}
+            >
+              <option value="All">
+                {activeTab === "supervisor"
+                  ? "คิวงานหัวหน้างาน (ตามแถบด้านบน)"
+                  : activeTab === "manager"
+                  ? "เฉพาะงานรออนุมัติ"
+                  : "ทุกสถานะ (All Stages)"}
+              </option>
+              <option value="Submitted">1. รอหัวหน้างานตรวจสอบ</option>
+              <option value="MoreInfo">2. รอหัวหน้างานตอบข้อมูลเพิ่ม</option>
+              <option value="SupervisorChecked">3. รอผู้จัดการอนุมัติ</option>
+              <option value="ManagerApproved">4. รอคิวซ่อม (อนุมัติแล้ว)</option>
+              <option value="InRepair">5. กำลังซ่อม</option>
+              <option value="Completed">6. ซ่อมเสร็จ</option>
+              <option value="Rejected">ไม่อนุมัติ</option>
+            </select>
+          </div>
+
+          <div className="flex items-center">
+            <select
+              value={repairCategoryFilter}
+              onChange={(e) => setRepairCategoryFilter(e.target.value)}
+              className={`${FIORI_CONTROL_SELECT} !w-auto max-w-[220px]`}
+            >
+              <option value="All">ทุกประเภทการซ่อม (24 หมวด)</option>
+              {MH_REPAIR_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {activeTab === "requester" && groupedStatusSections.length > 0 && (
+            <div className="ml-auto flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => {
-                  setStageFilter("All");
-                  setSupervisorSubFilter("all_sup");
-                }}
-                className={`inline-flex h-[31px] items-center px-2.5 rounded-md font-semibold border transition-colors whitespace-nowrap ${
-                  supervisorSubFilter === "all_sup" && stageFilter === "All"
-                    ? "bg-[#087eaf] text-white border-[#087eaf]"
-                    : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#1e3a5f]"
-                }`}
+                onClick={handleExpandAllGroups}
+                className={FIORI_BTN_SECONDARY}
               >
-                ทั้งหมดในความดูแล ({pendingSupervisorCount + inWorkshopCount + inRepairCount})
+                <ChevronDown size={13} />
+                <span>ขยายทั้งหมด</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setStageFilter("All");
-                  setSupervisorSubFilter("Submitted");
-                }}
-                className={`inline-flex h-[31px] items-center px-2.5 rounded-md font-semibold border transition-colors whitespace-nowrap ${
-                  supervisorSubFilter === "Submitted" && stageFilter === "All"
-                    ? "bg-amber-600 text-white border-amber-600"
-                    : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-300 border-slate-300 dark:border-[#1e3a5f]"
-                }`}
+                onClick={handleCollapseAllGroups}
+                className={FIORI_BTN_SECONDARY}
               >
-                รอตรวจสอบใหม่ ({pendingSupervisorNewCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStageFilter("All");
-                  setSupervisorSubFilter("MoreInfo");
-                }}
-                className={`inline-flex h-[31px] items-center px-2.5 rounded-md font-semibold border transition-colors whitespace-nowrap ${
-                  supervisorSubFilter === "MoreInfo" && stageFilter === "All"
-                    ? "bg-purple-700 text-white border-purple-700"
-                    : "bg-white dark:bg-[#111e38] text-purple-700 dark:text-purple-300 border-purple-300 dark:border-purple-800"
-                }`}
-              >
-                ผู้จัดการขอข้อมูลเพิ่ม / Vendor ({pendingSupervisorInfoCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStageFilter("All");
-                  setSupervisorSubFilter("ManagerApproved");
-                }}
-                className={`inline-flex h-[31px] items-center px-2.5 rounded-md font-semibold border transition-colors whitespace-nowrap ${
-                  supervisorSubFilter === "ManagerApproved" && stageFilter === "All"
-                    ? "bg-indigo-600 text-white border-indigo-600"
-                    : "bg-white dark:bg-[#111e38] text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-800"
-                }`}
-              >
-                รอคิวซ่อม ({inWorkshopCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setStageFilter("All");
-                  setSupervisorSubFilter("InRepair");
-                }}
-                className={`inline-flex h-[31px] items-center px-2.5 rounded-md font-semibold border transition-colors whitespace-nowrap ${
-                  supervisorSubFilter === "InRepair" && stageFilter === "All"
-                    ? "bg-orange-600 text-white border-orange-600"
-                    : "bg-white dark:bg-[#111e38] text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-800"
-                }`}
-              >
-                กำลังซ่อม → อัปเดตซ่อมเสร็จ ({inRepairCount})
+                <ChevronRight size={13} />
+                <span>ย่อทั้งหมด</span>
               </button>
             </div>
           )}
+        </div>
 
-          {/* Search & Filters */}
-          <div className="fixflush-filterbar px-4 py-2.5 sm:px-[18px] sm:py-3 border-b border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[240px]">
-              <Search
-                size={14}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ค้นหาเลขที่ขอซ่อม (TMT-...), เบอร์รถ, ชื่อผู้แจ้ง, Vendor, อาการ..."
-                className="field w-full text-xs font-normal rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#087eaf]"
-                style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px 7px 32px", borderRadius: 6, fontSize: 12 }}
-              />
-            </div>
+        {/* Work Orders Table */}
+        {(() => {
+          const renderWorkOrderRow = (rec: FixFlushRecord) => {
+            const meta = getStageMeta(rec);
+            const photos = rec.photos || [];
+            const partsCostVal = Number(rec.partsCost) || 0;
+            const laborCostVal = Number(rec.laborCost) || 0;
+            const totalCostVal =
+              Number(rec.estimatedCost) || partsCostVal + laborCostVal;
 
-            <div className="flex items-center gap-2">
-              <Filter size={14} className="text-slate-400 shrink-0" />
-              <select
-                value={stageFilter}
-                onChange={(e) => setStageFilter(e.target.value)}
-                className="field text-xs font-normal rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf] max-w-[230px]"
-                style={{ height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
+            return (
+              <tr
+                key={rec.id}
+                onClick={() => openInspectModal(rec, false)}
+                className="cursor-pointer transition-colors hover:bg-[#f5f9fc] dark:hover:bg-[#152544]/75"
               >
-                <option value="All">
-                  {activeTab === "supervisor"
-                    ? "คิวงานหัวหน้างาน (ตามแถบด้านบน)"
-                    : activeTab === "manager"
-                    ? "เฉพาะงานรออนุมัติ"
-                    : "ทุกสถานะ (All Stages)"}
-                </option>
-                <option value="Submitted">1. รอหัวหน้างานตรวจสอบ</option>
-                <option value="MoreInfo">2. รอหัวหน้างานตอบข้อมูลเพิ่ม</option>
-                <option value="SupervisorChecked">3. รอผู้จัดการอนุมัติ</option>
-                <option value="ManagerApproved">4. รอคิวซ่อม (อนุมัติแล้ว)</option>
-                <option value="InRepair">5. กำลังซ่อม</option>
-                <option value="Completed">6. ซ่อมเสร็จ</option>
-                <option value="Rejected">ไม่อนุมัติ</option>
-              </select>
-            </div>
+                <td className="px-3.5 py-2.5 align-top whitespace-nowrap">
+                  <div className="font-mono text-[12.5px] font-bold text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                    {rec.workOrderNo}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                    {rec.workingDate} · {rec.requesterName || "-"}
+                  </div>
+                </td>
 
-            <div className="flex items-center gap-2">
-              <select
-                value={repairCategoryFilter}
-                onChange={(e) => setRepairCategoryFilter(e.target.value)}
-                className="field text-xs font-normal rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf] max-w-[230px]"
-                style={{ height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
-              >
-                <option value="All">ทุกประเภทการซ่อม (24 หมวด)</option>
-                {MH_REPAIR_CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <td className="px-3.5 py-2.5 align-top whitespace-nowrap">
+                  <div className="font-mono text-[12.5px] font-bold text-[#1d2d3e] tabular-nums dark:text-slate-100">
+                    {rec.vehicleId}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                    {getVehicleTypeDisplayLabel(rec.vehicleType, rec)}
+                    {rec.operatingHours > 0 ? ` · ${rec.operatingHours} ชม.` : ""}
+                  </div>
+                </td>
 
-            {activeTab === "requester" && groupedStatusSections.length > 0 && (
-              <div className="flex items-center gap-1.5 ml-auto">
-                <button
-                  type="button"
-                  onClick={handleExpandAllGroups}
-                  className="inline-flex h-[35px] items-center gap-1 px-2.5 rounded-md text-xs font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] whitespace-nowrap"
-                >
-                  <ChevronDown size={13} />
-                  <span>ขยายทั้งหมด</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleCollapseAllGroups}
-                  className="inline-flex h-[35px] items-center gap-1 px-2.5 rounded-md text-xs font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] whitespace-nowrap"
-                >
-                  <ChevronRight size={13} />
-                  <span>ย่อทั้งหมด</span>
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Work Orders Table */}
-          {(() => {
-            const renderWorkOrderRow = (rec: FixFlushRecord) => {
-              const meta = getStageMeta(rec);
-              const photos = rec.photos || [];
-              const partsCostVal = Number(rec.partsCost) || 0;
-              const laborCostVal = Number(rec.laborCost) || 0;
-              const totalCostVal =
-                Number(rec.estimatedCost) || partsCostVal + laborCostVal;
-
-              return (
-                <tr
-                  key={rec.id}
-                  onClick={() => openInspectModal(rec, false)}
-                  className="hover:bg-sky-50/50 dark:hover:bg-[#162744]/70 cursor-pointer transition-colors"
-                >
-                  <td className="ts-left align-top whitespace-nowrap">
-                    <div className="font-bold text-[#087eaf] dark:text-sky-400 tabular-nums">
-                      {rec.workOrderNo}
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {rec.workingDate} · {rec.requesterName || "-"}
-                    </div>
-                  </td>
-
-                  <td className="ts-left align-top whitespace-nowrap">
-                    <div className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                      {rec.vehicleId}
-                    </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                      {getVehicleTypeDisplayLabel(rec.vehicleType, rec)}
-                      {rec.operatingHours > 0 ? ` · ${rec.operatingHours} ชม.` : ""}
-                    </div>
-                  </td>
-
-                  <td className="ts-left ts-wrap align-top max-w-[320px]">
-                    <div className="font-semibold text-slate-900 dark:text-slate-100">
-                      {rec.repairType}
-                    </div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 line-clamp-2">
-                      {rec.repairDescription}
-                    </div>
-                    {(photos.length > 0 || rec.feedbackThread.length > 0 || rec.vendorName) && (
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                        {rec.vendorName && (
-                          <span className="font-semibold text-slate-700 dark:text-slate-300">
-                            Vendor: {rec.vendorName}
-                          </span>
-                        )}
-                        {rec.vendorName && (photos.length > 0 || rec.feedbackThread.length > 0) && (
-                          <span aria-hidden="true">·</span>
-                        )}
-                        {photos.length > 0 && (
-                          <span className="inline-flex items-center gap-1">
-                            <Camera size={11} /> {photos.length} รูป
-                          </span>
-                        )}
-                        {photos.length > 0 && rec.feedbackThread.length > 0 && (
-                          <span aria-hidden="true">·</span>
-                        )}
-                        {rec.feedbackThread.length > 0 && (
-                          <span className="inline-flex items-center gap-1 text-purple-600 dark:text-purple-400 font-medium">
-                            <MessageSquare size={11} /> {rec.feedbackThread.length} ข้อความ
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </td>
-
-                  <td className="ts-right align-top tabular-nums whitespace-nowrap">
-                    {meta.stage === "Submitted" && totalCostVal === 0 ? (
-                      <span className="text-[11px] text-slate-400 dark:text-slate-500">
-                        รอหัวหน้างานประเมิน
-                      </span>
-                    ) : (
-                      <div>
-                        <div className="font-bold text-slate-900 dark:text-slate-100">
-                          {totalCostVal.toLocaleString()} บาท
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          อะไหล่ {partsCostVal.toLocaleString()} · แรง{" "}
-                          {laborCostVal.toLocaleString()} ({rec.spareParts.length} รายการ)
-                        </div>
-                      </div>
-                    )}
-                  </td>
-
-                  <td className="ts-left align-top whitespace-nowrap">
-                    <span
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border text-[11px] font-semibold whitespace-nowrap ${meta.badgeClass}`}
-                    >
-                      {meta.stage === "Completed" ? (
-                        <CheckCircle2 size={12} />
-                      ) : meta.stage === "InRepair" ? (
-                        <Wrench size={12} />
-                      ) : meta.stage === "Rejected" ? (
-                        <Ban size={12} />
-                      ) : (
-                        <Clock size={12} />
+                <td className="max-w-[320px] px-3.5 py-2.5 align-top">
+                  <div className="text-[12.5px] font-semibold text-[#1d2d3e] dark:text-slate-100">
+                    {rec.repairType}
+                  </div>
+                  <div className="mt-0.5 line-clamp-2 text-[11.5px] text-[#556b82] dark:text-slate-300">
+                    {rec.repairDescription}
+                  </div>
+                  {(photos.length > 0 || rec.feedbackThread.length > 0 || rec.vendorName) && (
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                      {rec.vendorName && (
+                        <span className="font-semibold text-[#32363a] dark:text-slate-300">
+                          Vendor: {rec.vendorName}
+                        </span>
                       )}
-                      <span>{meta.labelTh}</span>
-                    </span>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                      {rec.supervisorName
-                        ? `ตรวจ: ${rec.supervisorName}`
-                        : "ยังไม่ผ่านหัวหน้าตรวจสอบ"}
-                      {rec.managerName ? ` · อนุมัติ: ${rec.managerName}` : ""}
+                      {rec.vendorName && (photos.length > 0 || rec.feedbackThread.length > 0) && (
+                        <span aria-hidden="true">·</span>
+                      )}
+                      {photos.length > 0 && (
+                        <span className="inline-flex items-center gap-1">
+                          <Camera size={11} /> {photos.length} รูป
+                        </span>
+                      )}
+                      {photos.length > 0 && rec.feedbackThread.length > 0 && (
+                        <span aria-hidden="true">·</span>
+                      )}
+                      {rec.feedbackThread.length > 0 && (
+                        <span className="inline-flex items-center gap-1 font-medium text-purple-600 dark:text-purple-400">
+                          <MessageSquare size={11} /> {rec.feedbackThread.length} ข้อความ
+                        </span>
+                      )}
                     </div>
-                  </td>
+                  )}
+                </td>
 
-                  <td
-                    className="ts-right align-top whitespace-nowrap"
-                    onClick={(e) => e.stopPropagation()}
+                <td className="px-3.5 py-2.5 text-right align-top tabular-nums whitespace-nowrap">
+                  {meta.stage === "Submitted" && totalCostVal === 0 ? (
+                    <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                      รอหัวหน้างานประเมิน
+                    </span>
+                  ) : (
+                    <div>
+                      <div className="font-mono text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                        {totalCostVal.toLocaleString()} บาท
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                        อะไหล่ {partsCostVal.toLocaleString()} · แรง{" "}
+                        {laborCostVal.toLocaleString()} ({rec.spareParts.length} รายการ)
+                      </div>
+                    </div>
+                  )}
+                </td>
+
+                <td className="px-3.5 py-2.5 align-top whitespace-nowrap">
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap ${meta.badgeClass}`}
                   >
-                    <div className="inline-flex items-center gap-1.5 justify-end">
-                      {meta.stage === "Submitted" && (
+                    {meta.stage === "Completed" ? (
+                      <CheckCircle2 size={11} />
+                    ) : meta.stage === "InRepair" ? (
+                      <Wrench size={11} />
+                    ) : meta.stage === "Rejected" ? (
+                      <Ban size={11} />
+                    ) : (
+                      <Clock size={11} />
+                    )}
+                    <span>{meta.labelTh}</span>
+                  </span>
+                  <div className="mt-1 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                    {rec.supervisorName
+                      ? `ตรวจ: ${rec.supervisorName}`
+                      : "ยังไม่ผ่านหัวหน้าตรวจสอบ"}
+                    {rec.managerName ? ` · อนุมัติ: ${rec.managerName}` : ""}
+                  </div>
+                </td>
+
+                <td
+                  className="px-3.5 py-2.5 text-right align-top whitespace-nowrap"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="inline-flex items-center justify-end gap-1.5">
+                    {meta.stage === "Submitted" && (
+                      <button
+                        type="button"
+                        onClick={() => openInspectModal(rec, true)}
+                        className={FIORI_BTN_COMPACT_AMBER}
+                      >
+                        <ClipboardCheck size={12} />
+                        <span>ตรวจสอบ & ประเมินราคา</span>
+                      </button>
+                    )}
+
+                    {meta.stage === "SupervisorChecked" &&
+                      rec.managerStatus === "More Info Requested" && (
                         <button
                           type="button"
-                          onClick={() => openInspectModal(rec, true)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white whitespace-nowrap"
+                          onClick={() => openInspectModal(rec, false)}
+                          className={FIORI_BTN_COMPACT_PURPLE}
                         >
-                          <ClipboardCheck size={12} />
-                          <span>ตรวจสอบ & ประเมินราคา</span>
+                          <MessageSquare size={12} />
+                          <span>ตอบข้อมูลเพิ่ม</span>
                         </button>
                       )}
 
-                      {meta.stage === "SupervisorChecked" &&
-                        rec.managerStatus === "More Info Requested" && (
-                          <button
-                            type="button"
-                            onClick={() => openInspectModal(rec, false)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-bold bg-purple-700 hover:bg-purple-800 text-white whitespace-nowrap"
-                          >
-                            <MessageSquare size={12} />
-                            <span>ตอบข้อมูลเพิ่ม</span>
-                          </button>
-                        )}
-
-                      {activeTab === "manager" &&
-                        meta.stage === "SupervisorChecked" &&
-                        rec.managerStatus !== "More Info Requested" &&
-                        rec.managerStatus !== "Rejected" && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => handleManagerApprove(rec.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
-                            >
-                              <Check size={12} />
-                              <span>อนุมัติ</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setFeedbackRecord(rec);
-                                setIsFeedbackModalOpen(true);
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800 whitespace-nowrap"
-                            >
-                              <HelpCircle size={12} />
-                              <span>ขอข้อมูลเพิ่ม</span>
-                            </button>
-                          </>
-                        )}
-
-                      {activeTab !== "manager" && meta.stage === "ManagerApproved" && (
+                    {activeTab === "manager" &&
+                      meta.stage === "SupervisorChecked" &&
+                      rec.managerStatus !== "More Info Requested" &&
+                      rec.managerStatus !== "Rejected" && (
                         <>
                           <button
                             type="button"
-                            onClick={() => handleMarkInRepair(rec.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-bold bg-orange-600 hover:bg-orange-700 text-white whitespace-nowrap"
+                            onClick={() => handleManagerApprove(rec.id)}
+                            className={FIORI_BTN_COMPACT_SUCCESS}
                           >
-                            <Wrench size={12} />
-                            <span>อัปเดต: กำลังซ่อม</span>
+                            <Check size={12} />
+                            <span>อนุมัติ</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => handleMarkRepairCompleted(rec.id)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+                            onClick={() => {
+                              setFeedbackRecord(rec);
+                              setIsFeedbackModalOpen(true);
+                            }}
+                            className={FIORI_BTN_COMPACT_PURPLE_OUTLINE}
                           >
-                            <CheckCircle2 size={12} />
-                            <span>อัปเดต: ซ่อมเสร็จ</span>
+                            <HelpCircle size={12} />
+                            <span>ขอข้อมูลเพิ่ม</span>
                           </button>
                         </>
                       )}
 
-                      {activeTab !== "manager" && meta.stage === "InRepair" && (
+                    {activeTab !== "manager" && meta.stage === "ManagerApproved" && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleMarkInRepair(rec.id)}
+                          className={FIORI_BTN_COMPACT_ORANGE}
+                        >
+                          <Wrench size={12} />
+                          <span>กำลังซ่อม</span>
+                        </button>
                         <button
                           type="button"
                           onClick={() => handleMarkRepairCompleted(rec.id)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white whitespace-nowrap"
+                          className={FIORI_BTN_COMPACT_SUCCESS}
                         >
                           <CheckCircle2 size={12} />
-                          <span>อัปเดต: ซ่อมเสร็จ</span>
+                          <span>ซ่อมเสร็จ</span>
                         </button>
-                      )}
+                      </>
+                    )}
 
+                    {activeTab !== "manager" && meta.stage === "InRepair" && (
                       <button
                         type="button"
-                        onClick={() => openInspectModal(rec, false)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#162744] whitespace-nowrap"
+                        onClick={() => handleMarkRepairCompleted(rec.id)}
+                        className={FIORI_BTN_COMPACT_SUCCESS}
                       >
-                        <FileText size={12} />
-                        <span>รายละเอียด</span>
+                        <CheckCircle2 size={12} />
+                        <span>ซ่อมเสร็จ</span>
                       </button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            };
-
-            return (
-              <div className="overflow-x-auto">
-                <table className="ts-stats-table w-full text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-[#0d1b33] border-b border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
-                      <th className="ts-left font-bold whitespace-nowrap">เลขที่ขอซ่อม / ผู้แจ้ง</th>
-                      <th className="ts-left font-bold whitespace-nowrap">เบอร์รถ</th>
-                      <th className="ts-left font-bold whitespace-nowrap">ประเภท & อาการที่แจ้ง</th>
-                      <th className="ts-right font-bold whitespace-nowrap">ค่าอะไหล่ / ค่าแรง / รวม</th>
-                      <th className="ts-left font-bold whitespace-nowrap">สถานะ 3 ช่วง</th>
-                      <th className="ts-right font-bold whitespace-nowrap">จัดการ</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
-                    {filteredRecords.length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="ts-center py-12 px-4">
-                          <div className="text-sm font-semibold text-slate-600 dark:text-slate-300">
-                            ไม่พบรายการแจ้งซ่อมตามเงื่อนไขที่เลือก
-                          </div>
-                          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                            {activeTab === "supervisor"
-                              ? "ไม่มีงานค้างรอหัวหน้างานตรวจสอบในขณะนี้"
-                              : activeTab === "manager"
-                              ? "ไม่มีงานค้างรอผู้จัดการอนุมัติในขณะนี้"
-                              : "เริ่มต้นแจ้งซ่อมรถโฟล์คลิฟท์หรือเปลี่ยนตัวกรองเพื่อดูรายการอื่น"}
-                          </p>
-                          {activeTab === "requester" && (
-                            <button
-                              type="button"
-                              onClick={() => setIsRequestModalOpen(true)}
-                              className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-bold bg-[#087eaf] hover:bg-[#075985] text-white"
-                            >
-                              <Plus size={14} />
-                              <span>+ แจ้งซ่อมใบแรก</span>
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ) : activeTab === "requester" ? (
-                      groupedStatusSections.map((group) => {
-                        const isExpanded = Boolean(expandedStageGroups[group.key]);
-                        return (
-                          <React.Fragment key={group.key}>
-                            <tr
-                              onClick={() => toggleStageGroup(group.key)}
-                              className={`${group.headerBgClass} cursor-pointer transition-colors select-none`}
-                            >
-                              <td colSpan={6} className="ts-left !py-2.5 !px-4">
-                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <span className="inline-flex items-center justify-center w-5 h-5 rounded bg-white/80 dark:bg-[#0d1b33] border border-slate-300/80 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
-                                      {isExpanded ? (
-                                        <ChevronDown size={13} />
-                                      ) : (
-                                        <ChevronRight size={13} />
-                                      )}
-                                    </span>
-                                    <span
-                                      className={`w-2 h-2 rounded-full shrink-0 ${group.dotClass}`}
-                                    />
-                                    <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                                      {group.stageLabel}
-                                    </span>
-                                    <span
-                                      className={`inline-flex items-center px-2 py-0.5 rounded border text-[11px] font-bold ${group.badgeClass}`}
-                                    >
-                                      {group.title}
-                                    </span>
-                                    <span className="px-2 py-0.5 rounded bg-white dark:bg-[#0d1b33] border border-slate-200 dark:border-[#1e3a5f] text-[11px] font-extrabold text-slate-800 dark:text-slate-100 tabular-nums">
-                                      {group.items.length.toLocaleString("th-TH")} รายการ
-                                    </span>
-                                  </div>
-
-                                  <div className="flex items-center gap-3 text-[11px] tabular-nums">
-                                    {group.totalCost > 0 && (
-                                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                                        ยอดรวม {group.totalCost.toLocaleString("th-TH")} บาท
-                                      </span>
-                                    )}
-                                    <span className="text-slate-500 dark:text-slate-400 font-medium">
-                                      {isExpanded ? "คลิกเพื่อย่อ" : "คลิกเพื่อขยายดูรายการ"}
-                                    </span>
-                                  </div>
-                                </div>
-                              </td>
-                            </tr>
-                            {isExpanded && group.items.map((rec) => renderWorkOrderRow(rec))}
-                          </React.Fragment>
-                        );
-                      })
-                    ) : (
-                      filteredRecords.map((rec) => renderWorkOrderRow(rec))
                     )}
-                  </tbody>
-                </table>
-              </div>
-            );
-          })()}
 
-          <div className="px-5 py-2.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex flex-wrap justify-between items-center text-[11px] text-slate-500 dark:text-slate-400">
-            <span className="tabular-nums">
-              แสดง {filteredRecords.length} จาก {records.length} ใบแจ้งซ่อม
-            </span>
-            <span>Material Handling · ระบบแจ้งซ่อม 3 ขั้นตอน (TMT-YYYY-MM-NNN)</span>
-          </div>
-        </section>
+                    <button
+                      type="button"
+                      onClick={() => openInspectModal(rec, false)}
+                      className={FIORI_BTN_COMPACT_SECONDARY}
+                    >
+                      <FileText size={12} />
+                      <span>รายละเอียด</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            );
+          };
+
+          return (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-[12.5px]">
+                <thead>
+                  <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11.5px] font-bold text-[#556b82] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
+                    <th className="px-3.5 py-2 whitespace-nowrap">เลขที่ขอซ่อม / ผู้แจ้ง</th>
+                    <th className="px-3.5 py-2 whitespace-nowrap">เบอร์รถ</th>
+                    <th className="px-3.5 py-2 whitespace-nowrap">ประเภท & อาการที่แจ้ง</th>
+                    <th className="px-3.5 py-2 text-right whitespace-nowrap">ค่าอะไหล่ / ค่าแรง / รวม</th>
+                    <th className="px-3.5 py-2 whitespace-nowrap">สถานะ 3 ช่วง</th>
+                    <th className="px-3.5 py-2 text-right whitespace-nowrap">จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+                  {filteredRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-4 py-10 text-center">
+                        <div className="text-[13px] font-semibold text-[#32363a] dark:text-slate-300">
+                          ไม่พบรายการแจ้งซ่อมตามเงื่อนไขที่เลือก
+                        </div>
+                        <p className="mt-1 text-[12px] text-[#6a6d70] dark:text-slate-400">
+                          {activeTab === "supervisor"
+                            ? "ไม่มีงานค้างรอหัวหน้างานตรวจสอบในขณะนี้"
+                            : activeTab === "manager"
+                            ? "ไม่มีงานค้างรอผู้จัดการอนุมัติในขณะนี้"
+                            : "เริ่มต้นแจ้งซ่อมรถโฟล์คลิฟท์หรือเปลี่ยนตัวกรองเพื่อดูรายการอื่น"}
+                        </p>
+                        {activeTab === "requester" && (
+                          <button
+                            type="button"
+                            onClick={() => setIsRequestModalOpen(true)}
+                            className={`${FIORI_BTN_PRIMARY} mt-3`}
+                          >
+                            <Plus size={14} />
+                            <span>แจ้งซ่อมใบแรก</span>
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ) : activeTab === "requester" ? (
+                    groupedStatusSections.map((group) => {
+                      const isExpanded = Boolean(expandedStageGroups[group.key]);
+                      return (
+                        <React.Fragment key={group.key}>
+                          <tr
+                            onClick={() => toggleStageGroup(group.key)}
+                            className={`${group.headerBgClass} cursor-pointer select-none transition-colors`}
+                          >
+                            <td colSpan={6} className="px-3.5 py-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-[3px] border border-[#c7d3db] bg-white text-[#556b82] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-300">
+                                    {isExpanded ? (
+                                      <ChevronDown size={13} />
+                                    ) : (
+                                      <ChevronRight size={13} />
+                                    )}
+                                  </span>
+                                  <span className="text-[11px] font-bold text-[#6a6d70] dark:text-slate-400">
+                                    {group.stageLabel}
+                                  </span>
+                                  <span
+                                    className={`inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold ${group.badgeClass}`}
+                                  >
+                                    {group.title}
+                                  </span>
+                                  <span className="font-mono text-[11.5px] font-bold text-[#1d2d3e] tabular-nums dark:text-slate-100">
+                                    ({group.items.length.toLocaleString("th-TH")} รายการ)
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-3 text-[11.5px] tabular-nums">
+                                  {group.totalCost > 0 && (
+                                    <span className="font-mono font-semibold text-[#32363a] dark:text-slate-300">
+                                      รวม {group.totalCost.toLocaleString("th-TH")} บาท
+                                    </span>
+                                  )}
+                                  <span className="text-[11px] font-semibold text-[#075985] dark:text-[#38bdf8]">
+                                    {isExpanded ? "ย่อ" : "แสดง"}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                          {isExpanded && group.items.map((rec) => renderWorkOrderRow(rec))}
+                        </React.Fragment>
+                      );
+                    })
+                  ) : (
+                    filteredRecords.map((rec) => renderWorkOrderRow(rec))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
+
+        <div className="flex flex-wrap items-center justify-between border-t border-[#e5eaee] bg-[#f7f9fb] px-4 py-2 text-[11.5px] text-[#6a6d70] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-400">
+          <span className="tabular-nums">
+            แสดง {filteredRecords.length} จาก {records.length} ใบแจ้งซ่อม
+          </span>
+          <span>Material Handling · ระบบแจ้งซ่อม 3 ขั้นตอน (TMT-YYYY-MM-NNN)</span>
+        </div>
+      </section>
 
       {/* ========================================================================
           MODAL 1: Stage 1 - New Repair Request (พนักงานแจ้งซ่อม) — Full-Screen 2-Column 3D Workspace
@@ -2361,22 +2407,22 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
         createPortal(
           <div className="fixed inset-0 z-[1000] w-screen h-[100dvh] bg-white dark:bg-[#111e38] flex flex-col overflow-hidden">
             {/* Full-Screen Compact Top Bar */}
-            <div className="shrink-0 px-4 sm:px-6 py-3 border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex items-center justify-between gap-3">
+            <div className="shrink-0 border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 sm:px-5 dark:border-[#1e3a5f] dark:bg-[#0d1b33] flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+                <h3 className="truncate text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
                   แบบฟอร์มแจ้งซ่อมรถ Material Handling (ช่วงที่ 1: พนักงานแจ้งซ่อม)
                 </h3>
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                <p className="mt-0.5 truncate text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                   1. เลือกเบอร์รถ · 2. เลือกประเภทการซ่อมหรือคลิกจุดบนโมเดล 3D · 3. กรอกรายละเอียดและแนบรูปถ่าย
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsRequestModalOpen(false)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-xs font-semibold text-slate-700 hover:text-slate-950 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-[#162744] shrink-0 transition-colors"
+                className={FIORI_BTN_NEUTRAL}
                 title="ปิดหน้าต่างแจ้งซ่อม"
               >
-                <X size={16} />
+                <X size={14} />
                 <span>ปิด</span>
               </button>
             </div>
@@ -2384,10 +2430,10 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
             {/* Full-Screen Split Workspace: Left 3D Hologram + Right Scrollable Form */}
             <form
               onSubmit={handleCreateRepairRequest}
-              className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden text-xs"
+              className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden text-[12px]"
             >
               {/* LEFT COLUMN: Full-Height 360° 3D Hologram Vehicle Model (EV) / Blueprint Status Card (Non-EV) */}
-              <div className="lg:w-[56%] xl:w-[58%] lg:h-full bg-[#050b14] p-3.5 sm:p-4 lg:p-5 flex flex-col shrink-0 lg:shrink lg:min-h-0">
+              <div className="lg:w-[56%] xl:w-[58%] lg:h-full bg-[#050b14] p-3 sm:p-4 flex flex-col shrink-0 lg:shrink lg:min-h-0">
                 <VehicleRepairVisualPanel
                   vehicleId={reqVehicleId}
                   vehicle={selectedVehicleObj}
@@ -2403,24 +2449,24 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
               </div>
 
               {/* RIGHT COLUMN: Existing Repair Request Form (Independently Scrollable + Sticky Submit Footer) */}
-              <div className="lg:w-[44%] xl:w-[42%] lg:h-full flex flex-col bg-white dark:bg-[#111e38] border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-[#1e3a5f] lg:min-h-0">
-                <div className="flex-1 lg:overflow-y-auto p-4 sm:p-6 space-y-4">
+              <div className="lg:w-[44%] xl:w-[42%] lg:h-full flex flex-col bg-white dark:bg-[#111e38] border-t lg:border-t-0 lg:border-l border-[#d9e0e5] dark:border-[#1e3a5f] lg:min-h-0">
+                <div className="flex-1 lg:overflow-y-auto p-4 sm:p-5 space-y-3.5">
                   {/* Auto-generated Running Number & Working Date */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label className={FIORI_LABEL}>
                         เลขที่ขอซ่อม (รันอัตโนมัติ)
                       </label>
-                      <div className="px-3 py-2.5 rounded-md bg-sky-50 dark:bg-[#091322] border border-sky-200 dark:border-[#1e3a5f] text-[#087eaf] dark:text-sky-400 font-bold text-sm tabular-nums flex items-center justify-between">
+                      <div className="flex h-[34px] items-center justify-between rounded-[4px] border border-[#087eaf]/30 bg-[#edf7fb] px-2.5 font-mono text-[13px] font-bold text-[#087eaf] tabular-nums dark:border-[#1e3a5f] dark:bg-[#091322] dark:text-[#38bdf8]">
                         <span>{previewRequestNo}</span>
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                        <span className="font-sans text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
                           อัตโนมัติ
                         </span>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label className={FIORI_LABEL}>
                         วันที่แจ้งซ่อม *
                       </label>
                       <input
@@ -2428,21 +2474,21 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         value={reqWorkingDate}
                         onChange={(e) => setReqWorkingDate(e.target.value)}
                         required
-                        className="w-full px-3 py-2.5 rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf]"
+                        className={FIORI_CONTROL_INPUT}
                       />
                     </div>
                   </div>
 
                   {/* STEP 1: Vehicle Number (First priority — displays side model immediately) */}
                   <div>
-                    <label className="block font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+                    <label className={FIORI_LABEL}>
                       1. เลือกเบอร์รถ *
                     </label>
                     <select
                       value={reqVehicleId}
                       onChange={(e) => handleReqVehicleChange(e.target.value)}
                       required
-                      className="w-full px-3 py-2.5 rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:border-[#087eaf]"
+                      className={`${FIORI_CONTROL_SELECT} font-semibold`}
                     >
                       <option value="">-- เลือกเบอร์รถ --</option>
                       {vehicles.map((v) => (
@@ -2452,14 +2498,14 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       ))}
                     </select>
                     {selectedVehicleObj && (
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex flex-wrap items-center gap-x-2">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-[#6a6d70] dark:text-slate-400">
                         <span>ทะเบียน: {selectedVehicleObj.registrationNumber || "-"}</span>
                         <span aria-hidden="true">·</span>
                         <span>สถานะ: {selectedVehicleObj.operationalStatus}</span>
                         {reqRepair3dModelKind && (
                           <>
                             <span aria-hidden="true">·</span>
-                            <span className="font-semibold text-[#087eaf] dark:text-sky-400">
+                            <span className="font-semibold text-[#087eaf] dark:text-[#38bdf8]">
                               รองรับโมเดล 3D โฮโลแกรม ({getModelShortName(reqRepair3dModelKind)})
                             </span>
                           </>
@@ -2470,10 +2516,10 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
 
                   {/* STEP 2: Repair Category (Second priority — highlights 3D zone with Blue Glow + Expanding Ring) */}
                   <div>
-                    <label className="block font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
-                      2. ประเภทการซ่อม *{" "}
+                    <label className={FIORI_LABEL}>
+                      <span>2. ประเภทการซ่อม *</span>
                       {reqRepair3dModelKind && (
-                        <span className="font-normal text-[11px] text-[#087eaf] dark:text-sky-400">
+                        <span className="font-normal text-[11px] text-[#087eaf] dark:text-[#38bdf8]">
                           (เชื่อมกับจุดเรืองแสงบนโมเดล 3D ด้านซ้าย)
                         </span>
                       )}
@@ -2482,7 +2528,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       value={reqRepairType}
                       onChange={(e) => handleReqRepairTypeChange(e.target.value)}
                       required
-                      className="w-full px-3 py-2.5 rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:border-[#087eaf]"
+                      className={`${FIORI_CONTROL_SELECT} font-semibold`}
                     >
                       {reqRepairCategoryGroups.secondaryGroupLabel ? (
                         <>
@@ -2512,9 +2558,9 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                   </div>
 
                   {/* STEP 3: Requester Name & Operating Hours */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label className={FIORI_LABEL}>
                         ชื่อผู้แจ้งซ่อม *
                       </label>
                       <input
@@ -2524,7 +2570,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         onChange={(e) => setReqRequesterName(e.target.value)}
                         placeholder="ระบุชื่อ-นามสกุลผู้แจ้งซ่อม"
                         required
-                        className="w-full px-3 py-2.5 rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf]"
+                        className={FIORI_CONTROL_INPUT}
                       />
                       <datalist id="mh-repair-employees-list">
                         {activeEmployeeNames.map((name) => (
@@ -2534,7 +2580,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                     </div>
 
                     <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                      <label className={FIORI_LABEL}>
                         เลขไมล์ / ชั่วโมงการทำงานรถ (ชม.)
                       </label>
                       <input
@@ -2543,14 +2589,14 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         value={reqOperatingHours}
                         onChange={(e) => setReqOperatingHours(Number(e.target.value))}
                         placeholder="0"
-                        className="w-full px-3 py-2.5 rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 tabular-nums focus:outline-none focus:border-[#087eaf]"
+                        className={`${FIORI_CONTROL_INPUT} tabular-nums`}
                       />
                     </div>
                   </div>
 
                   {/* Symptoms / Repair Details (Auto-filled with [จุดซ่อม: ...] when clicking 3D part) */}
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className={FIORI_LABEL}>
                       อาการ / รายละเอียดที่ต้องการซ่อม *
                     </label>
                     <textarea
@@ -2559,19 +2605,19 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       rows={3}
                       required
                       placeholder="อธิบายอาการเสีย เสียงผิดปกติ จุดรั่วซึม หรือคลิกชิ้นส่วนบนโมเดล 3D เพื่อเติมตำแหน่งอัตโนมัติ..."
-                      className="w-full px-3 py-2.5 rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf]"
+                      className={FIORI_CONTROL_TEXTAREA}
                     />
                   </div>
 
                   {/* Photo Attachment (Max 9 Photos) */}
-                  <div className="p-4 rounded-lg border border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33]">
-                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="rounded-[6px] border border-[#d9e0e5] bg-[#f7f9fb] p-3.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                          <Camera size={14} className="text-[#087eaf]" />
+                        <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#1d2d3e] dark:text-slate-200">
+                          <Camera size={13} className="text-[#087eaf]" />
                           <span>แนบรูปถ่ายประกอบการแจ้งซ่อม (สูงสุด {MAX_REPAIR_PHOTOS} รูป)</span>
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                        <div className="mt-0.5 text-[11px] text-[#6a6d70] tabular-nums dark:text-slate-400">
                           แนบแล้ว {reqPhotos.length} / {MAX_REPAIR_PHOTOS} รูป · ย่อขนาดอัตโนมัติ (
                           {Math.round(
                             reqPhotos.reduce((s, p) => s + p.dataUrl.length, 0) / 1024
@@ -2593,18 +2639,18 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           type="button"
                           disabled={reqPhotos.length >= MAX_REPAIR_PHOTOS || isCompressingPhotos}
                           onClick={() => photoInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold bg-white dark:bg-[#111e38] border border-slate-300 dark:border-[#1e3a5f] text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#162744] disabled:opacity-50"
+                          className={FIORI_BTN_COMPACT_SECONDARY}
                         >
-                          <ImagePlus size={14} />
+                          <ImagePlus size={13} />
                           <span>
-                            {isCompressingPhotos ? "กำลังย่อรูป..." : "+ เลือกรูปถ่าย"}
+                            {isCompressingPhotos ? "กำลังย่อรูป..." : "เลือกรูปถ่าย"}
                           </span>
                         </button>
                       </div>
                     </div>
 
                     {photoError && (
-                      <div className="mb-3 px-3 py-2 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-[11px]">
+                      <div className="mb-2.5 rounded-[4px] border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300">
                         {photoError}
                       </div>
                     )}
@@ -2613,16 +2659,16 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       <button
                         type="button"
                         onClick={() => photoInputRef.current?.click()}
-                        className="w-full py-6 border border-dashed border-slate-300 dark:border-[#1e3a5f] rounded-lg text-center text-slate-500 dark:text-slate-400 hover:border-[#087eaf] hover:text-[#087eaf] transition-colors"
+                        className="w-full rounded-[4px] border border-dashed border-[#b9c9d2] py-5 text-center !text-[12px] text-[#6a6d70] transition-colors hover:border-[#087eaf] hover:text-[#087eaf] dark:border-[#1e3a5f] dark:text-slate-400"
                       >
                         คลิกเพื่อเลือกรูปถ่ายหรือถ่ายภาพหน้างาน (รองรับหลายรูปพร้อมกัน สูงสุด 9 รูป)
                       </button>
                     ) : (
-                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                         {reqPhotos.map((ph, idx) => (
                           <div
                             key={ph.id}
-                            className="relative group rounded-md overflow-hidden border border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#091322] aspect-square"
+                            className="relative group rounded-[4px] overflow-hidden border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#091322] aspect-square"
                           >
                             <img
                               src={ph.dataUrl}
@@ -2650,7 +2696,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
 
                   {/* Additional Notes */}
                   <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    <label className={FIORI_LABEL}>
                       หมายเหตุเพิ่มเติม
                     </label>
                     <textarea
@@ -2658,24 +2704,24 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       onChange={(e) => setReqNotes(e.target.value)}
                       rows={2}
                       placeholder="ตำแหน่งรถที่จอดอยู่ ความเร่งด่วน หรือหมายเหตุเพิ่มเติม..."
-                      className="w-full px-3 py-2.5 rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#087eaf]"
+                      className={FIORI_CONTROL_TEXTAREA}
                     />
                   </div>
                 </div>
 
                 {/* Pinned Bottom Action Bar */}
-                <div className="shrink-0 px-4 sm:px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex items-center justify-end gap-2.5">
+                <div className="shrink-0 flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 sm:px-5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
                   <button
                     type="button"
                     onClick={() => setIsRequestModalOpen(false)}
-                    className="px-4 py-2 rounded-md text-xs font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#162744] transition-colors"
+                    className={FIORI_BTN_NEUTRAL}
                   >
                     ยกเลิก
                   </button>
                   <button
                     type="submit"
                     disabled={isSubmittingRequest || isCompressingPhotos}
-                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-md text-xs font-bold bg-[#087eaf] hover:bg-[#075985] text-white disabled:opacity-60 transition-colors"
+                    className={FIORI_BTN_PRIMARY}
                   >
                     <Send size={13} />
                     <span>
@@ -2712,21 +2758,21 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
 
         return (
           <div className="fixed inset-0 z-[1000] bg-slate-950/60 flex items-center justify-center p-3 sm:p-4">
-            <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-xl dark:border-[#1e3a5f] dark:bg-[#111e38]">
               {/* Modal Header */}
-              <div className="px-6 py-4 border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex items-center justify-between gap-4">
+              <div className="flex items-center justify-between gap-4 border-b border-[#d9e0e5] bg-[#f7f9fb] px-5 py-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2.5">
-                    <h3 className="text-base font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-mono text-[15px] font-bold text-[#1d2d3e] tabular-nums dark:text-slate-100">
                       ใบขอซ่อม {selectedRecord.workOrderNo}
                     </h3>
                     <span
-                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded border text-[11px] font-semibold ${meta.badgeClass}`}
+                      className={`inline-flex items-center gap-1 rounded-[4px] border px-2 py-0.5 text-[11px] font-semibold ${meta.badgeClass}`}
                     >
                       {meta.labelTh}
                     </span>
                   </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  <div className="mt-0.5 text-[11.5px] text-[#6a6d70] dark:text-slate-400">
                     ผู้แจ้ง: {selectedRecord.requesterName || "-"} · วันที่แจ้ง{" "}
                     {selectedRecord.workingDate} · บันทึกเมื่อ {selectedRecord.createdAt}
                   </div>
@@ -2734,34 +2780,35 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                 <button
                   type="button"
                   onClick={() => setSelectedRecord(null)}
-                  className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                  className={FIORI_BTN_COMPACT_SECONDARY}
                 >
-                  <X size={20} />
+                  <X size={14} />
+                  <span>ปิด</span>
                 </button>
               </div>
 
               {/* Scrollable Body */}
-              <div className="p-6 overflow-y-auto flex-1 space-y-5 text-xs">
+              <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5 text-[12px]">
                 {/* 3-Stage Workflow Stepper */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div
-                    className={`p-3 rounded-lg border ${
+                    className={`rounded-[6px] border px-3 py-2.5 ${
                       meta.stepNumber >= 1
                         ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/30"
-                        : "border-slate-200 bg-slate-50 dark:border-[#1e3a5f] dark:bg-[#0d1b33]"
+                        : "border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33]"
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold text-slate-900 dark:text-slate-100">
+                    <div className="flex items-center justify-between font-bold text-[#1d2d3e] dark:text-slate-100">
                       <span>ช่วงที่ 1 · พนักงานแจ้งซ่อม</span>
                       <CheckCircle2 size={14} className="text-emerald-600 dark:text-emerald-400" />
                     </div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                    <div className="mt-0.5 text-[11px] text-[#556b82] dark:text-slate-300">
                       {selectedRecord.requesterName || "-"} · {selectedRecord.createdAt}
                     </div>
                   </div>
 
                   <div
-                    className={`p-3 rounded-lg border ${
+                    className={`rounded-[6px] border px-3 py-2.5 ${
                       selectedRecord.managerStatus === "More Info Requested"
                         ? "border-purple-300 bg-purple-50/70 dark:border-purple-800 dark:bg-purple-950/30"
                         : selectedRecord.supervisorStatus === "Checked"
@@ -2769,7 +2816,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         : "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/30"
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold text-slate-900 dark:text-slate-100">
+                    <div className="flex items-center justify-between font-bold text-[#1d2d3e] dark:text-slate-100">
                       <span>ช่วงที่ 2 · หัวหน้างานตรวจสอบ</span>
                       {selectedRecord.managerStatus === "More Info Requested" ? (
                         <HelpCircle size={14} className="text-purple-600 dark:text-purple-400" />
@@ -2779,7 +2826,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         <Clock size={14} className="text-amber-600 dark:text-amber-400" />
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                    <div className="mt-0.5 text-[11px] text-[#556b82] dark:text-slate-300">
                       {selectedRecord.managerStatus === "More Info Requested"
                         ? "ผู้จัดการขอข้อมูลเพิ่ม — รอหัวหน้างานตอบกลับ"
                         : selectedRecord.supervisorName
@@ -2789,7 +2836,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                   </div>
 
                   <div
-                    className={`p-3 rounded-lg border ${
+                    className={`rounded-[6px] border px-3 py-2.5 ${
                       meta.stage === "ManagerApproved" ||
                       meta.stage === "InRepair" ||
                       meta.stage === "Completed"
@@ -2799,10 +2846,10 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         : meta.stage === "SupervisorChecked" &&
                           selectedRecord.managerStatus !== "More Info Requested"
                         ? "border-sky-200 bg-sky-50/70 dark:border-sky-900 dark:bg-sky-950/30"
-                        : "border-slate-200 bg-slate-50 dark:border-[#1e3a5f] dark:bg-[#0d1b33]"
+                        : "border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33]"
                     }`}
                   >
-                    <div className="flex items-center justify-between font-bold text-slate-900 dark:text-slate-100">
+                    <div className="flex items-center justify-between font-bold text-[#1d2d3e] dark:text-slate-100">
                       <span>ช่วงที่ 3 · ผู้จัดการอนุมัติ</span>
                       {meta.stage === "ManagerApproved" ||
                       meta.stage === "InRepair" ||
@@ -2814,7 +2861,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         <Clock size={14} className="text-slate-400" />
                       )}
                     </div>
-                    <div className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">
+                    <div className="mt-0.5 text-[11px] text-[#556b82] dark:text-slate-300">
                       {meta.stage === "Completed"
                         ? `ซ่อมเสร็จสิ้น (${selectedRecord.completedAt || ""})`
                         : meta.stage === "InRepair"
@@ -2844,35 +2891,35 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           e.preventDefault();
                           void handleThreadReply(selectedRecord.id, supReplyText);
                         }}
-                        className="p-4 rounded-lg border border-purple-300 dark:border-purple-700 bg-purple-50/70 dark:bg-purple-950/25 space-y-3"
+                        className="space-y-2.5 rounded-[6px] border border-purple-300 bg-purple-50/70 p-3.5 dark:border-purple-700 dark:bg-purple-950/25"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="font-bold text-sm text-purple-900 dark:text-purple-200 flex items-center gap-1.5">
-                            <HelpCircle size={15} className="text-purple-600 dark:text-purple-400" />
+                          <div className="flex items-center gap-1.5 text-[13px] font-bold text-purple-900 dark:text-purple-200">
+                            <HelpCircle size={14} className="text-purple-600 dark:text-purple-400" />
                             <span>ผู้จัดการขอข้อมูลเพิ่มเติม (ส่งกลับหัวหน้างานตอบกลับ)</span>
                           </div>
                           {latestManagerQuestion && (
-                            <span className="text-[11px] text-purple-700 dark:text-purple-300 tabular-nums">
+                            <span className="text-[11px] text-purple-700 tabular-nums dark:text-purple-300">
                               ถามโดย {latestManagerQuestion.author} · {latestManagerQuestion.timestamp}
                             </span>
                           )}
                         </div>
 
                         {latestManagerQuestion && (
-                          <div className="p-2.5 rounded-md bg-white dark:bg-[#0d1b33] border border-purple-200 dark:border-purple-800">
+                          <div className="rounded-[4px] border border-purple-200 bg-white p-2.5 dark:border-purple-800 dark:bg-[#0d1b33]">
                             {latestManagerQuestion.queryType && (
                               <div className="text-[11px] font-bold text-purple-700 dark:text-purple-300">
                                 {latestManagerQuestion.queryType}
                               </div>
                             )}
-                            <div className="text-slate-800 dark:text-slate-200 mt-0.5">
+                            <div className="mt-0.5 text-[#1d2d3e] dark:text-slate-200">
                               {latestManagerQuestion.message}
                             </div>
                           </div>
                         )}
 
                         <div>
-                          <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          <label className={FIORI_LABEL}>
                             คำชี้แจง / ข้อมูลตอบกลับผู้จัดการ *
                           </label>
                           <input
@@ -2881,7 +2928,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             onChange={(e) => setSupReplyText(e.target.value)}
                             required
                             placeholder="ระบุรายละเอียดตอบกลับ เช่น ชื่อ Vendor, ใบเสนอราคา, กำหนดเข้าซ่อม..."
-                            className="w-full px-3 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                            className={FIORI_CONTROL_INPUT}
                           />
                         </div>
 
@@ -2892,7 +2939,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           <button
                             type="submit"
                             disabled={!supReplyText.trim()}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded bg-purple-700 hover:bg-purple-800 text-white font-bold whitespace-nowrap disabled:opacity-50"
+                            className={`${FIORI_BTN_BASE} border-purple-700 bg-purple-700 text-white hover:border-purple-800 hover:bg-purple-800`}
                           >
                             <Send size={12} /> ส่งข้อมูลตอบกลับไปให้ผู้จัดการอนุมัติ
                           </button>
@@ -2902,8 +2949,8 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                   })()}
 
                 {/* Section A: Request Info & Attached Photos */}
-                <div className="p-4 rounded-lg border border-slate-200 dark:border-[#1e3a5f] space-y-3">
-                  <div className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                <div className="space-y-3 rounded-[6px] border border-[#d9e0e5] p-3.5 dark:border-[#1e3a5f]">
+                  <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
                     ข้อมูลการแจ้งซ่อม (ช่วงที่ 1)
                   </div>
 
@@ -3065,15 +3112,15 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                 {canSupervisorEdit ? (
                   <form
                     onSubmit={handleSupervisorConfirmInspection}
-                    className="p-4 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/40 dark:bg-amber-950/15 space-y-4"
+                    className="space-y-3.5 rounded-[6px] border border-amber-300 bg-amber-50/40 p-3.5 dark:border-amber-800 dark:bg-amber-950/15"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                          <ClipboardCheck size={15} className="text-amber-600 dark:text-amber-400" />
+                        <h4 className="flex items-center gap-1.5 text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                          <ClipboardCheck size={14} className="text-amber-600 dark:text-amber-400" />
                           <span>ช่วงที่ 2 · หัวหน้างานตรวจสอบและประเมินค่าใช้จ่าย</span>
                         </h4>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                        <p className="mt-0.5 text-[11px] text-[#556b82] dark:text-slate-400">
                           {isPostApprovalStage
                             ? `เพิ่มรายการอะไหล่/ราคาต่อชิ้นเพิ่มเติมหลังผู้จัดการอนุมัติ (คงสถานะ${meta.labelTh})`
                             : "กรอกรายการอะไหล่/ราคาต่อชิ้น ค่าอะไหล่ และค่าแรง จากนั้นยืนยันเพื่อส่งให้ผู้จัดการอนุมัติ"}
@@ -3086,7 +3133,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             setSupRepairDescription(selectedRecord.repairDescription || "");
                             setIsEditingSupervisorCost(false);
                           }}
-                          className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                          className={FIORI_BTN_COMPACT_SECONDARY}
                         >
                           ยกเลิกการแก้ไข
                         </button>
@@ -3094,9 +3141,9 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                     </div>
 
                     {/* Technician, Vendor Name, Operating Hours */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                       <div>
-                        <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className={FIORI_LABEL}>
                           ชื่อ Vendor / ร้านซ่อม (ถ้ามี)
                         </label>
                         <input
@@ -3104,12 +3151,12 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           value={supVendorName}
                           onChange={(e) => setSupVendorName(e.target.value)}
                           placeholder="เช่น บจก. โฟล์คลิฟท์ เซอร์วิส / ศูนย์ฯ"
-                          className="w-full px-2.5 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                          className={FIORI_CONTROL_INPUT}
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className={FIORI_LABEL}>
                           ช่างผู้รับผิดชอบ / ตรวจประเมิน
                         </label>
                         <input
@@ -3118,12 +3165,12 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           value={supTechnicianName}
                           onChange={(e) => setSupTechnicianName(e.target.value)}
                           placeholder="ระบุชื่อช่างหรือหัวหน้างาน"
-                          className="w-full px-2.5 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                          className={FIORI_CONTROL_INPUT}
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className={FIORI_LABEL}>
                           ชั่วโมงรถที่ตรวจวัดได้ (ชม.)
                         </label>
                         <input
@@ -3131,34 +3178,34 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           min={0}
                           value={supOperatingHours}
                           onChange={(e) => setSupOperatingHours(Number(e.target.value))}
-                          className="w-full px-2.5 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 tabular-nums"
+                          className={`${FIORI_CONTROL_INPUT} tabular-nums`}
                         />
                       </div>
                     </div>
 
                     {/* Spare Parts / Price per Unit Table */}
-                    <div className="p-3 rounded-lg bg-white dark:bg-[#0d1b33] border border-slate-200 dark:border-[#1e3a5f] space-y-2.5">
+                    <div className="space-y-2 rounded-[6px] border border-[#d9e0e5] bg-white p-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                          <Package size={14} className="text-[#087eaf]" />
+                        <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#1d2d3e] dark:text-slate-200">
+                          <Package size={13} className="text-[#087eaf]" />
                           <span>รายการอะไหล่ / ราคาต่อชิ้น</span>
                         </div>
                         <button
                           type="button"
                           onClick={addSupSparePartRow}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-[11px] font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#111e38] text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+                          className={FIORI_BTN_COMPACT_SECONDARY}
                         >
                           <Plus size={12} /> เพิ่มรายการอะไหล่
                         </button>
                       </div>
 
                       {supSpareParts.length === 0 ? (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 py-2">
-                          ยังไม่มีรายการอะไหล่ (กด "+ เพิ่มรายการอะไหล่" หรือกรอกยอดค่าอะไหล่/ค่าแรงด้านล่างโดยตรง)
+                        <div className="py-1.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                          ยังไม่มีรายการอะไหล่ (กด "เพิ่มรายการอะไหล่" หรือกรอกยอดค่าอะไหล่/ค่าแรงด้านล่างโดยตรง)
                         </div>
                       ) : (
-                        <div className="space-y-2 overflow-x-auto">
-                          <div className="grid grid-cols-[1fr_1.8fr_0.7fr_0.8fr_1fr_0.9fr_auto] gap-2 text-[11px] font-bold text-slate-500 dark:text-slate-400 min-w-[600px]">
+                        <div className="space-y-1.5 overflow-x-auto">
+                          <div className="grid min-w-[600px] grid-cols-[1fr_1.8fr_0.7fr_0.8fr_1fr_0.9fr_auto] gap-1.5 text-[11px] font-bold text-[#556b82] dark:text-slate-400">
                             <span>รหัสอะไหล่</span>
                             <span>ชื่อรายการอะไหล่</span>
                             <span className="text-center">จำนวน</span>
@@ -3170,7 +3217,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           {supSpareParts.map((sp, idx) => (
                             <div
                               key={sp.id || idx}
-                              className="grid grid-cols-[1fr_1.8fr_0.7fr_0.8fr_1fr_0.9fr_auto] gap-2 items-center min-w-[600px]"
+                              className="grid min-w-[600px] grid-cols-[1fr_1.8fr_0.7fr_0.8fr_1fr_0.9fr_auto] items-center gap-1.5"
                             >
                               <input
                                 type="text"
@@ -3179,7 +3226,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                 onChange={(e) =>
                                   updateSupSparePart(idx, "partCode", e.target.value)
                                 }
-                                className="px-2 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                                className={FIORI_CONTROL_COMPACT_INPUT}
                               />
                               <input
                                 type="text"
@@ -3188,7 +3235,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                 onChange={(e) =>
                                   updateSupSparePart(idx, "partName", e.target.value)
                                 }
-                                className="px-2 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                                className={FIORI_CONTROL_COMPACT_INPUT}
                               />
                               <input
                                 type="number"
@@ -3197,12 +3244,12 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                 onChange={(e) =>
                                   updateSupSparePart(idx, "qty", Number(e.target.value))
                                 }
-                                className="px-2 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 text-center tabular-nums"
+                                className={`${FIORI_CONTROL_COMPACT_INPUT} text-center tabular-nums`}
                               />
                               <select
                                 value={sp.unit || "ชิ้น"}
                                 onChange={(e) => updateSupSparePart(idx, "unit", e.target.value)}
-                                className="px-2 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                                className={`${FIORI_CONTROL_COMPACT_INPUT} cursor-pointer`}
                               >
                                 {SPARE_PART_UNITS.map((u) => (
                                   <option key={u} value={u}>
@@ -3218,18 +3265,18 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                   setSupPartsCostManual(false);
                                   updateSupSparePart(idx, "unitCost", Number(e.target.value));
                                 }}
-                                className="px-2 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 text-right tabular-nums"
+                                className={`${FIORI_CONTROL_COMPACT_INPUT} text-right tabular-nums`}
                               />
-                              <div className="text-right font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                              <div className="text-right font-mono text-[12px] font-bold text-[#1d2d3e] tabular-nums dark:text-slate-200">
                                 {((Number(sp.qty) || 0) * (Number(sp.unitCost) || 0)).toLocaleString()}
                               </div>
                               <button
                                 type="button"
                                 onClick={() => removeSupSparePart(idx)}
-                                className="p-1 text-rose-500 hover:text-rose-700"
+                                className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] text-rose-500 transition-colors hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40"
                                 title="ลบแถว"
                               >
-                                <X size={15} />
+                                <X size={14} />
                               </button>
                             </div>
                           ))}
@@ -3238,10 +3285,10 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                     </div>
 
                     {/* Parts Cost, Labor Cost, Total Cost */}
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-lg bg-white dark:bg-[#0d1b33] border border-slate-200 dark:border-[#1e3a5f]">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-[6px] border border-[#d9e0e5] bg-white p-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
                       <div>
-                        <div className="flex items-center justify-between mb-1">
-                          <label className="font-semibold text-slate-700 dark:text-slate-300">
+                        <div className="mb-1 flex items-center justify-between">
+                          <label className="text-[12px] font-semibold text-[#32363a] dark:text-slate-300">
                             ค่าอะไหล่ (บาท)
                           </label>
                           {supPartsCostManual && supSpareParts.length > 0 && (
@@ -3251,7 +3298,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                 setSupPartsCostManual(false);
                                 setSupPartsCost(computedPartsSubtotal);
                               }}
-                              className="text-[10px] text-[#087eaf] hover:underline flex items-center gap-0.5"
+                              className="flex items-center gap-0.5 text-[10.5px] font-semibold text-[#087eaf] hover:underline"
                             >
                               <Calculator size={10} /> ใช้ยอดจากตาราง
                             </button>
@@ -3265,12 +3312,12 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             setSupPartsCostManual(true);
                             setSupPartsCost(Number(e.target.value));
                           }}
-                          className="w-full px-3 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 font-bold tabular-nums text-right"
+                          className={`${FIORI_CONTROL_INPUT} text-right font-mono font-bold tabular-nums`}
                         />
                       </div>
 
                       <div>
-                        <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className={FIORI_LABEL}>
                           ค่าแรง (บาท)
                         </label>
                         <input
@@ -3278,15 +3325,15 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           min={0}
                           value={supLaborCost}
                           onChange={(e) => setSupLaborCost(Number(e.target.value))}
-                          className="w-full px-3 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 font-bold tabular-nums text-right"
+                          className={`${FIORI_CONTROL_INPUT} text-right font-mono font-bold tabular-nums`}
                         />
                       </div>
 
-                      <div className="flex flex-col justify-center items-end bg-sky-50 dark:bg-[#091322] rounded-md px-3 py-2 border border-sky-200 dark:border-[#1e3a5f]">
-                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                      <div className="flex flex-col items-end justify-center rounded-[4px] border border-[#087eaf]/25 bg-[#edf7fb] px-3 py-1.5 dark:border-[#1e3a5f] dark:bg-[#091322]">
+                        <span className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
                           ยอดรวมค่าใช้จ่ายทั้งหมด
                         </span>
-                        <span className="text-lg font-extrabold text-[#087eaf] dark:text-sky-400 tabular-nums">
+                        <span className="font-mono text-[16px] font-bold text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
                           {supTotalEstimatedCost.toLocaleString()} บาท
                         </span>
                       </div>
@@ -3295,8 +3342,8 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                     {/* Optional Tire Stock Outbound Link for Tire Categories */}
                     {(selectedRecord.repairType.includes("ยาง") ||
                       selectedRecord.repairType.includes("Tire")) && (
-                      <div className="p-3 rounded-lg bg-white dark:bg-[#0d1b33] border border-slate-200 dark:border-[#1e3a5f] space-y-2">
-                        <label className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-200 cursor-pointer">
+                      <div className="space-y-2 rounded-[6px] border border-[#d9e0e5] bg-white p-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+                        <label className="flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-[#1d2d3e] dark:text-slate-200">
                           <input
                             type="checkbox"
                             checked={supLogTireOutbound}
@@ -3306,11 +3353,11 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                           <span>ตัดสต๊อกยางโฟล์คลิฟท์ (mh_tire_stock) พร้อมกัน</span>
                         </label>
                         {supLogTireOutbound && (
-                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
                             <select
                               value={supTireSize}
                               onChange={(e) => setSupTireSize(e.target.value)}
-                              className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930]"
+                              className={FIORI_CONTROL_SELECT}
                             >
                               {TIRE_SIZE_OPTIONS.map((sz) => (
                                 <option key={sz} value={sz}>
@@ -3321,7 +3368,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             <select
                               value={supTirePosition}
                               onChange={(e) => setSupTirePosition(e.target.value)}
-                              className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930]"
+                              className={FIORI_CONTROL_SELECT}
                             >
                               {WHEEL_POSITION_OPTIONS.map((pos) => (
                                 <option key={pos} value={pos}>
@@ -3335,7 +3382,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                               value={supTireQty}
                               onChange={(e) => setSupTireQty(Number(e.target.value))}
                               placeholder="จำนวน (เส้น)"
-                              className="px-2.5 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] tabular-nums"
+                              className={`${FIORI_CONTROL_INPUT} tabular-nums`}
                             />
                           </div>
                         )}
@@ -3344,7 +3391,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
 
                     {/* Supervisor Notes */}
                     <div>
-                      <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className={FIORI_LABEL}>
                         หมายเหตุ / ความเห็นหัวหน้างาน
                       </label>
                       <textarea
@@ -3352,14 +3399,14 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         onChange={(e) => setSupNotes(e.target.value)}
                         rows={2}
                         placeholder="สรุปผลการตรวจสอบหน้างาน เหตุผลความจำเป็น หรือเงื่อนไขการรับประกันอะไหล่..."
-                        className="w-full px-3 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                        className={FIORI_CONTROL_TEXTAREA}
                       />
                     </div>
 
                     {/* Return to requester inline box */}
                     {showReturnBox && (
-                      <div className="p-3 rounded-md bg-white dark:bg-[#091322] border border-amber-300 dark:border-amber-700 space-y-2">
-                        <div className="font-semibold text-amber-800 dark:text-amber-300">
+                      <div className="space-y-2 rounded-[6px] border border-amber-300 bg-white p-3 dark:border-amber-700 dark:bg-[#091322]">
+                        <div className="text-[12px] font-semibold text-amber-800 dark:text-amber-300">
                           ระบุเหตุผลที่ส่งกลับให้ผู้แจ้งแก้ไข:
                         </div>
                         <div className="flex gap-2">
@@ -3368,13 +3415,13 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             value={returnReasonText}
                             onChange={(e) => setReturnReasonText(e.target.value)}
                             placeholder="เช่น กรุณาถ่ายรูปจุดรั่วซึมเพิ่ม หรือระบุเบอร์รถให้ถูกต้อง..."
-                            className="flex-1 px-3 py-1.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930]"
+                            className={`${FIORI_CONTROL_INPUT} flex-1`}
                           />
                           <button
                             type="button"
                             onClick={handleSupervisorReturnToRequester}
                             disabled={!returnReasonText.trim()}
-                            className="px-3 py-1.5 rounded bg-amber-600 text-white font-bold disabled:opacity-50"
+                            className={`${FIORI_BTN_BASE} border-amber-600 bg-amber-600 text-white hover:border-amber-700 hover:bg-amber-700`}
                           >
                             ยืนยันส่งกลับ
                           </button>
@@ -3382,18 +3429,18 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       </div>
                     )}
 
-                    <div className="flex flex-wrap justify-between items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                       {!isPostApprovalStage ? (
                         <button
                           type="button"
                           onClick={() => setShowReturnBox((prev) => !prev)}
-                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md border border-amber-300 dark:border-amber-800 bg-white dark:bg-[#0d1b33] text-amber-700 dark:text-amber-300 font-semibold hover:bg-amber-50"
+                          className={`${FIORI_BTN_BASE} border-amber-300 bg-white text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:bg-[#0d1b33] dark:text-amber-300`}
                         >
                           <RotateCcw size={13} />
                           <span>ส่งกลับผู้แจ้งแก้ไข</span>
                         </button>
                       ) : (
-                        <span className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
+                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                           ผู้จัดการอนุมัติแล้ว · บันทึกเพิ่มรายการอะไหล่โดยยังคงสถานะ{meta.labelTh}
                         </span>
                       )}
@@ -3401,7 +3448,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       <button
                         type="submit"
                         disabled={isSavingSupervisor}
-                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-md bg-[#087eaf] hover:bg-[#075985] text-white font-bold disabled:opacity-60 ml-auto"
+                        className={`${FIORI_BTN_PRIMARY} ml-auto`}
                       >
                         <ClipboardCheck size={14} />
                         <span>
@@ -3632,18 +3679,18 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             </div>
 
                             {/* Table of Same Vehicle History */}
-                            <div className="border border-slate-200 dark:border-[#1e3a5f] rounded-md overflow-x-auto">
-                              <table className="ts-stats-table w-full text-[11px] border-collapse">
+                            <div className="overflow-x-auto rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f]">
+                              <table className="w-full border-collapse text-left text-[11.5px]">
                                 <thead>
-                                  <tr className="bg-slate-50 dark:bg-[#0d1b33] border-b border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
-                                    <th className="ts-left font-bold whitespace-nowrap">วันที่ / เลขที่ใบงาน</th>
-                                    <th className="ts-left font-bold whitespace-nowrap">อาการ / รายละเอียด & ร้านซ่อม</th>
-                                    <th className="ts-right font-bold whitespace-nowrap">ชม.รถ</th>
-                                    <th className="ts-right font-bold whitespace-nowrap">ค่าใช้จ่าย</th>
-                                    <th className="ts-center font-bold whitespace-nowrap">สถานะ</th>
+                                  <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11px] font-bold text-[#556b82] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
+                                    <th className="px-3 py-1.5 whitespace-nowrap">วันที่ / เลขที่ใบงาน</th>
+                                    <th className="px-3 py-1.5 whitespace-nowrap">อาการ / รายละเอียด & ร้านซ่อม</th>
+                                    <th className="px-3 py-1.5 text-right whitespace-nowrap">ชม.รถ</th>
+                                    <th className="px-3 py-1.5 text-right whitespace-nowrap">ค่าใช้จ่าย</th>
+                                    <th className="px-3 py-1.5 text-center whitespace-nowrap">สถานะ</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
+                                <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
                                   {(showAllSameVehicleHistory
                                     ? approvalComparisonData.sameVehicleList
                                     : approvalComparisonData.sameVehicleList.slice(0, 5)
@@ -3653,22 +3700,22 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                     return (
                                       <tr
                                         key={hist.id}
-                                        className="hover:bg-slate-50 dark:hover:bg-[#162744]/50"
+                                        className="hover:bg-[#f5f9fc] dark:hover:bg-[#162744]/50"
                                       >
-                                        <td className="ts-left whitespace-nowrap tabular-nums">
-                                          <div className="font-bold text-slate-800 dark:text-slate-200">
+                                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                                          <div className="font-bold text-[#1d2d3e] dark:text-slate-200">
                                             {hist.workingDate}
                                           </div>
-                                          <div className="text-[10px] text-[#087eaf] dark:text-sky-400">
+                                          <div className="font-mono text-[10.5px] text-[#087eaf] dark:text-[#38bdf8]">
                                             {hist.workOrderNo}
                                           </div>
                                         </td>
-                                        <td className="ts-left ts-wrap min-w-[200px]">
-                                          <div className="text-slate-800 dark:text-slate-200 line-clamp-2">
+                                        <td className="min-w-[200px] px-3 py-2">
+                                          <div className="line-clamp-2 text-[#1d2d3e] dark:text-slate-200">
                                             {hist.repairDescription || "-"}
                                           </div>
                                           {(hist.vendorName || hist.spareParts.length > 0) && (
-                                            <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                            <div className="mt-0.5 text-[10.5px] text-[#6a6d70] dark:text-slate-400">
                                               {hist.vendorName ? `Vendor: ${hist.vendorName}` : ""}
                                               {hist.vendorName && hist.spareParts.length > 0 ? " · " : ""}
                                               {hist.spareParts.length > 0
@@ -3677,26 +3724,26 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                             </div>
                                           )}
                                         </td>
-                                        <td className="ts-right whitespace-nowrap tabular-nums text-slate-700 dark:text-slate-300">
+                                        <td className="px-3 py-2 text-right font-mono whitespace-nowrap tabular-nums text-[#32363a] dark:text-slate-300">
                                           {hist.operatingHours > 0
                                             ? `${hist.operatingHours.toLocaleString()} ชม.`
                                             : "-"}
                                         </td>
-                                        <td className="ts-right whitespace-nowrap tabular-nums">
-                                          <div className="font-bold text-slate-900 dark:text-slate-100">
+                                        <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                                          <div className="font-mono font-bold text-[#1d2d3e] dark:text-slate-100">
                                             {hCost.toLocaleString()} บาท
                                           </div>
                                           {((Number(hist.partsCost) || 0) > 0 ||
                                             (Number(hist.laborCost) || 0) > 0) && (
-                                            <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                            <div className="text-[10px] text-[#6a6d70] dark:text-slate-400">
                                               อะไหล่ {(Number(hist.partsCost) || 0).toLocaleString()} · แรง{" "}
                                               {(Number(hist.laborCost) || 0).toLocaleString()}
                                             </div>
                                           )}
                                         </td>
-                                        <td className="ts-center whitespace-nowrap">
+                                        <td className="px-3 py-2 text-center whitespace-nowrap">
                                           <span
-                                            className={`inline-flex items-center px-2 py-0.5 rounded border text-[10px] font-semibold ${hMeta.badgeClass}`}
+                                            className={`inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[10px] font-semibold ${hMeta.badgeClass}`}
                                           >
                                             {hMeta.shortLabel}
                                           </span>
@@ -3836,19 +3883,19 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             </div>
 
                             {/* Detailed Peer Vehicles Repair Table */}
-                            <div className="border border-slate-200 dark:border-[#1e3a5f] rounded-md overflow-x-auto">
-                              <table className="ts-stats-table w-full text-[11px] border-collapse">
+                            <div className="overflow-x-auto rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f]">
+                              <table className="w-full border-collapse text-left text-[11.5px]">
                                 <thead>
-                                  <tr className="bg-slate-50 dark:bg-[#0d1b33] border-b border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300">
-                                    <th className="ts-left font-bold whitespace-nowrap">เบอร์รถ</th>
-                                    <th className="ts-left font-bold whitespace-nowrap">วันที่ / เลขที่ใบงาน</th>
-                                    <th className="ts-left font-bold whitespace-nowrap">อาการ / ร้านซ่อม</th>
-                                    <th className="ts-right font-bold whitespace-nowrap">ชม.รถ</th>
-                                    <th className="ts-right font-bold whitespace-nowrap">ค่าใช้จ่าย (เทียบใบนี้)</th>
-                                    <th className="ts-center font-bold whitespace-nowrap">สถานะ</th>
+                                  <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11px] font-bold text-[#556b82] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
+                                    <th className="px-3 py-1.5 whitespace-nowrap">เบอร์รถ</th>
+                                    <th className="px-3 py-1.5 whitespace-nowrap">วันที่ / เลขที่ใบงาน</th>
+                                    <th className="px-3 py-1.5 whitespace-nowrap">อาการ / ร้านซ่อม</th>
+                                    <th className="px-3 py-1.5 text-right whitespace-nowrap">ชม.รถ</th>
+                                    <th className="px-3 py-1.5 text-right whitespace-nowrap">ค่าใช้จ่าย (เทียบใบนี้)</th>
+                                    <th className="px-3 py-1.5 text-center whitespace-nowrap">สถานะ</th>
                                   </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
+                                <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
                                   {(showAllOtherVehicleHistory
                                     ? approvalComparisonData.otherVehiclesList
                                     : approvalComparisonData.otherVehiclesList.slice(0, 5)
@@ -3862,41 +3909,41 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                     return (
                                       <tr
                                         key={other.id}
-                                        className="hover:bg-slate-50 dark:hover:bg-[#162744]/50"
+                                        className="hover:bg-[#f5f9fc] dark:hover:bg-[#162744]/50"
                                       >
-                                        <td className="ts-left whitespace-nowrap">
-                                          <div className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                                        <td className="px-3 py-2 whitespace-nowrap">
+                                          <div className="font-mono font-bold text-[#1d2d3e] tabular-nums dark:text-slate-100">
                                             {other.vehicleId}
                                           </div>
-                                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                                          <div className="text-[10px] text-[#6a6d70] dark:text-slate-400">
                                             {getVehicleTypeDisplayLabel(other.vehicleType, other)}
                                           </div>
                                         </td>
-                                        <td className="ts-left whitespace-nowrap tabular-nums">
-                                          <div className="font-semibold text-slate-800 dark:text-slate-200">
+                                        <td className="px-3 py-2 whitespace-nowrap tabular-nums">
+                                          <div className="font-semibold text-[#1d2d3e] dark:text-slate-200">
                                             {other.workingDate}
                                           </div>
-                                          <div className="text-[10px] text-[#087eaf] dark:text-sky-400">
+                                          <div className="font-mono text-[10.5px] text-[#087eaf] dark:text-[#38bdf8]">
                                             {other.workOrderNo}
                                           </div>
                                         </td>
-                                        <td className="ts-left ts-wrap min-w-[180px]">
-                                          <div className="text-slate-800 dark:text-slate-200 line-clamp-2">
+                                        <td className="min-w-[180px] px-3 py-2">
+                                          <div className="line-clamp-2 text-[#1d2d3e] dark:text-slate-200">
                                             {other.repairDescription || "-"}
                                           </div>
                                           {other.vendorName && (
-                                            <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                                            <div className="mt-0.5 text-[10px] text-[#6a6d70] dark:text-slate-400">
                                               Vendor: {other.vendorName}
                                             </div>
                                           )}
                                         </td>
-                                        <td className="ts-right whitespace-nowrap tabular-nums text-slate-700 dark:text-slate-300">
+                                        <td className="px-3 py-2 text-right font-mono whitespace-nowrap tabular-nums text-[#32363a] dark:text-slate-300">
                                           {other.operatingHours > 0
                                             ? `${other.operatingHours.toLocaleString()} ชม.`
                                             : "-"}
                                         </td>
-                                        <td className="ts-right whitespace-nowrap tabular-nums">
-                                          <div className="font-bold text-slate-900 dark:text-slate-100">
+                                        <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">
+                                          <div className="font-mono font-bold text-[#1d2d3e] dark:text-slate-100">
                                             {oCost.toLocaleString()} บาท
                                           </div>
                                           {diffVsThis !== null && (
@@ -3917,9 +3964,9 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                                             </div>
                                           )}
                                         </td>
-                                        <td className="ts-center whitespace-nowrap">
+                                        <td className="px-3 py-2 text-center whitespace-nowrap">
                                           <span
-                                            className={`inline-flex items-center px-2 py-0.5 rounded border text-[10px] font-semibold ${oMeta.badgeClass}`}
+                                            className={`inline-flex items-center rounded-[4px] border px-2 py-0.5 text-[10px] font-semibold ${oMeta.badgeClass}`}
                                           >
                                             {oMeta.shortLabel}
                                           </span>
@@ -3996,8 +4043,8 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
 
                 {/* Inline Reject Box for Manager */}
                 {activeTab === "manager" && showRejectBox && (
-                  <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-2">
-                    <div className="font-bold text-rose-700 dark:text-rose-300">
+                  <div className="space-y-2 rounded-[6px] border border-rose-200 bg-rose-50 p-3 dark:border-rose-800 dark:bg-rose-950/30">
+                    <div className="text-[12px] font-bold text-rose-700 dark:text-rose-300">
                       ระบุเหตุผลการไม่อนุมัติใบแจ้งซ่อม:
                     </div>
                     <div className="flex gap-2">
@@ -4006,12 +4053,12 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         value={rejectReasonText}
                         onChange={(e) => setRejectReasonText(e.target.value)}
                         placeholder="เช่น ราคาสูงเกินงบประมาณ หรือให้รอตรวจสภาพซ้ำ..."
-                        className="flex-1 px-3 py-1.5 rounded border border-rose-300 dark:border-rose-700 bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                        className={`${FIORI_CONTROL_INPUT} flex-1 border-rose-300 dark:border-rose-700`}
                       />
                       <button
                         type="button"
                         onClick={() => handleManagerReject(selectedRecord.id, rejectReasonText)}
-                        className="px-4 py-1.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold whitespace-nowrap"
+                        className={FIORI_BTN_DANGER}
                       >
                         ยืนยันไม่อนุมัติ
                       </button>
@@ -4021,7 +4068,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
               </div>
 
               {/* Modal Footer Actions */}
-              <div className="px-6 py-3.5 border-t border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-5 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
                 <div className="flex flex-wrap items-center gap-2">
                   {activeTab === "manager" &&
                     meta.stage === "SupervisorChecked" &&
@@ -4031,9 +4078,9 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         <button
                           type="button"
                           onClick={() => handleManagerApprove(selectedRecord.id)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                          className={FIORI_BTN_SUCCESS}
                         >
-                          <Check size={14} /> อนุมัติซ่อม → รอคิวซ่อม
+                          <Check size={13} /> อนุมัติซ่อม → รอคิวซ่อม
                         </button>
                         <button
                           type="button"
@@ -4041,16 +4088,16 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                             setFeedbackRecord(selectedRecord);
                             setIsFeedbackModalOpen(true);
                           }}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800"
+                          className={`${FIORI_BTN_BASE} border-purple-300 bg-purple-50 text-purple-700 hover:bg-purple-100 dark:border-purple-800 dark:bg-purple-950/50 dark:text-purple-300`}
                         >
-                          <HelpCircle size={14} /> ขอข้อมูลเพิ่ม (ส่งกลับหัวหน้างาน)
+                          <HelpCircle size={13} /> ขอข้อมูลเพิ่ม (ส่งกลับหัวหน้างาน)
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowRejectBox((prev) => !prev)}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
+                          className={`${FIORI_BTN_BASE} border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300`}
                         >
-                          <Ban size={14} /> ไม่อนุมัติ
+                          <Ban size={13} /> ไม่อนุมัติ
                         </button>
                       </>
                     )}
@@ -4060,16 +4107,16 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       <button
                         type="button"
                         onClick={() => handleMarkInRepair(selectedRecord.id)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-bold bg-orange-600 hover:bg-orange-700 text-white"
+                        className={`${FIORI_BTN_BASE} border-orange-600 bg-orange-600 text-white hover:border-orange-700 hover:bg-orange-700`}
                       >
-                        <Wrench size={14} /> หัวหน้างานอัปเดต: กำลังซ่อม
+                        <Wrench size={13} /> หัวหน้างานอัปเดต: กำลังซ่อม
                       </button>
                       <button
                         type="button"
                         onClick={() => handleMarkRepairCompleted(selectedRecord.id)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                        className={FIORI_BTN_SUCCESS}
                       >
-                        <CheckCircle2 size={14} /> หัวหน้างานอัปเดต: ซ่อมเสร็จ
+                        <CheckCircle2 size={13} /> หัวหน้างานอัปเดต: ซ่อมเสร็จ
                       </button>
                     </>
                   )}
@@ -4078,9 +4125,9 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                     <button
                       type="button"
                       onClick={() => handleMarkRepairCompleted(selectedRecord.id)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                      className={FIORI_BTN_SUCCESS}
                     >
-                      <CheckCircle2 size={14} /> หัวหน้างานอัปเดต: ซ่อมเสร็จ
+                      <CheckCircle2 size={13} /> หัวหน้างานอัปเดต: ซ่อมเสร็จ
                     </button>
                   )}
 
@@ -4090,14 +4137,14 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                         <button
                           type="button"
                           onClick={() => handleDeleteMaintenanceOrder(selectedRecord.id)}
-                          className="px-3 py-1.5 rounded text-xs font-bold bg-rose-600 text-white"
+                          className={FIORI_BTN_DANGER}
                         >
                           ยืนยันลบใบซ่อม
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-2.5 py-1.5 rounded text-xs font-semibold border border-slate-300 dark:border-[#1e3a5f]"
+                          className={FIORI_BTN_NEUTRAL}
                         >
                           ยกเลิก
                         </button>
@@ -4106,19 +4153,19 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(selectedRecord.id)}
-                        className="inline-flex items-center gap-1 px-3 py-2 rounded-md text-xs font-semibold text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                        className={`${FIORI_BTN_BASE} border-transparent bg-transparent text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30`}
                       >
                         <Trash2 size={13} /> ลบใบงาน
                       </button>
                     ))}
                 </div>
 
-                <div className="flex items-center gap-2 ml-auto">
+                <div className="ml-auto flex items-center gap-2">
                   {activeTab !== "manager" && (
                     <button
                       type="button"
                       onClick={() => window.print()}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200"
+                      className={FIORI_BTN_SECONDARY}
                     >
                       <Printer size={13} /> พิมพ์ใบขอซ่อม
                     </button>
@@ -4126,7 +4173,7 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                   <button
                     type="button"
                     onClick={() => setSelectedRecord(null)}
-                    className="px-4 py-2 rounded-md text-xs font-bold bg-slate-800 hover:bg-slate-900 dark:bg-[#087eaf] dark:hover:bg-[#075985] text-white"
+                    className={FIORI_BTN_PRIMARY}
                   >
                     ปิดหน้าต่าง
                   </button>
@@ -4142,28 +4189,28 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
           ======================================================================== */}
       {isFeedbackModalOpen && feedbackRecord && (
         <div className="fixed inset-0 z-[1050] bg-slate-950/60 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl w-full max-w-lg overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex items-center justify-between">
+          <div className="w-full max-w-lg overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-xl dark:border-[#1e3a5f] dark:bg-[#111e38]">
+            <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-3 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
               <div>
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                <h3 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                   ขอรายละเอียดเพิ่มเติม: {feedbackRecord.workOrderNo}
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                   ข้อมูลจะวิ่งกลับไปยังคิวหัวหน้างานตรวจสอบเพื่อตอบคำชี้แจงก่อนส่งกลับมาอนุมัติ
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsFeedbackModalOpen(false)}
-                className="text-slate-500 hover:text-slate-800 dark:text-slate-400"
+                className={FIORI_BTN_COMPACT_SECONDARY}
               >
-                <X size={18} />
+                <X size={14} />
               </button>
             </div>
 
-            <form onSubmit={handleSendManagerQuery} className="p-5 space-y-4 text-xs">
+            <form onSubmit={handleSendManagerQuery} className="space-y-3.5 p-4 text-[12px]">
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className={FIORI_LABEL}>
                   รายละเอียดคำถามส่งกลับให้หัวหน้างาน *
                 </label>
                 <textarea
@@ -4172,21 +4219,21 @@ export function FixFlushManagement({ vehicles, employees = [] }: FixFlushManagem
                   rows={4}
                   required
                   placeholder="เช่น ขอทราบชื่อ Vendor / ร้านซ่อมที่เข้ามาดำเนินการซ่อม หรือรายละเอียดอะไหล่เพิ่มเติม..."
-                  className="w-full px-3 py-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100"
+                  className={FIORI_CONTROL_TEXTAREA}
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setIsFeedbackModalOpen(false)}
-                  className="px-4 py-2 rounded-md border border-slate-300 dark:border-[#1e3a5f] font-semibold"
+                  className={FIORI_BTN_NEUTRAL}
                 >
                   ยกเลิก
                 </button>
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-md bg-purple-700 hover:bg-purple-800 text-white font-bold"
+                  className={`${FIORI_BTN_BASE} border-purple-700 bg-purple-700 text-white hover:border-purple-800 hover:bg-purple-800`}
                 >
                   <Send size={13} /> ส่งคำถาม
                 </button>

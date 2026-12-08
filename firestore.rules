@@ -415,6 +415,24 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
+    function isValidMhVehiclePerfTargetConfig(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.groupDefaults is map && data.groupDefaults.size() <= 16
+        && data.vehicleTargets is map && data.vehicleTargets.size() <= 500
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidMhVehicleMeterOverride(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.monthKey is string && data.monthKey.size() == 7
+        && data.year is number && data.year >= 2020 && data.year <= 2100
+        && data.month is number && data.month >= 1 && data.month <= 12
+        && data.vehicles is map && data.vehicles.size() <= 500
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
     match /slit_inbound/{recordId} {
       allow read: if true;
       allow create, update: if isValidId(recordId) && isValidInboundRecord(request.resource.data);
@@ -611,6 +629,18 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(summaryId) && isValidMhMonthlySummary(request.resource.data);
       allow delete: if isValidId(summaryId);
+    }
+
+    match /mh_vehicle_perf_targets/{configId} {
+      allow read: if true;
+      allow create, update: if isValidId(configId) && isValidMhVehiclePerfTargetConfig(request.resource.data);
+      allow delete: if isValidId(configId);
+    }
+
+    match /mh_vehicle_meter_overrides/{monthKey} {
+      allow read: if true;
+      allow create, update: if isValidId(monthKey) && isValidMhVehicleMeterOverride(request.resource.data);
+      allow delete: if isValidId(monthKey);
     }
 
     match /wms_employees/{employeeId} {

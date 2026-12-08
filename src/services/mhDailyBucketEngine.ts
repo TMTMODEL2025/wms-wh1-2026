@@ -959,7 +959,7 @@ export async function fetchMhDailyBuckets<T extends { id: string }>(
   try {
     const snap = await withTimeout(
       getDocs(bucketQuery),
-      4500,
+      12000,
       `getDocs(${MH_DAILY_BUCKETS_COLLECTION}:${domain})`
     );
     return extractFromSnap(snap);
@@ -1244,7 +1244,7 @@ export async function fetchMhMonthlySummariesForYear(
   try {
     const snap = await withTimeout(
       getDocs(q),
-      4500,
+      12000,
       `getDocs(${MH_MONTHLY_SUMMARIES_COLLECTION}:${year})`
     );
     const docs: MhMonthlySummaryDoc[] = [];
