@@ -25,6 +25,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Employee, Vehicle } from "../types/officer";
+import { compareEmployeesByPosition } from "../utils/positionOrder";
 import { isElectricTractorVehicle, isTrailerVehicle } from "../utils/vehicleHelpers";
 import { ForkliftTractorOperationReportModal } from "./ForkliftTractorOperationReportModal";
 import {
@@ -261,9 +262,11 @@ export function DailyDutyAssignmentPanel({
 
   const activeEmployees = useMemo(
     () =>
-      employees.filter(
-        (e) => e.employmentStatus === "Active" && isMhFleetDepartment(e.department)
-      ),
+      employees
+        .filter(
+          (e) => e.employmentStatus === "Active" && isMhFleetDepartment(e.department)
+        )
+        .sort(compareEmployeesByPosition),
     [employees]
   );
 

@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { Employee } from "../types/officer";
+import { compareEmployeesByPosition } from "../utils/positionOrder";
 import {
   formatLocalTimestamp,
   getActiveRecorderDisplay,
@@ -760,9 +761,7 @@ export function DailyAttendanceView({
     return Array.from(map.entries())
       .sort(([a], [b]) => a.localeCompare(b, "th"))
       .map(([sectionName, emps]) => {
-        const sorted = [...emps].sort((a, b) =>
-          (a.employeeName || "").localeCompare(b.employeeName || "", "th")
-        );
+        const sorted = [...emps].sort(compareEmployeesByPosition);
         let presentCount = 0;
         let lateCount = 0;
         let leaveCount = 0;

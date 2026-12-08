@@ -56,6 +56,12 @@ import {
   subscribeToMhDailyDuties,
 } from "../services/forkliftDataService";
 import { DailyDutyAssignmentPanel } from "./DailyDutyAssignmentPanel";
+import {
+  compareEmployeesByPosition,
+  comparePositionLabels,
+  getEmployeePositionRank,
+  getRoleSeniorityRank,
+} from "../utils/positionOrder";
 
 /**
  * บีบอัดรูปถ่ายพนักงานให้เป็นขนาดไม่เกิน 320x320 px (JPEG 82%)
@@ -157,84 +163,6 @@ function matchesLockedDepartment(dept?: string, lockedDepartment?: string): bool
   return false;
 }
 
-const ROLE_SENIORITY_RANK: Record<string, number> = {
-  Manager: 10,
-  "Assistant Manager": 20,
-  Supervisor: 30,
-  "Sr.Warehouse Officer": 40,
-  Officer: 50,
-  "Sr.Inspector": 60,
-  Inspector: 70,
-  Operator: 80,
-  "Technical Service Forklift": 82,
-  "Sr.Forklift Driver": 85,
-  "Forklift Driver": 90,
-  "Tractor Driver": 92,
-  Driver: 95,
-  Other: 100,
-};
-
-function getRoleSeniorityRank(role?: string): number {
-  if (!role) return 110;
-  return ROLE_SENIORITY_RANK[role] ?? 105;
-}
-
-function getJobPositionTextRank(jobPosition?: string): number | null {
-  const pos = String(jobPosition || "").trim().toLowerCase();
-  if (!pos) return null;
-  if (pos.includes("ผู้ช่วยผู้จัดการ") || pos.includes("assistant manager") || pos.includes("asst. manager") || pos.includes("asst manager")) {
-    return 20;
-  }
-  if (pos.includes("ผู้จัดการ") || pos.includes("manager")) {
-    return 10;
-  }
-  if (pos.includes("หัวหน้า") || pos.includes("supervisor") || pos.includes("foreman") || pos.includes("leader") || pos.includes("chief")) {
-    return 30;
-  }
-  if ((pos.includes("อาวุโส") || pos.includes("sr.") || pos.includes("senior")) && (pos.includes("เจ้าหน้าที่") || pos.includes("officer") || pos.includes("warehouse"))) {
-    return 40;
-  }
-  if (pos.includes("เจ้าหน้าที่") || pos.includes("officer") || pos.includes("admin") || pos.includes("ธุรการ") || pos.includes("ประสานงาน")) {
-    return 50;
-  }
-  if ((pos.includes("อาวุโส") || pos.includes("sr.") || pos.includes("senior")) && (pos.includes("ตรวจ") || pos.includes("inspector"))) {
-    return 60;
-  }
-  if (pos.includes("ตรวจ") || pos.includes("inspector") || pos.includes("qc")) {
-    return 70;
-  }
-  if (pos.includes("ปฏิบัติการ") || pos.includes("operator") || pos.includes("ช่าง") || pos.includes("technician") || pos.includes("mechanic")) {
-    return 80;
-  }
-  if (pos.includes("ขับรถ") || pos.includes("driver") || pos.includes("โฟล์คลิฟ") || pos.includes("โฟล์กลิฟ") || pos.includes("forklift") || pos.includes("เครน") || pos.includes("crane") || pos.includes("รถยก")) {
-    return 90;
-  }
-  return null;
-}
-
-function getEmployeePositionRank(emp: Employee): number {
-  const roleRank = getRoleSeniorityRank(emp.role);
-  const textRank = getJobPositionTextRank(emp.jobPosition);
-
-  // If role is explicit (not Other), anchor by role seniority and apply slight refinement for Senior/Lead titles
-  if (emp.role && emp.role !== "Other" && roleRank < 100) {
-    const posLower = String(emp.jobPosition || "").trim().toLowerCase();
-    const hasSeniorKeyword =
-      posLower.includes("อาวุโส") ||
-      posLower.includes("sr.") ||
-      posLower.includes("senior") ||
-      posLower.includes("หัวหน้า") ||
-      posLower.includes("lead");
-    return hasSeniorKeyword ? roleRank - 2 : roleRank;
-  }
-
-  if (textRank !== null) {
-    return textRank;
-  }
-
-  return roleRank;
-}
-
 export function EmployeeManagement({
   employees,
   vehicles,
@@ -257,8 +185,8 @@ export function EmployeeManagement({
   const [filterPosition, setFilterPosition] = useState<string>("All");
   const [filterStatus, setFilterStatus] = useState<string>("All");
 
-  // Sorting state
-  const [sortKey, setSortKey] = useState<keyof Employee>(isPositionMode ? "jobPosition" : "employeeId");
+  // Sorting state (defaults to standard job position hierarchy)
+  const [sortKey, setSortKey] = useState<keyof Employee>("jobPosition");
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
   // Collapsible Group Overrides (Department mode defaults collapsed; Position mode defaults expanded)
@@ -351,7 +279,7 @@ export function EmployeeManagement({
     [employees, lockedDepartment]
   );
 
-  // Distinct job positions for filter dropdown
+  // Distinct job positions for filter dropdown (always ordered by standard position hierarchy)
   const availablePositions = useMemo(() => {
     const positionRankMap = new Map<string, number>();
     scopedEmployees.forEach((e) => {
@@ -363,16 +291,12 @@ export function EmployeeManagement({
         }
       }
     });
-    const list = Array.from(positionRankMap.keys());
-    if (isPositionMode) {
-      return list.sort((a, b) => {
-        const rankDiff = (positionRankMap.get(a) ?? 100) - (positionRankMap.get(b) ?? 100);
-        if (rankDiff !== 0) return rankDiff;
-        return a.localeCompare(b, "th", { numeric: true });
-      });
-    }
-    return list.sort();
-  }, [scopedEmployees, isPositionMode]);
+    return Array.from(positionRankMap.keys()).sort((a, b) => {
+      const rankDiff = (positionRankMap.get(a) ?? 130) - (positionRankMap.get(b) ?? 130);
+      if (rankDiff !== 0) return rankDiff;
+      return comparePositionLabels(a, b);
+    });
+  }, [scopedEmployees]);
 
   // Distinct departments for filter dropdown
   const availableDepartments = useMemo(() => {
@@ -464,15 +388,8 @@ export function EmployeeManagement({
       })
       .sort((a, b) => {
         if (sortKey === "jobPosition") {
-          const rankDiff = getEmployeePositionRank(a) - getEmployeePositionRank(b);
-          if (rankDiff !== 0) return sortOrder === "asc" ? rankDiff : -rankDiff;
-
-          const posA = a.jobPosition?.trim() || a.role || "";
-          const posB = b.jobPosition?.trim() || b.role || "";
-          const posComp = posA.localeCompare(posB, "th", { numeric: true });
-          if (posComp !== 0) return sortOrder === "asc" ? posComp : -posComp;
-
-          return String(a.employeeId ?? "").localeCompare(String(b.employeeId ?? ""), undefined, { numeric: true });
+          const cmp = compareEmployeesByPosition(a, b);
+          return sortOrder === "asc" ? cmp : -cmp;
         }
 
         if (sortKey === "role") {

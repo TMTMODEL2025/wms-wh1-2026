@@ -22,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { Employee } from "../types/officer";
+import { compareEmployeesByPosition } from "../utils/positionOrder";
 import {
   formatLocalTimestamp,
   getActiveRecorderDisplay,
@@ -332,9 +333,7 @@ export function WorkforceShiftScheduleView({
     return Array.from(map.entries())
       .sort(([a], [b]) => a.localeCompare(b, "th", { numeric: true }))
       .map(([sectionName, list]) => {
-        const sorted = [...list].sort((a, b) =>
-          a.employeeName.localeCompare(b.employeeName, "th", { numeric: true })
-        );
+        const sorted = [...list].sort(compareEmployeesByPosition);
         let dayCount = 0;
         let nightCount = 0;
         let unassignedCount = 0;

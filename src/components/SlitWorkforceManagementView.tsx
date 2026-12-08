@@ -51,6 +51,7 @@ import {
   WeeklyShiftScheduleDoc,
 } from "../services/weeklyShiftScheduleService";
 import type { Employee } from "../types/officer";
+import { compareEmployeesByPosition } from "../utils/positionOrder";
 
 interface SlitWorkforceManagementViewProps {
   isThai?: boolean;
@@ -549,7 +550,7 @@ export function SlitWorkforceManagementView({
   const activeEmployees = useMemo(() => {
     return employees
       .filter((e) => e.employmentStatus !== "Inactive")
-      .sort((a, b) => (a.employeeName || "").localeCompare(b.employeeName || "", "th"));
+      .sort(compareEmployeesByPosition);
   }, [employees]);
 
   const filmSectionEmployees = useMemo(() => {
@@ -672,13 +673,15 @@ export function SlitWorkforceManagementView({
       });
     });
 
-    // Sort: Day shift first, then Night shift, then Unassigned, then Off; within each by name
+    // Sort: Day shift first, then Night shift, then Unassigned, then Off; within each by standard position hierarchy
     const shiftRank = (s: SlitWorkforceShift | "off" | "unassigned") =>
       s === "day" ? 0 : s === "night" ? 1 : s === "unassigned" ? 2 : 3;
 
     return rows.sort((a, b) => {
       const rankDiff = shiftRank(a.effectiveShift) - shiftRank(b.effectiveShift);
       if (rankDiff !== 0) return rankDiff;
+      const posDiff = compareEmployeesByPosition(a.employee, b.employee);
+      if (posDiff !== 0) return posDiff;
       return a.employeeName.localeCompare(b.employeeName, "th");
     });
   }, [

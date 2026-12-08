@@ -33,6 +33,7 @@ import {
   loadStoredAssignments,
   saveStoredAssignments,
 } from "../data/officerData";
+import { compareEmployeesByPosition } from "../utils/positionOrder";
 import {
   getSectionIdForMenu,
   getSectionMeta,
@@ -376,7 +377,7 @@ async function fetchAllWmsEmployeesViaRest(): Promise<Employee[] | null> {
         if (emp) list.push(emp);
       }
     }
-    list.sort((a, b) => a.employeeId.localeCompare(b.employeeId));
+    list.sort(compareEmployeesByPosition);
     return list;
   } catch {
     return null;
@@ -419,7 +420,7 @@ export function subscribeToWmsEmployees(
 
   const cached = loadStoredEmployees();
   if (cached.length > 0) {
-    onUpdate(cached);
+    onUpdate([...cached].sort(compareEmployeesByPosition));
   }
   onStatus?.({
     isLoading: true,
@@ -489,7 +490,7 @@ export function subscribeToWmsEmployees(
       }
 
       hasSyncedLocalEmployeesToCloud = true;
-      cloudList.sort((a, b) => a.employeeId.localeCompare(b.employeeId));
+      cloudList.sort(compareEmployeesByPosition);
       saveStoredEmployees(cloudList);
       onUpdate(cloudList);
       onStatus?.({
@@ -543,7 +544,7 @@ export async function fetchWmsEmployeesOnce(): Promise<Employee[]> {
     const list: Employee[] = snap.docs.map((d) =>
       normalizeEmployeeRecord(d.data() as Partial<Employee>, d.id)
     );
-    list.sort((a, b) => a.employeeId.localeCompare(b.employeeId));
+    list.sort(compareEmployeesByPosition);
     if (list.length > 0) {
       saveStoredEmployees(list);
     }

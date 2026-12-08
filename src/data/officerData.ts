@@ -6,18 +6,18 @@
 import { Driver, Employee, EmployeeRole, Vehicle, VehicleAssignment } from "../types/officer";
 
 export const EMPLOYEE_ROLES: EmployeeRole[] = [
+  "Manager",
+  "Assistant Manager",
+  "Supervisor",
+  "Sr.Warehouse Officer",
+  "Officer",
   "Sr.Forklift Driver",
   "Technical Service Forklift",
   "Forklift Driver",
   "Tractor Driver",
-  "Officer",
-  "Sr.Warehouse Officer",
-  "Inspector",
   "Sr.Inspector",
+  "Inspector",
   "Operator",
-  "Supervisor",
-  "Assistant Manager",
-  "Manager",
   "Other",
 ];
 
