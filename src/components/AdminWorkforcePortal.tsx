@@ -50,27 +50,30 @@ export function AdminWorkforcePortal({
   };
 
   return (
-    <div className="space-y-4">
-      {/* Top Portal Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-[#1e3a5f] dark:bg-[#111e38]">
+    <div className="space-y-3">
+      {/* Top Portal Tabs (SAP Fiori Compact) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#d9e0e5] bg-white px-3.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none">
         <div
           role="tablist"
           aria-label="Admin & Workforce Portal Tabs"
-          className="inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-slate-100 p-1 dark:bg-[#0b1329]"
+          className="inline-flex h-[30px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:divide-[#1e3a5f]"
         >
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === "workforce"}
             onClick={() => setActiveTab("workforce")}
-            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 !text-[12px] font-semibold !leading-none transition-colors cursor-pointer ${
               activeTab === "workforce"
-                ? "bg-white text-sky-700 shadow-sm dark:bg-[#162749] dark:text-sky-300"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
             }`}
           >
-            <Users size={14} />
-            <span>ทะเบียนพนักงาน & สิทธิ์ส่วนงาน ({employees.length})</span>
+            <Users size={13} />
+            <span>ทะเบียนพนักงาน & สิทธิ์ส่วนงาน</span>
+            <span className="font-mono text-[11px] font-semibold tabular-nums opacity-85">
+              ({employees.length})
+            </span>
           </button>
 
           <button
@@ -78,19 +81,19 @@ export function AdminWorkforcePortal({
             role="tab"
             aria-selected={activeTab === "shift_schedule"}
             onClick={() => setActiveTab("shift_schedule")}
-            className={`inline-flex items-center gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-bold transition ${
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 !text-[12px] font-semibold !leading-none transition-colors cursor-pointer ${
               activeTab === "shift_schedule"
-                ? "bg-white text-sky-700 shadow-sm dark:bg-[#162749] dark:text-sky-300"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
             }`}
           >
-            <CalendarClock size={14} />
+            <CalendarClock size={13} />
             <span>จัดตารางกะทำงาน</span>
           </button>
         </div>
 
-        <div className="hidden items-center gap-2 text-xs text-slate-500 sm:flex dark:text-slate-400">
-          <ShieldCheck size={14} className="text-emerald-500" />
+        <div className="hidden items-center gap-1.5 text-[11.5px] text-[#5b6770] sm:flex dark:text-slate-400">
+          <ShieldCheck size={13} className="text-[#107e3e] dark:text-emerald-400" />
           <span>ฐานข้อมูลกลางสำหรับ Login รายส่วนงาน</span>
         </div>
       </div>

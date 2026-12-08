@@ -53,6 +53,22 @@ interface WorkforceShiftScheduleViewProps {
   onLogTransaction?: (activity: string, reference: string, status: string) => void;
 }
 
+// ============================================================================
+// SAP Fiori Horizon Compact Tokens (Harmonized with TransportOperations)
+// ============================================================================
+const SHIFT_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+const SHIFT_INPUT =
+  "h-[32px] rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-medium !leading-none text-[#1d2d3e] placeholder:text-slate-400 transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:placeholder:text-[#6E86A3] dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
+const SHIFT_BTN_BASE =
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const SHIFT_BTN_PRIMARY = `${SHIFT_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985]`;
+const SHIFT_BTN_SECONDARY = `${SHIFT_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const SHIFT_BTN_EXCEL = `${SHIFT_BTN_BASE} border-[#b9c9d2] bg-white text-[#107e3e] hover:border-[#107e3e] hover:bg-[#f0fdf4] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-emerald-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40`;
+const SHIFT_KPI_CELL = "flex min-w-0 flex-col justify-center px-3 py-2 sm:px-3.5 sm:py-2.5";
+const SHIFT_KPI_LABEL =
+  "truncate text-[11px] font-semibold leading-tight whitespace-nowrap text-[#6a6d70] dark:text-slate-400";
+
 interface SectionGroup {
   sectionName: string;
   employees: Employee[];
@@ -693,32 +709,32 @@ export function WorkforceShiftScheduleView({
     Boolean(searchQuery.trim()) || sectionFilter !== "all" || shiftFilter !== "all";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* Weekly Period Selector & One-Click Rotation Bar */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#111e38]">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className={`${SHIFT_PANEL} px-3.5 py-2`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Left: Week Navigation */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-[#1e3a5f] dark:bg-[#0b1329]">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center divide-x divide-[#d9e0e5] overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-[#f7f9fb] dark:divide-[#1e3a5f] dark:border-[#1e3a5f] dark:bg-[#0c1930]">
               <button
                 type="button"
                 onClick={() => setSelectedWeekStart((w) => addDaysToYmd(w, -7))}
                 aria-label="สัปดาห์ก่อนหน้า"
-                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-white hover:shadow-xs dark:text-slate-200 dark:hover:bg-[#162749]"
+                className="inline-flex h-[30px] cursor-pointer items-center gap-1 whitespace-nowrap px-2 !text-[11.5px] font-semibold !leading-none text-[#32363a] transition-colors hover:bg-white hover:text-[#075985] dark:text-slate-200 dark:hover:bg-[#152b4f] dark:hover:text-[#38bdf8]"
               >
-                <ChevronLeft size={14} />
+                <ChevronLeft size={13} />
                 <span>สัปดาห์ก่อน</span>
               </button>
 
-              <div className="flex items-center gap-2 px-3 text-xs">
-                <Calendar size={14} className="shrink-0 text-sky-600 dark:text-sky-400" />
-                <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100">
+              <div className="flex h-[30px] items-center gap-1.5 bg-white px-2.5 text-[11.5px] dark:bg-[#111e38]">
+                <Calendar size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+                <span className="font-mono font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
                   สัปดาห์ที่ {weekRangeInfo.weekNumber}
                 </span>
                 <span aria-hidden="true" className="text-slate-400">
                   ·
                 </span>
-                <span className="whitespace-nowrap font-semibold text-slate-700 dark:text-slate-200">
+                <span className="whitespace-nowrap font-semibold text-[#4a5568] dark:text-slate-200">
                   {weekRangeInfo.rangeText}
                 </span>
                 {isViewingCurrentWeek && (
@@ -726,7 +742,7 @@ export function WorkforceShiftScheduleView({
                     <span aria-hidden="true" className="text-slate-400">
                       ·
                     </span>
-                    <span className="whitespace-nowrap font-semibold text-emerald-600 dark:text-emerald-400">
+                    <span className="whitespace-nowrap font-semibold text-[#107e3e] dark:text-emerald-400">
                       สัปดาห์ปัจจุบัน
                     </span>
                   </>
@@ -737,10 +753,10 @@ export function WorkforceShiftScheduleView({
                 type="button"
                 onClick={() => setSelectedWeekStart((w) => addDaysToYmd(w, 7))}
                 aria-label="สัปดาห์ถัดไป"
-                className="inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-md px-2.5 text-xs font-semibold text-slate-700 transition hover:bg-white hover:shadow-xs dark:text-slate-200 dark:hover:bg-[#162749]"
+                className="inline-flex h-[30px] cursor-pointer items-center gap-1 whitespace-nowrap px-2 !text-[11.5px] font-semibold !leading-none text-[#32363a] transition-colors hover:bg-white hover:text-[#075985] dark:text-slate-200 dark:hover:bg-[#152b4f] dark:hover:text-[#38bdf8]"
               >
                 <span>สัปดาห์ถัดไป</span>
-                <ChevronRight size={14} />
+                <ChevronRight size={13} />
               </button>
             </div>
 
@@ -748,7 +764,7 @@ export function WorkforceShiftScheduleView({
               <button
                 type="button"
                 onClick={() => setSelectedWeekStart(currentWeekStartYmd)}
-                className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-200 dark:hover:bg-[#162749]"
+                className={SHIFT_BTN_SECONDARY}
               >
                 กลับสัปดาห์นี้
               </button>
@@ -763,25 +779,25 @@ export function WorkforceShiftScheduleView({
                 }
               }}
               aria-label="เลือกวันที่เพื่อข้ามไปยังสัปดาห์ที่ต้องการ"
-              className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-700 outline-none focus:border-sky-500 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-200 dark:[color-scheme:dark]"
+              className={`${SHIFT_INPUT} !h-[30px] !px-2 dark:[color-scheme:dark]`}
             />
           </div>
 
           {/* Right: Weekly Rotation & Pattern Controls */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Work Pattern Switcher */}
             <div
               role="group"
               aria-label="รูปแบบวันทำงานประจำสัปดาห์"
-              className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#0b1329]"
+              className="inline-flex items-center divide-x divide-[#d9e0e5] overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-white dark:divide-[#1e3a5f] dark:border-[#1e3a5f] dark:bg-[#0c1930]"
             >
               <button
                 type="button"
                 onClick={() => handleChangeWorkPattern("mon_sat")}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                className={`inline-flex h-[28px] cursor-pointer items-center whitespace-nowrap px-2 !text-[11px] font-semibold !leading-none transition-colors ${
                   workPattern === "mon_sat"
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-[#162749] dark:text-slate-100"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-[#087eaf] text-white"
+                    : "text-[#4a5568] hover:bg-[#edf7fb] hover:text-[#075985] dark:text-slate-300 dark:hover:bg-[#152b4f] dark:hover:text-slate-100"
                 }`}
               >
                 จ.–ส. (หยุด อา.)
@@ -789,10 +805,10 @@ export function WorkforceShiftScheduleView({
               <button
                 type="button"
                 onClick={() => handleChangeWorkPattern("mon_sun")}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                className={`inline-flex h-[28px] cursor-pointer items-center whitespace-nowrap px-2 !text-[11px] font-semibold !leading-none transition-colors ${
                   workPattern === "mon_sun"
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-[#162749] dark:text-slate-100"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-[#087eaf] text-white"
+                    : "text-[#4a5568] hover:bg-[#edf7fb] hover:text-[#075985] dark:text-slate-300 dark:hover:bg-[#152b4f] dark:hover:text-slate-100"
                 }`}
               >
                 จ.–อา. (ทุกวัน)
@@ -803,9 +819,9 @@ export function WorkforceShiftScheduleView({
               type="button"
               disabled={isCopyingPrevWeek}
               onClick={() => handleImportFromPreviousWeek(true)}
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg bg-sky-600 px-3.5 text-xs font-semibold text-white transition hover:bg-sky-500 disabled:opacity-60"
+              className={SHIFT_BTN_PRIMARY}
             >
-              <RefreshCw size={13} className={isCopyingPrevWeek ? "animate-spin" : ""} />
+              <RefreshCw size={12} className={isCopyingPrevWeek ? "animate-spin" : ""} />
               <span>สลับกะจากสัปดาห์ก่อน (เช้า ↔ ดึก)</span>
             </button>
 
@@ -813,98 +829,92 @@ export function WorkforceShiftScheduleView({
               type="button"
               disabled={isCopyingPrevWeek}
               onClick={() => handleImportFromPreviousWeek(false)}
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-200 dark:hover:bg-[#162749]"
+              className={SHIFT_BTN_SECONDARY}
             >
-              <Copy size={13} />
+              <Copy size={12} />
               <span>คัดลอกสัปดาห์ก่อน</span>
             </button>
 
             <button
               type="button"
               onClick={handleExportExcel}
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-50 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-emerald-300 dark:hover:bg-emerald-500/15"
+              className={SHIFT_BTN_EXCEL}
             >
-              <FileSpreadsheet size={13} />
+              <FileSpreadsheet size={12} />
               <span>ส่งออก Excel</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#111e38]">
-          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            พนักงานในตารางสัปดาห์นี้
+      {/* Unified Compact KPI Strip */}
+      <div className={SHIFT_PANEL}>
+        <div className="grid grid-cols-2 divide-x divide-y divide-[#e5eaee] lg:grid-cols-4 lg:divide-y-0 dark:divide-[#1e3a5f]">
+          <div className={SHIFT_KPI_CELL}>
+            <div className={SHIFT_KPI_LABEL}>พนักงานในตารางสัปดาห์นี้</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-[17px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                {stats.total.toLocaleString("en-US")}
+              </span>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                คน · {stats.sectionCount} ส่วนงาน
+              </span>
+            </div>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-100">
-              {stats.total.toLocaleString("en-US")}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              คน · {stats.sectionCount} ส่วนงาน
-            </span>
-          </div>
-        </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#111e38]">
-          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            กะเช้า (08:00 - 20:00)
+          <div className={SHIFT_KPI_CELL}>
+            <div className={SHIFT_KPI_LABEL}>กะเช้า (08:00 - 20:00)</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-[17px] font-bold leading-tight tabular-nums text-amber-600 dark:text-amber-400">
+                {stats.day.toLocaleString("en-US")}
+              </span>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-bold tabular-nums text-amber-600 dark:text-amber-400">
-              {stats.day.toLocaleString("en-US")}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">คน</span>
-          </div>
-        </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#111e38]">
-          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            กะดึก (20:00 - 08:00)
+          <div className={SHIFT_KPI_CELL}>
+            <div className={SHIFT_KPI_LABEL}>กะดึก (20:00 - 08:00)</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-[17px] font-bold leading-tight tabular-nums text-indigo-600 dark:text-indigo-400">
+                {stats.night.toLocaleString("en-US")}
+              </span>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span className="font-mono text-2xl font-bold tabular-nums text-indigo-600 dark:text-indigo-400">
-              {stats.night.toLocaleString("en-US")}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">คน</span>
-          </div>
-        </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1e3a5f] dark:bg-[#111e38]">
-          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-            ยังไม่จัดกะสัปดาห์นี้
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <span
-              className={`font-mono text-2xl font-bold tabular-nums ${
-                stats.unassigned > 0
-                  ? "text-slate-700 dark:text-slate-200"
-                  : "text-emerald-600 dark:text-emerald-400"
-              }`}
-            >
-              {stats.unassigned.toLocaleString("en-US")}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">คน</span>
+          <div className={SHIFT_KPI_CELL}>
+            <div className={SHIFT_KPI_LABEL}>ยังไม่จัดกะสัปดาห์นี้</div>
+            <div className="mt-0.5 flex items-baseline gap-1.5">
+              <span
+                className={`font-mono text-[17px] font-bold leading-tight tabular-nums ${
+                  stats.unassigned > 0
+                    ? "text-[#1d2d3e] dark:text-slate-200"
+                    : "text-[#107e3e] dark:text-emerald-400"
+                }`}
+              >
+                {stats.unassigned.toLocaleString("en-US")}
+              </span>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Filter & Bulk Action Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-[#1e3a5f] dark:bg-[#111e38]">
-        <div className="flex flex-1 flex-wrap items-center gap-2.5">
+      <div className={`${SHIFT_PANEL} flex flex-wrap items-center justify-between gap-2 px-3.5 py-2`}>
+        <div className="flex flex-1 flex-wrap items-center gap-2">
           {/* Search Input */}
-          <div className="relative min-w-[200px] flex-1 sm:max-w-[260px]">
+          <div className="relative min-w-[190px] flex-1 sm:max-w-[240px]">
             <Search
-              size={14}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              size={13}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ค้นหาชื่อพนักงาน หรือส่วนงาน..."
-              className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-xs text-slate-900 outline-none transition focus:border-sky-500 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-100"
+              className={`${SHIFT_INPUT} w-full pl-8 pr-2.5`}
             />
           </div>
 
@@ -913,7 +923,7 @@ export function WorkforceShiftScheduleView({
             value={sectionFilter}
             onChange={(e) => setSectionFilter(e.target.value)}
             aria-label="กรองตามส่วนงาน"
-            className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 outline-none transition focus:border-sky-500 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-200"
+            className={`${SHIFT_INPUT} cursor-pointer`}
           >
             <option value="all">ทุกส่วนงาน ({allSectionNames.length})</option>
             {allSectionNames.map((sec) => (
@@ -927,7 +937,7 @@ export function WorkforceShiftScheduleView({
           <div
             role="group"
             aria-label="กรองตามกะทำงาน"
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#0b1329]"
+            className="inline-flex items-center divide-x divide-[#d9e0e5] overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-white dark:divide-[#1e3a5f] dark:border-[#1e3a5f] dark:bg-[#0c1930]"
           >
             {(
               [
@@ -941,10 +951,10 @@ export function WorkforceShiftScheduleView({
                 key={opt.id}
                 type="button"
                 onClick={() => setShiftFilter(opt.id)}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+                className={`inline-flex h-[30px] cursor-pointer items-center whitespace-nowrap px-2.5 !text-[11.5px] font-semibold !leading-none transition-colors ${
                   shiftFilter === opt.id
-                    ? "bg-white text-slate-900 shadow-xs dark:bg-[#162749] dark:text-slate-100"
-                    : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
+                    ? "bg-[#087eaf] text-white"
+                    : "text-[#4a5568] hover:bg-[#edf7fb] hover:text-[#075985] dark:text-slate-300 dark:hover:bg-[#152b4f] dark:hover:text-slate-100"
                 }`}
               >
                 {opt.label}
@@ -960,23 +970,23 @@ export function WorkforceShiftScheduleView({
                 setSectionFilter("all");
                 setShiftFilter("all");
               }}
-              className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-300 dark:hover:bg-[#162749]"
+              className={SHIFT_BTN_SECONDARY}
             >
-              <RotateCcw size={12} />
+              <RotateCcw size={11} />
               <span>ล้างตัวกรอง</span>
             </button>
           )}
         </div>
 
         {/* Right Controls */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {inactiveCount > 0 && (
-            <label className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap pr-1 text-[11.5px] font-medium text-[#4a5568] dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={showInactive}
                 onChange={(e) => setShowInactive(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 accent-sky-600"
+                className="h-3.5 w-3.5 rounded border-slate-300 accent-[#087eaf]"
               />
               <span>แสดงผู้พ้นสภาพ ({inactiveCount})</span>
             </label>
@@ -986,7 +996,7 @@ export function WorkforceShiftScheduleView({
             <button
               type="button"
               onClick={toggleExpandCollapseAll}
-              className="inline-flex h-9 items-center whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-200 dark:hover:bg-[#162749]"
+              className={SHIFT_BTN_SECONDARY}
             >
               {allExpanded ? "ย่อทุกส่วนงาน" : "ขยายทุกส่วนงาน"}
             </button>
@@ -995,28 +1005,28 @@ export function WorkforceShiftScheduleView({
           <button
             type="button"
             onClick={handleSwapAllVisibleShifts}
-            className="inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-200 dark:hover:bg-[#162749]"
+            className={SHIFT_BTN_SECONDARY}
           >
-            <ArrowLeftRight size={13} />
+            <ArrowLeftRight size={12} />
             <span>สลับกะสัปดาห์นี้ทั้งหมด</span>
           </button>
         </div>
       </div>
 
       {/* Main Weekly Shift Matrix Table Grouped by Section */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-[#1e3a5f] dark:bg-[#111e38]">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3 dark:border-[#1e3a5f]">
-          <div className="flex items-center gap-2">
-            <Users size={15} className="text-sky-600 dark:text-sky-400" />
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+      <div className={SHIFT_PANEL}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="flex items-center gap-1.5">
+            <Users size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
+            <h2 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
               ตารางจัดกะทำงานรายสัปดาห์แยกตามส่วนงาน
             </h2>
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+          <div className="text-[11.5px] text-[#6a6d70] dark:text-slate-400">
             {isLoadingWeek ? (
               <span>กำลังโหลดข้อมูลสัปดาห์...</span>
             ) : statusFeedback ? (
-              <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+              <span className="font-semibold text-[#107e3e] dark:text-emerald-400">
                 {statusFeedback}
               </span>
             ) : (
@@ -1030,10 +1040,10 @@ export function WorkforceShiftScheduleView({
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-bold text-slate-600 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-300">
-                <th className="w-[72px] whitespace-nowrap px-4 py-2.5">รูปพนักงาน</th>
-                <th className="min-w-[170px] whitespace-nowrap px-4 py-2.5">ชื่อพนักงาน</th>
-                <th className="w-[210px] whitespace-nowrap px-3 py-2.5 text-center">
+              <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
+                <th className="w-[56px] whitespace-nowrap !px-3 !py-1.5">รูป</th>
+                <th className="min-w-[160px] whitespace-nowrap !px-2.5 !py-1.5">ชื่อพนักงาน</th>
+                <th className="w-[172px] whitespace-nowrap !px-2.5 !py-1.5 text-center">
                   จัดกะทั้งสัปดาห์
                 </th>
                 {weekDates.map((d) => {
@@ -1042,24 +1052,24 @@ export function WorkforceShiftScheduleView({
                   return (
                     <th
                       key={d.key}
-                      className={`w-[70px] whitespace-nowrap px-1.5 py-2 text-center ${
+                      className={`w-[58px] whitespace-nowrap !px-1 !py-1.5 text-center ${
                         isToday ? "bg-sky-50/90 dark:bg-sky-950/50" : ""
                       }`}
                     >
                       <div
-                        className={`text-xs font-bold ${
+                        className={`text-[11px] font-bold leading-tight ${
                           isToday
-                            ? "text-sky-700 dark:text-sky-300"
+                            ? "text-[#075985] dark:text-[#38bdf8]"
                             : d.key === "sun"
                             ? "text-rose-600 dark:text-rose-400"
-                            : "text-slate-700 dark:text-slate-200"
+                            : "text-[#32363a] dark:text-slate-200"
                         }`}
                       >
                         {d.shortTh} {d.dayNum}
                       </div>
-                      <div className="mt-0.5 font-mono text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                      <div className="mt-0.5 font-mono text-[10px] font-medium leading-none tabular-nums text-[#6a6d70] dark:text-slate-400">
                         <span className="text-amber-600 dark:text-amber-400">{dayTot.day}</span>
-                        {" / "}
+                        {"/"}
                         <span className="text-indigo-600 dark:text-indigo-400">{dayTot.night}</span>
                       </div>
                     </th>
@@ -1067,12 +1077,12 @@ export function WorkforceShiftScheduleView({
                 })}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
+            <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
               {filteredGroups.length === 0 ? (
                 <tr>
                   <td
                     colSpan={10}
-                    className="px-4 py-12 text-center text-sm text-slate-500 dark:text-slate-400"
+                    className="!px-4 !py-8 text-center text-[12px] text-[#6a6d70] dark:text-slate-400"
                   >
                     {employees.length === 0
                       ? "ยังไม่มีรายชื่อพนักงานในระบบ กรุณาเพิ่มพนักงานในแท็บ ทะเบียนพนักงาน & สิทธิ์ส่วนงาน ก่อน"
@@ -1085,21 +1095,21 @@ export function WorkforceShiftScheduleView({
                   return (
                     <React.Fragment key={group.sectionName}>
                       {/* Section Group Header Row */}
-                      <tr className="bg-slate-100/80 dark:bg-[#0d1a33]">
-                        <td colSpan={10} className="px-4 py-2.5">
+                      <tr className="bg-[#f5f8fa] dark:bg-[#0d1a33]">
+                        <td colSpan={10} className="!px-3 !py-1.5">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <button
                               type="button"
                               onClick={() => toggleSection(group.sectionName)}
-                              className="inline-flex items-center gap-2 text-left text-xs font-bold text-slate-900 transition hover:text-sky-700 dark:text-slate-100 dark:hover:text-sky-300"
+                              className="inline-flex cursor-pointer items-center gap-1.5 text-left text-[12px] font-bold text-[#1d2d3e] transition hover:text-[#087eaf] dark:text-slate-100 dark:hover:text-[#38bdf8]"
                             >
                               {isExpanded ? (
-                                <ChevronDown size={15} className="shrink-0 text-slate-500" />
+                                <ChevronDown size={14} className="shrink-0 text-slate-500" />
                               ) : (
-                                <ChevronRight size={15} className="shrink-0 text-slate-500" />
+                                <ChevronRight size={14} className="shrink-0 text-slate-500" />
                               )}
-                              <span className="text-sm font-bold">{group.sectionName}</span>
-                              <span className="font-mono text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                              <span className="text-[12.5px] font-bold">{group.sectionName}</span>
+                              <span className="font-mono text-[11px] font-medium tabular-nums text-[#6a6d70] dark:text-slate-400">
                                 {group.employees.length} คน · กะเช้า {group.dayCount} · กะดึก{" "}
                                 {group.nightCount}
                                 {group.unassignedCount > 0
@@ -1109,7 +1119,7 @@ export function WorkforceShiftScheduleView({
                             </button>
 
                             {/* Quick Section Weekly Actions */}
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex items-center gap-1">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1120,9 +1130,9 @@ export function WorkforceShiftScheduleView({
                                   )
                                 }
                                 title="ตั้งทั้งส่วนงานเป็นกะเช้าทั้งสัปดาห์"
-                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-50 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-amber-300 dark:hover:bg-amber-500/15"
+                                className="inline-flex h-[24px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold !leading-none text-amber-700 transition hover:border-amber-400 hover:bg-amber-50 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-amber-300 dark:hover:bg-amber-500/15"
                               >
-                                <Sun size={12} />
+                                <Sun size={11} />
                                 <span>เช้าทั้งส่วน</span>
                               </button>
                               <button
@@ -1135,9 +1145,9 @@ export function WorkforceShiftScheduleView({
                                   )
                                 }
                                 title="ตั้งทั้งส่วนงานเป็นกะดึกทั้งสัปดาห์"
-                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-indigo-700 transition hover:bg-indigo-50 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-indigo-300 dark:hover:bg-indigo-500/15"
+                                className="inline-flex h-[24px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold !leading-none text-indigo-700 transition hover:border-indigo-400 hover:bg-indigo-50 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-indigo-300 dark:hover:bg-indigo-500/15"
                               >
-                                <Moon size={12} />
+                                <Moon size={11} />
                                 <span>ดึกทั้งส่วน</span>
                               </button>
                               <button
@@ -1146,9 +1156,9 @@ export function WorkforceShiftScheduleView({
                                   handleSwapSectionShifts(group.sectionName, group.employees)
                                 }
                                 title="สลับกะเช้า ↔ กะดึกทั้งส่วนงาน"
-                                className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-sky-700 transition hover:bg-sky-50 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-sky-300 dark:hover:bg-sky-500/15"
+                                className="inline-flex h-[24px] cursor-pointer items-center gap-1 whitespace-nowrap rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold !leading-none text-[#075985] transition hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-[#38bdf8] dark:hover:bg-sky-500/15"
                               >
-                                <ArrowLeftRight size={12} />
+                                <ArrowLeftRight size={11} />
                                 <span>สลับกะส่วนงาน</span>
                               </button>
                             </div>
@@ -1168,10 +1178,10 @@ export function WorkforceShiftScheduleView({
                           return (
                             <tr
                               key={emp.id || emp.employeeId}
-                              className="transition-colors hover:bg-slate-50/90 dark:hover:bg-[#162749]/40"
+                              className="transition-colors hover:bg-[#f7fafc] dark:hover:bg-[#162749]/40"
                             >
                               {/* Column 1: Employee Photo */}
-                              <td className="px-4 py-2">
+                              <td className="!px-3 !py-1.5">
                                 {showPhoto ? (
                                   <img
                                     src={emp.photoUrl}
@@ -1183,12 +1193,12 @@ export function WorkforceShiftScheduleView({
                                         [emp.employeeId]: true,
                                       }))
                                     }
-                                    className="h-10 w-10 rounded-full border border-slate-200 object-cover dark:border-[#2a4570]"
+                                    className="h-8 w-8 rounded-full border border-[#d9e0e5] object-cover dark:border-[#2a4570]"
                                   />
                                 ) : (
                                   <div
                                     aria-label={emp.employeeName}
-                                    className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-100 text-xs font-bold text-slate-600 dark:border-[#2a4570] dark:bg-[#162749] dark:text-slate-200"
+                                    className="flex h-8 w-8 items-center justify-center rounded-full border border-[#d9e0e5] bg-[#f2f5f7] text-[11px] font-bold text-[#4a5568] dark:border-[#2a4570] dark:bg-[#162749] dark:text-slate-200"
                                   >
                                     {getEmployeeInitials(emp.employeeName)}
                                   </div>
@@ -1196,31 +1206,31 @@ export function WorkforceShiftScheduleView({
                               </td>
 
                               {/* Column 2: Employee Name */}
-                              <td className="px-4 py-2">
-                                <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              <td className="!px-2.5 !py-1.5">
+                                <div className="text-[12px] font-semibold leading-tight text-[#1d2d3e] dark:text-slate-100">
                                   {emp.employeeName}
                                 </div>
                               </td>
 
                               {/* Column 3: One-Click Whole Week Shift Selector */}
-                              <td className="px-3 py-2 text-center">
+                              <td className="!px-2.5 !py-1.5 text-center">
                                 <div
                                   role="radiogroup"
                                   aria-label={`เลือกกะทั้งสัปดาห์สำหรับ ${emp.employeeName}`}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1 dark:border-[#1e3a5f] dark:bg-[#0b1329]"
+                                  className="inline-flex items-center divide-x divide-[#d9e0e5] overflow-hidden rounded-[4px] border border-[#b9c9d2] bg-white dark:divide-[#1e3a5f] dark:border-[#1e3a5f] dark:bg-[#0c1930]"
                                 >
                                   <button
                                     type="button"
                                     role="radio"
                                     aria-checked={isDay}
                                     onClick={() => handleSetEmployeeWeeklyShift(emp, "day")}
-                                    className={`inline-flex min-h-[34px] items-center justify-center gap-1 whitespace-nowrap rounded-md px-3 py-1 text-xs font-bold transition ${
+                                    className={`inline-flex h-[26px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-2 !text-[11px] font-semibold !leading-none transition-colors ${
                                       isDay
-                                        ? "bg-amber-500 text-white shadow-xs"
-                                        : "text-slate-600 hover:bg-white/70 hover:text-amber-700 dark:text-slate-400 dark:hover:bg-[#162749] dark:hover:text-amber-300"
+                                        ? "bg-amber-500 text-white"
+                                        : "text-[#4a5568] hover:bg-amber-50 hover:text-amber-700 dark:text-slate-400 dark:hover:bg-[#162749] dark:hover:text-amber-300"
                                     }`}
                                   >
-                                    <Sun size={13} className="shrink-0" />
+                                    <Sun size={11} className="shrink-0" />
                                     <span>กะเช้า</span>
                                   </button>
 
@@ -1229,13 +1239,13 @@ export function WorkforceShiftScheduleView({
                                     role="radio"
                                     aria-checked={isNight}
                                     onClick={() => handleSetEmployeeWeeklyShift(emp, "night")}
-                                    className={`inline-flex min-h-[34px] items-center justify-center gap-1 whitespace-nowrap rounded-md px-3 py-1 text-xs font-bold transition ${
+                                    className={`inline-flex h-[26px] cursor-pointer items-center justify-center gap-1 whitespace-nowrap px-2 !text-[11px] font-semibold !leading-none transition-colors ${
                                       isNight
-                                        ? "bg-indigo-600 text-white shadow-xs"
-                                        : "text-slate-600 hover:bg-white/70 hover:text-indigo-700 dark:text-slate-400 dark:hover:bg-[#162749] dark:hover:text-indigo-300"
+                                        ? "bg-indigo-600 text-white"
+                                        : "text-[#4a5568] hover:bg-indigo-50 hover:text-indigo-700 dark:text-slate-400 dark:hover:bg-[#162749] dark:hover:text-indigo-300"
                                     }`}
                                   >
-                                    <Moon size={13} className="shrink-0" />
+                                    <Moon size={11} className="shrink-0" />
                                     <span>กะดึก</span>
                                   </button>
                                 </div>
@@ -1248,7 +1258,7 @@ export function WorkforceShiftScheduleView({
                                 return (
                                   <td
                                     key={d.key}
-                                    className={`px-1 py-2 text-center ${
+                                    className={`!px-1 !py-1.5 text-center ${
                                       isToday ? "bg-sky-50/40 dark:bg-sky-950/20" : ""
                                     }`}
                                   >
@@ -1258,14 +1268,14 @@ export function WorkforceShiftScheduleView({
                                       title={`${emp.employeeName} · วัน${d.fullTh} ${d.dayNum} ${d.monthShortTh}: ${formatDayShiftThai(
                                         dayVal
                                       )} (คลิกเพื่อสลับ เช้า / ดึก / หยุด)`}
-                                      className={`inline-flex h-8 w-14 items-center justify-center whitespace-nowrap rounded-md border text-[11px] font-bold transition ${
+                                      className={`inline-flex h-[26px] w-[46px] cursor-pointer items-center justify-center whitespace-nowrap rounded-[4px] border !text-[11px] font-semibold !leading-none transition-colors ${
                                         dayVal === "day"
                                           ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
                                           : dayVal === "night"
                                           ? "border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 dark:border-indigo-500/40 dark:bg-indigo-500/20 dark:text-indigo-300 dark:hover:bg-indigo-500/30"
                                           : dayVal === "off"
-                                          ? "border-slate-200 bg-slate-100 text-slate-400 hover:bg-slate-200/80 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-500 dark:hover:bg-[#162749]"
-                                          : "border-dashed border-slate-300 bg-transparent text-slate-400 hover:border-sky-400 hover:text-sky-600 dark:border-[#243d66] dark:text-slate-500 dark:hover:border-sky-500 dark:hover:text-sky-300"
+                                          ? "border-[#d9e0e5] bg-[#f2f5f7] text-slate-400 hover:bg-slate-200/80 dark:border-[#1e3a5f] dark:bg-[#0b1329] dark:text-slate-500 dark:hover:bg-[#162749]"
+                                          : "border-dashed border-[#b9c9d2] bg-transparent text-slate-400 hover:border-[#087eaf] hover:text-[#087eaf] dark:border-[#243d66] dark:text-slate-500 dark:hover:border-[#38bdf8] dark:hover:text-[#38bdf8]"
                                       }`}
                                     >
                                       {dayVal === "day"

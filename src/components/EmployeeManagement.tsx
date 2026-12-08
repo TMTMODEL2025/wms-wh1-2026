@@ -120,6 +120,32 @@ interface EmployeeManagementProps {
   groupBy?: "department" | "position";
 }
 
+// ============================================================================
+// SAP Fiori Horizon Compact Tokens (Harmonized with TransportOperations)
+// ============================================================================
+const EMP_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+const EMP_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const EMP_INPUT =
+  "h-[32px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-medium !leading-none text-[#1d2d3e] placeholder:text-slate-400 transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:placeholder:text-[#6E86A3] dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]";
+const EMP_SELECT = `${EMP_INPUT} cursor-pointer`;
+const EMP_BTN_BASE =
+  "inline-flex h-[32px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[12px] font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const EMP_BTN_PRIMARY = `${EMP_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985]`;
+const EMP_BTN_SECONDARY = `${EMP_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const EMP_BTN_COMPACT_BASE =
+  "inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const EMP_BTN_COMPACT_SECONDARY = `${EMP_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const EMP_BTN_COMPACT_DANGER_GHOST = `${EMP_BTN_COMPACT_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:border-[#ef4444] hover:bg-[#fee2e2] dark:border-rose-800/70 dark:bg-[#0d1b33] dark:text-rose-300 dark:hover:border-rose-500 dark:hover:bg-rose-950/40`;
+const EMP_BTN_COMPACT_DANGER_SOLID = `${EMP_BTN_COMPACT_BASE} border-[#bb0000] bg-[#bb0000] text-white hover:border-[#991b1b] hover:bg-[#991b1b]`;
+const EMP_BTN_COMPACT_ACTIVE = `${EMP_BTN_COMPACT_BASE} border-[#86efac] bg-white text-[#107e3e] hover:border-[#107e3e] hover:bg-[#f0fdf4] dark:border-emerald-700/80 dark:bg-[#0d1b33] dark:text-emerald-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/40`;
+const EMP_KPI_CELL = "flex min-w-0 flex-col justify-center px-3 py-2 sm:px-3.5 sm:py-2.5";
+const EMP_KPI_LABEL =
+  "truncate text-[11px] font-semibold leading-tight whitespace-nowrap text-[#6a6d70] dark:text-slate-400";
+const EMP_MODAL_LABEL =
+  "mb-1 block text-[11.5px] font-semibold leading-tight text-[#32363a] dark:text-slate-200";
+
 function matchesLockedDepartment(dept?: string, lockedDepartment?: string): boolean {
   if (!lockedDepartment) return true;
   const clean = String(dept || "").trim().toLowerCase();
@@ -850,31 +876,20 @@ export function EmployeeManagement({
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div className="space-y-3">
       {/* Toast Feedback Notification */}
       {toastMessage && (
         <div
-          style={{
-            position: "fixed",
-            bottom: 24,
-            right: 24,
-            zIndex: 9999,
-            backgroundColor: toastMessage.type === "success" ? "#1e3a2b" : "#4a1e1e",
-            color: "#ffffff",
-            padding: "12px 20px",
-            borderRadius: 4,
-            boxShadow: "0 6px 16px rgba(0,0,0,0.25)",
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            fontSize: 13,
-            borderLeft: `4px solid ${toastMessage.type === "success" ? "#22c55e" : "#ef4444"}`,
-          }}
+          className={`fixed bottom-5 right-5 z-[9999] flex items-center gap-2 rounded-[5px] border px-3.5 py-2 text-[12px] font-semibold text-white shadow-lg ${
+            toastMessage.type === "success"
+              ? "border-[#107e3e] bg-[#1e3a2b]"
+              : "border-[#bb0000] bg-[#4a1e1e]"
+          }`}
         >
           {toastMessage.type === "success" ? (
-            <CheckCircle2 size={18} color="#86efac" />
+            <CheckCircle2 size={15} className="shrink-0 text-emerald-300" />
           ) : (
-            <AlertTriangle size={18} color="#fca5a5" />
+            <AlertTriangle size={15} className="shrink-0 text-rose-300" />
           )}
           <span>{toastMessage.text}</span>
         </div>
@@ -882,27 +897,27 @@ export function EmployeeManagement({
 
       {/* Sub-Navigation Tabs: Registry vs Daily Duty Assignment */}
       {!hideSubTabs && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 dark:border-[#1e3a5f]">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#d9e0e5] bg-white px-3.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none">
           <div
             role="tablist"
             aria-label="Employee Management Views"
-            className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-[#0c162c]"
+            className="inline-flex h-[30px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:divide-[#1e3a5f]"
           >
             <button
               type="button"
               role="tab"
               aria-selected={activeSubTab === "registry"}
               onClick={() => setActiveSubTab("registry")}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition ${
+              className={`inline-flex items-center gap-1.5 px-3 !text-[12px] font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeSubTab === "registry"
-                  ? "bg-white text-slate-900 shadow-xs dark:bg-[#162544] dark:text-white"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  ? "bg-[#087eaf] text-white"
+                  : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
               }`}
             >
-              <Users size={14} className={activeSubTab === "registry" ? "text-cyan-600 dark:text-cyan-400" : ""} />
+              <Users size={13} />
               <span>ทำเนียบพนักงาน (Employee Registry)</span>
-              <span className="font-mono text-[11px] font-semibold opacity-70 tabular-nums">
-                · {scopedEmployees.length}
+              <span className="font-mono text-[11px] font-semibold opacity-85 tabular-nums">
+                ({scopedEmployees.length})
               </span>
             </button>
 
@@ -911,23 +926,23 @@ export function EmployeeManagement({
               role="tab"
               aria-selected={activeSubTab === "daily_duty"}
               onClick={() => setActiveSubTab("daily_duty")}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition ${
+              className={`inline-flex items-center gap-1.5 px-3 !text-[12px] font-semibold !leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeSubTab === "daily_duty"
-                  ? "bg-white text-slate-900 shadow-xs dark:bg-[#162544] dark:text-white"
-                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+                  ? "bg-[#087eaf] text-white"
+                  : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
               }`}
             >
-              <ClipboardList size={14} className={activeSubTab === "daily_duty" ? "text-indigo-600 dark:text-indigo-400" : ""} />
+              <ClipboardList size={13} />
               <span>มอบหมายงานประจำวัน (หัวหน้างาน)</span>
-              <span className="font-mono text-[11px] font-semibold opacity-75 tabular-nums">
-                · วันนี้ {dailyDuties.filter((d) => d.workingDate === todayDate).length} คน
+              <span className="font-mono text-[11px] font-semibold opacity-85 tabular-nums">
+                ({dailyDuties.filter((d) => d.workingDate === todayDate).length} คน)
               </span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <div className="flex items-center gap-1.5 text-[11.5px] text-[#5b6770] dark:text-slate-400">
             <span>วันที่ปัจจุบัน:</span>
-            <span className="font-mono font-semibold text-slate-700 tabular-nums dark:text-slate-200">
+            <span className="font-mono font-semibold text-[#1d2d3e] tabular-nums dark:text-slate-200">
               {todayDate}
             </span>
           </div>
@@ -945,9 +960,9 @@ export function EmployeeManagement({
       ) : (
         <>
       {!hasActiveAdmin && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <ShieldCheck size={16} className="shrink-0 text-amber-600 dark:text-amber-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[6px] border border-amber-300 bg-amber-50 px-3.5 py-2 text-[12px] text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/30 dark:text-amber-100">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheck size={15} className="shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
               <strong>ยังไม่มีพนักงานที่มีสิทธิ์เข้าเมนู งานบริหารและกำลังพล (Admin & HR):</strong>{" "}
               ทะเบียนพนักงานนี้ใช้ฐานข้อมูลเดียวกับหน้างานบริหารและกำลังพล คุณสามารถกดแก้ไขพนักงานหรือเพิ่มพนักงานใหม่แล้วเลือกสิทธิ์ <strong>บริหาร/กำลังพล</strong> (หรือตำแหน่ง Manager / Supervisor) เพื่อปลดล็อกได้ทันที
@@ -956,219 +971,240 @@ export function EmployeeManagement({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-amber-700"
+            className="inline-flex h-[28px] shrink-0 items-center gap-1 whitespace-nowrap rounded-[4px] bg-amber-600 px-2.5 !text-[11.5px] font-semibold !leading-none text-white transition-colors hover:bg-amber-700 cursor-pointer"
           >
-            <Plus size={14} />
+            <Plus size={13} />
             <span>เพิ่มพนักงาน / ผู้ดูแล</span>
           </button>
         </div>
       )}
 
-      {/* Workforce Summary KPI Cards */}
-      <div className="kpi-grid">
-        <div className="kpi">
-          <div className="kpi-label">Total Employees</div>
-          <div className="kpi-value">{metrics.total}</div>
-        </div>
-
-        <div className="kpi">
-          <div className="kpi-label">Active Workforce</div>
-          <div className="kpi-value" style={{ color: "#15803d" }}>
-            {metrics.active}
+      {/* Workforce Summary KPI Strip (Unified SAP Fiori Strip) */}
+      <div className={EMP_PANEL}>
+        <div className="grid grid-cols-2 divide-x divide-y divide-[#e5eaee] sm:grid-cols-3 lg:grid-cols-5 lg:divide-y-0 dark:divide-[#1e3a5f]">
+          <div className={EMP_KPI_CELL}>
+            <span className={EMP_KPI_LABEL}>Total Employees</span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
+                {metrics.total}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
           </div>
-        </div>
 
-        <div className="kpi">
-          <div className="kpi-label">Eligible Drivers</div>
-          <div className="kpi-value" style={{ color: "#0369a1" }}>
-            {metrics.activeDrivers}
+          <div className={EMP_KPI_CELL}>
+            <span className={EMP_KPI_LABEL}>Active Workforce</span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#107e3e] tabular-nums dark:text-emerald-400">
+                {metrics.active}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
           </div>
-        </div>
 
-        <div className="kpi">
-          <div className="kpi-label">Officers & Supervisors</div>
-          <div className="kpi-value">{metrics.officersAndSupervisors}</div>
-        </div>
+          <div className={EMP_KPI_CELL}>
+            <span className={EMP_KPI_LABEL}>Eligible Drivers</span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                {metrics.activeDrivers}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
+          </div>
 
-        <div className="kpi">
-          <div className="kpi-label">Inactive / On Leave</div>
-          <div className="kpi-value" style={{ color: metrics.inactive > 0 ? "#b45309" : "#64748b" }}>
-            {metrics.inactive}
+          <div className={EMP_KPI_CELL}>
+            <span className={EMP_KPI_LABEL}>Officers &amp; Supervisors</span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
+                {metrics.officersAndSupervisors}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
+          </div>
+
+          <div className={EMP_KPI_CELL}>
+            <span className={EMP_KPI_LABEL}>Inactive / On Leave</span>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span
+                className={`font-mono text-[17px] font-bold leading-tight tabular-nums ${
+                  metrics.inactive > 0
+                    ? "text-[#c66900] dark:text-amber-400"
+                    : "text-[#6a6d70] dark:text-slate-400"
+                }`}
+              >
+                {metrics.inactive}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">คน</span>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Main Employee Registry Panel */}
-      <section className="panel">
-        <div className="panel-header">
-          <div>
-            <div className="panel-title">Employee Registry & Operational Roles</div>
+      <section className={EMP_PANEL}>
+        <div className={EMP_PANEL_HEADER}>
+          <div className="flex items-center gap-2 min-w-0">
+            <Users size={14} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
+            <h2 className="truncate text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              Employee Registry &amp; Operational Roles
+            </h2>
+            <span className="font-mono text-[11px] font-medium tabular-nums text-[#5b6770] dark:text-slate-400">
+              ({filteredEmployees.length} / {scopedEmployees.length})
+            </span>
           </div>
 
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+          <div className="flex flex-wrap items-center gap-1.5">
             {groupedEmployees.length > 0 && (
               <>
                 <button
                   type="button"
-                  className="button secondary"
+                  className={EMP_BTN_COMPACT_SECONDARY}
                   onClick={handleExpandAllGroups}
                   disabled={expandedGroupCount === groupedEmployees.length}
-                  style={{ fontSize: 11, padding: "5px 10px" }}
                   title={isPositionMode ? "ขยายทุกตำแหน่ง" : "ขยายทุกแผนก"}
                 >
-                  <ChevronDown size={13} />
-                  ขยายทั้งหมด
+                  <ChevronDown size={12} />
+                  <span>ขยายทั้งหมด</span>
                 </button>
                 <button
                   type="button"
-                  className="button secondary"
+                  className={EMP_BTN_COMPACT_SECONDARY}
                   onClick={handleCollapseAllGroups}
                   disabled={expandedGroupCount === 0}
-                  style={{ fontSize: 11, padding: "5px 10px" }}
                   title={isPositionMode ? "ย่อทุกตำแหน่ง" : "ย่อทุกแผนก"}
                 >
-                  <ChevronRight size={13} />
-                  ย่อทั้งหมด
+                  <ChevronRight size={12} />
+                  <span>ย่อทั้งหมด</span>
                 </button>
               </>
             )}
             <button
-              className="button"
+              type="button"
+              className="inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#087eaf] bg-[#087eaf] px-2.5 !text-[11.5px] font-semibold !leading-none text-white whitespace-nowrap shrink-0 transition-colors hover:border-[#075985] hover:bg-[#075985] cursor-pointer"
               onClick={() => setShowAddModal(true)}
-              style={{ fontWeight: 600 }}
             >
-              <Plus size={14} />
-              + Add Employee
+              <Plus size={13} />
+              <span>Add Employee</span>
             </button>
           </div>
         </div>
 
-        {/* Filter and Search Bar */}
-        <div className="filterbar" style={{ padding: "12px 18px", gap: 10, flexWrap: "wrap" }}>
+        {/* Compact Filter and Search Bar */}
+        <div className="grid grid-cols-1 gap-2 border-b border-[#e5eaee] bg-white px-3.5 py-2.5 sm:grid-cols-2 lg:grid-cols-12 items-center dark:border-[#1e3a5f] dark:bg-[#111e38]">
           {/* Search box */}
-          <div
-            style={{
-              position: "relative",
-              flex: 2,
-              minWidth: "220px",
-              display: "flex",
-              alignItems: "center",
-            }}
-          >
-            <Search size={14} style={{ position: "absolute", left: 10, color: "#82919c" }} />
+          <div className="relative sm:col-span-2 lg:col-span-3">
+            <Search
+              size={13}
+              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6a6d70] dark:text-slate-400"
+            />
             <input
-              className="field search-field"
-              style={{ paddingLeft: 30 }}
+              className={`${EMP_INPUT} pl-7`}
               value={searchKeyword}
-              onChange={(e) => {
-                setSearchKeyword(e.target.value);
-              }}
-              placeholder="Search by Employee ID, name, position, phone..."
+              onChange={(e) => setSearchKeyword(e.target.value)}
+              placeholder="Search ID, name, position, phone..."
               aria-label="Search employees"
             />
           </div>
 
           {/* Department Filter */}
-          {lockedDepartment ? (
+          <div className="lg:col-span-2">
+            {lockedDepartment ? (
+              <select
+                className={`${EMP_SELECT} opacity-85`}
+                value={lockedDepartment}
+                disabled
+                aria-label="Locked Department"
+                title={`แสดงเฉพาะส่วนงาน ${lockedDepartment}`}
+              >
+                <option value={lockedDepartment}>{lockedDepartment}</option>
+              </select>
+            ) : (
+              <select
+                className={EMP_SELECT}
+                value={filterDepartment}
+                onChange={(e) => setFilterDepartment(e.target.value)}
+                aria-label="Filter Department"
+                title="Filter by Department"
+              >
+                <option value="All">All Departments</option>
+                {availableDepartments.map((dept) => (
+                  <option value={dept} key={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+
+          {/* Role Filter */}
+          <div className="lg:col-span-2">
             <select
-              className="field"
-              style={{ flex: 1, minWidth: "160px", opacity: 0.9 }}
-              value={lockedDepartment}
-              disabled
-              aria-label="Locked Department"
-              title={`แสดงเฉพาะส่วนงาน ${lockedDepartment}`}
+              className={EMP_SELECT}
+              value={filterRole}
+              onChange={(e) => setFilterRole(e.target.value)}
+              aria-label="Filter Role"
+              title="Filter by Employee Role"
             >
-              <option value={lockedDepartment}>{lockedDepartment}</option>
-            </select>
-          ) : (
-            <select
-              className="field"
-              style={{ flex: 1, minWidth: "160px" }}
-              value={filterDepartment}
-              onChange={(e) => {
-                setFilterDepartment(e.target.value);
-              }}
-              aria-label="Filter Department"
-              title="Filter by Department"
-            >
-              <option value="All">All Departments</option>
-              {availableDepartments.map((dept) => (
-                <option value={dept} key={dept}>
-                  {dept}
+              <option value="All">All Roles</option>
+              {EMPLOYEE_ROLES.map((r) => (
+                <option value={r} key={r}>
+                  {r}
                 </option>
               ))}
             </select>
-          )}
-
-          {/* Role Filter */}
-          <select
-            className="field"
-            style={{ flex: 1, minWidth: "130px" }}
-            value={filterRole}
-            onChange={(e) => {
-              setFilterRole(e.target.value);
-            }}
-            aria-label="Filter Role"
-            title="Filter by Employee Role"
-          >
-            <option value="All">All Roles</option>
-            {EMPLOYEE_ROLES.map((r) => (
-              <option value={r} key={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+          </div>
 
           {/* Position Filter */}
-          <select
-            className="field"
-            style={{ flex: 1, minWidth: "150px" }}
-            value={filterPosition}
-            onChange={(e) => {
-              setFilterPosition(e.target.value);
-            }}
-            aria-label="Filter Job Position"
-            title="Filter by Job Position"
-          >
-            <option value="All">All Positions</option>
-            {availablePositions.map((pos) => (
-              <option value={pos} key={pos}>
-                {pos}
-              </option>
-            ))}
-          </select>
+          <div className="lg:col-span-2">
+            <select
+              className={EMP_SELECT}
+              value={filterPosition}
+              onChange={(e) => setFilterPosition(e.target.value)}
+              aria-label="Filter Job Position"
+              title="Filter by Job Position"
+            >
+              <option value="All">All Positions</option>
+              {availablePositions.map((pos) => (
+                <option value={pos} key={pos}>
+                  {pos}
+                </option>
+              ))}
+            </select>
+          </div>
 
           {/* Status Filter */}
-          <select
-            className="field"
-            style={{ flex: 1, minWidth: "120px" }}
-            value={filterStatus}
-            onChange={(e) => {
-              setFilterStatus(e.target.value);
-            }}
-            aria-label="Filter Status"
-            title="Filter by Employment Status"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Active">Active Only</option>
-            <option value="Inactive">Inactive Only</option>
-          </select>
+          <div className="lg:col-span-2">
+            <select
+              className={EMP_SELECT}
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              aria-label="Filter Status"
+              title="Filter by Employment Status"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Inactive Only</option>
+            </select>
+          </div>
 
           {/* Reset Filters */}
-          <button
-            className="button secondary"
-            onClick={() => {
-              setSearchKeyword("");
-              setFilterDepartment("All");
-              setFilterRole("All");
-              setFilterPosition("All");
-              setFilterStatus("All");
-            }}
-            title="Reset all filters"
-          >
-            <RotateCcw size={13} />
-            Reset
-          </button>
+          <div className="flex justify-end lg:col-span-1">
+            <button
+              type="button"
+              className={`${EMP_BTN_SECONDARY} w-full`}
+              onClick={() => {
+                setSearchKeyword("");
+                setFilterDepartment("All");
+                setFilterRole("All");
+                setFilterPosition("All");
+                setFilterStatus("All");
+              }}
+              title="Reset all filters"
+            >
+              <RotateCcw size={12} />
+              <span>Reset</span>
+            </button>
+          </div>
         </div>
 
         {/* Hidden File Input for Quick Photo Upload from Table */}
@@ -1176,80 +1212,86 @@ export function EmployeeManagement({
           ref={quickPhotoInputRef}
           type="file"
           accept="image/*"
-          style={{ display: "none" }}
+          className="hidden"
           onChange={handleQuickPhotoFileSelected}
         />
 
-        {/* Data Table */}
-        <div className="table-wrap">
-          <table>
+        {/* Compact Data Table */}
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-left text-[12px]">
             <thead>
-              <tr>
-                <th style={{ width: 45 }}>No.</th>
-                <th>
+              <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
+                <th className="w-[40px] !px-2.5 !py-1.5 whitespace-nowrap">No.</th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">
                   <button
-                    className="sort-button"
+                    type="button"
+                    className="inline-flex items-center gap-1 font-bold !text-[11px] text-inherit hover:text-[#087eaf] cursor-pointer dark:hover:text-[#38bdf8]"
                     onClick={() => handleSort("employeeId")}
                   >
                     Employee ID {sortKey === "employeeId" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
                   </button>
                 </th>
-                <th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">
                   <button
-                    className="sort-button"
+                    type="button"
+                    className="inline-flex items-center gap-1 font-bold !text-[11px] text-inherit hover:text-[#087eaf] cursor-pointer dark:hover:text-[#38bdf8]"
                     onClick={() => handleSort("employeeName")}
                   >
-                    Employee Name & Photo {sortKey === "employeeName" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
+                    Employee Name &amp; Photo {sortKey === "employeeName" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
                   </button>
                 </th>
-                <th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">
                   <button
-                    className="sort-button"
+                    type="button"
+                    className="inline-flex items-center gap-1 font-bold !text-[11px] text-inherit hover:text-[#087eaf] cursor-pointer dark:hover:text-[#38bdf8]"
                     onClick={() => handleSort("department")}
                   >
                     Department / Section {sortKey === "department" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
                   </button>
                 </th>
-                <th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">
                   <button
-                    className="sort-button"
+                    type="button"
+                    className="inline-flex items-center gap-1 font-bold !text-[11px] text-inherit hover:text-[#087eaf] cursor-pointer dark:hover:text-[#38bdf8]"
                     onClick={() => handleSort("jobPosition")}
                   >
                     Job Position {sortKey === "jobPosition" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
                   </button>
                 </th>
-                <th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">
                   <button
-                    className="sort-button"
+                    type="button"
+                    className="inline-flex items-center gap-1 font-bold !text-[11px] text-inherit hover:text-[#087eaf] cursor-pointer dark:hover:text-[#38bdf8]"
                     onClick={() => handleSort("role")}
                   >
                     Employee Role {sortKey === "role" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
                   </button>
                 </th>
-                <th>Phone Number</th>
-                <th>Assigned Vehicle (Today)</th>
-                <th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">Phone</th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">Assigned Vehicle (Today)</th>
+                <th className="!px-2.5 !py-1.5 whitespace-nowrap">
                   <button
-                    className="sort-button"
+                    type="button"
+                    className="inline-flex items-center gap-1 font-bold !text-[11px] text-inherit hover:text-[#087eaf] cursor-pointer dark:hover:text-[#38bdf8]"
                     onClick={() => handleSort("employmentStatus")}
                   >
-                    Employment Status {sortKey === "employmentStatus" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
+                    Status {sortKey === "employmentStatus" ? (sortOrder === "asc" ? "↑" : "↓") : ""}
                   </button>
                 </th>
-                <th style={{ textAlign: "right", paddingRight: 20 }}>Actions</th>
+                <th className="!px-3 !py-1.5 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
 
-            <tbody>
+            <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
               {groupedEmployees.map((group) => {
                 const isExpanded = isGroupExpanded(group.groupKey);
 
                 return (
                   <React.Fragment key={group.groupKey}>
-                    {/* Collapsible Group Header Row (Department or Job Position) */}
+                    {/* Compact Collapsible Group Header Row */}
                     <tr
                       onClick={() => toggleGroup(group.groupKey)}
-                      className="cursor-pointer select-none bg-slate-100/90 hover:bg-slate-200/75 dark:bg-slate-800/80 dark:hover:bg-slate-800 border-y border-slate-200 dark:border-slate-700 transition-colors"
+                      className="cursor-pointer select-none border-y border-[#d9e0e5] bg-[#f7f9fb] transition-colors hover:bg-[#edf4f8] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:hover:bg-[#132647]"
                       role="button"
                       tabIndex={0}
                       aria-expanded={isExpanded}
@@ -1260,47 +1302,53 @@ export function EmployeeManagement({
                         }
                       }}
                     >
-                      <td colSpan={10} className="!py-2.5 !px-4">
+                      <td colSpan={10} className="!px-3 !py-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0">
                             <span
-                              className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[4px] border transition-colors ${
                                 isExpanded
-                                  ? "bg-sky-600 text-white border-sky-600 dark:bg-sky-500 dark:border-sky-500"
-                                  : "bg-white text-slate-600 border-slate-300 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-600"
+                                  ? "border-[#087eaf] bg-[#087eaf] text-white"
+                                  : "border-[#b9c9d2] bg-white text-[#5b6770] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-300"
                               }`}
                             >
-                              {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                              {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                             </span>
                             {isPositionMode ? (
-                              <Briefcase size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                              <Briefcase size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
                             ) : (
-                              <Building size={15} className="text-sky-600 dark:text-sky-400 shrink-0" />
+                              <Building size={13} className="shrink-0 text-[#087eaf] dark:text-[#38bdf8]" />
                             )}
-                            <span className="font-bold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">
+                            <span className="truncate text-[12px] font-bold text-[#1d2d3e] dark:text-slate-100">
                               {group.groupLabel}
                             </span>
-                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-200 dark:bg-sky-950/70 dark:text-sky-300 dark:border-sky-800 whitespace-nowrap">
-                              {group.employees.length} คน
+                            <span className="font-mono text-[11px] font-semibold tabular-nums text-[#087eaf] whitespace-nowrap dark:text-[#38bdf8]">
+                              · {group.employees.length} คน
                             </span>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="px-2 py-0.5 rounded-md font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/80 whitespace-nowrap">
-                              Active: {group.activeCount}
+                          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums text-[#5b6770] dark:text-slate-400">
+                            <span className="font-semibold text-[#107e3e] dark:text-emerald-400">
+                              Active {group.activeCount}
                             </span>
                             {group.driverCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-md font-semibold bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/80 whitespace-nowrap">
-                                Driver: {group.driverCount}
-                              </span>
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-semibold text-[#087eaf] dark:text-[#38bdf8]">
+                                  Driver {group.driverCount}
+                                </span>
+                              </>
                             )}
                             {group.inactiveCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-md font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/80 whitespace-nowrap">
-                                Inactive: {group.inactiveCount}
-                              </span>
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-semibold text-[#c66900] dark:text-amber-400">
+                                  Inactive {group.inactiveCount}
+                                </span>
+                              </>
                             )}
-                            <span className="hidden sm:inline text-[10.5px] font-medium text-slate-500 dark:text-slate-400 ml-1">
-                              {isExpanded ? "คลิกเพื่อย่อ" : "คลิกเพื่อขยาย"}
+                            <span className="hidden sm:inline font-sans text-[10.5px] font-medium text-[#6a6d70] dark:text-slate-400 ml-1">
+                              ({isExpanded ? "คลิกเพื่อย่อ" : "คลิกเพื่อขยาย"})
                             </span>
                           </div>
                         </div>
@@ -1320,220 +1368,206 @@ export function EmployeeManagement({
                         return (
                           <tr
                             key={emp.employeeId}
-                            style={{
-                              opacity: isInactive ? 0.75 : 1,
-                            }}
+                            className={`transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544] ${
+                              isInactive ? "opacity-75" : ""
+                            }`}
                           >
-                    <td className="emp-row-num">{rowNumber}</td>
+                            <td className="!px-2.5 !py-1.5 font-mono text-[11.5px] tabular-nums text-[#6a6d70] dark:text-slate-400">
+                              {rowNumber}
+                            </td>
 
-                    <td>
-                      <span className="code" style={{ fontSize: 12 }}>
-                        {emp.employeeId}
-                      </span>
-                    </td>
+                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                              <span className="font-mono text-[11.5px] font-bold text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                                {emp.employeeId}
+                              </span>
+                            </td>
 
-                    <td>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                        <button
-                          type="button"
-                          onClick={() => handleTriggerQuickPhotoUpload(emp)}
-                          title="คลิกเพื่ออัปโหลดหรือเปลี่ยนรูปถ่ายพนักงาน"
-                          className="group relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-sky-600 text-xs font-bold text-white shadow-xs transition hover:ring-2 hover:ring-sky-500 dark:border-slate-700"
-                        >
-                          {emp.photoUrl ? (
-                            <img
-                              src={emp.photoUrl}
-                              alt={emp.employeeName}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <span>{emp.employeeName.trim().charAt(0).toUpperCase() || "E"}</span>
-                          )}
-                          <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
-                            <Camera size={14} className="text-white" />
-                          </span>
-                        </button>
+                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => handleTriggerQuickPhotoUpload(emp)}
+                                  title="คลิกเพื่ออัปโหลดหรือเปลี่ยนรูปถ่ายพนักงาน"
+                                  className="group relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[#d9e0e5] bg-[#087eaf] text-[11px] font-bold text-white transition hover:ring-2 hover:ring-[#087eaf]/50 dark:border-[#1e3a5f]"
+                                >
+                                  {emp.photoUrl ? (
+                                    <img
+                                      src={emp.photoUrl}
+                                      alt={emp.employeeName}
+                                      referrerPolicy="no-referrer"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <span>{emp.employeeName.trim().charAt(0).toUpperCase() || "E"}</span>
+                                  )}
+                                  <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
+                                    <Camera size={12} className="text-white" />
+                                  </span>
+                                </button>
 
-                        <div className="min-w-0">
-                          <div className="emp-name">{emp.employeeName}</div>
-                          {todayDuty && (
-                            <div style={{ fontSize: 10, color: "#0369a1", marginTop: 2, fontWeight: 600 }}>
-                              {todayDuty.team} · {todayDuty.shift} · {todayDuty.workArea}
-                              {todayDuty.vehicleNumber && todayDuty.vehicleNumber !== "-"
-                                ? ` · รถ ${todayDuty.vehicleNumber}`
-                                : ""}
-                            </div>
-                          )}
-                          {!todayDuty && isDriverRole(emp.role) && todayAssignment && (
-                            <div
-                              style={{
-                                fontSize: 10,
-                                color: "#0369a1",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 4,
-                                marginTop: 2,
-                              }}
-                            >
-                              <Truck size={10} />
-                              On Duty Today: <strong>{todayAssignment.vehicleNumber}</strong> ({todayAssignment.status})
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
+                                <div className="min-w-0">
+                                  <div className="text-[12px] font-semibold leading-snug text-[#1d2d3e] dark:text-slate-100">
+                                    {emp.employeeName}
+                                  </div>
+                                  {todayDuty && (
+                                    <div className="text-[10.5px] font-semibold leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                                      {todayDuty.team} · {todayDuty.shift} · {todayDuty.workArea}
+                                      {todayDuty.vehicleNumber && todayDuty.vehicleNumber !== "-"
+                                        ? ` · รถ ${todayDuty.vehicleNumber}`
+                                        : ""}
+                                    </div>
+                                  )}
+                                  {!todayDuty && isDriverRole(emp.role) && todayAssignment && (
+                                    <div className="flex items-center gap-1 text-[10.5px] font-medium leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                                      <Truck size={10} />
+                                      <span>
+                                        On Duty: <strong>{todayAssignment.vehicleNumber}</strong> ({todayAssignment.status})
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
 
-                    <td>
-                      <div className="emp-dept">{emp.department}</div>
-                      <div style={{ fontSize: 10, color: "#0284c7", marginTop: 2, fontWeight: 600 }}>
-                        สิทธิ์:{" "}
-                        {resolveEmployeeAllowedSections(emp)
-                          .map((sid) => getSectionMeta(sid).shortLabelTh)
-                          .join(" · ")}
-                      </div>
-                    </td>
+                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                              <div className="text-[12px] font-medium leading-snug text-[#1d2d3e] dark:text-slate-200">
+                                {emp.department}
+                              </div>
+                              <div className="text-[10.5px] font-medium leading-tight text-[#087eaf] dark:text-[#38bdf8]">
+                                สิทธิ์:{" "}
+                                {resolveEmployeeAllowedSections(emp)
+                                  .map((sid) => getSectionMeta(sid).shortLabelTh)
+                                  .join(" · ")}
+                              </div>
+                            </td>
 
-                    <td>
-                      <div className="emp-pos">
-                        {emp.jobPosition || <span style={{ color: "#94a3b8", fontSize: 11 }}>—</span>}
-                      </div>
-                      {emp.licenseType && (
-                        <div style={{ fontSize: 10, color: "#8a9ba8" }}>
-                          {emp.licenseType}
-                        </div>
-                      )}
-                    </td>
+                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                              <div className="text-[12px] text-[#32363a] dark:text-slate-200">
+                                {emp.jobPosition || (
+                                  <span className="text-[11px] text-slate-400">—</span>
+                                )}
+                              </div>
+                              {emp.licenseType && (
+                                <div className="text-[10.5px] leading-tight text-[#6a6d70] dark:text-slate-400">
+                                  {emp.licenseType}
+                                </div>
+                              )}
+                            </td>
 
-                    <td>
-                      <RoleBadge role={emp.role} />
-                    </td>
+                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                              <RoleBadge role={emp.role} />
+                            </td>
 
-                    <td>
-                      {emp.phoneNumber ? (
-                        <span className="emp-phone">{emp.phoneNumber}</span>
-                      ) : (
-                        <span style={{ color: "#94a3b8", fontSize: 11 }}>—</span>
-                      )}
-                    </td>
+                            <td className="!px-2.5 !py-1.5 font-mono text-[11.5px] tabular-nums whitespace-nowrap text-[#32363a] dark:text-slate-200">
+                              {emp.phoneNumber || (
+                                <span className="text-[11px] text-slate-400">—</span>
+                              )}
+                            </td>
 
-                    <td>
-                      {todayDuty ? (
-                        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                          <span className="status status-inuse" style={{ padding: "2px 6px", fontSize: 11, fontWeight: 700 }}>
-                            <Truck size={11} />
-                            {todayDuty.vehicleNumber && todayDuty.vehicleNumber !== "-"
-                              ? todayDuty.vehicleNumber
-                              : "ไม่ระบุรถ"}
-                          </span>
-                          <span style={{ fontSize: 10, color: "#64748b" }}>
-                            {todayDuty.team} | {todayDuty.shift} | {todayDuty.workArea}
-                          </span>
-                        </div>
-                      ) : isDriverRole(emp.role) ? (
-                        todayAssignment ? (
-                          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                            <span className="status status-inuse" style={{ padding: "2px 6px", fontSize: 11, fontWeight: 700 }}>
-                              <Truck size={11} />
-                              {todayAssignment.vehicleNumber}
-                            </span>
-                            <span style={{ fontSize: 10, color: "#8a9ba8" }}>
-                              {todayAssignment.status} ({todayAssignment.workingDate})
-                            </span>
-                          </div>
-                        ) : (
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <span style={{ color: "#94a3b8", fontSize: 11 }}>Unassigned</span>
-                          </div>
-                        )
-                      ) : (
-                        <span style={{ color: "#94a3b8", fontSize: 11 }}>N/A (Staff)</span>
-                      )}
-                    </td>
+                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                              {todayDuty ? (
+                                <div className="leading-tight">
+                                  <div className="inline-flex items-center gap-1 font-mono text-[11.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                                    <Truck size={11} />
+                                    <span>
+                                      {todayDuty.vehicleNumber && todayDuty.vehicleNumber !== "-"
+                                        ? todayDuty.vehicleNumber
+                                        : "ไม่ระบุรถ"}
+                                    </span>
+                                  </div>
+                                  <div className="text-[10.5px] text-[#6a6d70] dark:text-slate-400">
+                                    {todayDuty.team} · {todayDuty.shift} · {todayDuty.workArea}
+                                  </div>
+                                </div>
+                              ) : isDriverRole(emp.role) ? (
+                                todayAssignment ? (
+                                  <div className="leading-tight">
+                                    <div className="inline-flex items-center gap-1 font-mono text-[11.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                                      <Truck size={11} />
+                                      <span>{todayAssignment.vehicleNumber}</span>
+                                    </div>
+                                    <div className="text-[10.5px] text-[#6a6d70] dark:text-slate-400">
+                                      {todayAssignment.status} ({todayAssignment.workingDate})
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400">Unassigned</span>
+                                )
+                              ) : (
+                                <span className="text-[11px] text-slate-400">N/A (Staff)</span>
+                              )}
+                            </td>
 
-                    <td>
-                      <EmploymentStatusBadge status={emp.employmentStatus} />
-                    </td>
+                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                              <EmploymentStatusBadge status={emp.employmentStatus} />
+                            </td>
 
-                    <td style={{ textAlign: "right", paddingRight: 16 }}>
-                      <div style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
-                        {/* View Details */}
-                        <button
-                          className="button secondary"
-                          style={{ padding: "4px 8px", fontSize: 11 }}
-                          onClick={() => setViewingEmployee(emp)}
-                          title="View Employee Profile"
-                        >
-                          <Eye size={12} />
-                          View
-                        </button>
+                            <td className="!px-3 !py-1.5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1">
+                                {/* View Details */}
+                                <button
+                                  type="button"
+                                  className={EMP_BTN_COMPACT_SECONDARY}
+                                  onClick={() => setViewingEmployee(emp)}
+                                  title="View Employee Profile"
+                                >
+                                  <Eye size={11} />
+                                  <span>View</span>
+                                </button>
 
-                        {/* Edit Employee */}
-                        <button
-                          className="button secondary"
-                          style={{ padding: "4px 8px", fontSize: 11 }}
-                          onClick={() => setEditingEmployee(emp)}
-                          title="Edit Employee Information"
-                        >
-                          <Edit3 size={12} />
-                          Edit
-                        </button>
+                                {/* Edit Employee */}
+                                <button
+                                  type="button"
+                                  className={EMP_BTN_COMPACT_SECONDARY}
+                                  onClick={() => setEditingEmployee(emp)}
+                                  title="Edit Employee Information"
+                                >
+                                  <Edit3 size={11} />
+                                  <span>Edit</span>
+                                </button>
 
-                        {/* In-place Activate / Deactivate Toggle */}
-                        <button
-                          className={
-                            isInactive
-                              ? "button secondary"
-                              : isConfirming
-                              ? "button danger"
-                              : "button secondary"
-                          }
-                          style={{
-                            padding: "4px 8px",
-                            fontSize: 11,
-                            borderColor: isInactive
-                              ? "#86efac"
-                              : isConfirming
-                              ? "#dc2626"
-                              : "#fca5a5",
-                            color: isInactive
-                              ? "#15803d"
-                              : isConfirming
-                              ? "#ffffff"
-                              : "#b91c1c",
-                            background: isInactive
-                              ? undefined
-                              : isConfirming
-                              ? "#dc2626"
-                              : undefined,
-                          }}
-                          onClick={() => {
-                            if (isInactive) {
-                              handleDirectToggleStatus(emp);
-                            } else {
-                              if (isConfirming) {
-                                handleDirectToggleStatus(emp);
-                              } else {
-                                setConfirmingDeactivateId(emp.employeeId);
-                                setTimeout(() => setConfirmingDeactivateId((prev) => (prev === emp.employeeId ? null : prev)), 4000);
-                              }
-                            }
-                          }}
-                          title={
-                            isInactive
-                              ? "Activate employee"
-                              : "Deactivate employee"
-                          }
-                        >
-                          <Power size={11} />
-                          {isInactive
-                            ? "Activate"
-                            : isConfirming
-                            ? "Confirm Deactivation?"
-                            : "Deactivate"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                                {/* In-place Activate / Deactivate Toggle */}
+                                <button
+                                  type="button"
+                                  className={
+                                    isInactive
+                                      ? EMP_BTN_COMPACT_ACTIVE
+                                      : isConfirming
+                                      ? EMP_BTN_COMPACT_DANGER_SOLID
+                                      : EMP_BTN_COMPACT_DANGER_GHOST
+                                  }
+                                  onClick={() => {
+                                    if (isInactive) {
+                                      handleDirectToggleStatus(emp);
+                                    } else if (isConfirming) {
+                                      handleDirectToggleStatus(emp);
+                                    } else {
+                                      setConfirmingDeactivateId(emp.employeeId);
+                                      setTimeout(
+                                        () =>
+                                          setConfirmingDeactivateId((prev) =>
+                                            prev === emp.employeeId ? null : prev
+                                          ),
+                                        4000
+                                      );
+                                    }
+                                  }}
+                                  title={
+                                    isInactive ? "Activate employee" : "Deactivate employee"
+                                  }
+                                >
+                                  <Power size={11} />
+                                  <span>
+                                    {isInactive
+                                      ? "Activate"
+                                      : isConfirming
+                                      ? "Confirm?"
+                                      : "Deactivate"}
+                                  </span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
                         );
                       })}
                   </React.Fragment>
@@ -1542,12 +1576,10 @@ export function EmployeeManagement({
 
               {filteredEmployees.length === 0 && (
                 <tr>
-                  <td colSpan={10}>
-                    <div className="empty" style={{ padding: "36px 20px" }}>
-                      <UserX size={32} color="#94a3b8" style={{ marginBottom: 8 }} />
-                      <div style={{ fontWeight: 600 }}>
-                        No employee records found
-                      </div>
+                  <td colSpan={10} className="!px-4 !py-8 text-center">
+                    <UserX size={28} className="mx-auto mb-1.5 text-slate-400" />
+                    <div className="text-[12px] font-semibold text-[#5b6770] dark:text-slate-400">
+                      No employee records found
                     </div>
                   </td>
                 </tr>
@@ -1557,33 +1589,24 @@ export function EmployeeManagement({
         </div>
 
         {/* Grouped Summary Footer */}
-        <div
-          className="border-t border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400"
-          style={{
-            padding: "12px 18px",
-            fontSize: 11,
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: 10,
-          }}
-        >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 text-[11px] text-[#5b6770] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-400">
           <div>
-            {isPositionMode ? "จัดกลุ่มและเรียงตามตำแหน่ง (Job Position): " : "จัดกลุ่มตาม Department / Section: "}
-            <strong className="text-slate-800 dark:text-slate-100">
+            {isPositionMode
+              ? "จัดกลุ่มและเรียงตามตำแหน่ง (Job Position): "
+              : "จัดกลุ่มตาม Department / Section: "}
+            <strong className="font-mono tabular-nums text-[#1d2d3e] dark:text-slate-100">
               {groupedEmployees.length}
             </strong>{" "}
             {isPositionMode ? "ตำแหน่ง" : "แผนก"} · แสดง{" "}
-            <strong className="text-slate-800 dark:text-slate-100">
+            <strong className="font-mono tabular-nums text-[#1d2d3e] dark:text-slate-100">
               {filteredEmployees.length}
             </strong>{" "}
             คน (Total: {scopedEmployees.length})
           </div>
 
-          <div className="text-[11px] font-medium">
+          <div className="font-medium">
             กำลังขยาย{" "}
-            <strong className="text-slate-800 dark:text-slate-100">
+            <strong className="font-mono tabular-nums text-[#1d2d3e] dark:text-slate-100">
               {expandedGroupCount} / {groupedEmployees.length}
             </strong>{" "}
             {isPositionMode ? "ตำแหน่ง" : "แผนก"}
@@ -1632,45 +1655,62 @@ export function EmployeeManagement({
   );
 }
 
-// ROLE BADGE COMPONENT
+// ROLE BADGE COMPONENT (Clean unboxed semantic text matching zero-pill discipline)
 function RoleBadge({ role }: { role: EmployeeRole }) {
   switch (role) {
     case "Sr.Forklift Driver":
     case "Forklift Driver":
     case "Tractor Driver":
     case "Driver":
-      return <span className="status status-inuse">{role}</span>;
+      return (
+        <span className="text-[11.5px] font-semibold text-[#087eaf] dark:text-[#38bdf8]">
+          {role}
+        </span>
+      );
     case "Technical Service Forklift":
-      return <span className="status status-maintenance">{role}</span>;
-    case "Officer":
-    case "Sr.Warehouse Officer":
-      return <span className="status status-officer">{role}</span>;
     case "Inspector":
     case "Sr.Inspector":
-      return <span className="status status-maintenance">{role}</span>;
+      return (
+        <span className="text-[11.5px] font-semibold text-[#c66900] dark:text-amber-400">
+          {role}
+        </span>
+      );
+    case "Officer":
+    case "Sr.Warehouse Officer":
+      return (
+        <span className="text-[11.5px] font-semibold text-[#1d2d3e] dark:text-slate-200">
+          {role}
+        </span>
+      );
     case "Supervisor":
     case "Assistant Manager":
     case "Manager":
-      return <span className="status status-manager">{role}</span>;
+      return (
+        <span className="text-[11.5px] font-bold text-[#6d28d9] dark:text-violet-300">
+          {role}
+        </span>
+      );
     default:
-      return <span className="status">{role}</span>;
+      return (
+        <span className="text-[11.5px] font-medium text-[#5b6770] dark:text-slate-400">
+          {role}
+        </span>
+      );
   }
 }
 
-// EMPLOYMENT STATUS BADGE
+// EMPLOYMENT STATUS BADGE (Clean unboxed semantic status text)
 function EmploymentStatusBadge({ status }: { status: EmploymentStatus }) {
   if (status === "Active") {
     return (
-      <span className="status status-active">
-        <span className="dot dot-active" />
+      <span className="text-[11.5px] font-bold text-[#107e3e] dark:text-emerald-400">
         Active
       </span>
     );
   }
 
   return (
-    <span className="status status-inactive">
-      <span className="dot dot-inactive" />
+    <span className="text-[11.5px] font-bold text-[#c66900] dark:text-amber-400">
       Inactive
     </span>
   );
@@ -1707,13 +1747,13 @@ function EmployeePhotoPicker({
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
-      <div className="flex items-center gap-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           title="คลิกเพื่อเลือกรูปถ่ายพนักงาน"
-          className="group relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-sky-500/50 bg-sky-600 text-lg font-bold text-white shadow-sm transition hover:border-sky-500"
+          className="group relative flex h-12 w-12 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-[#087eaf]/50 bg-[#087eaf] text-base font-bold text-white transition hover:border-[#087eaf]"
         >
           {photoUrl ? (
             <img src={photoUrl} alt={employeeName || "Employee"} className="h-full w-full object-cover" />
@@ -1721,35 +1761,35 @@ function EmployeePhotoPicker({
             <span>{(employeeName || "E").trim().charAt(0).toUpperCase() || "E"}</span>
           )}
           <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
-            <Camera size={18} className="text-white" />
+            <Camera size={16} className="text-white" />
           </span>
         </button>
 
         <div>
-          <div className="text-xs font-bold text-slate-800 dark:text-slate-100">
+          <div className="text-[12px] font-bold text-[#1d2d3e] dark:text-slate-100">
             รูปถ่ายพนักงาน (Employee Photo)
           </div>
-          <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="mt-0.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
             รองรับไฟล์ JPG, PNG, WEBP ระบบจะปรับขนาดอัตโนมัติ
           </div>
         </div>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <input
           ref={fileInputRef}
           type="file"
           accept="image/*"
-          style={{ display: "none" }}
+          className="hidden"
           onChange={handleFileChange}
         />
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={isUploading}
-          className="inline-flex items-center gap-1.5 rounded-md bg-sky-600 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-sky-700 disabled:opacity-50"
+          className={EMP_BTN_PRIMARY}
         >
-          <Upload size={13} />
+          <Upload size={12} />
           <span>{isUploading ? "กำลังประมวลผล..." : photoUrl ? "เปลี่ยนรูปถ่าย" : "อัปโหลดรูปถ่าย"}</span>
         </button>
 
@@ -1757,10 +1797,10 @@ function EmployeePhotoPicker({
           <button
             type="button"
             onClick={() => onChangePhoto(undefined)}
-            className="inline-flex items-center gap-1 rounded-md border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-300"
+            className={`${EMP_BTN_COMPACT_DANGER_GHOST} !h-[32px] !px-2.5 !text-[12px]`}
             title="ลบรูปถ่ายพนักงาน"
           >
-            <Trash2 size={13} />
+            <Trash2 size={12} />
             <span>ลบรูป</span>
           </button>
         )}
@@ -1771,7 +1811,7 @@ function EmployeePhotoPicker({
 
 // MODAL: ADD EMPLOYEE
 function AddEmployeeModal({
-  existingCount,
+  existingCount: _existingCount,
   departments,
   onClose,
   onSave,
@@ -1856,34 +1896,27 @@ function AddEmployeeModal({
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <form
-        className="modal vehicle-modal-card"
+        className="modal vehicle-modal-card w-[min(620px,100%)] max-h-[90vh] overflow-y-auto !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
         onSubmit={handleSubmit}
         onMouseDown={(e) => e.stopPropagation()}
-        style={{ width: "min(620px, 100%)", maxHeight: "90vh", overflowY: "auto" }}
       >
-        <div className="panel-header vehicle-modal-header" style={{ padding: "14px 20px" }}>
-          <div>
-            <div className="panel-title">Add New Employee</div>
+        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+            Add New Employee
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: "transparent",
-              border: 0,
-              color: "#64748b",
-              cursor: "pointer",
-              padding: 4,
-            }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[4px] text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-[#162749] dark:hover:text-slate-100"
           >
             ✕
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="flex flex-col gap-3 p-4">
           {errorMessage && (
-            <div className="modal-error">
-              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+            <div className="flex items-center gap-2 rounded-[4px] border border-rose-300 bg-rose-50 px-3 py-2 text-[12px] text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-300">
+              <AlertTriangle size={15} className="shrink-0" />
               <div>
                 <strong>Validation Error:</strong> {errorMessage}
               </div>
@@ -1898,38 +1931,38 @@ function AddEmployeeModal({
             onError={setErrorMessage}
           />
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 12 }}>
-            <label className="form-field">
-              Employee ID *
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <div>
+              <label className={EMP_MODAL_LABEL}>Employee ID *</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={employeeId}
                 onChange={(e) => setEmployeeId(e.target.value)}
                 placeholder="e.g. EMP-101"
                 required
                 autoFocus
               />
-            </label>
+            </div>
 
-            <label className="form-field">
-              Employee Full Name *
+            <div className="sm:col-span-2">
+              <label className={EMP_MODAL_LABEL}>Employee Full Name *</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={employeeName}
                 onChange={(e) => setEmployeeName(e.target.value)}
                 placeholder="e.g. Wichai Srisuk"
                 required
               />
-            </label>
+            </div>
           </div>
 
           {/* Department / Section */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+          <div className="rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-bold text-[#32363a] dark:text-slate-200">
                 Department / Section *
               </span>
-              <span className="truncate text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+              <span className="truncate text-[11px] font-semibold text-[#087eaf] dark:text-[#38bdf8]">
                 {department}
               </span>
             </div>
@@ -1939,10 +1972,10 @@ function AddEmployeeModal({
                 return (
                   <label
                     key={dept}
-                    className={`flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition ${
+                    className={`flex cursor-pointer items-center gap-2 rounded-[4px] border px-2 py-1 text-[11.5px] transition ${
                       checked
-                        ? "border-sky-400 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
-                        : "border-slate-200 bg-white text-slate-600 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
+                        ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
+                        : "border-[#d9e0e5] bg-white text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
                     }`}
                   >
                     <input
@@ -1954,7 +1987,7 @@ function AddEmployeeModal({
                           setAllowedSections(getDefaultSectionsForRoleAndDept(role, dept));
                         }
                       }}
-                      className="h-3.5 w-3.5 shrink-0 accent-sky-600"
+                      className="h-3.5 w-3.5 shrink-0 accent-[#087eaf]"
                     />
                     <span className="truncate font-semibold">{dept}</span>
                   </label>
@@ -1964,12 +1997,12 @@ function AddEmployeeModal({
           </div>
 
           {/* Operational Role */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+          <div className="rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-bold text-[#32363a] dark:text-slate-200">
                 Operational Role *
               </span>
-              <span className="truncate text-[11px] font-semibold text-sky-600 dark:text-sky-400">
+              <span className="truncate text-[11px] font-semibold text-[#087eaf] dark:text-[#38bdf8]">
                 {role}
               </span>
             </div>
@@ -1980,10 +2013,10 @@ function AddEmployeeModal({
                   <label
                     key={r}
                     title={r}
-                    className={`flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition ${
+                    className={`flex cursor-pointer items-center gap-2 rounded-[4px] border px-2 py-1 text-[11.5px] transition ${
                       checked
-                        ? "border-sky-400 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
-                        : "border-slate-200 bg-white text-slate-600 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
+                        ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
+                        : "border-[#d9e0e5] bg-white text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
                     }`}
                   >
                     <input
@@ -1995,7 +2028,7 @@ function AddEmployeeModal({
                           setAllowedSections(getDefaultSectionsForRoleAndDept(r, department));
                         }
                       }}
-                      className="h-3.5 w-3.5 shrink-0 accent-sky-600"
+                      className="h-3.5 w-3.5 shrink-0 accent-[#087eaf]"
                     />
                     <span className="truncate font-semibold">{r}</span>
                   </label>
@@ -2004,32 +2037,32 @@ function AddEmployeeModal({
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <label className="form-field">
-              Job Position
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label className={EMP_MODAL_LABEL}>Job Position</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={jobPosition}
                 onChange={(e) => setJobPosition(e.target.value)}
-                placeholder="e.g. Forklift Operator, Logistics Officer (ไม่บังคับ)"
+                placeholder="e.g. Forklift Operator (ไม่บังคับ)"
               />
-            </label>
+            </div>
 
-            <label className="form-field">
-              Phone Number
+            <div>
+              <label className={EMP_MODAL_LABEL}>Phone Number</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
                 placeholder="e.g. 081-234-5678"
               />
-            </label>
+            </div>
           </div>
 
           {/* Section Access Permissions */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+          <div className="rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-bold text-[#32363a] dark:text-slate-200">
                 สิทธิ์การเข้าใช้งานส่วนงาน (Login & Menu Permissions) *
               </span>
               <button
@@ -2038,7 +2071,7 @@ function AddEmployeeModal({
                   setHasCustomizedSections(false);
                   setAllowedSections(getDefaultSectionsForRoleAndDept(role, department));
                 }}
-                className="text-[11px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                className="cursor-pointer text-[11px] font-semibold text-[#087eaf] hover:underline dark:text-[#38bdf8]"
               >
                 รีเซ็ตตามแผนก/ตำแหน่ง
               </button>
@@ -2049,17 +2082,17 @@ function AddEmployeeModal({
                 return (
                   <label
                     key={sec.id}
-                    className={`flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition ${
+                    className={`flex cursor-pointer items-center gap-2 rounded-[4px] border px-2 py-1 text-[11.5px] transition ${
                       checked
-                        ? "border-sky-400 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
-                        : "border-slate-200 bg-white text-slate-600 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
+                        ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
+                        : "border-[#d9e0e5] bg-white text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => handleToggleSection(sec.id)}
-                      className="h-3.5 w-3.5 accent-sky-600"
+                      className="h-3.5 w-3.5 accent-[#087eaf]"
                     />
                     <span className="truncate font-semibold">{sec.shortLabelTh}</span>
                   </label>
@@ -2069,21 +2102,21 @@ function AddEmployeeModal({
           </div>
 
           {isDriverRole(role) && (
-            <label className="form-field">
-              Industrial Equipment Driver License
+            <div>
+              <label className={EMP_MODAL_LABEL}>Industrial Equipment Driver License</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={licenseType}
                 onChange={(e) => setLicenseType(e.target.value)}
                 placeholder="e.g. Class 2 Industrial Heavy Equipment"
               />
-            </label>
+            </div>
           )}
 
-          <label className="form-field">
-            Employment Status *
+          <div>
+            <label className={EMP_MODAL_LABEL}>Employment Status *</label>
             <select
-              className="field"
+              className={EMP_SELECT}
               value={employmentStatus}
               onChange={(e) => setEmploymentStatus(e.target.value as EmploymentStatus)}
               required
@@ -2091,25 +2124,24 @@ function AddEmployeeModal({
               <option value="Active">Active (Eligible for assignment)</option>
               <option value="Inactive">Inactive (Restricted from assignment)</option>
             </select>
-          </label>
+          </div>
 
-          <label className="form-field">
-            Notes
+          <div>
+            <label className={EMP_MODAL_LABEL}>Notes</label>
             <textarea
-              className="field"
-              style={{ minHeight: 60, resize: "vertical" }}
+              className="min-h-[56px] w-full resize-y rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-1.5 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:placeholder:text-[#6E86A3] dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Shift preference, certifications..."
             />
-          </label>
+          </div>
         </div>
 
-        <div className="modal-actions">
-          <button type="button" className="button secondary" onClick={onClose}>
+        <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <button type="button" className={EMP_BTN_SECONDARY} onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="button">
+          <button type="submit" className={EMP_BTN_PRIMARY}>
             Save Employee
           </button>
         </div>
@@ -2197,34 +2229,27 @@ function EditEmployeeModal({
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <form
-        className="modal vehicle-modal-card"
+        className="modal vehicle-modal-card w-[min(620px,100%)] max-h-[90vh] overflow-y-auto !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
         onSubmit={handleSubmit}
         onMouseDown={(e) => e.stopPropagation()}
-        style={{ width: "min(620px, 100%)", maxHeight: "90vh", overflowY: "auto" }}
       >
-        <div className="panel-header vehicle-modal-header" style={{ padding: "14px 20px" }}>
-          <div>
-            <div className="panel-title">Edit Employee: {employee.employeeId}</div>
+        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+            Edit Employee: <span className="font-mono">{employee.employeeId}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: "transparent",
-              border: 0,
-              color: "#64748b",
-              cursor: "pointer",
-              padding: 4,
-            }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[4px] text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-[#162749] dark:hover:text-slate-100"
           >
             ✕
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="flex flex-col gap-3 p-4">
           {errorMessage && (
-            <div className="modal-error">
-              <AlertTriangle size={18} style={{ flexShrink: 0 }} />
+            <div className="flex items-center gap-2 rounded-[4px] border border-rose-300 bg-rose-50 px-3 py-2 text-[12px] text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-300">
+              <AlertTriangle size={15} className="shrink-0" />
               <div>
                 <strong>Validation Error:</strong> {errorMessage}
               </div>
@@ -2239,40 +2264,36 @@ function EditEmployeeModal({
             onError={setErrorMessage}
           />
 
-          <div
-            className="vehicle-info-box"
-            style={{
-              padding: "10px 14px",
-              borderRadius: 4,
-              border: "1px solid #e2e8f0",
-              fontSize: 11,
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 8,
-              marginBottom: 4,
-            }}
-          >
-            <div>Employee ID: <strong>{employee.employeeId}</strong></div>
-            <div>Active Status: <strong>{employee.employmentStatus}</strong></div>
-            <div>Current Role: <strong>{employee.role}</strong></div>
-            <div>Registered: <strong>{employee.createdAt || "N/A"}</strong></div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1 rounded-[4px] border border-[#d9e0e5] bg-[#f7f9fb] px-3 py-2 text-[11px] text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0c162c] dark:text-slate-300">
+            <div>
+              Employee ID: <strong className="font-mono text-[#1d2d3e] dark:text-slate-100">{employee.employeeId}</strong>
+            </div>
+            <div>
+              Active Status: <strong className="text-[#1d2d3e] dark:text-slate-100">{employee.employmentStatus}</strong>
+            </div>
+            <div>
+              Current Role: <strong className="text-[#1d2d3e] dark:text-slate-100">{employee.role}</strong>
+            </div>
+            <div>
+              Registered: <strong className="font-mono text-[#1d2d3e] dark:text-slate-100">{employee.createdAt || "N/A"}</strong>
+            </div>
           </div>
 
-          <label className="form-field">
-            Employee Full Name *
+          <div>
+            <label className={EMP_MODAL_LABEL}>Employee Full Name *</label>
             <input
-              className="field"
+              className={EMP_INPUT}
               value={employeeName}
               onChange={(e) => setEmployeeName(e.target.value)}
               required
             />
-          </label>
+          </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <label className="form-field">
-              Department / Section *
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label className={EMP_MODAL_LABEL}>Department / Section *</label>
               <select
-                className="field"
+                className={EMP_SELECT}
                 value={department}
                 onChange={(e) => setDepartment(e.target.value)}
                 required
@@ -2283,12 +2304,12 @@ function EditEmployeeModal({
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
 
-            <label className="form-field">
-              Operational Role *
+            <div>
+              <label className={EMP_MODAL_LABEL}>Operational Role *</label>
               <select
-                className="field"
+                className={EMP_SELECT}
                 value={role}
                 onChange={(e) => setRole(e.target.value as EmployeeRole)}
                 required
@@ -2299,45 +2320,45 @@ function EditEmployeeModal({
                   </option>
                 ))}
               </select>
-            </label>
+            </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-            <label className="form-field">
-              Job Position
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label className={EMP_MODAL_LABEL}>Job Position</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={jobPosition}
                 onChange={(e) => setJobPosition(e.target.value)}
                 placeholder="ไม่บังคับ"
               />
-            </label>
+            </div>
 
-            <label className="form-field">
-              Phone Number
+            <div>
+              <label className={EMP_MODAL_LABEL}>Phone Number</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={phoneNumber}
                 onChange={(e) => setPhoneNumber(e.target.value)}
               />
-            </label>
+            </div>
           </div>
 
           {isDriverRole(role) && (
-            <label className="form-field">
-              Industrial Equipment License
+            <div>
+              <label className={EMP_MODAL_LABEL}>Industrial Equipment License</label>
               <input
-                className="field"
+                className={EMP_INPUT}
                 value={licenseType}
                 onChange={(e) => setLicenseType(e.target.value)}
               />
-            </label>
+            </div>
           )}
 
-          <label className="form-field">
-            Employment Status *
+          <div>
+            <label className={EMP_MODAL_LABEL}>Employment Status *</label>
             <select
-              className="field"
+              className={EMP_SELECT}
               value={employmentStatus}
               onChange={(e) => setEmploymentStatus(e.target.value as EmploymentStatus)}
               required
@@ -2345,12 +2366,12 @@ function EditEmployeeModal({
               <option value="Active">Active (Eligible for assignment)</option>
               <option value="Inactive">Inactive (Restricted from assignment)</option>
             </select>
-          </label>
+          </div>
 
           {/* Section Access Permissions */}
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+          <div className="rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-bold text-[#32363a] dark:text-slate-200">
                 สิทธิ์การเข้าใช้งานส่วนงาน (Login & Menu Permissions) *
               </span>
               <button
@@ -2358,7 +2379,7 @@ function EditEmployeeModal({
                 onClick={() =>
                   setAllowedSections(getDefaultSectionsForRoleAndDept(role, department))
                 }
-                className="text-[11px] font-semibold text-sky-600 hover:underline dark:text-sky-400"
+                className="cursor-pointer text-[11px] font-semibold text-[#087eaf] hover:underline dark:text-[#38bdf8]"
               >
                 ตั้งค่าตามแผนก/ตำแหน่ง
               </button>
@@ -2369,17 +2390,17 @@ function EditEmployeeModal({
                 return (
                   <label
                     key={sec.id}
-                    className={`flex cursor-pointer items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition ${
+                    className={`flex cursor-pointer items-center gap-2 rounded-[4px] border px-2 py-1 text-[11.5px] transition ${
                       checked
-                        ? "border-sky-400 bg-sky-50 text-sky-900 dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
-                        : "border-slate-200 bg-white text-slate-600 dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
+                        ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-sky-700 dark:bg-sky-950/50 dark:text-sky-100"
+                        : "border-[#d9e0e5] bg-white text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-300"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={checked}
                       onChange={() => handleToggleSection(sec.id)}
-                      className="h-3.5 w-3.5 accent-sky-600"
+                      className="h-3.5 w-3.5 accent-[#087eaf]"
                     />
                     <span className="truncate font-semibold">{sec.shortLabelTh}</span>
                   </label>
@@ -2388,22 +2409,21 @@ function EditEmployeeModal({
             </div>
           </div>
 
-          <label className="form-field">
-            Notes
+          <div>
+            <label className={EMP_MODAL_LABEL}>Notes</label>
             <textarea
-              className="field"
-              style={{ minHeight: 60, resize: "vertical" }}
+              className="min-h-[56px] w-full resize-y rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-1.5 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors hover:border-[#087eaf] focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:placeholder:text-[#6E86A3] dark:hover:border-[#38bdf8] dark:focus:border-[#38bdf8]"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
-          </label>
+          </div>
         </div>
 
-        <div className="modal-actions">
-          <button type="button" className="button secondary" onClick={onClose}>
+        <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <button type="button" className={EMP_BTN_SECONDARY} onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="button">
+          <button type="submit" className={EMP_BTN_PRIMARY}>
             Save Changes
           </button>
         </div>
@@ -2446,57 +2466,38 @@ function ViewEmployeeDetailsModal({
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div
-        className="modal vehicle-modal-card"
+        className="modal vehicle-modal-card w-[min(560px,100%)] !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
         onMouseDown={(e) => e.stopPropagation()}
-        style={{ width: "min(560px, 100%)" }}
       >
-        <div className="panel-header vehicle-modal-header" style={{ padding: "14px 20px" }}>
-          <div>
-            <div className="panel-title">Employee Profile Inspection</div>
+        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+            Employee Profile Inspection
           </div>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: "transparent",
-              border: 0,
-              color: "#64748b",
-              cursor: "pointer",
-              padding: 4,
-            }}
+            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-[4px] text-slate-500 transition hover:bg-slate-200/70 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-[#162749] dark:hover:text-slate-100"
           >
             ✕
           </button>
         </div>
 
-        <div className="modal-body" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <div className="flex flex-col gap-3 p-4">
           {/* Header Card */}
-          <div
-            className="vehicle-info-box"
-            style={{
-              border: "1px solid #e2e8f0",
-              borderRadius: 6,
-              padding: "14px 16px",
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 12,
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
+            <div className="flex items-center gap-3">
               <input
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                style={{ display: "none" }}
+                className="hidden"
                 onChange={handleFileChange}
               />
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 title="คลิกเพื่ออัปโหลดหรือเปลี่ยนรูปถ่ายพนักงาน"
-                className="group relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-sky-500/60 bg-sky-600 text-lg font-bold text-white shadow-sm transition hover:border-sky-500"
+                className="group relative flex h-14 w-14 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-[#087eaf]/60 bg-[#087eaf] text-base font-bold text-white transition hover:border-[#087eaf]"
               >
                 {employee.photoUrl ? (
                   <img
@@ -2508,21 +2509,22 @@ function ViewEmployeeDetailsModal({
                   <span>{employee.employeeName.charAt(0)}</span>
                 )}
                 <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
-                  <Camera size={18} className="text-white" />
+                  <Camera size={16} className="text-white" />
                 </span>
               </button>
               <div>
-                <div style={{ fontSize: 15, fontWeight: 700 }}>
+                <div className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
                   {employee.employeeName}
                 </div>
-                <div style={{ fontSize: 11, marginTop: 2 }}>
-                  {employee.jobPosition ? `${employee.jobPosition} · ` : ""}ID: {employee.employeeId}
+                <div className="mt-0.5 text-[11px] text-[#6a6d70] dark:text-slate-400">
+                  {employee.jobPosition ? `${employee.jobPosition} · ` : ""}ID:{" "}
+                  <span className="font-mono">{employee.employeeId}</span>
                 </div>
-                <div className="mt-1.5 flex items-center gap-2">
+                <div className="mt-1.5 flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1 rounded bg-sky-600 px-2 py-0.5 text-[10px] font-bold text-white transition hover:bg-sky-700"
+                    className="inline-flex h-[24px] cursor-pointer items-center gap-1 rounded-[4px] bg-[#087eaf] px-2 !text-[10.5px] font-semibold !leading-none text-white transition hover:bg-[#075985]"
                   >
                     <Camera size={11} />
                     <span>{employee.photoUrl ? "เปลี่ยนรูปถ่าย" : "อัปโหลดรูปถ่าย"}</span>
@@ -2531,7 +2533,7 @@ function ViewEmployeeDetailsModal({
                     <button
                       type="button"
                       onClick={() => onUpdatePhoto(undefined)}
-                      className="inline-flex items-center gap-1 rounded border border-rose-300 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-300"
+                      className={`${EMP_BTN_COMPACT_DANGER_GHOST} !h-[24px] !px-2 !text-[10.5px]`}
                     >
                       <Trash2 size={10} />
                       <span>ลบรูป</span>
@@ -2541,65 +2543,62 @@ function ViewEmployeeDetailsModal({
               </div>
             </div>
 
-            <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-end" }}>
+            <div className="flex flex-col items-end gap-1">
               <RoleBadge role={employee.role} />
               <EmploymentStatusBadge status={employee.employmentStatus} />
             </div>
           </div>
 
           {/* Details Grid */}
-          <div
-            className="vehicle-spec-box"
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: "10px 14px",
-              fontSize: 12,
-              padding: "12px 14px",
-              border: "1px solid #e2e8f0",
-              borderRadius: 6,
-            }}
-          >
+          <div className="grid grid-cols-2 gap-x-3.5 gap-y-2 rounded-[5px] border border-[#d9e0e5] bg-white px-3.5 py-2.5 text-[11.5px] dark:border-[#1e3a5f] dark:bg-[#111e38]">
             <div>
-              <span>Department:</span>
-              <div style={{ fontWeight: 600, marginTop: 2 }}>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">Department:</span>
+              <div className="mt-0.5 font-semibold text-[#1d2d3e] dark:text-slate-100">
                 {employee.department}
               </div>
             </div>
 
             <div>
-              <span>Phone Number:</span>
-              <div style={{ fontWeight: 600, marginTop: 2 }}>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">Phone Number:</span>
+              <div className="mt-0.5 font-mono font-semibold text-[#1d2d3e] dark:text-slate-100">
                 {employee.phoneNumber || "Not provided"}
               </div>
             </div>
 
             {isDriverRole(employee.role) && (
-              <div style={{ gridColumn: "span 2" }}>
-                <span>Industrial License:</span>
-                <div style={{ fontWeight: 600, marginTop: 2 }}>
+              <div className="col-span-2">
+                <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                  Industrial License:
+                </span>
+                <div className="mt-0.5 font-semibold text-[#1d2d3e] dark:text-slate-100">
                   {employee.licenseType || "Class 2 Industrial Heavy Equipment"}
                 </div>
               </div>
             )}
 
             <div>
-              <span>Record Created:</span>
-              <div style={{ marginTop: 2 }}>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                Record Created:
+              </span>
+              <div className="mt-0.5 font-mono text-[#32363a] dark:text-slate-200">
                 {employee.createdAt || "N/A"}
               </div>
             </div>
 
             <div>
-              <span>Last Profile Update:</span>
-              <div style={{ marginTop: 2 }}>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                Last Profile Update:
+              </span>
+              <div className="mt-0.5 font-mono text-[#32363a] dark:text-slate-200">
                 {employee.updatedAt || "N/A"}
               </div>
             </div>
 
-            <div style={{ gridColumn: "span 2" }}>
-              <span>ส่วนงานที่อนุญาตให้เข้าใช้งาน:</span>
-              <div style={{ fontWeight: 600, marginTop: 2, color: "#0284c7" }}>
+            <div className="col-span-2">
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                ส่วนงานที่อนุญาตให้เข้าใช้งาน:
+              </span>
+              <div className="mt-0.5 font-semibold text-[#087eaf] dark:text-[#38bdf8]">
                 {resolveEmployeeAllowedSections(employee)
                   .map((sid) => getSectionMeta(sid).shortLabelTh)
                   .join(" · ")}
@@ -2610,55 +2609,46 @@ function ViewEmployeeDetailsModal({
           {/* Operational Assignment Status Card */}
           {isDriverRole(employee.role) && (
             <div
-              className="vehicle-info-box"
-              style={{
-                border: `1px solid ${activeAssignment ? "#a7f3d0" : "#e2e8f0"}`,
-                borderRadius: 6,
-                padding: "12px 14px",
-              }}
+              className={`rounded-[5px] border px-3.5 py-2.5 ${
+                activeAssignment
+                  ? "border-emerald-300 bg-emerald-50/50 dark:border-emerald-800/70 dark:bg-emerald-950/20"
+                  : "border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0c162c]"
+              }`}
             >
-              <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+              <div className="mb-1 text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 Daily Dispatch Activity (Today)
               </div>
               {activeAssignment ? (
-                <div style={{ fontSize: 11, color: "#065f46" }}>
+                <div className="text-[11px] text-[#107e3e] dark:text-emerald-300">
                   Currently assigned to Vehicle <strong>{activeAssignment.vehicleNumber}</strong> (
                   {activeAssignment.id}) on {activeAssignment.workingDate}. Status:{" "}
                   <strong>{activeAssignment.status}</strong>.
                 </div>
               ) : (
-                <div style={{ fontSize: 11 }}>
+                <div className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                   No active vehicle dispatch assigned for today.
                 </div>
               )}
-              <div style={{ fontSize: 10, marginTop: 6 }}>
-                Lifetime assignment records: <strong>{assignmentCount}</strong>
+              <div className="mt-1 text-[10.5px] text-[#6a6d70] dark:text-slate-400">
+                Lifetime assignment records: <strong className="font-mono">{assignmentCount}</strong>
               </div>
             </div>
           )}
 
           {/* Notes */}
           {employee.notes && (
-            <div
-              className="vehicle-spec-box"
-              style={{
-                padding: "10px 12px",
-                border: "1px solid #e2e8f0",
-                borderRadius: 4,
-                fontSize: 11,
-              }}
-            >
-              <span>Notes: </span>
+            <div className="rounded-[4px] border border-[#d9e0e5] bg-[#f7f9fb] px-3 py-2 text-[11px] text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0c162c] dark:text-slate-300">
+              <span className="font-semibold">Notes: </span>
               <em>{employee.notes}</em>
             </div>
           )}
         </div>
 
-        <div className="modal-actions" style={{ justifyContent: "flex-end", gap: 8 }}>
-          <button type="button" className="button secondary" onClick={onEdit}>
+        <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+          <button type="button" className={EMP_BTN_PRIMARY} onClick={onEdit}>
             Edit Profile
           </button>
-          <button type="button" className="button secondary" onClick={onClose}>
+          <button type="button" className={EMP_BTN_SECONDARY} onClick={onClose}>
             Close
           </button>
         </div>
