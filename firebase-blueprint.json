@@ -989,6 +989,57 @@
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "bayCode", "bayStatus", "updatedAt"]
+    },
+    "WmsDailyAttendance": {
+      "title": "WMS Daily Workforce Attendance",
+      "description": "Daily employee attendance roll-call record keyed by YYYY-MM-DD, storing status (present, late, leave, absent, off), leaveType, leaveNoticeType (advance/emergency), offType (วันหยุดประจำสัปดาห์), check-in time, shift snapshot, and remarks per employee",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 10, "maxLength": 16, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "dateYmd": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "entries": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "dateYmd", "entries", "updatedAt"]
+    },
+    "WmsAttendanceLeaveTypeConfig": {
+      "title": "WMS Attendance Custom Leave Types Config",
+      "description": "Shared list of user-added custom leave types for daily employee attendance roll call",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "customLeaveTypes": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "customLeaveTypes", "updatedAt"]
+    },
+    "WmsDailyOtPlan": {
+      "title": "WMS Daily Workforce OT Plan",
+      "description": "Daily employee overtime plan keyed by YYYY-MM-DD, storing OT assignment status, shift (day/night), startTime (default 17:30 day / 05:30 night), endTime (default 20:30 day / 08:30 night), calculated hours, and task/remarks per employee",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 10, "maxLength": 16, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "dateYmd": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "entries": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "dateYmd", "entries", "updatedAt"]
+    },
+    "WmsOtPlanTaskPresets": {
+      "title": "WMS OT Plan Reusable Task Presets & Employee Last Duty",
+      "description": "Shared list of reusable OT assignment task topics and per-employee latest assigned OT task memory synced across devices",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "savedTasks": { "type": "array", "items": { "type": "string" } },
+        "lastTaskByEmployee": { "type": "object" },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "savedTasks", "lastTaskByEmployee", "updatedAt"]
     }
   },
   "firestore": {
@@ -1159,6 +1210,22 @@
     "/wms_weekly_shift_schedules/{weekId}": {
       "schema": "WmsWeeklyShiftSchedule",
       "description": "Centralized weekly shift schedules (Mon-Sun) keyed by week start Monday YYYY-MM-DD for Admin & Workforce"
+    },
+    "/wms_daily_attendance/{dateId}": {
+      "schema": "WmsDailyAttendance",
+      "description": "Centralized daily employee attendance roll-call records keyed by YYYY-MM-DD for Admin & Workforce"
+    },
+    "/wms_attendance_settings/{configId}": {
+      "schema": "WmsAttendanceLeaveTypeConfig",
+      "description": "Centralized custom leave type options added by supervisors for daily attendance roll call"
+    },
+    "/wms_daily_ot_plans/{dateId}": {
+      "schema": "WmsDailyOtPlan",
+      "description": "Centralized daily employee OT planning records keyed by YYYY-MM-DD for Admin & Workforce"
+    },
+    "/wms_ot_plan_settings/{configId}": {
+      "schema": "WmsOtPlanTaskPresets",
+      "description": "Centralized reusable OT task topics and per-employee latest OT task memory for Plan OT"
     }
   }
 }

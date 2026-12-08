@@ -1,0 +1,377 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import { db, handleFirestoreError, OperationType } from "./firebase";
+import { PrimaryShift } from "./weeklyShiftScheduleService";
+import { getSafeDateYmd } from "./dailyAttendanceService";
+
+export const WMS_DAILY_OT_PLANS_COLLECTION = "wms_daily_ot_plans";
+export const WMS_OT_PLAN_SETTINGS_COLLECTION = "wms_ot_plan_settings";
+export const OT_TASK_PRESETS_DOC_ID = "task_presets";
+const STORAGE_KEY_PREFIX = "tmt_wms_daily_ot_plan_v1_";
+const OT_TASK_PRESETS_STORAGE_KEY = "tmt_wms_ot_task_presets_v1";
+
+export const DEFAULT_OT_TIME_BY_SHIFT: Record<
+  PrimaryShift,
+  { startTime: string; endTime: string }
+> = {
+  day: { startTime: "17:30", endTime: "20:30" },
+  night: { startTime: "05:30", endTime: "08:30" },
+};
+
+export interface EmployeeDailyOtPlanEntry {
+  otEnabled: boolean;
+  shift: PrimaryShift;
+  startTime: string; // "HH:mm"
+  endTime: string; // "HH:mm"
+  hours: number;
+  taskOrNote?: string;
+  plannedBy?: string;
+  updatedAt?: string;
+}
+
+export interface DailyOtPlanDoc {
+  id: string; // YYYY-MM-DD
+  dateYmd: string; // YYYY-MM-DD
+  entries: Record<string, EmployeeDailyOtPlanEntry>; // keyed by employeeId
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export interface OtTaskPresetsDoc {
+  id: string; // "task_presets"
+  savedTasks: string[];
+  lastTaskByEmployee: Record<string, string>;
+  updatedAt: string;
+  updatedBy?: string;
+}
+
+export function getDefaultOtTimes(shift?: PrimaryShift | "off"): {
+  startTime: string;
+  endTime: string;
+} {
+  if (shift === "night") {
+    return { ...DEFAULT_OT_TIME_BY_SHIFT.night };
+  }
+  return { ...DEFAULT_OT_TIME_BY_SHIFT.day };
+}
+
+function isValidHm(val: unknown): val is string {
+  return typeof val === "string" && /^\d{2}:\d{2}$/.test(val.trim());
+}
+
+export function calculateOtHours(startTime: string, endTime: string): number {
+  if (!isValidHm(startTime) || !isValidHm(endTime)) return 0;
+  const [sh, sm] = startTime.split(":").map(Number);
+  const [eh, em] = endTime.split(":").map(Number);
+  if (
+    Number.isNaN(sh) ||
+    Number.isNaN(sm) ||
+    Number.isNaN(eh) ||
+    Number.isNaN(em) ||
+    sh > 23 ||
+    eh > 23 ||
+    sm > 59 ||
+    em > 59
+  ) {
+    return 0;
+  }
+  const startMin = sh * 60 + sm;
+  let endMin = eh * 60 + em;
+  if (endMin <= startMin) {
+    endMin += 24 * 60;
+  }
+  const diffMin = endMin - startMin;
+  if (diffMin <= 0 || diffMin > 16 * 60) return 0;
+  return Math.round((diffMin / 60) * 100) / 100;
+}
+
+export function normalizeDailyOtPlanDoc(
+  dateYmd: string,
+  raw: Partial<DailyOtPlanDoc> | null | undefined
+): DailyOtPlanDoc {
+  const safeDate = getSafeDateYmd(dateYmd);
+  const sanitizedEntries: Record<string, EmployeeDailyOtPlanEntry> = {};
+
+  if (raw?.entries && typeof raw.entries === "object") {
+    const keys = Object.keys(raw.entries).slice(0, 1000);
+    for (const rawEmpId of keys) {
+      const empId = String(rawEmpId).trim().slice(0, 64);
+      if (!empId) continue;
+      const item = raw.entries[rawEmpId];
+      if (!item || typeof item !== "object") continue;
+
+      const shift: PrimaryShift = item.shift === "night" ? "night" : "day";
+      const defaults = getDefaultOtTimes(shift);
+      const startTime = isValidHm(item.startTime)
+        ? item.startTime.trim()
+        : defaults.startTime;
+      const endTime = isValidHm(item.endTime) ? item.endTime.trim() : defaults.endTime;
+      const otEnabled = Boolean(item.otEnabled);
+      const hours = otEnabled ? calculateOtHours(startTime, endTime) : 0;
+
+      const cleanEntry: EmployeeDailyOtPlanEntry = {
+        otEnabled,
+        shift,
+        startTime,
+        endTime,
+        hours,
+      };
+
+      if (typeof item.taskOrNote === "string" && item.taskOrNote.trim()) {
+        cleanEntry.taskOrNote = item.taskOrNote.trim().slice(0, 200);
+      }
+      if (typeof item.plannedBy === "string" && item.plannedBy.trim()) {
+        cleanEntry.plannedBy = item.plannedBy.trim().slice(0, 128);
+      }
+      if (typeof item.updatedAt === "string" && item.updatedAt.trim()) {
+        cleanEntry.updatedAt = item.updatedAt.trim().slice(0, 64);
+      }
+
+      sanitizedEntries[empId] = cleanEntry;
+    }
+  }
+
+  const docObj: DailyOtPlanDoc = {
+    id: safeDate,
+    dateYmd: safeDate,
+    entries: sanitizedEntries,
+    updatedAt: String(raw?.updatedAt || new Date().toISOString()).slice(0, 64),
+  };
+
+  if (raw?.updatedBy && String(raw.updatedBy).trim()) {
+    docObj.updatedBy = String(raw.updatedBy).trim().slice(0, 128);
+  }
+
+  return docObj;
+}
+
+export function loadCachedDailyOtPlan(dateYmd: string): DailyOtPlanDoc | null {
+  if (typeof window === "undefined") return null;
+  const safeDate = getSafeDateYmd(dateYmd);
+  try {
+    const raw = window.localStorage.getItem(`${STORAGE_KEY_PREFIX}${safeDate}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DailyOtPlanDoc>;
+    return normalizeDailyOtPlanDoc(safeDate, parsed);
+  } catch {
+    return null;
+  }
+}
+
+function saveCachedDailyOtPlan(record: DailyOtPlanDoc): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      `${STORAGE_KEY_PREFIX}${record.dateYmd}`,
+      JSON.stringify(record)
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function subscribeDailyOtPlan(
+  dateYmd: string,
+  onUpdate: (docData: DailyOtPlanDoc | null) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const safeDate = getSafeDateYmd(dateYmd);
+  const docRef = doc(db, WMS_DAILY_OT_PLANS_COLLECTION, safeDate);
+
+  return onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onUpdate(null);
+        return;
+      }
+      const normalized = normalizeDailyOtPlanDoc(
+        safeDate,
+        snapshot.data() as Partial<DailyOtPlanDoc>
+      );
+      saveCachedDailyOtPlan(normalized);
+      onUpdate(normalized);
+    },
+    (error) => {
+      handleFirestoreError(
+        error,
+        OperationType.GET,
+        `${WMS_DAILY_OT_PLANS_COLLECTION}/${safeDate}`
+      );
+      onError?.(error);
+    }
+  );
+}
+
+export async function fetchDailyOtPlan(dateYmd: string): Promise<DailyOtPlanDoc | null> {
+  const safeDate = getSafeDateYmd(dateYmd);
+  const docRef = doc(db, WMS_DAILY_OT_PLANS_COLLECTION, safeDate);
+  try {
+    const snap = await getDoc(docRef);
+    if (!snap.exists()) {
+      return loadCachedDailyOtPlan(safeDate);
+    }
+    const normalized = normalizeDailyOtPlanDoc(
+      safeDate,
+      snap.data() as Partial<DailyOtPlanDoc>
+    );
+    saveCachedDailyOtPlan(normalized);
+    return normalized;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.GET,
+      `${WMS_DAILY_OT_PLANS_COLLECTION}/${safeDate}`
+    );
+    return loadCachedDailyOtPlan(safeDate);
+  }
+}
+
+export async function saveDailyOtPlan(record: DailyOtPlanDoc): Promise<DailyOtPlanDoc> {
+  const normalized = normalizeDailyOtPlanDoc(record.dateYmd, {
+    ...record,
+    updatedAt: new Date().toISOString(),
+  });
+  saveCachedDailyOtPlan(normalized);
+
+  try {
+    await setDoc(doc(db, WMS_DAILY_OT_PLANS_COLLECTION, normalized.id), normalized);
+    return normalized;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `${WMS_DAILY_OT_PLANS_COLLECTION}/${normalized.id}`
+    );
+    throw error;
+  }
+}
+
+export function normalizeOtTaskPresets(
+  raw: Partial<OtTaskPresetsDoc> | null | undefined
+): OtTaskPresetsDoc {
+  const seenTasks = new Set<string>();
+  const savedTasks: string[] = [];
+
+  if (Array.isArray(raw?.savedTasks)) {
+    for (const item of raw.savedTasks) {
+      if (typeof item !== "string") continue;
+      const cleaned = item.trim().slice(0, 200);
+      if (!cleaned || seenTasks.has(cleaned)) continue;
+      seenTasks.add(cleaned);
+      savedTasks.push(cleaned);
+      if (savedTasks.length >= 200) break;
+    }
+  }
+
+  const lastTaskByEmployee: Record<string, string> = {};
+  if (raw?.lastTaskByEmployee && typeof raw.lastTaskByEmployee === "object") {
+    const keys = Object.keys(raw.lastTaskByEmployee).slice(0, 1000);
+    for (const rawEmpId of keys) {
+      const empId = String(rawEmpId).trim().slice(0, 64);
+      const val = raw.lastTaskByEmployee[rawEmpId];
+      if (!empId || typeof val !== "string") continue;
+      const cleaned = val.trim().slice(0, 200);
+      if (!cleaned) continue;
+      lastTaskByEmployee[empId] = cleaned;
+    }
+  }
+
+  const docObj: OtTaskPresetsDoc = {
+    id: OT_TASK_PRESETS_DOC_ID,
+    savedTasks,
+    lastTaskByEmployee,
+    updatedAt: String(raw?.updatedAt || new Date().toISOString()).slice(0, 64),
+  };
+
+  if (raw?.updatedBy && String(raw.updatedBy).trim()) {
+    docObj.updatedBy = String(raw.updatedBy).trim().slice(0, 128);
+  }
+
+  return docObj;
+}
+
+export function loadCachedOtTaskPresets(): OtTaskPresetsDoc {
+  const empty = normalizeOtTaskPresets(null);
+  if (typeof window === "undefined") return empty;
+  try {
+    const raw = window.localStorage.getItem(OT_TASK_PRESETS_STORAGE_KEY);
+    if (!raw) return empty;
+    return normalizeOtTaskPresets(JSON.parse(raw) as Partial<OtTaskPresetsDoc>);
+  } catch {
+    return empty;
+  }
+}
+
+function saveCachedOtTaskPresets(presets: OtTaskPresetsDoc): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(OT_TASK_PRESETS_STORAGE_KEY, JSON.stringify(presets));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function subscribeOtTaskPresets(
+  onUpdate: (presets: OtTaskPresetsDoc) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const docRef = doc(db, WMS_OT_PLAN_SETTINGS_COLLECTION, OT_TASK_PRESETS_DOC_ID);
+
+  return onSnapshot(
+    docRef,
+    (snapshot) => {
+      if (!snapshot.exists()) {
+        onUpdate(normalizeOtTaskPresets(null));
+        return;
+      }
+      const normalized = normalizeOtTaskPresets(
+        snapshot.data() as Partial<OtTaskPresetsDoc>
+      );
+      saveCachedOtTaskPresets(normalized);
+      onUpdate(normalized);
+    },
+    (error) => {
+      handleFirestoreError(
+        error,
+        OperationType.GET,
+        `${WMS_OT_PLAN_SETTINGS_COLLECTION}/${OT_TASK_PRESETS_DOC_ID}`
+      );
+      onError?.(error);
+    }
+  );
+}
+
+export async function saveOtTaskPresets(
+  savedTasks: string[],
+  lastTaskByEmployee: Record<string, string>,
+  updatedBy?: string
+): Promise<OtTaskPresetsDoc> {
+  const normalized = normalizeOtTaskPresets({
+    id: OT_TASK_PRESETS_DOC_ID,
+    savedTasks,
+    lastTaskByEmployee,
+    updatedAt: new Date().toISOString(),
+    updatedBy,
+  });
+  saveCachedOtTaskPresets(normalized);
+
+  try {
+    await setDoc(
+      doc(db, WMS_OT_PLAN_SETTINGS_COLLECTION, OT_TASK_PRESETS_DOC_ID),
+      normalized
+    );
+    return normalized;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `${WMS_OT_PLAN_SETTINGS_COLLECTION}/${OT_TASK_PRESETS_DOC_ID}`
+    );
+    throw error;
+  }
+}

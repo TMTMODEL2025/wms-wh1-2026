@@ -6668,6 +6668,20 @@ function WmsApp({
                                         icon: CalendarClock,
                                         color: "#f59e0b",
                                       },
+                                      {
+                                        id: "daily_attendance" as AdminWorkforceTab,
+                                        labelTh: "เช็คชื่อประจำวัน",
+                                        labelEn: "Daily Attendance",
+                                        icon: ClipboardCheck,
+                                        color: "#10b981",
+                                      },
+                                      {
+                                        id: "ot_plan" as AdminWorkforceTab,
+                                        labelTh: "วางแผน OT (Plan OT)",
+                                        labelEn: "Plan OT",
+                                        icon: Clock,
+                                        color: "#a855f7",
+                                      },
                                     ].map((sub) => {
                                       const SubIcon = sub.icon;
                                       return (

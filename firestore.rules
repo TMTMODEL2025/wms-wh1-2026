@@ -374,6 +374,39 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
+    function isValidWmsDailyAttendance(data) {
+      return data.id is string && data.id.size() == 10 && data.id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.dateYmd is string && data.dateYmd.size() == 10 && data.dateYmd == data.id
+        && data.entries is map && data.entries.size() <= 1000
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidWmsAttendanceSettings(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.customLeaveTypes is list && data.customLeaveTypes.size() <= 100
+        && (data.customLeaveTypes.size() == 0 || (data.customLeaveTypes[0] is string && data.customLeaveTypes[0].size() <= 80))
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidWmsDailyOtPlan(data) {
+      return data.id is string && data.id.size() == 10 && data.id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.dateYmd is string && data.dateYmd.size() == 10 && data.dateYmd == data.id
+        && data.entries is map && data.entries.size() <= 1000
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidWmsOtPlanSettings(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 64
+        && data.savedTasks is list && data.savedTasks.size() <= 200
+        && (data.savedTasks.size() == 0 || (data.savedTasks[0] is string && data.savedTasks[0].size() <= 200))
+        && data.lastTaskByEmployee is map && data.lastTaskByEmployee.size() <= 1000
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
     function isValidMhFgQuickOption(data) {
       return data.id is string && data.id.size() > 0 && data.id.size() <= 128
         && data.optionType in ['product', 'origin', 'destination', 'transfer_type']
@@ -743,6 +776,30 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(weekId) && isValidWmsWeeklyShiftSchedule(request.resource.data);
       allow delete: if isValidId(weekId);
+    }
+
+    match /wms_daily_attendance/{dateId} {
+      allow read: if true;
+      allow create, update: if isValidId(dateId) && isValidWmsDailyAttendance(request.resource.data);
+      allow delete: if isValidId(dateId);
+    }
+
+    match /wms_attendance_settings/{configId} {
+      allow read: if true;
+      allow create, update: if isValidId(configId) && isValidWmsAttendanceSettings(request.resource.data);
+      allow delete: if isValidId(configId);
+    }
+
+    match /wms_daily_ot_plans/{dateId} {
+      allow read: if true;
+      allow create, update: if isValidId(dateId) && isValidWmsDailyOtPlan(request.resource.data);
+      allow delete: if isValidId(dateId);
+    }
+
+    match /wms_ot_plan_settings/{configId} {
+      allow read: if true;
+      allow create, update: if isValidId(configId) && isValidWmsOtPlanSettings(request.resource.data);
+      allow delete: if isValidId(configId);
     }
 
     match /test/{docId} {

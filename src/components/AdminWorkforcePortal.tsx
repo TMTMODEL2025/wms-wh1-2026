@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { CalendarClock, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock, ClipboardCheck, Clock, ShieldCheck, Users } from "lucide-react";
 import {
   Employee,
   Vehicle,
@@ -13,8 +13,14 @@ import {
 } from "../types/officer";
 import { EmployeeManagement } from "./EmployeeManagement";
 import { WorkforceShiftScheduleView } from "./WorkforceShiftScheduleView";
+import { DailyAttendanceView } from "./DailyAttendanceView";
+import { DailyOtPlanView } from "./DailyOtPlanView";
 
-export type AdminWorkforceTab = "workforce" | "shift_schedule";
+export type AdminWorkforceTab =
+  | "workforce"
+  | "shift_schedule"
+  | "daily_attendance"
+  | "ot_plan";
 
 interface AdminWorkforcePortalProps {
   employees: Employee[];
@@ -56,7 +62,7 @@ export function AdminWorkforcePortal({
         <div
           role="tablist"
           aria-label="Admin & Workforce Portal Tabs"
-          className="inline-flex h-[30px] items-stretch overflow-hidden rounded-[4px] border border-[#b9c9d2] divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:divide-[#1e3a5f]"
+          className="inline-flex h-[30px] items-stretch overflow-x-auto rounded-[4px] border border-[#b9c9d2] divide-x divide-[#b9c9d2] dark:border-[#1e3a5f] dark:divide-[#1e3a5f]"
         >
           <button
             type="button"
@@ -90,9 +96,39 @@ export function AdminWorkforcePortal({
             <CalendarClock size={13} />
             <span>จัดตารางกะทำงาน</span>
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "daily_attendance"}
+            onClick={() => setActiveTab("daily_attendance")}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 !text-[12px] font-semibold !leading-none transition-colors cursor-pointer ${
+              activeTab === "daily_attendance"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
+            }`}
+          >
+            <ClipboardCheck size={13} />
+            <span>เช็คชื่อประจำวัน</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "ot_plan"}
+            onClick={() => setActiveTab("ot_plan")}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 !text-[12px] font-semibold !leading-none transition-colors cursor-pointer ${
+              activeTab === "ot_plan"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
+            }`}
+          >
+            <Clock size={13} />
+            <span>วางแผน OT (Plan OT)</span>
+          </button>
         </div>
 
-        <div className="hidden items-center gap-1.5 text-[11.5px] text-[#5b6770] sm:flex dark:text-slate-400">
+        <div className="hidden items-center gap-1.5 text-[11.5px] text-[#5b6770] xl:flex dark:text-slate-400">
           <ShieldCheck size={13} className="text-[#107e3e] dark:text-emerald-400" />
           <span>ฐานข้อมูลกลางสำหรับ Login รายส่วนงาน</span>
         </div>
@@ -102,6 +138,16 @@ export function AdminWorkforcePortal({
         <WorkforceShiftScheduleView
           employees={employees}
           onUpdateEmployees={onUpdateEmployees}
+          onLogTransaction={onLogTransaction}
+        />
+      ) : activeTab === "daily_attendance" ? (
+        <DailyAttendanceView
+          employees={employees}
+          onLogTransaction={onLogTransaction}
+        />
+      ) : activeTab === "ot_plan" ? (
+        <DailyOtPlanView
+          employees={employees}
           onLogTransaction={onLogTransaction}
         />
       ) : (
