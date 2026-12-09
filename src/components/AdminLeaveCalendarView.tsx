@@ -15,6 +15,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  X,
 } from "lucide-react";
 import { Employee } from "../types/officer";
 import { compareEmployeesByPosition } from "../utils/positionOrder";
@@ -201,7 +202,7 @@ export function AdminLeaveCalendarView({
   const currentMonthYm = useMemo(() => todayYmd.slice(0, 7), [todayYmd]);
 
   const [selectedMonthYm, setSelectedMonthYm] = useState<string>(currentMonthYm);
-  const [selectedDateYmd, setSelectedDateYmd] = useState<string>(todayYmd);
+  const [selectedDateYmd, setSelectedDateYmd] = useState<string | null>(todayYmd);
 
   const [attendanceByDate, setAttendanceByDate] = useState<
     Record<string, DailyAttendanceDoc>
@@ -229,8 +230,9 @@ export function AdminLeaveCalendarView({
     [selectedMonthYm]
   );
 
-  // Keep selectedDateYmd aligned inside the selected month
+  // Keep selectedDateYmd aligned inside the selected month when a day is selected
   useEffect(() => {
+    if (!selectedDateYmd) return;
     if (selectedDateYmd.startsWith(`${selectedMonthYm}-`)) return;
     if (selectedMonthYm === currentMonthYm) {
       setSelectedDateYmd(todayYmd);
@@ -449,7 +451,7 @@ export function AdminLeaveCalendarView({
   );
 
   const selectedDayEvents = useMemo(
-    () => filteredEventsByDate[selectedDateYmd] || [],
+    () => (selectedDateYmd ? filteredEventsByDate[selectedDateYmd] || [] : []),
     [filteredEventsByDate, selectedDateYmd]
   );
 
@@ -957,7 +959,11 @@ export function AdminLeaveCalendarView({
       {viewMode === "calendar" ? (
         <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-12">
           {/* Monthly Calendar Grid */}
-          <div className={`${CAL_PANEL} xl:col-span-8`}>
+          <div
+            className={`${CAL_PANEL} ${
+              selectedDateYmd ? "xl:col-span-8" : "xl:col-span-12"
+            }`}
+          >
             <div className={CAL_PANEL_HEADER}>
               <div className="flex items-center gap-1.5">
                 <CalendarIcon size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
@@ -966,12 +972,12 @@ export function AdminLeaveCalendarView({
                 </h2>
               </div>
               <span className="text-[11px] text-[#5b6770] dark:text-slate-400">
-                คลิกวันที่เพื่อดูรายชื่อแยกตามส่วนงาน
+                คลิกวันที่เพื่อดูหรือซ่อนรายชื่อแยกตามส่วนงาน
               </span>
             </div>
 
             <div className="overflow-x-auto">
-              <div className="min-w-[640px]">
+              <div className="min-w-[680px]">
                 {/* Weekday Header */}
                 <div className="grid grid-cols-7 divide-x divide-[#d9e0e5] border-b border-[#d9e0e5] bg-[#f2f5f7] dark:divide-[#1e3a5f] dark:border-[#1e3a5f] dark:bg-[#0a162b]">
                   {CALENDAR_WEEKDAYS_TH.map((wd) => (
@@ -1020,7 +1026,10 @@ export function AdminLeaveCalendarView({
                       <button
                         key={dateYmd}
                         type="button"
-                        onClick={() => setSelectedDateYmd(dateYmd)}
+                        onClick={() =>
+                          setSelectedDateYmd((prev) => (prev === dateYmd ? null : dateYmd))
+                        }
+                        aria-pressed={isSelected}
                         aria-label={`${formatThaiDateHeader(dateYmd)} ลา ${leaveSum} หยุด ${offSum} ขาด ${absentSum}`}
                         className={`flex min-h-[104px] flex-col justify-between p-1.5 text-left align-top transition-colors cursor-pointer ${
                           isSelected
@@ -1074,31 +1083,25 @@ export function AdminLeaveCalendarView({
                           {visibleDeptGroups.map((dg) => (
                             <div
                               key={dg.department}
-                              className="flex items-center justify-between gap-1 rounded-[3px] border border-[#e5eaee] bg-[#f8fafc] px-1.5 py-0.5 text-[10px] leading-tight dark:border-[#1e3a5f] dark:bg-[#0c1930]"
+                              className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-0.5 rounded-[3px] border border-[#e5eaee] bg-[#f8fafc] px-1.5 py-0.5 text-[10px] leading-tight dark:border-[#1e3a5f] dark:bg-[#0c1930]"
                             >
-                              <span className="truncate font-semibold text-[#1d2d3e] dark:text-slate-200">
+                              <span className="min-w-0 truncate font-semibold text-[#1d2d3e] dark:text-slate-200">
                                 {dg.department}
                               </span>
-                              <span className="shrink-0 font-mono font-bold tabular-nums">
+                              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap font-mono font-bold tabular-nums">
                                 {dg.leaveCount > 0 && (
                                   <span className="text-[#087eaf] dark:text-[#38bdf8]">
-                                    ล{dg.leaveCount}
+                                    ลา {dg.leaveCount}
                                   </span>
-                                )}
-                                {dg.leaveCount > 0 && (dg.offCount > 0 || dg.absentCount > 0) && (
-                                  <span className="text-slate-400">/</span>
                                 )}
                                 {dg.offCount > 0 && (
                                   <span className="text-[#5b6770] dark:text-slate-300">
-                                    ห{dg.offCount}
+                                    หยุด {dg.offCount}
                                   </span>
-                                )}
-                                {dg.offCount > 0 && dg.absentCount > 0 && (
-                                  <span className="text-slate-400">/</span>
                                 )}
                                 {dg.absentCount > 0 && (
                                   <span className="text-[#bb0000] dark:text-rose-400">
-                                    ข{dg.absentCount}
+                                    ขาด {dg.absentCount}
                                   </span>
                                 )}
                               </span>
@@ -1120,44 +1123,56 @@ export function AdminLeaveCalendarView({
           </div>
 
           {/* Right Panel: Selected Day Detail Grouped by Department */}
-          <div className={`${CAL_PANEL} xl:col-span-4`}>
-            <div className={CAL_PANEL_HEADER}>
-              <div className="min-w-0">
-                <h2 className="truncate text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
-                  {formatThaiDateHeader(selectedDateYmd)}
-                </h2>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] tabular-nums text-[#5b6770] dark:text-slate-400">
-                  <span>{selectedDateYmd}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-[#087eaf] dark:text-[#38bdf8]">
-                    ลา {selectedDayCounts.leave}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span className="font-semibold text-[#4a5568] dark:text-slate-300">
-                    หยุด {selectedDayCounts.off}
-                  </span>
-                  {selectedDayCounts.absent > 0 && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-[#bb0000] dark:text-rose-400">
-                        ขาด {selectedDayCounts.absent}
-                      </span>
-                    </>
+          {selectedDateYmd && (
+            <div className={`${CAL_PANEL} xl:col-span-4`}>
+              <div className={CAL_PANEL_HEADER}>
+                <div className="min-w-0">
+                  <h2 className="truncate text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                    {formatThaiDateHeader(selectedDateYmd)}
+                  </h2>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] tabular-nums text-[#5b6770] dark:text-slate-400">
+                    <span>{selectedDateYmd}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-[#087eaf] dark:text-[#38bdf8]">
+                      ลา {selectedDayCounts.leave}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-[#4a5568] dark:text-slate-300">
+                      หยุด {selectedDayCounts.off}
+                    </span>
+                    {selectedDayCounts.absent > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-[#bb0000] dark:text-rose-400">
+                          ขาด {selectedDayCounts.absent}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {onNavigateTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab("daily_attendance")}
+                      className={CAL_BTN_SECONDARY}
+                    >
+                      <ClipboardCheck size={12} />
+                      <span>เช็คชื่อ</span>
+                    </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDateYmd(null)}
+                    aria-label="ซ่อนรายละเอียดวันที่เลือก"
+                    title="ซ่อนรายละเอียดวันที่เลือก"
+                    className={`${CAL_BTN_SECONDARY} !px-2`}
+                  >
+                    <X size={13} />
+                  </button>
                 </div>
               </div>
-
-              {onNavigateTab && (
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab("daily_attendance")}
-                  className={CAL_BTN_SECONDARY}
-                >
-                  <ClipboardCheck size={12} />
-                  <span>เช็คชื่อ</span>
-                </button>
-              )}
-            </div>
 
             {selectedDayGroups.length === 0 ? (
               <div className="px-4 py-10 text-center text-[12px] text-[#6a6d70] dark:text-slate-400">
@@ -1258,7 +1273,8 @@ export function AdminLeaveCalendarView({
                 ))}
               </div>
             )}
-          </div>
+            </div>
+          )}
         </div>
       ) : (
         /* Department Monthly Summary & Detailed Records View */

@@ -1259,17 +1259,17 @@ export function AdminWorkforceStatsView({
                   key={row.employee.employeeId}
                   type="button"
                   onClick={() => setDetailEmployeeId(row.employee.employeeId)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-1.5 text-left text-[11.5px] transition-colors hover:bg-[#f7fafc] dark:hover:bg-[#162749]/40"
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 px-3.5 py-1.5 text-left !text-[11px] transition-colors hover:bg-[#f7fafc] dark:hover:bg-[#162749]/40"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="w-[16px] shrink-0 font-mono text-[10.5px] font-bold tabular-nums text-slate-400">
                       {idx + 1}.
                     </span>
                     <div className="min-w-0">
-                      <div className="truncate font-semibold text-[#1d2d3e] dark:text-slate-100">
+                      <div className="truncate text-[11px] font-semibold leading-tight text-[#1d2d3e] dark:text-slate-100">
                         {row.employee.employeeName}
                       </div>
-                      <div className="truncate text-[10px] text-[#6a6d70] dark:text-slate-400">
+                      <div className="truncate text-[10px] leading-tight text-[#6a6d70] dark:text-slate-400">
                         {row.department} · {row.employee.employeeId}
                       </div>
                     </div>
@@ -1355,18 +1355,18 @@ export function AdminWorkforceStatsView({
           <table className="w-full border-collapse text-left text-[11.5px]">
             <thead>
               <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[10.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
-                <th className="min-w-[155px] whitespace-nowrap !px-3 !py-2">ส่วนงาน</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">กำลังพล</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">มาปกติ</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">สาย</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">ลา (ล่วง/ฉุก)</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">ขาด</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">หยุด</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">อัตราการมา</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">ตรงเวลา</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">OT (คน-วัน)</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">ชม. OT รวม</th>
-                <th className="whitespace-nowrap !px-3 !py-2 text-right">เฉลี่ย OT/คน</th>
+                <th className="min-w-[155px] whitespace-nowrap !px-3 !py-2 !text-left">ส่วนงาน</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">กำลังพล</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">มาปกติ</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">สาย</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">ลา (ล่วง/ฉุก)</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">ขาด</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">หยุด</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">อัตราการมา</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">ตรงเวลา</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">OT (คน-วัน)</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">ชม. OT รวม</th>
+                <th className="whitespace-nowrap !px-3 !py-2 !text-right">เฉลี่ย OT/คน</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
@@ -1386,19 +1386,19 @@ export function AdminWorkforceStatsView({
                         : "hover:bg-[#f7fafc] dark:hover:bg-[#162749]/40"
                     }`}
                   >
-                    <td className="!px-3 !py-1.5 font-semibold text-[#1d2d3e] dark:text-slate-100">
+                    <td className="!px-3 !py-1.5 !text-left font-semibold text-[#1d2d3e] dark:text-slate-100">
                       {d.department}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-300">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-300">
                       {d.headcount}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-semibold tabular-nums text-[#107e3e] dark:text-emerald-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-semibold tabular-nums text-[#107e3e] dark:text-emerald-400">
                       {d.presentDays}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                       {d.lateDays}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
                       <strong>{d.leaveDays}</strong>
                       {d.leaveDays > 0 && (
                         <span className="ml-1 text-[10px] text-[#5b6770] dark:text-slate-400">
@@ -1406,25 +1406,25 @@ export function AdminWorkforceStatsView({
                         </span>
                       )}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-bold tabular-nums text-rose-700 dark:text-rose-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-bold tabular-nums text-rose-700 dark:text-rose-400">
                       {d.absentDays}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-400">
                       {d.offDays}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100">
                       {d.attendanceRate !== null ? `${d.attendanceRate}%` : "-"}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
                       {d.onTimeRate !== null ? `${d.onTimeRate}%` : "-"}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
                       {d.otDays}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-bold tabular-nums text-purple-700 dark:text-purple-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-bold tabular-nums text-purple-700 dark:text-purple-400">
                       {formatHours(d.otHours)}
                     </td>
-                    <td className="!px-3 !py-1.5 text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-300">
+                    <td className="!px-3 !py-1.5 !text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-300">
                       {d.avgOtHoursPerHead}
                     </td>
                   </tr>
@@ -1434,48 +1434,48 @@ export function AdminWorkforceStatsView({
             {departmentStats.length > 0 && (
               <tfoot>
                 <tr className="border-t border-[#d9e0e5] bg-[#f7f9fb] text-[11.5px] font-bold text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-slate-100">
-                  <td className="!px-3 !py-2">รวมทุกส่วนงาน</td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums">
+                  <td className="!px-3 !py-2 !text-left">รวมทุกส่วนงาน</td>
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums">
                     {allEmployeeStats.length}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums text-[#107e3e] dark:text-emerald-400">
                     {departmentStats.reduce((s, d) => s + d.presentDays, 0)}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
                     {departmentStats.reduce((s, d) => s + d.lateDays, 0)}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
                     {departmentStats.reduce((s, d) => s + d.leaveDays, 0)}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
                     {departmentStats.reduce((s, d) => s + d.absentDays, 0)}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums">
                     {departmentStats.reduce((s, d) => s + d.offDays, 0)}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums">
                     {(() => {
                       const w = departmentStats.reduce((s, d) => s + d.workingDays, 0);
                       const e = departmentStats.reduce((s, d) => s + d.expectedWorkDays, 0);
                       return e > 0 ? `${round1((w / e) * 100)}%` : "-";
                     })()}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums">
                     {(() => {
                       const p = departmentStats.reduce((s, d) => s + d.presentDays, 0);
                       const w = departmentStats.reduce((s, d) => s + d.workingDays, 0);
                       return w > 0 ? `${round1((p / w) * 100)}%` : "-";
                     })()}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums">
                     {departmentStats.reduce((s, d) => s + d.otDays, 0)}
                   </td>
-                  <td className="!px-2 !py-2 text-right font-mono tabular-nums text-purple-700 dark:text-purple-400">
+                  <td className="!px-2 !py-2 !text-right font-mono tabular-nums text-purple-700 dark:text-purple-400">
                     {formatHours(
                       round2(departmentStats.reduce((s, d) => s + d.otHours, 0))
                     )}
                   </td>
-                  <td className="!px-3 !py-2 text-right font-mono tabular-nums">
+                  <td className="!px-3 !py-2 !text-right font-mono tabular-nums">
                     {allEmployeeStats.length > 0
                       ? round1(
                           departmentStats.reduce((s, d) => s + d.otHours, 0) /
@@ -1612,22 +1612,22 @@ export function AdminWorkforceStatsView({
           <table className="w-full border-collapse text-left text-[11.5px]">
             <thead>
               <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[10.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
-                <th className="w-[40px] whitespace-nowrap !px-2.5 !py-2 text-center">#</th>
-                <th className="min-w-[180px] whitespace-nowrap !px-2.5 !py-2">
+                <th className="w-[40px] whitespace-nowrap !px-2.5 !py-2 !text-center">#</th>
+                <th className="min-w-[180px] whitespace-nowrap !px-2.5 !py-2 !text-left">
                   ชื่อพนักงาน / รหัส / ระดับ
                 </th>
-                <th className="min-w-[125px] whitespace-nowrap !px-2.5 !py-2">ส่วนงาน</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">มาปกติ</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">สาย</th>
-                <th className="min-w-[130px] whitespace-nowrap !px-2 !py-2">
+                <th className="min-w-[125px] whitespace-nowrap !px-2.5 !py-2 !text-left">ส่วนงาน</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">มาปกติ</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">สาย</th>
+                <th className="min-w-[130px] whitespace-nowrap !px-2 !py-2 !text-left">
                   ลา (จำนวน · ประเภท)
                 </th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">ขาด</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">หยุด</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">อัตราการมา</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">ตรงเวลา</th>
-                <th className="whitespace-nowrap !px-2 !py-2 text-right">OT (วัน / ชม.)</th>
-                <th className="w-[74px] whitespace-nowrap !px-2.5 !py-2 text-center">
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">ขาด</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">หยุด</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">อัตราการมา</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">ตรงเวลา</th>
+                <th className="whitespace-nowrap !px-2 !py-2 !text-right">OT (วัน / ชม.)</th>
+                <th className="w-[74px] whitespace-nowrap !px-2.5 !py-2 !text-center">
                   รายวัน
                 </th>
               </tr>
@@ -1637,7 +1637,7 @@ export function AdminWorkforceStatsView({
                 <tr>
                   <td
                     colSpan={12}
-                    className="!px-4 !py-8 text-center text-[12px] text-[#6a6d70] dark:text-slate-400"
+                    className="!px-4 !py-8 !text-center text-[12px] text-[#6a6d70] dark:text-slate-400"
                   >
                     ไม่พบรายชื่อพนักงานที่ตรงกับเงื่อนไขการกรอง
                   </td>
@@ -1650,10 +1650,10 @@ export function AdminWorkforceStatsView({
                       row.isAtRisk ? "bg-rose-50/40 dark:bg-rose-950/15" : ""
                     }`}
                   >
-                    <td className="!px-2.5 !py-1.5 text-center font-mono text-[10.5px] tabular-nums text-slate-400">
+                    <td className="!px-2.5 !py-1.5 !text-center font-mono text-[10.5px] tabular-nums text-slate-400">
                       {idx + 1}
                     </td>
-                    <td className="!px-2.5 !py-1.5">
+                    <td className="!px-2.5 !py-1.5 !text-left">
                       <div className="font-semibold leading-tight text-[#1d2d3e] dark:text-slate-100">
                         {row.employee.employeeName}
                       </div>
@@ -1679,16 +1679,16 @@ export function AdminWorkforceStatsView({
                         )}
                       </div>
                     </td>
-                    <td className="!px-2.5 !py-1.5 text-[#32363a] dark:text-slate-200">
+                    <td className="!px-2.5 !py-1.5 !text-left text-[#32363a] dark:text-slate-200">
                       {row.department}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-semibold tabular-nums text-[#107e3e] dark:text-emerald-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-semibold tabular-nums text-[#107e3e] dark:text-emerald-400">
                       {row.presentDays}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-semibold tabular-nums text-amber-700 dark:text-amber-400">
                       {row.lateDays > 0 ? row.lateDays : "-"}
                     </td>
-                    <td className="!px-2 !py-1.5 text-[11px]">
+                    <td className="!px-2 !py-1.5 !text-left text-[11px]">
                       {row.leaveDays === 0 ? (
                         <span className="font-mono text-slate-400">-</span>
                       ) : (
@@ -1706,13 +1706,13 @@ export function AdminWorkforceStatsView({
                         </div>
                       )}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-bold tabular-nums text-rose-700 dark:text-rose-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-bold tabular-nums text-rose-700 dark:text-rose-400">
                       {row.absentDays > 0 ? row.absentDays : "-"}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-400">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums text-[#5b6770] dark:text-slate-400">
                       {row.offDays > 0 ? row.offDays : "-"}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono font-bold tabular-nums">
+                    <td className="!px-2 !py-1.5 !text-right font-mono font-bold tabular-nums">
                       {row.attendanceRate !== null ? (
                         <span
                           className={
@@ -1729,10 +1729,10 @@ export function AdminWorkforceStatsView({
                         <span className="text-slate-400">-</span>
                       )}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
                       {row.onTimeRate !== null ? `${row.onTimeRate}%` : "-"}
                     </td>
-                    <td className="!px-2 !py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+                    <td className="!px-2 !py-1.5 !text-right font-mono tabular-nums whitespace-nowrap">
                       {row.otDays > 0 ? (
                         <span className="font-bold text-purple-700 dark:text-purple-400">
                           {row.otDays} วัน · {formatHours(row.otHours)} ชม.
@@ -1741,7 +1741,7 @@ export function AdminWorkforceStatsView({
                         <span className="text-slate-400">-</span>
                       )}
                     </td>
-                    <td className="!px-2.5 !py-1.5 text-center">
+                    <td className="!px-2.5 !py-1.5 !text-center">
                       <button
                         type="button"
                         onClick={() => setDetailEmployeeId(row.employee.employeeId)}
@@ -1874,15 +1874,15 @@ export function AdminWorkforceStatsView({
                 <table className="w-full border-collapse text-left text-[11.5px]">
                   <thead className="sticky top-0 z-10 border-b border-[#d9e0e5] bg-[#f2f5f7] text-[10.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
                     <tr>
-                      <th className="whitespace-nowrap !px-3.5 !py-1.5">วันที่</th>
-                      <th className="whitespace-nowrap !px-2.5 !py-1.5">สถานะ</th>
-                      <th className="whitespace-nowrap !px-2.5 !py-1.5">
+                      <th className="whitespace-nowrap !px-3.5 !py-1.5 !text-left">วันที่</th>
+                      <th className="whitespace-nowrap !px-2.5 !py-1.5 !text-left">สถานะ</th>
+                      <th className="whitespace-nowrap !px-2.5 !py-1.5 !text-left">
                         รายละเอียด (เวลาเข้า / ประเภทลา)
                       </th>
-                      <th className="whitespace-nowrap !px-2.5 !py-1.5 text-right">
+                      <th className="whitespace-nowrap !px-2.5 !py-1.5 !text-right">
                         OT (ช่วงเวลา · ชม.)
                       </th>
-                      <th className="whitespace-nowrap !px-3.5 !py-1.5">งาน OT / หมายเหตุ</th>
+                      <th className="whitespace-nowrap !px-3.5 !py-1.5 !text-left">งาน OT / หมายเหตุ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#edf1f4] dark:divide-[#1e3a5f]/70">
@@ -1891,10 +1891,10 @@ export function AdminWorkforceStatsView({
                         key={log.dateYmd}
                         className="hover:bg-[#f7fafc] dark:hover:bg-[#162749]/40"
                       >
-                        <td className="whitespace-nowrap !px-3.5 !py-1.5 font-mono text-[11px] font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-100">
+                        <td className="whitespace-nowrap !px-3.5 !py-1.5 !text-left font-mono text-[11px] font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-100">
                           {formatThaiDateHeader(log.dateYmd)}
                         </td>
-                        <td className="whitespace-nowrap !px-2.5 !py-1.5 font-bold">
+                        <td className="whitespace-nowrap !px-2.5 !py-1.5 !text-left font-bold">
                           <span
                             className={
                               log.status === "present"
@@ -1911,7 +1911,7 @@ export function AdminWorkforceStatsView({
                             {getStatusThaiLabel(log.status)}
                           </span>
                         </td>
-                        <td className="!px-2.5 !py-1.5 text-[#32363a] dark:text-slate-200">
+                        <td className="!px-2.5 !py-1.5 !text-left text-[#32363a] dark:text-slate-200">
                           {log.status === "leave"
                             ? `${log.leaveType || "ลางาน"}${
                                 log.leaveNoticeLabel ? ` (${log.leaveNoticeLabel})` : ""
@@ -1922,7 +1922,7 @@ export function AdminWorkforceStatsView({
                             ? `เข้า ${log.checkInTime} น.`
                             : "—"}
                         </td>
-                        <td className="whitespace-nowrap !px-2.5 !py-1.5 text-right font-mono tabular-nums">
+                        <td className="whitespace-nowrap !px-2.5 !py-1.5 !text-right font-mono tabular-nums">
                           {log.otEnabled ? (
                             <span className="font-bold text-purple-700 dark:text-purple-400">
                               {log.otTimeRange} ({formatHours(log.otHours)} ชม.)
@@ -1931,7 +1931,7 @@ export function AdminWorkforceStatsView({
                             <span className="text-slate-400">—</span>
                           )}
                         </td>
-                        <td className="!px-3.5 !py-1.5 text-[#4a5568] dark:text-slate-300">
+                        <td className="!px-3.5 !py-1.5 !text-left text-[#4a5568] dark:text-slate-300">
                           {log.otTask || log.note || "—"}
                         </td>
                       </tr>
