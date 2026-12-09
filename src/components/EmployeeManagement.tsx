@@ -122,6 +122,7 @@ interface EmployeeManagementProps {
   onNavigateToVehicles?: () => void;
   onLogTransaction?: (activity: string, reference: string, status: string) => void;
   hideSubTabs?: boolean;
+  hideAssignedVehicleColumn?: boolean;
   lockedDepartment?: string;
   groupBy?: "department" | "position";
 }
@@ -173,10 +174,12 @@ export function EmployeeManagement({
   onNavigateToVehicles,
   onLogTransaction,
   hideSubTabs = false,
+  hideAssignedVehicleColumn = false,
   lockedDepartment,
   groupBy = "department",
 }: EmployeeManagementProps) {
   const isPositionMode = groupBy === "position";
+  const tableColSpan = hideAssignedVehicleColumn ? 9 : 10;
 
   // Search & Filter state
   const [searchKeyword, setSearchKeyword] = useState<string>("");
@@ -1185,7 +1188,9 @@ export function EmployeeManagement({
                   </button>
                 </th>
                 <th className="!px-2.5 !py-1.5 whitespace-nowrap">Phone</th>
-                <th className="!px-2.5 !py-1.5 whitespace-nowrap">Assigned Vehicle (Today)</th>
+                {!hideAssignedVehicleColumn && (
+                  <th className="!px-2.5 !py-1.5 whitespace-nowrap">Assigned Vehicle (Today)</th>
+                )}
                 <th className="!px-2.5 !py-1.5 whitespace-nowrap">
                   <button
                     type="button"
@@ -1219,7 +1224,7 @@ export function EmployeeManagement({
                         }
                       }}
                     >
-                      <td colSpan={10} className="!px-3 !py-1.5">
+                      <td colSpan={tableColSpan} className="!px-3 !py-1.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <span
@@ -1381,39 +1386,41 @@ export function EmployeeManagement({
                               )}
                             </td>
 
-                            <td className="!px-2.5 !py-1.5 whitespace-nowrap">
-                              {todayDuty ? (
-                                <div className="leading-tight">
-                                  <div className="inline-flex items-center gap-1 font-mono text-[11.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
-                                    <Truck size={11} />
-                                    <span>
-                                      {todayDuty.vehicleNumber && todayDuty.vehicleNumber !== "-"
-                                        ? todayDuty.vehicleNumber
-                                        : "ไม่ระบุรถ"}
-                                    </span>
-                                  </div>
-                                  <div className="text-[10.5px] text-[#6a6d70] dark:text-slate-400">
-                                    {todayDuty.team} · {todayDuty.shift} · {todayDuty.workArea}
-                                  </div>
-                                </div>
-                              ) : isDriverRole(emp.role) ? (
-                                todayAssignment ? (
+                            {!hideAssignedVehicleColumn && (
+                              <td className="!px-2.5 !py-1.5 whitespace-nowrap">
+                                {todayDuty ? (
                                   <div className="leading-tight">
                                     <div className="inline-flex items-center gap-1 font-mono text-[11.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
                                       <Truck size={11} />
-                                      <span>{todayAssignment.vehicleNumber}</span>
+                                      <span>
+                                        {todayDuty.vehicleNumber && todayDuty.vehicleNumber !== "-"
+                                          ? todayDuty.vehicleNumber
+                                          : "ไม่ระบุรถ"}
+                                      </span>
                                     </div>
                                     <div className="text-[10.5px] text-[#6a6d70] dark:text-slate-400">
-                                      {todayAssignment.status} ({todayAssignment.workingDate})
+                                      {todayDuty.team} · {todayDuty.shift} · {todayDuty.workArea}
                                     </div>
                                   </div>
+                                ) : isDriverRole(emp.role) ? (
+                                  todayAssignment ? (
+                                    <div className="leading-tight">
+                                      <div className="inline-flex items-center gap-1 font-mono text-[11.5px] font-bold text-[#087eaf] dark:text-[#38bdf8]">
+                                        <Truck size={11} />
+                                        <span>{todayAssignment.vehicleNumber}</span>
+                                      </div>
+                                      <div className="text-[10.5px] text-[#6a6d70] dark:text-slate-400">
+                                        {todayAssignment.status} ({todayAssignment.workingDate})
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-[11px] text-slate-400">Unassigned</span>
+                                  )
                                 ) : (
-                                  <span className="text-[11px] text-slate-400">Unassigned</span>
-                                )
-                              ) : (
-                                <span className="text-[11px] text-slate-400">N/A (Staff)</span>
-                              )}
-                            </td>
+                                  <span className="text-[11px] text-slate-400">N/A (Staff)</span>
+                                )}
+                              </td>
+                            )}
 
                             <td className="!px-2.5 !py-1.5 whitespace-nowrap">
                               <EmploymentStatusBadge status={emp.employmentStatus} />
@@ -1493,7 +1500,7 @@ export function EmployeeManagement({
 
               {filteredEmployees.length === 0 && (
                 <tr>
-                  <td colSpan={10} className="!px-4 !py-8 text-center">
+                  <td colSpan={tableColSpan} className="!px-4 !py-8 text-center">
                     <UserX size={28} className="mx-auto mb-1.5 text-slate-400" />
                     <div className="text-[12px] font-semibold text-[#5b6770] dark:text-slate-400">
                       No employee records found

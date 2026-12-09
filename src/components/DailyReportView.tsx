@@ -69,8 +69,14 @@ interface DailyReportViewProps {
   onSelectedDateChange?: (date: string) => void;
 }
 
+const FIORI_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+
+const FIORI_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+
 const FIORI_BTN_BASE =
-  "inline-flex min-h-[34px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[7px] !text-[14px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[32px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
 
@@ -83,20 +89,82 @@ const FIORI_BTN_CRITICAL = `${FIORI_BTN_BASE} border-[#b45309] bg-[#b45309] text
 const FIORI_BTN_LINE = `${FIORI_BTN_BASE} border-[#06C755] bg-[#06C755] text-white hover:bg-[#05b34c] hover:border-[#05b34c]`;
 
 const FIORI_BTN_ICON_SECONDARY =
-  "inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[32px] w-[32px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_COMPACT_BASE =
-  "inline-flex min-h-[30px] items-center justify-center gap-1 rounded-[4px] border px-3 py-1 !text-[13px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_COMPACT_PRIMARY = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
 
 const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 
 const FIORI_CONTROL_INPUT =
-  "h-[36px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[14px] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+  "h-[32px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] px-2.5 !text-[12px] font-medium text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
 
 const FIORI_SEGMENTED_GROUP =
-  "inline-flex min-h-[36px] items-stretch rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f8fa] dark:bg-[#0c1930] p-[2px] gap-[2px]";
+  "inline-flex h-[32px] items-stretch rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f8fa] dark:bg-[#0c1930] p-[2px] gap-[2px]";
+
+type WarehouseBuildingId = "H" | "F" | "E9" | "E10" | "I";
+type OutboundBuildingId = WarehouseBuildingId | "UNKNOWN";
+
+function resolveWarehouseBuildingId(rawLoc?: string): WarehouseBuildingId | null {
+  if (!rawLoc) return null;
+  const loc = String(rawLoc).trim().toUpperCase().replace(/^อาคาร\s*/i, "").trim();
+  if (
+    !loc ||
+    loc === "-" ||
+    loc === "PENDING" ||
+    loc === "รอระบุ" ||
+    loc.includes("รอสแกน") ||
+    loc === "เตรียมออก" ||
+    loc.startsWith("เบิก") ||
+    loc.includes("เบิก") ||
+    loc.includes("หน้าเครื่อง") ||
+    ["CF", "ML", "ZF"].includes(loc) ||
+    /^(?:เบิก)?\s*(?:TM|CF|ML|ZF)\s*\d+/i.test(loc)
+  ) {
+    return null;
+  }
+  if (/^(?:\d+)?E-?10(?![0-9])/i.test(loc)) return "E10";
+  if (/^(?:\d+)?E-?0?9(?![0-9])/i.test(loc)) return "E9";
+  if (/^(?:\d+)?F(?:\b|\d|[-/_ A-Z])/i.test(loc) || loc === "F") return "F";
+  if (/^(?:\d+)?I(?:\b|\d|[-/_ A-Z])/i.test(loc) || loc === "I") return "I";
+  if (/^(?:\d+)?H(?:\b|\d|[-/_ A-Z])/i.test(loc) || loc === "H") return "H";
+  return null;
+}
+
+function extractCleanWarehouseLocation(rawLoc?: string): string {
+  if (!rawLoc) return "";
+  const trimmed = String(rawLoc).trim();
+  const upper = trimmed.toUpperCase();
+  if (
+    !trimmed ||
+    trimmed === "-" ||
+    upper === "PENDING" ||
+    trimmed === "รอระบุ" ||
+    trimmed.includes("รอสแกน") ||
+    trimmed === "เตรียมออก" ||
+    trimmed.startsWith("เบิก") ||
+    trimmed.includes("เบิก") ||
+    trimmed.includes("หน้าเครื่อง") ||
+    ["CF", "ML", "ZF"].includes(upper) ||
+    /^(?:เบิก)?\s*(?:TM|CF|ML|ZF)\s*\d+/i.test(upper)
+  ) {
+    return "";
+  }
+  return trimmed;
+}
+
+function getOutboundBuildingLabel(buildingId: OutboundBuildingId, isThai: boolean): string {
+  if (buildingId === "UNKNOWN") {
+    return isThai ? "ไม่ระบุอาคาร" : "Unassigned";
+  }
+  const found = REPORT_BUILDING_META.find((b) => b.buildingId === buildingId);
+  if (found) {
+    return isThai ? found.buildingNameTh : found.buildingNameEn;
+  }
+  return isThai ? `อาคาร ${buildingId}` : `Building ${buildingId}`;
+}
 
 const REPORT_BUILDING_META: Array<{
   buildingId: "H" | "F" | "E9" | "E10" | "I";
@@ -326,6 +394,7 @@ export function DailyReportView({
   // Section 1: SM01-SM04 Inbound Report Table Pagination State
   const [smInboundPage, setSmInboundPage] = useState<number>(1);
   const [smInboundPageSize, setSmInboundPageSize] = useState<number>(10);
+  const [dispensingBuildingFilter, setDispensingBuildingFilter] = useState<"all" | OutboundBuildingId>("all");
 
   // Screenshot Capture & LINE Share States (Scoped from Total Inbound KPI Card through Chart 4)
   const dailySummaryCaptureRef = useRef<HTMLDivElement | null>(null);
@@ -346,6 +415,7 @@ export function DailyReportView({
 
   useEffect(() => {
     setSmInboundPage(1);
+    setDispensingBuildingFilter("all");
     onSelectedDateChange?.(selectedDate);
   }, [selectedDate, selectedShift, onSelectedDateChange]);
 
@@ -879,9 +949,94 @@ export function DailyReportView({
   }, [smInboundRecords]);
 
   // =========================================================================
-  // SECTION 2 DATA: Machine Issuance / Dispensing Report
+  // SECTION 2 DATA: Machine Issuance / Dispensing Report (with Source Building)
   // =========================================================================
+  const batchSourceLookupMap = useMemo(() => {
+    const map = new Map<string, { buildingId: WarehouseBuildingId; sourceLocation: string }>();
+
+    const tryRegister = (rawBatch?: string, ...candidateLocs: (string | undefined)[]) => {
+      if (!rawBatch) return;
+      const bKey = rawBatch.trim().toUpperCase();
+      if (!bKey) return;
+
+      for (const raw of candidateLocs) {
+        const bId = resolveWarehouseBuildingId(raw);
+        if (bId) {
+          const cleanLoc = extractCleanWarehouseLocation(raw);
+          const existing = map.get(bKey);
+          if (!existing || (!existing.sourceLocation && cleanLoc)) {
+            map.set(bKey, { buildingId: bId, sourceLocation: cleanLoc });
+          }
+          return;
+        }
+      }
+    };
+
+    // Priority 1: Movement history (previousLocation before dispatch, or non-outbound storage location)
+    movementHistoryList.forEach((r) => {
+      tryRegister(r.batch, r.previousLocation, r.mode !== "outbound" ? r.location : undefined, r.storageLocation);
+    });
+
+    // Priority 2: Inbound list (recorded warehouse location / storageLocation / previousLocation)
+    inboundList.forEach((r) => {
+      tryRegister(r.batch, r.location, r.storageLocation, r.previousLocation);
+    });
+
+    // Priority 3: Outbound records themselves (previousLocation / storageLocation)
+    outboundList.forEach((r) => {
+      tryRegister(r.batch, r.previousLocation, r.storageLocation);
+    });
+
+    // Priority 4: Pick list item storageLocation
+    pickLists.forEach((pl) => {
+      (pl.items || []).forEach((item) => {
+        tryRegister(item.batch, item.storageLocation);
+      });
+    });
+
+    // Priority 5: SAP Master storageLocation
+    sapMasterMap.forEach((sapItem, bKey) => {
+      tryRegister(bKey, sapItem.storageLocation);
+    });
+
+    return map;
+  }, [inboundList, outboundList, movementHistoryList, pickLists, sapMasterMap]);
+
   const machineDispensingRecords = useMemo(() => {
+    const resolveSourceBuilding = (
+      bKey: string,
+      ...directCandidates: (string | undefined)[]
+    ): {
+      sourceBuildingId: OutboundBuildingId;
+      sourceBuildingLabel: string;
+      sourceLocation: string;
+    } => {
+      for (const candidate of directCandidates) {
+        const bId = resolveWarehouseBuildingId(candidate);
+        if (bId) {
+          return {
+            sourceBuildingId: bId,
+            sourceBuildingLabel: getOutboundBuildingLabel(bId, isThai),
+            sourceLocation: extractCleanWarehouseLocation(candidate),
+          };
+        }
+      }
+      const mapped = batchSourceLookupMap.get(bKey);
+      if (mapped) {
+        return {
+          sourceBuildingId: mapped.buildingId,
+          sourceBuildingLabel: getOutboundBuildingLabel(mapped.buildingId, isThai),
+          sourceLocation: mapped.sourceLocation,
+        };
+      }
+      const fallbackLoc = directCandidates.map((c) => extractCleanWarehouseLocation(c)).find(Boolean) || "";
+      return {
+        sourceBuildingId: "UNKNOWN",
+        sourceBuildingLabel: getOutboundBuildingLabel("UNKNOWN", isThai),
+        sourceLocation: fallbackLoc,
+      };
+    };
+
     const results: {
       id: string;
       time: string;
@@ -889,6 +1044,9 @@ export function DailyReportView({
       fallbackDateStr?: string;
       orderNo: string;
       batch: string;
+      sourceBuildingId: OutboundBuildingId;
+      sourceBuildingLabel: string;
+      sourceLocation: string;
       destinationMachine: string;
       weightKg: number;
       status: string;
@@ -911,6 +1069,7 @@ export function DailyReportView({
         sapMatch?.weightKg,
         batchWeightLookupMap.get(bKey)
       );
+      const sourceInfo = resolveSourceBuilding(bKey, r.previousLocation, r.storageLocation, sapMatch?.storageLocation);
 
       processedBatches.add(bKey);
       results.push({
@@ -919,6 +1078,7 @@ export function DailyReportView({
         rawTimestamp: r.scanTimestamp,
         orderNo: r.orderNo && r.orderNo !== "-" ? r.orderNo : "-",
         batch: r.batch,
+        ...sourceInfo,
         destinationMachine: (r.machine || r.location?.replace(/^เบิก\s*/, "").replace(/^หน้าเครื่อง\s*/, "") || "-")
           .trim()
           .toUpperCase(),
@@ -946,6 +1106,7 @@ export function DailyReportView({
             sapMatch?.weightKg,
             batchWeightLookupMap.get(bKey)
           );
+          const sourceInfo = resolveSourceBuilding(bKey, item.storageLocation, sapMatch?.storageLocation);
 
           processedBatches.add(bKey);
           results.push({
@@ -955,6 +1116,7 @@ export function DailyReportView({
             fallbackDateStr,
             orderNo: pl.orderNo,
             batch: item.batch,
+            ...sourceInfo,
             destinationMachine: (pl.machineId || "-").trim().toUpperCase(),
             weightKg,
             status: item.machineIssued
@@ -989,6 +1151,7 @@ export function DailyReportView({
           sapMatch?.weightKg,
           batchWeightLookupMap.get(bKey)
         );
+        const sourceInfo = resolveSourceBuilding(bKey, r.previousLocation, r.storageLocation, sapMatch?.storageLocation);
 
         processedBatches.add(bKey);
         results.push({
@@ -997,6 +1160,7 @@ export function DailyReportView({
           rawTimestamp: r.scanTimestamp,
           orderNo: r.orderNo && r.orderNo !== "-" ? r.orderNo : "-",
           batch: r.batch,
+          ...sourceInfo,
           destinationMachine: (r.machine || loc.replace(/^เบิก\s*/, "").replace(/^หน้าเครื่อง\s*/, "") || "-")
             .trim()
             .toUpperCase(),
@@ -1007,11 +1171,104 @@ export function DailyReportView({
     });
 
     return results;
-  }, [outboundList, pickLists, movementHistoryList, sapMasterMap, batchWeightLookupMap, selectedDate, selectedShift, isThai]);
+  }, [
+    outboundList,
+    pickLists,
+    movementHistoryList,
+    sapMasterMap,
+    batchWeightLookupMap,
+    batchSourceLookupMap,
+    selectedDate,
+    selectedShift,
+    isThai,
+  ]);
 
   const totalDispensedWeightKg = useMemo(() => {
     return machineDispensingRecords.reduce((sum, r) => sum + (r.weightKg || 0), 0);
   }, [machineDispensingRecords]);
+
+  // Outbound / Dispensing breakdown by source warehouse building
+  const dispensingByBuildingSummary = useMemo(() => {
+    const map = new Map<
+      OutboundBuildingId,
+      {
+        buildingId: OutboundBuildingId;
+        label: string;
+        coils: number;
+        weightKg: number;
+        machines: Set<string>;
+      }
+    >();
+
+    REPORT_BUILDING_META.forEach((meta) => {
+      map.set(meta.buildingId, {
+        buildingId: meta.buildingId,
+        label: isThai ? meta.buildingNameTh : meta.buildingNameEn,
+        coils: 0,
+        weightKg: 0,
+        machines: new Set<string>(),
+      });
+    });
+
+    machineDispensingRecords.forEach((r) => {
+      const bId = r.sourceBuildingId;
+      if (!map.has(bId)) {
+        map.set(bId, {
+          buildingId: bId,
+          label: getOutboundBuildingLabel(bId, isThai),
+          coils: 0,
+          weightKg: 0,
+          machines: new Set<string>(),
+        });
+      }
+      const entry = map.get(bId)!;
+      entry.coils += 1;
+      entry.weightKg += r.weightKg || 0;
+      if (r.destinationMachine && r.destinationMachine !== "-") {
+        entry.machines.add(r.destinationMachine);
+      }
+    });
+
+    const totalCoils = machineDispensingRecords.length;
+    const orderedIds: OutboundBuildingId[] = ["H", "F", "E9", "E10", "I"];
+    if ((map.get("UNKNOWN")?.coils || 0) > 0) {
+      orderedIds.push("UNKNOWN");
+    }
+
+    return orderedIds.map((id) => {
+      const entry = map.get(id)!;
+      const percentage =
+        totalDispensedWeightKg > 0
+          ? Math.round((entry.weightKg / totalDispensedWeightKg) * 100)
+          : totalCoils > 0
+          ? Math.round((entry.coils / totalCoils) * 100)
+          : 0;
+      return {
+        buildingId: entry.buildingId,
+        label: entry.label,
+        coils: entry.coils,
+        weightKg: entry.weightKg,
+        tons: entry.weightKg / 1000,
+        percentage,
+        machines: Array.from(entry.machines).sort(),
+      };
+    });
+  }, [machineDispensingRecords, totalDispensedWeightKg, isThai]);
+
+  const activeDispensingBuildings = useMemo(
+    () => dispensingByBuildingSummary.filter((b) => b.coils > 0),
+    [dispensingByBuildingSummary]
+  );
+
+  const filteredMachineDispensingRecords = useMemo(() => {
+    if (dispensingBuildingFilter === "all") return machineDispensingRecords;
+    return machineDispensingRecords.filter((r) => r.sourceBuildingId === dispensingBuildingFilter);
+  }, [machineDispensingRecords, dispensingBuildingFilter]);
+
+  const filteredDispensedWeightKg = useMemo(
+    () => filteredMachineDispensingRecords.reduce((sum, r) => sum + (r.weightKg || 0), 0),
+    [filteredMachineDispensingRecords]
+  );
 
   // =========================================================================
   // SECTION 3 DATA: Modern Visual Charts & KPI Analytics
@@ -1416,6 +1673,8 @@ export function DailyReportView({
       "เวลา (Time)": r.time,
       "เลขที่ใบสั่งเบิก (Order No.)": r.orderNo,
       "Batch Barcode": r.batch,
+      "ออกจากอาคาร (Source Building)": r.sourceBuildingLabel,
+      "ตำแหน่งเดิม (Source Location)": r.sourceLocation || "-",
       "เครื่องจักรปลายทาง (Destination)": r.destinationMachine,
       "น้ำหนักที่เบิก (kg)": r.weightKg,
       "สถานะการเบิก (Status)": r.status,
@@ -1423,6 +1682,18 @@ export function DailyReportView({
 
     const ws2 = XLSX.utils.json_to_sheet(dispData);
     XLSX.utils.book_append_sheet(wb, ws2, "Machine Dispensing");
+
+    // Sheet 3: Outbound Summary by Building
+    const bldgData = dispensingByBuildingSummary.map((b) => ({
+      "อาคารต้นทาง (Building)": b.label,
+      "จำนวนม้วนที่จ่ายออก (Coils)": b.coils,
+      "น้ำหนักที่จ่ายออก (kg)": b.weightKg,
+      "น้ำหนักที่จ่ายออก (TON)": Number(b.tons.toFixed(3)),
+      "สัดส่วน (%)": `${b.percentage}%`,
+      "เครื่องจักรปลายทาง (Machines)": b.machines.join(", ") || "-",
+    }));
+    const ws3 = XLSX.utils.json_to_sheet(bldgData);
+    XLSX.utils.book_append_sheet(wb, ws3, "Outbound By Building");
 
     XLSX.writeFile(wb, `WMS_Daily_Report_${selectedDate}_Shift_${selectedShift}.xlsx`);
   };
@@ -2492,30 +2763,7 @@ export function DailyReportView({
       totalMaxCapacityTons > 0 ? Math.round((totalUsedSpaceTons / totalMaxCapacityTons) * 100) : 0;
 
     // Resolve building ID from SAP storageLocation or warehouse location string (e.g. "2E09", "H-A01", "F/OC13")
-    const resolveSapBuildingId = (rawLoc?: string): "H" | "F" | "E9" | "E10" | "I" | null => {
-      if (!rawLoc) return null;
-      const loc = String(rawLoc).trim().toUpperCase().replace(/^อาคาร\s*/i, "").trim();
-      if (
-        !loc ||
-        loc === "-" ||
-        loc === "PENDING" ||
-        loc === "รอระบุ" ||
-        loc.includes("รอสแกน") ||
-        loc === "เตรียมออก" ||
-        loc.startsWith("เบิก") ||
-        loc.includes("เบิก") ||
-        ["CF", "ML", "ZF"].includes(loc) ||
-        /^(?:เบิก)?\s*(?:TM|CF|ML|ZF)\s*\d+/i.test(loc)
-      ) {
-        return null;
-      }
-      if (/^(?:\d+)?E-?10(?![0-9])/i.test(loc)) return "E10";
-      if (/^(?:\d+)?E-?0?9(?![0-9])/i.test(loc)) return "E9";
-      if (/^(?:\d+)?F(?:\b|\d|[-/_ A-Z])/i.test(loc) || loc === "F") return "F";
-      if (/^(?:\d+)?I(?:\b|\d|[-/_ A-Z])/i.test(loc) || loc === "I") return "I";
-      if (/^(?:\d+)?H(?:\b|\d|[-/_ A-Z])/i.test(loc) || loc === "H") return "H";
-      return null;
-    };
+    const resolveSapBuildingId = resolveWarehouseBuildingId;
 
     // Current SAP Stock Summary (Tons) excluding dispatched batches — overall + per building
     const sapDispatchedBatchSet = new Set<string>();
@@ -3042,10 +3290,21 @@ export function DailyReportView({
       lines.push(...activeInboundLines);
     }
 
+    const activeDispensedBuildingLines = activeDispensingBuildings.map(
+      (b) =>
+        `  • ${b.label}: ${b.coils} ${isThai ? "ม้วน" : "coils"} / ${b.weightKg.toLocaleString()} kg (${b.tons.toFixed(3)} TON)`
+    );
+
     if (activeDispensedLines.length > 0) {
       lines.push(``);
       lines.push(isThai ? `🔸 สรุปเบิกจ่ายรายเครื่องจักร:` : `🔸 Dispensing Breakdown:`);
       lines.push(...activeDispensedLines);
+    }
+
+    if (activeDispensedBuildingLines.length > 0) {
+      lines.push(``);
+      lines.push(isThai ? `🏢 สรุปการจ่ายออกแยกตามอาคาร:` : `🏢 Outbound by Building:`);
+      lines.push(...activeDispensedBuildingLines);
     }
 
     lines.push(``);
@@ -3068,6 +3327,7 @@ export function DailyReportView({
     machineDispensingRecords.length,
     smInboundChartData,
     machineDispensingChartData,
+    activeDispensingBuildings,
     bothShiftsSummary.grandTotalKg,
     bothShiftsSummary.grandTotalCoils,
   ]);
@@ -3328,11 +3588,11 @@ export function DailyReportView({
   }, [capturedSummary, activeLineMessage, formattedSelectedDateLabel, isThai, showTransientCaptureFeedback]);
 
   return (
-    <div className="space-y-3 sm:space-y-6 pb-8 sm:pb-12 animate-fade-in text-slate-800 dark:text-slate-100">
+    <div className="space-y-3 sm:space-y-4 pb-6 sm:pb-10 animate-fade-in text-[#1d2d3e] dark:text-slate-100">
       {/* =========================================================================
           REPORT MODE SWITCHER (Daily Report vs Monthly Report vs Storage Space Report)
           ========================================================================= */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs">
+      <div className={`${FIORI_PANEL} flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-2.5 py-2 sm:px-3.5`}>
         <div
           role="tablist"
           aria-label={isThai ? "ประเภทของรายงาน" : "Report Mode"}
@@ -3343,13 +3603,13 @@ export function DailyReportView({
             role="tab"
             aria-selected={reportMode === "daily"}
             onClick={() => setReportMode("daily")}
-            className={`flex-1 sm:flex-initial inline-flex min-h-[32px] items-center justify-center gap-1.5 px-2.5 sm:px-[14px] py-1.5 rounded-[3px] !text-[12.5px] sm:!text-[14px] font-semibold leading-tight transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex-1 sm:flex-initial inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               reportMode === "daily"
-                ? "bg-[#087eaf] text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
+                ? "bg-[#087eaf] text-white"
+                : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
             }`}
           >
-            <FileText size={15} className="shrink-0" />
+            <FileText size={13} className="shrink-0" />
             <span>{isThai ? "รายงานประจำวัน" : "Daily Report"}</span>
           </button>
 
@@ -3358,13 +3618,13 @@ export function DailyReportView({
             role="tab"
             aria-selected={reportMode === "monthly"}
             onClick={() => setReportMode("monthly")}
-            className={`flex-1 sm:flex-initial inline-flex min-h-[32px] items-center justify-center gap-1.5 px-2.5 sm:px-[14px] py-1.5 rounded-[3px] !text-[12.5px] sm:!text-[14px] font-semibold leading-tight transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex-1 sm:flex-initial inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               reportMode === "monthly"
-                ? "bg-[#087eaf] text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
+                ? "bg-[#087eaf] text-white"
+                : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
             }`}
           >
-            <Calendar size={15} className="shrink-0" />
+            <Calendar size={13} className="shrink-0" />
             <span>{isThai ? "รายงานประจำเดือน" : "Monthly Report"}</span>
           </button>
 
@@ -3373,27 +3633,27 @@ export function DailyReportView({
             role="tab"
             aria-selected={reportMode === "space"}
             onClick={() => setReportMode("space")}
-            className={`flex-1 sm:flex-initial inline-flex min-h-[32px] items-center justify-center gap-1.5 px-2.5 sm:px-[14px] py-1.5 rounded-[3px] !text-[12.5px] sm:!text-[14px] font-semibold leading-tight transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+            className={`flex-1 sm:flex-initial inline-flex h-full items-center justify-center gap-1.5 px-2.5 sm:px-3 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
               reportMode === "space"
-                ? "bg-[#087eaf] text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
+                ? "bg-[#087eaf] text-white"
+                : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
             }`}
           >
-            <Boxes size={15} className="shrink-0" />
+            <Boxes size={13} className="shrink-0" />
             <span className="sm:hidden">{isThai ? "พื้นที่จัดเก็บ" : "Space"}</span>
             <span className="hidden sm:inline">{isThai ? "รายงานพื้นที่จัดเก็บเหล็กสลิต" : "Storage Space Report"}</span>
           </button>
         </div>
 
-        <div className="hidden sm:flex text-[12px] font-medium text-slate-500 dark:text-slate-400 px-1 items-center gap-2">
+        <div className="hidden sm:flex text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400 px-1 items-center gap-2 whitespace-nowrap">
           <span>
             {reportMode === "daily"
               ? isThai
-                ? `โหมดรายงานรายวัน · ข้อมูลวันที่ ${selectedDate}`
+                ? `โหมดรายงานรายวัน · วันที่ ${selectedDate}`
                 : `Daily Mode · ${selectedDate}`
               : reportMode === "monthly"
               ? isThai
-                ? `โหมดรายงานสะสมรายเดือน · ประจำเดือน ${selectedMonth} (${monthlyAnalytics.activeDaysCount}/${monthlyAnalytics.daysInMonth} วันที่มีรายการ)`
+                ? `โหมดรายงานสะสมรายเดือน · ${selectedMonth} (${monthlyAnalytics.activeDaysCount}/${monthlyAnalytics.daysInMonth} วันที่มีรายการ)`
                 : `Monthly Cumulative Mode · ${selectedMonth}`
               : isThai
               ? `โหมดรายงานพื้นที่จัดเก็บเหล็กสลิต · คลังอาคาร & หน้าเครื่องจักร`
@@ -3405,19 +3665,19 @@ export function DailyReportView({
       {reportMode === "daily" ? (
         <>
           {/* =========================================================================
-              HEADER & FILTER BAR (SAP Fiori Toolbar)
+              HEADER & FILTER BAR (SAP Fiori Compact Toolbar)
               ========================================================================= */}
-      <div className="p-3.5 sm:p-4 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-3 overflow-hidden">
+      <div className={`${FIORI_PANEL} px-3 py-2.5 sm:px-4 sm:py-2.5 flex flex-col lg:flex-row lg:flex-wrap lg:items-center justify-between gap-2.5`}>
         {/* Left: Title & Subtitle */}
-        <div className="flex items-center gap-3 min-w-0 flex-1">
-          <div className="flex h-[38px] w-[38px] items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
-            <FileText size={20} />
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          <div className="flex h-8 w-8 items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
+            <FileText size={16} />
           </div>
           <div className="min-w-0 flex-1">
-            <h2 className="text-[15px] sm:text-[18px] font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 truncate">
+            <h2 className="text-[14px] sm:text-[15.5px] font-bold tracking-tight text-[#1d2d3e] dark:text-white flex items-center gap-2 truncate">
               <span className="truncate">{isThai ? "รายงานประจำวัน (Daily Report)" : "Daily Production & Material Report"}</span>
             </h2>
-            <p className="hidden sm:block text-[12px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="hidden sm:block text-[11.5px] text-[#6a6d70] dark:text-slate-400 truncate">
               {isThai
                 ? "สรุปการรับเข้าวัตถุดิบเครื่องจักร SM01 - SM04 และรายงานการเบิกจ่ายหน้าเครื่องประจำวัน"
                 : "Daily Machine Inbound & Dispensing Summary Report"}
@@ -3425,15 +3685,15 @@ export function DailyReportView({
           </div>
         </div>
 
-        {/* Right: SAP Fiori Action Controls (Date, Shift, Screenshot, LINE, Excel, Print) */}
-        <div className="flex items-center justify-start lg:justify-end gap-2 flex-wrap w-full lg:w-auto max-w-full shrink-0">
+        {/* Right: SAP Fiori Compact Action Controls (Date, Shift, Screenshot, LINE, Excel, Print) */}
+        <div className="flex items-center justify-start lg:justify-end gap-1.5 flex-wrap w-full lg:w-auto max-w-full shrink-0">
           {/* 1. Date Selector */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <label
               htmlFor="daily-report-date"
-              className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#32363a] dark:text-slate-300 whitespace-nowrap"
             >
-              <Calendar size={15} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+              <Calendar size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
               <span>{isThai ? "วันที่" : "Date"}</span>
             </label>
             <input
@@ -3444,12 +3704,12 @@ export function DailyReportView({
                 setSelectedDate(e.target.value);
                 setHasUserChangedShift(false);
               }}
-              className={`${FIORI_CONTROL_INPUT} px-2.5 font-mono font-semibold cursor-pointer`}
+              className={`${FIORI_CONTROL_INPUT} font-mono font-semibold cursor-pointer`}
             />
           </div>
 
           {/* 2. Shift Segmented Selector */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <div className={FIORI_SEGMENTED_GROUP}>
               <button
                 type="button"
@@ -3457,13 +3717,13 @@ export function DailyReportView({
                   setHasUserChangedShift(true);
                   setSelectedShift("day");
                 }}
-                className={`inline-flex min-h-[30px] items-center justify-center gap-1.5 px-3 rounded-[3px] !text-[13px] sm:!text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex h-full items-center justify-center gap-1 px-2.5 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedShift === "day"
-                    ? "bg-[#b45309] text-white shadow-xs"
-                    : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#b45309] dark:hover:text-amber-400"
+                    ? "bg-[#b45309] text-white"
+                    : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#b45309] dark:hover:text-amber-400"
                 }`}
               >
-                <Sun size={14} className="shrink-0" />
+                <Sun size={12} className="shrink-0" />
                 <span>{isThai ? "กะเช้า" : "Day"}</span>
               </button>
 
@@ -3473,19 +3733,19 @@ export function DailyReportView({
                   setHasUserChangedShift(true);
                   setSelectedShift("night");
                 }}
-                className={`inline-flex min-h-[30px] items-center justify-center gap-1.5 px-3 rounded-[3px] !text-[13px] sm:!text-[14px] font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`inline-flex h-full items-center justify-center gap-1 px-2.5 rounded-[3px] !text-[11.5px] sm:!text-[12px] font-semibold leading-none transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   selectedShift === "night"
-                    ? "bg-[#075985] text-white shadow-xs"
-                    : "text-slate-700 dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
+                    ? "bg-[#075985] text-white"
+                    : "text-[#32363a] dark:text-slate-300 hover:bg-white dark:hover:bg-[#152b4f] hover:text-[#075985] dark:hover:text-[#38bdf8]"
                 }`}
               >
-                <Moon size={14} className="shrink-0" />
+                <Moon size={12} className="shrink-0" />
                 <span>{isThai ? "กะดึก" : "Night"}</span>
               </button>
             </div>
 
-            <span className="hidden 2xl:inline-block font-mono text-[12px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap tabular-nums">
-              {selectedShift === "day" ? "08:00-20:00 น." : "20:00-08:00 น."}
+            <span className="hidden 2xl:inline-block font-mono text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 whitespace-nowrap tabular-nums">
+              {selectedShift === "day" ? "08:00-20:00" : "20:00-08:00"}
             </span>
           </div>
 
@@ -3499,12 +3759,12 @@ export function DailyReportView({
                 ? "แคปภาพเฉพาะส่วนสรุป (รับเข้าคลังรวม ถึง 4. กราฟแนวโน้มรายชั่วโมง)"
                 : "Capture summary dashboard (Total Inbound through Chart 4)"
             }
-            className={`${FIORI_BTN_PRIMARY} min-h-[36px]`}
+            className={FIORI_BTN_PRIMARY}
           >
             {isCapturingSummary && shareModalMode !== "line" ? (
-              <Loader2 size={15} className="shrink-0 animate-spin" />
+              <Loader2 size={13} className="shrink-0 animate-spin" />
             ) : (
-              <Camera size={15} className="shrink-0" />
+              <Camera size={13} className="shrink-0" />
             )}
             <span>{isThai ? "แคปหน้าจอ" : "Screenshot"}</span>
           </button>
@@ -3519,12 +3779,12 @@ export function DailyReportView({
                 ? "แชร์ภาพสรุปและข้อความแจ้งผู้จัดการผ่าน LINE"
                 : "Share summary image & message to Manager via LINE"
             }
-            className={`${FIORI_BTN_LINE} min-h-[36px]`}
+            className={FIORI_BTN_LINE}
           >
             {isCapturingSummary && shareModalMode === "line" ? (
-              <Loader2 size={15} className="shrink-0 animate-spin" />
+              <Loader2 size={13} className="shrink-0 animate-spin" />
             ) : (
-              <MessageCircle size={15} className="shrink-0" />
+              <MessageCircle size={13} className="shrink-0" />
             )}
             <span>{isThai ? "แชร์ส่ง LINE" : "Share LINE"}</span>
           </button>
@@ -3533,9 +3793,9 @@ export function DailyReportView({
           <button
             type="button"
             onClick={exportToExcel}
-            className={`${FIORI_BTN_SUCCESS} hidden sm:inline-flex min-h-[36px]`}
+            className={`${FIORI_BTN_SUCCESS} hidden sm:inline-flex`}
           >
-            <FileSpreadsheet size={15} className="shrink-0" />
+            <FileSpreadsheet size={13} className="shrink-0" />
             <span>{isThai ? "ส่งออก Excel" : "Export"}</span>
           </button>
 
@@ -3543,9 +3803,9 @@ export function DailyReportView({
           <button
             type="button"
             onClick={() => window.print()}
-            className={`${FIORI_BTN_SECONDARY} hidden sm:inline-flex min-h-[36px]`}
+            className={`${FIORI_BTN_SECONDARY} hidden sm:inline-flex`}
           >
-            <Printer size={15} className="shrink-0" />
+            <Printer size={13} className="shrink-0" />
             <span>{isThai ? "พิมพ์" : "Print"}</span>
           </button>
         </div>
@@ -3553,102 +3813,99 @@ export function DailyReportView({
 
       {/* =========================================================================
           CAPTURE BOUNDARY WRAPPER:
-          Covers strictly from KPI Card "รับเข้าคลังรวม (เครื่อง & ภายนอก)"
+          Covers strictly from KPI Strip "รับเข้าคลังรวม (เครื่อง & ภายนอก)"
           through "4. กราฟแนวโน้มการรับเข้า-เบิกจ่าย รายชั่วโมงในกะ"
           ========================================================================= */}
-      <div ref={dailySummaryCaptureRef} className="space-y-3 sm:space-y-6">
+      <div ref={dailySummaryCaptureRef} className="space-y-3">
       {/* =========================================================================
-          SECTION 3 KPI SUMMARY CARDS (Top Overview Dashboard)
+          SECTION 3 KPI SUMMARY STRIP (SAP Fiori Unified 4-Column Bar)
           ========================================================================= */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        {/* KPI 1: Total Inbound Weight (SM01-SM04 + External) */}
-        <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md border-l-4 border-l-cyan-500 relative overflow-hidden">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-              {isThai ? "รับเข้าคลังรวม (เครื่อง & ภายนอก)" : "Total Inbound"}
-            </span>
-            <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-cyan-500/10 text-cyan-500 shrink-0">
-              <TrendingUp size={14} className="sm:w-[18px] sm:h-[18px]" />
+      <div className={FIORI_PANEL}>
+        <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+          {/* KPI 1: Total Inbound Weight */}
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                {isThai ? "รับเข้าคลังรวม (เครื่อง & ภายนอก)" : "Total Inbound"}
+              </span>
+              <TrendingUp size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
+                {totalSmInboundWeightKg.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">kg</span>
+            </div>
+            <div className="mt-0.5 truncate font-mono text-[11px] font-medium text-[#556b82] dark:text-slate-400 tabular-nums">
+              {(totalSmInboundWeightKg / 1000).toFixed(3)} TON · {smInboundRecords.length} {isThai ? "รายการ" : "coils"}
             </div>
           </div>
-          <div className="mt-1 sm:mt-2 flex items-baseline gap-1 sm:gap-2">
-            <span className="text-base sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-              {totalSmInboundWeightKg.toLocaleString()}
-            </span>
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500">kg</span>
-          </div>
-          <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-cyan-600 dark:text-cyan-400 font-bold font-mono truncate">
-            = {(totalSmInboundWeightKg / 1000).toFixed(3)} TON ({smInboundRecords.length} {isThai ? "รายการ" : "coils"})
-          </div>
-        </div>
 
-        {/* KPI 2: External Purchase Inbound Weight (Placed right next to Total Inbound) */}
-        <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md border-l-4 border-l-purple-500 relative overflow-hidden">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-              {isThai ? "รับเข้าภายนอก (ซื้อลูกค้า)" : "External Inbound"}
-            </span>
-            <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-purple-500/10 text-purple-500 shrink-0">
-              <Truck size={14} className="sm:w-[18px] sm:h-[18px]" />
+          {/* KPI 2: External Purchase Inbound Weight */}
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                {isThai ? "รับเข้าภายนอก (ซื้อลูกค้า)" : "External Inbound"}
+              </span>
+              <Truck size={14} className="text-purple-600 dark:text-purple-400 shrink-0" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-purple-600 dark:text-purple-400 tabular-nums">
+                {totalExternalInboundWeightKg.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">kg</span>
+            </div>
+            <div className="mt-0.5 truncate font-mono text-[11px] font-medium text-[#556b82] dark:text-slate-400 tabular-nums">
+              {(totalExternalInboundWeightKg / 1000).toFixed(3)} TON · {externalInboundRecords.length} {isThai ? "รายการ" : "coils"}
             </div>
           </div>
-          <div className="mt-1 sm:mt-2 flex items-baseline gap-1 sm:gap-2">
-            <span className="text-base sm:text-2xl font-black text-purple-600 dark:text-purple-400 font-mono">
-              {totalExternalInboundWeightKg.toLocaleString()}
-            </span>
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500">kg</span>
-          </div>
-          <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-purple-600 dark:text-purple-400 font-bold font-mono truncate">
-            = {(totalExternalInboundWeightKg / 1000).toFixed(3)} TON ({externalInboundRecords.length} {isThai ? "รายการ" : "coils"})
-          </div>
-        </div>
 
-        {/* KPI 3: Machine Dispensed Weight */}
-        <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md border-l-4 border-l-amber-500 relative overflow-hidden">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-              {isThai ? "เบิกจ่ายหน้าเครื่อง" : "Machine Dispensed"}
-            </span>
-            <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-amber-500/10 text-amber-500 shrink-0">
-              <TrendingDown size={14} className="sm:w-[18px] sm:h-[18px]" />
+          {/* KPI 3: Machine Dispensed Weight + Active Source Buildings */}
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                {isThai ? "เบิกจ่ายหน้าเครื่อง" : "Machine Dispensed"}
+              </span>
+              <TrendingDown size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
+            </div>
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#b45309] dark:text-amber-400 tabular-nums">
+                {totalDispensedWeightKg.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">kg</span>
+            </div>
+            <div className="mt-0.5 truncate font-mono text-[11px] font-medium text-[#556b82] dark:text-slate-400 tabular-nums">
+              {(totalDispensedWeightKg / 1000).toFixed(3)} TON · {machineDispensingRecords.length} {isThai ? "รายการ" : "coils"}
+              {activeDispensingBuildings.length > 0
+                ? ` · ${activeDispensingBuildings.map((b) => (b.buildingId === "UNKNOWN" ? (isThai ? "ไม่ระบุ" : "N/A") : b.buildingId)).join(", ")}`
+                : ""}
             </div>
           </div>
-          <div className="mt-1 sm:mt-2 flex items-baseline gap-1 sm:gap-2">
-            <span className="text-base sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-              {totalDispensedWeightKg.toLocaleString()}
-            </span>
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500">kg</span>
-          </div>
-          <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-amber-600 dark:text-amber-400 font-bold font-mono truncate">
-            = {(totalDispensedWeightKg / 1000).toFixed(3)} TON ({machineDispensingRecords.length} {isThai ? "รายการ" : "coils"})
-          </div>
-        </div>
 
-        {/* KPI 4: Net Movement Balance */}
-        <div className="p-2.5 sm:p-4 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md border-l-4 border-l-emerald-500 relative overflow-hidden">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide truncate">
-              {isThai ? "ดุลเคลื่อนไหวสุทธิ" : "Net Movement Delta"}
-            </span>
-            <div className="p-1 sm:p-2 rounded-md sm:rounded-lg bg-emerald-500/10 text-emerald-500 shrink-0">
-              <ArrowRightLeft size={14} className="sm:w-[18px] sm:h-[18px]" />
+          {/* KPI 4: Net Movement Balance */}
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+            <div className="flex items-center justify-between gap-1.5">
+              <span className="truncate text-[11.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                {isThai ? "ดุลเคลื่อนไหวสุทธิ" : "Net Movement Delta"}
+              </span>
+              <ArrowRightLeft size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
             </div>
-          </div>
-          <div className="mt-1 sm:mt-2 flex items-baseline gap-1 sm:gap-2">
-            <span
-              className={`text-base sm:text-2xl font-black font-mono ${
-                totalSmInboundWeightKg - totalDispensedWeightKg >= 0
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-rose-600 dark:text-rose-400"
-              }`}
-            >
-              {(totalSmInboundWeightKg - totalDispensedWeightKg >= 0 ? "+" : "") +
-                (totalSmInboundWeightKg - totalDispensedWeightKg).toLocaleString()}
-            </span>
-            <span className="text-[10px] sm:text-xs font-bold text-slate-500">kg</span>
-          </div>
-          <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-slate-500 font-mono font-medium truncate">
-            {isThai ? "ผลต่างรับเข้า vs เบิกจ่าย" : "Inbound vs Dispensed Delta"}
+            <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+              <span
+                className={`font-mono text-[17px] sm:text-[18px] font-bold leading-tight tabular-nums ${
+                  totalSmInboundWeightKg - totalDispensedWeightKg >= 0
+                    ? "text-[#107e3e] dark:text-emerald-400"
+                    : "text-[#bb0000] dark:text-rose-400"
+                }`}
+              >
+                {(totalSmInboundWeightKg - totalDispensedWeightKg >= 0 ? "+" : "") +
+                  (totalSmInboundWeightKg - totalDispensedWeightKg).toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">kg</span>
+            </div>
+            <div className="mt-0.5 truncate text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+              {isThai ? "ผลต่างรับเข้า vs เบิกจ่าย" : "Inbound vs Dispensed Delta"}
+            </div>
           </div>
         </div>
       </div>
@@ -3656,22 +3913,22 @@ export function DailyReportView({
       {/* =========================================================================
           SECTION 3: SEPARATED MACHINE CHARTS (Inbound vs Dispensing)
           ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* Chart 1: Inbound SM01 - SM04 & External Inbound Chart */}
-        <div className="p-3 sm:p-5 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md space-y-2.5 sm:space-y-4">
-          <div className="flex items-center justify-between border-b pb-2 sm:pb-3 border-slate-200 dark:border-[#1e3a5f]">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <BarChart3 size={14} className="text-cyan-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
-              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+        <div className={FIORI_PANEL}>
+          <div className={FIORI_PANEL_HEADER}>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <BarChart3 size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
                 {isThai ? "1. กราฟสรุปการรับเข้าวัตถุดิบ (SM01-04 & รับเข้าภายนอก)" : "1. Material Inbound Summary (SM01-04 & External)"}
               </h3>
             </div>
-            <span className="hidden sm:inline-block text-xs px-2.5 py-0.5 rounded-full font-bold bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-800">
+            <span className="hidden sm:inline text-[11px] font-semibold text-[#087eaf] dark:text-[#38bdf8] whitespace-nowrap">
               {isThai ? "รับเข้าเครื่อง & ภายนอก" : "Inbound Total"}
             </span>
           </div>
 
-          <div className="h-44 sm:h-56 w-full pt-2">
+          <div className="h-44 sm:h-52 w-full p-3 pt-4">
             <svg className="w-full h-full overflow-visible" viewBox="0 0 500 200" preserveAspectRatio="none">
               {/* Grid lines */}
               {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
@@ -3769,20 +4026,20 @@ export function DailyReportView({
         </div>
 
         {/* Chart 2: Machine Dispensing Chart */}
-        <div className="p-3 sm:p-5 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md space-y-2.5 sm:space-y-4">
-          <div className="flex items-center justify-between border-b pb-2 sm:pb-3 border-slate-200 dark:border-[#1e3a5f]">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <BarChart3 size={14} className="text-amber-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
-              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+        <div className={FIORI_PANEL}>
+          <div className={FIORI_PANEL_HEADER}>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <BarChart3 size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
                 {isThai ? "2. กราฟสรุปการเบิกจ่าย รายเครื่องจักรผลิต" : "2. Machine Dispensing Summary"}
               </h3>
             </div>
-            <span className="hidden sm:inline-block text-xs px-2.5 py-0.5 rounded-full font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-              {isThai ? "เบิกจ่ายเครื่องTM,CF,MINI,ZF" : "Pure Dispensing"}
+            <span className="hidden sm:inline text-[11px] font-semibold text-[#b45309] dark:text-amber-400 whitespace-nowrap">
+              {isThai ? "เบิกจ่ายเครื่อง TM, CF, MINI, ZF" : "Pure Dispensing"}
             </span>
           </div>
 
-          <div className="h-44 sm:h-56 w-full pt-2">
+          <div className="h-44 sm:h-52 w-full p-3 pt-4">
             <svg className="w-full h-full overflow-visible" viewBox="0 0 500 200" preserveAspectRatio="none">
               {/* Grid lines */}
               {[0, 0.25, 0.5, 0.75, 1].map((ratio, idx) => {
@@ -3864,25 +4121,146 @@ export function DailyReportView({
         </div>
       </div>
 
+      {/* Outbound / Dispensing Breakdown by Source Warehouse Building */}
+      <div className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Building2 size={14} className="text-[#b45309] dark:text-amber-400 shrink-0" />
+            <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
+              {isThai ? "สรุปการจ่ายออกแยกตามอาคาร (Outbound by Building)" : "Outbound Dispatch by Source Building"}
+            </h3>
+          </div>
+          <div className="flex items-center gap-2 text-[11.5px] font-mono tabular-nums">
+            <span className="text-[#6a6d70] dark:text-slate-400">
+              {activeDispensingBuildings.length > 0
+                ? isThai
+                  ? `จ่ายออกจาก ${activeDispensingBuildings.length} อาคาร · รวม ${machineDispensingRecords.length} ม้วน (${(totalDispensedWeightKg / 1000).toFixed(3)} TON)`
+                  : `From ${activeDispensingBuildings.length} buildings · ${machineDispensingRecords.length} coils (${(totalDispensedWeightKg / 1000).toFixed(3)} TON)`
+                : isThai
+                ? "ยังไม่มีรายการจ่ายออกในกะนี้"
+                : "No outbound records in this shift"}
+            </span>
+            {dispensingBuildingFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setDispensingBuildingFilter("all")}
+                className="text-[11px] font-sans font-semibold text-[#087eaf] hover:underline cursor-pointer dark:text-[#38bdf8]"
+              >
+                {isThai ? "แสดงทั้งหมด" : "Show All"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div
+          className={`grid grid-cols-2 sm:grid-cols-3 ${
+            dispensingByBuildingSummary.length >= 6 ? "lg:grid-cols-6" : "lg:grid-cols-5"
+          } divide-x divide-y lg:divide-y-0 divide-[#e5eaee] dark:divide-[#1e3a5f]`}
+        >
+          {dispensingByBuildingSummary.map((b) => {
+            const isSelected = dispensingBuildingFilter === b.buildingId;
+            const hasData = b.coils > 0;
+            return (
+              <button
+                key={b.buildingId}
+                type="button"
+                onClick={() =>
+                  setDispensingBuildingFilter((prev) => (prev === b.buildingId ? "all" : b.buildingId))
+                }
+                className={`flex flex-col justify-between px-3 py-2.5 text-left transition-colors cursor-pointer ${
+                  isSelected
+                    ? "bg-[#edf7fb] dark:bg-[#0d2442] ring-1 ring-inset ring-[#087eaf] dark:ring-[#38bdf8]"
+                    : hasData
+                    ? "bg-white hover:bg-[#f7f9fb] dark:bg-[#111e38] dark:hover:bg-[#152544]"
+                    : "bg-[#fafbfc] hover:bg-[#f5f7fa] dark:bg-[#0e1930] dark:hover:bg-[#152544]"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 w-full">
+                  <span
+                    className={`text-[12px] font-bold truncate ${
+                      hasData
+                        ? "text-[#1d2d3e] dark:text-white"
+                        : "text-[#8c96a0] dark:text-slate-500"
+                    }`}
+                  >
+                    {b.label}
+                  </span>
+                  <span
+                    className={`font-mono text-[11px] font-bold tabular-nums shrink-0 ${
+                      hasData
+                        ? "text-[#b45309] dark:text-amber-400"
+                        : "text-[#8c96a0] dark:text-slate-500"
+                    }`}
+                  >
+                    {b.percentage}%
+                  </span>
+                </div>
+
+                <div className="mt-1 flex items-baseline justify-between gap-1 w-full">
+                  <span
+                    className={`font-mono text-[14px] font-bold tabular-nums leading-tight ${
+                      hasData
+                        ? "text-[#1d2d3e] dark:text-white"
+                        : "text-[#8c96a0] dark:text-slate-500"
+                    }`}
+                  >
+                    {b.weightKg.toLocaleString()}
+                    <span className="ml-0.5 text-[10.5px] font-medium text-[#6a6d70] dark:text-slate-400">kg</span>
+                  </span>
+                  <span
+                    className={`font-mono text-[11px] font-semibold tabular-nums ${
+                      hasData
+                        ? "text-[#075985] dark:text-[#38bdf8]"
+                        : "text-[#8c96a0] dark:text-slate-500"
+                    }`}
+                  >
+                    {b.coils} {isThai ? "ม้วน" : "coils"}
+                  </span>
+                </div>
+
+                <div className="mt-1.5 h-[3px] w-full overflow-hidden rounded-full bg-[#e5eaee] dark:bg-[#1e3a5f]">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      b.buildingId === "UNKNOWN"
+                        ? "bg-slate-400 dark:bg-slate-500"
+                        : "bg-[#d97706] dark:bg-amber-400"
+                    }`}
+                    style={{ width: `${Math.min(100, b.percentage)}%` }}
+                  />
+                </div>
+
+                <div className="mt-1 flex items-center justify-between gap-1 text-[10.5px] font-mono text-[#6a6d70] dark:text-slate-400 w-full">
+                  <span className="tabular-nums">{b.tons.toFixed(2)} T</span>
+                  <span className="truncate text-right">
+                    {b.machines.length > 0 ? `→ ${b.machines.slice(0, 3).join(", ")}${b.machines.length > 3 ? "…" : ""}` : "-"}
+                  </span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Row 2: Grade Donut Chart & Shift Hourly Timeline */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
         {/* Chart 3: Inbound vs Outbound Distribution Donut (Combined across Both Shifts) */}
-        <div className="lg:col-span-1 p-3 sm:p-5 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md space-y-2.5 sm:space-y-3.5 flex flex-col justify-between">
-          <div className="flex items-center justify-between gap-2 border-b pb-2 sm:pb-3 border-slate-200 dark:border-[#1e3a5f]">
-            <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-              <PieChartIcon size={14} className="text-purple-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
-              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">
+        <div className={`${FIORI_PANEL} lg:col-span-1 flex flex-col justify-between`}>
+          <div className={FIORI_PANEL_HEADER}>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <PieChartIcon size={14} className="text-purple-600 dark:text-purple-400 shrink-0" />
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
                 {isThai ? "3. สัดส่วนการรับเข้า-จ่ายออก ทั้ง2กะ" : "3. Inbound-Outbound Distribution (Both Shifts)"}
               </h3>
             </div>
-            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-800 whitespace-nowrap shrink-0">
+            <span className="text-[11px] font-semibold text-purple-600 dark:text-purple-400 whitespace-nowrap shrink-0">
               {isThai ? "กะเช้า + กะดึก" : "Day + Night"}
             </span>
           </div>
 
+          <div className="p-3 space-y-2.5 flex flex-col justify-between flex-1">
           {/* 2-Shift Combined Inbound & Outbound Summary Strip */}
           <div className="grid grid-cols-2 gap-2 text-xs">
-            <div className="p-2 rounded-xl bg-cyan-50/70 dark:bg-[#0c1930] border border-cyan-200/80 dark:border-cyan-900/50">
+            <div className="p-2 rounded-[4px] bg-[#f5f9fc] dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f]">
               <div className="text-[10px] font-bold text-cyan-700 dark:text-cyan-400 flex items-center justify-between">
                 <span>{isThai ? "รับเข้า (2 กะ)" : "Inbound (2 Shifts)"}</span>
                 <span className="font-mono">{bothShiftsSummary.inboundPercent}%</span>
@@ -3895,7 +4273,7 @@ export function DailyReportView({
               </div>
             </div>
 
-            <div className="p-2 rounded-xl bg-amber-50/70 dark:bg-[#0c1930] border border-amber-200/80 dark:border-amber-900/50">
+            <div className="p-2 rounded-[4px] bg-[#fdfaf5] dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f]">
               <div className="text-[10px] font-bold text-amber-700 dark:text-amber-400 flex items-center justify-between">
                 <span>{isThai ? "จ่ายออก (2 กะ)" : "Outbound (2 Shifts)"}</span>
                 <span className="font-mono">{bothShiftsSummary.outboundPercent}%</span>
@@ -3967,7 +4345,7 @@ export function DailyReportView({
               {inOutDistribution.map((item) => (
                 <div
                   key={item.key}
-                  className="p-2 rounded-xl bg-slate-50/90 dark:bg-[#0c1930] border border-slate-200/80 dark:border-[#1e3a5f] text-xs space-y-1"
+                  className="p-2 rounded-[4px] bg-[#f7f9fb] dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f] text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5">
@@ -4013,30 +4391,31 @@ export function DailyReportView({
               ))}
             </div>
           </div>
+          </div>
         </div>
 
         {/* Chart 4: Shift Timeline Hourly Throughput Area Chart */}
-        <div className="lg:col-span-2 p-3 sm:p-5 rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md space-y-2.5 sm:space-y-3">
-          <div className="flex items-center justify-between border-b pb-2 sm:pb-3 border-slate-200 dark:border-[#1e3a5f]">
-            <div className="flex items-center gap-1.5 sm:gap-2">
-              <Activity size={14} className="text-emerald-500 shrink-0 sm:w-[18px] sm:h-[18px]" />
-              <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+        <div className={`${FIORI_PANEL} lg:col-span-2`}>
+          <div className={FIORI_PANEL_HEADER}>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Activity size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
+              <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
                 {isThai ? "4. กราฟแนวโน้มการรับเข้า-เบิกจ่าย รายชั่วโมงในกะ" : "4. Hourly Shift Throughput Timeline"}
               </h3>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3 text-[10.5px] sm:text-xs font-bold shrink-0">
+            <div className="flex items-center gap-3 text-[11px] font-semibold shrink-0">
               <div className="flex items-center gap-1">
-                <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-sky-500 inline-block" />
+                <span className="w-2 h-2 rounded-full bg-sky-500 inline-block" />
                 <span>{isThai ? "รับเข้า" : "Inbound"}</span>
               </div>
               <div className="flex items-center gap-1">
-                <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-500 inline-block" />
+                <span className="w-2 h-2 rounded-full bg-amber-500 inline-block" />
                 <span>{isThai ? "เบิกจ่าย" : "Dispensed"}</span>
               </div>
             </div>
           </div>
 
-          <div className="h-36 sm:h-44 w-full pt-2">
+          <div className="h-36 sm:h-44 w-full p-3 pt-4">
             <svg className="w-full h-full overflow-visible" viewBox="0 0 600 140" preserveAspectRatio="none">
               {/* Grid Lines */}
               {[0, 0.5, 1].map((r, i) => {
@@ -4169,20 +4548,20 @@ export function DailyReportView({
       {/* =========================================================================
           SECTION 1: รายงานการรับเข้าจากเครื่องจักร SM01 - SM04 (Table)
           ========================================================================= */}
-      <section className="rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md overflow-hidden">
-        <div className="p-2.5 sm:p-5 bg-slate-50 dark:bg-[#0d1b33] border-b border-slate-200 dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 shrink-0">
-              <Layers size={14} className="sm:w-5 sm:h-5" />
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
+              <Layers size={14} />
             </div>
-            <div>
-              <h3 className="text-xs sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center flex-wrap gap-1.5 sm:gap-2">
+            <div className="min-w-0">
+              <h3 className="text-[12.5px] sm:text-[13px] font-bold text-[#1d2d3e] dark:text-white flex items-center flex-wrap gap-1.5">
                 <span>{isThai ? "ส่วนที่ 1: รายงานการรับเข้าคลังทั้งหมด (เครื่องจักร SM01-SM04 & รับเข้าภายนอก)" : "Section 1: Total Warehouse Inbound Report (SM01-04 & External)"}</span>
-                <span className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full font-bold bg-cyan-100 dark:bg-cyan-950 text-cyan-700 dark:text-cyan-300">
-                  {smInboundRecords.length} {isThai ? "รายการ" : "records"}
+                <span className="font-mono text-[11.5px] font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
+                  ({smInboundRecords.length} {isThai ? "รายการ" : "records"})
                 </span>
               </h3>
-              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="hidden sm:block text-[11px] text-[#6a6d70] dark:text-slate-400">
                 {isThai
                   ? "ตารางสรุปรายการวัตถุดิบเหล็กสลิตที่รับเข้าจากเครื่องจักร SM01 - SM04 และการรับเข้าภายนอกในกะและวันที่เลือก"
                   : "Summary of raw materials received from SM01-04 machines and external purchases"}
@@ -4190,12 +4569,12 @@ export function DailyReportView({
             </div>
           </div>
 
-          <div className="text-left sm:text-right font-mono text-[11px] sm:text-xs font-bold text-cyan-600 dark:text-cyan-400">
+          <div className="text-left sm:text-right font-mono text-[11.5px] font-semibold text-[#087eaf] dark:text-[#38bdf8] tabular-nums whitespace-nowrap">
             {isThai ? "น้ำหนักรวมรับเข้า: " : "Total Inbound: "}
-            <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+            <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white">
               {totalSmInboundWeightKg.toLocaleString()} kg
             </span>{" "}
-            ({(totalSmInboundWeightKg / 1000).toFixed(3)} TON)
+            <span className="text-[#6a6d70] dark:text-slate-400">({(totalSmInboundWeightKg / 1000).toFixed(3)} TON)</span>
           </div>
         </div>
 
@@ -4210,24 +4589,24 @@ export function DailyReportView({
           return (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-[10.5px] sm:text-xs border-collapse">
+                <table className="w-full text-left text-[12px] border-collapse">
                   <thead>
-                    <tr className="bg-slate-100 dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-[#1e3a5f] whitespace-nowrap">
-                      <th className="!p-1.5 sm:!p-3 !text-center w-10 sm:w-14">#</th>
-                      <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "เวลา" : "Time"}</th>
-                      <th className="!p-1.5 sm:!p-3 !text-left">{isThai ? "เลขที่ Batch" : "Batch Barcode"}</th>
-                      <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "เครื่องจักร" : "Machine"}</th>
-                      <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "เกรด (Grade)" : "Grade"}</th>
-                      <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "ความหนา" : "Thickness"}</th>
-                      <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "ความกว้าง" : "Width"}</th>
-                      <th className="!p-1.5 sm:!p-3 !text-right">{isThai ? "น้ำหนัก (kg)" : "Weight (kg)"}</th>
-                      <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "ผู้บันทึก" : "Recorded By"}</th>
+                    <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300 whitespace-nowrap">
+                      <th className="!px-2.5 !py-2 !text-center w-10">#</th>
+                      <th className="!px-2.5 !py-2 !text-center">{isThai ? "เวลา" : "Time"}</th>
+                      <th className="!px-2.5 !py-2 !text-left">{isThai ? "เลขที่ Batch" : "Batch Barcode"}</th>
+                      <th className="!px-2.5 !py-2 !text-center">{isThai ? "เครื่องจักร" : "Machine"}</th>
+                      <th className="!px-2.5 !py-2 !text-center">{isThai ? "เกรด (Grade)" : "Grade"}</th>
+                      <th className="!px-2.5 !py-2 !text-center">{isThai ? "ความหนา" : "Thickness"}</th>
+                      <th className="!px-2.5 !py-2 !text-center">{isThai ? "ความกว้าง" : "Width"}</th>
+                      <th className="!px-2.5 !py-2 !text-right">{isThai ? "น้ำหนัก (kg)" : "Weight (kg)"}</th>
+                      <th className="!px-2.5 !py-2 !text-center">{isThai ? "ผู้บันทึก" : "Recorded By"}</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
+                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
                     {totalSmRecords === 0 ? (
                       <tr>
-                        <td colSpan={9} className="!p-5 sm:!p-8 !text-center text-slate-400 text-[11px] sm:text-xs font-medium">
+                        <td colSpan={9} className="!px-4 !py-6 !text-center text-[#6a6d70] dark:text-slate-400 text-[12px] font-medium">
                           {isThai
                             ? `ไม่พบข้อมูลการรับเข้าจากเครื่องจักร SM01 - SM04 ในวันที่ ${selectedDate} (${
                                 selectedShift === "day" ? "กะเช้า" : "กะดึก"
@@ -4241,38 +4620,38 @@ export function DailyReportView({
                         return (
                           <tr
                             key={r.id || r.batch + pIdx}
-                            className="hover:bg-cyan-50/40 dark:hover:bg-cyan-950/20 transition-colors whitespace-nowrap"
+                            className="hover:bg-[#f5faff] dark:hover:bg-[#152544] transition-colors whitespace-nowrap"
                           >
-                            <td className="!p-1.5 sm:!p-3 !text-center font-mono text-slate-400 tabular-nums">{globalIdx}</td>
-                            <td className="!p-1.5 sm:!p-3 !text-center font-mono font-bold text-slate-600 dark:text-slate-300 tabular-nums">
+                            <td className="!px-2.5 !py-2 !text-center font-mono text-[11.5px] text-[#6a6d70] dark:text-slate-400 tabular-nums">{globalIdx}</td>
+                            <td className="!px-2.5 !py-2 !text-center font-mono font-semibold text-[#32363a] dark:text-slate-300 tabular-nums">
                               {formatTimeDisplay(r.scanTimestamp)}
                             </td>
-                            <td className="!p-1.5 sm:!p-3 !text-left font-mono font-black text-cyan-600 dark:text-cyan-400">{r.batch}</td>
-                            <td className="!p-1.5 sm:!p-3 !text-center">
+                            <td className="!px-2.5 !py-2 !text-left font-mono font-bold text-[#087eaf] dark:text-[#38bdf8]">{r.batch}</td>
+                            <td className="!px-2.5 !py-2 !text-center">
                               {r.machine === "EXTERNAL" || r.inboundType === "external" ? (
-                                <span className="px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-bold font-mono bg-purple-100 dark:bg-purple-950/80 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800 inline-flex items-center gap-1">
-                                  <Truck size={12} />
+                                <span className="px-1.5 py-0.5 rounded-[3px] text-[11px] font-bold font-mono bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 inline-flex items-center gap-1">
+                                  <Truck size={11} />
                                   <span>{isThai ? "รับเข้าภายนอก" : "EXTERNAL"}</span>
                                 </span>
                               ) : (
-                                <span className="px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-bold font-mono bg-cyan-100 dark:bg-cyan-950 text-cyan-800 dark:text-cyan-300 border border-cyan-300 dark:border-cyan-800">
+                                <span className="px-1.5 py-0.5 rounded-[3px] text-[11px] font-bold font-mono bg-[#edf7fb] dark:bg-[#0d2442] text-[#075985] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f]">
                                   {r.machine || "SM01"}
                                 </span>
                               )}
                             </td>
-                            <td className="!p-1.5 sm:!p-3 !text-center font-mono font-bold text-slate-800 dark:text-slate-200">
+                            <td className="!px-2.5 !py-2 !text-center font-mono font-semibold text-[#1d2d3e] dark:text-slate-200">
                               {r.grade || "SS400"}
                             </td>
-                            <td className="!p-1.5 sm:!p-3 !text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums">
+                            <td className="!px-2.5 !py-2 !text-center font-mono text-[#4a5568] dark:text-slate-300 tabular-nums">
                               {formatDimension2Decimals(r.certThickness, "2.50 mm")}
                             </td>
-                            <td className="!p-1.5 sm:!p-3 !text-center font-mono text-slate-600 dark:text-slate-300 tabular-nums">
+                            <td className="!px-2.5 !py-2 !text-center font-mono text-[#4a5568] dark:text-slate-300 tabular-nums">
                               {formatDimension2Decimals(r.width, "100.00 mm")}
                             </td>
-                            <td className="!p-1.5 sm:!p-3 !text-right font-mono font-black text-slate-900 dark:text-white tabular-nums">
+                            <td className="!px-2.5 !py-2 !text-right font-mono font-bold text-[#1d2d3e] dark:text-white tabular-nums">
                               {(r.weightKg || 0).toLocaleString()} kg
                             </td>
-                            <td className="!p-1.5 sm:!p-3 !text-center text-slate-600 dark:text-slate-400 text-[10.5px] sm:text-[11.5px]">
+                            <td className="!px-2.5 !py-2 !text-center text-[#556b82] dark:text-slate-400 text-[11.5px]">
                               {r.conditionText || "Operator SM"}
                             </td>
                           </tr>
@@ -4281,15 +4660,15 @@ export function DailyReportView({
                     )}
                   </tbody>
                   {totalSmRecords > 0 && (
-                    <tfoot className="bg-slate-100 dark:bg-[#0c1930] font-bold border-t-2 border-slate-300 dark:border-[#1e3a5f] whitespace-nowrap">
+                    <tfoot className="bg-[#f2f5f7] dark:bg-[#0a162b] font-bold border-t border-[#d9e0e5] dark:border-[#1e3a5f] whitespace-nowrap">
                       <tr>
-                        <td colSpan={7} className="!p-1.5 sm:!p-3 !text-right uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                        <td colSpan={7} className="!px-2.5 !py-2 !text-right text-[11.5px] text-[#4a5568] dark:text-slate-300">
                           {isThai ? "ยอดรวมน้ำหนักรับเข้าทั้งหมด (Total Inbound Weight):" : "Total Inbound Weight:"}
                         </td>
-                        <td className="!p-1.5 sm:!p-3 !text-right font-mono font-black text-xs sm:text-sm text-cyan-600 dark:text-cyan-400 tabular-nums">
+                        <td className="!px-2.5 !py-2 !text-right font-mono font-bold text-[12.5px] text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
                           {totalSmInboundWeightKg.toLocaleString()} kg
                         </td>
-                        <td className="!p-1.5 sm:!p-3 !text-center font-mono text-[10.5px] sm:text-xs text-slate-500 tabular-nums">
+                        <td className="!px-2.5 !py-2 !text-center font-mono text-[11.5px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
                           ({(totalSmInboundWeightKg / 1000).toFixed(3)} TON)
                         </td>
                       </tr>
@@ -4298,25 +4677,25 @@ export function DailyReportView({
                 </table>
               </div>
 
-              {/* Section 1 Pagination Control Bar (SAP Fiori) */}
+              {/* Section 1 Pagination Control Bar (SAP Fiori Compact) */}
               {totalSmRecords > 0 && (
-                <div className="px-3.5 py-2.5 sm:px-4 sm:py-3 bg-[#f5f8fa] dark:bg-[#0d1b33]/90 border-t border-[#d9e2e8] dark:border-[#1e3a5f] flex flex-col sm:flex-row items-center justify-between gap-2.5 text-[12.5px] font-semibold text-slate-600 dark:text-slate-300">
+                <div className="px-3.5 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-t border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-col sm:flex-row items-center justify-between gap-2 text-[11.5px] font-semibold text-[#4a5568] dark:text-slate-300">
                   {/* Left: Info & Rows per page selector */}
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="tabular-nums">
                       {isThai
-                        ? `แสดงรายการที่ ${smStartIndex + 1} - ${smEndIndex} จากทั้งหมด ${totalSmRecords.toLocaleString()} รายการ`
-                        : `Showing ${smStartIndex + 1} - ${smEndIndex} of ${totalSmRecords.toLocaleString()} records`}
+                        ? `แสดง ${smStartIndex + 1}–${smEndIndex} จาก ${totalSmRecords.toLocaleString()} รายการ`
+                        : `Showing ${smStartIndex + 1}–${smEndIndex} of ${totalSmRecords.toLocaleString()}`}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[12px] text-slate-500 dark:text-slate-400">{isThai ? "แสดงหน้าละ:" : "Per page:"}</span>
+                      <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">{isThai ? "หน้าละ:" : "Per page:"}</span>
                       <select
                         value={smInboundPageSize}
                         onChange={(e) => {
                           setSmInboundPageSize(Number(e.target.value));
                           setSmInboundPage(1);
                         }}
-                        className={`${FIORI_CONTROL_INPUT} !h-[32px] px-2.5 !text-[13px] font-mono cursor-pointer`}
+                        className={`${FIORI_CONTROL_INPUT} !h-[28px] !px-2 !text-[11.5px] font-mono cursor-pointer`}
                       >
                         <option value={10}>10</option>
                         <option value={20}>20</option>
@@ -4334,12 +4713,12 @@ export function DailyReportView({
                       onClick={() => setSmInboundPage((p) => Math.max(1, p - 1))}
                       className={FIORI_BTN_COMPACT_SECONDARY}
                     >
-                      <ChevronLeft size={14} />
-                      <span>{isThai ? "หน้าก่อนหน้า" : "Prev"}</span>
+                      <ChevronLeft size={13} />
+                      <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
                     </button>
 
-                    <span className="inline-flex min-h-[30px] items-center px-3 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#075985] dark:text-[#38bdf8] font-mono tabular-nums font-semibold text-[12.5px] border border-[#b9c9d2] dark:border-[#1e3a5f]">
-                      {isThai ? `หน้า ${currentSmPage} / ${totalSmPages}` : `Page ${currentSmPage} of ${totalSmPages}`}
+                    <span className="inline-flex h-[28px] items-center px-2.5 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d223f] text-[#075985] dark:text-[#38bdf8] font-mono tabular-nums font-semibold text-[11.5px] border border-[#b9c9d2] dark:border-[#1e3a5f]">
+                      {isThai ? `หน้า ${currentSmPage} / ${totalSmPages}` : `${currentSmPage} / ${totalSmPages}`}
                     </span>
 
                     <button
@@ -4348,8 +4727,8 @@ export function DailyReportView({
                       onClick={() => setSmInboundPage((p) => Math.min(totalSmPages, p + 1))}
                       className={FIORI_BTN_COMPACT_SECONDARY}
                     >
-                      <span>{isThai ? "หน้าถัดไป" : "Next"}</span>
-                      <ChevronRight size={14} />
+                      <span>{isThai ? "ถัดไป" : "Next"}</span>
+                      <ChevronRight size={13} />
                     </button>
                   </div>
                 </div>
@@ -4362,54 +4741,80 @@ export function DailyReportView({
       {/* =========================================================================
           SECTION 2: รายงานการเบิกจ่ายหน้าเครื่อง (Machine Issuance / Dispensing Report)
           ========================================================================= */}
-      <section className="rounded-xl sm:rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-md overflow-hidden">
-        <div className="p-2.5 sm:p-5 bg-slate-50 dark:bg-[#0d1b33] border-b border-slate-200 dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="p-1.5 sm:p-2.5 rounded-lg sm:rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">
-              <Cpu size={14} className="sm:w-5 sm:h-5" />
+      <section className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-amber-50 dark:bg-amber-950/50 text-[#b45309] dark:text-amber-400 border border-amber-200 dark:border-amber-800 shrink-0">
+              <Cpu size={14} />
             </div>
-            <div>
-              <h3 className="text-xs sm:text-base font-extrabold text-slate-900 dark:text-white flex items-center flex-wrap gap-1.5 sm:gap-2">
+            <div className="min-w-0">
+              <h3 className="text-[12.5px] sm:text-[13px] font-bold text-[#1d2d3e] dark:text-white flex items-center flex-wrap gap-1.5">
                 <span>{isThai ? "ส่วนที่ 2: รายงานการเบิกจ่ายหน้าเครื่อง (Machine Issuance / Dispensing)" : "Section 2: Machine Dispensing Report"}</span>
-                <span className="text-[10px] sm:text-xs px-1.5 sm:px-2 py-0.5 rounded-full font-bold bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300">
-                  {machineDispensingRecords.length} {isThai ? "รายการ" : "records"}
+                <span className="font-mono text-[11.5px] font-semibold text-[#b45309] dark:text-amber-400 tabular-nums">
+                  ({filteredMachineDispensingRecords.length}
+                  {dispensingBuildingFilter !== "all" ? ` / ${machineDispensingRecords.length}` : ""} {isThai ? "รายการ" : "records"})
                 </span>
               </h3>
-              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="hidden sm:block text-[11px] text-[#6a6d70] dark:text-slate-400">
                 {isThai
-                  ? "ตารางสรุปรายการเบิกจ่ายวัตถุดิบเหล็กสลิตไปหน้าเครื่องจักรผลิตในกะและวันที่เลือก"
-                  : "Summary of materials dispensed to machine stations"}
+                  ? "ตารางสรุปรายการเบิกจ่ายวัตถุดิบเหล็กสลิตไปหน้าเครื่องจักรผลิต พร้อมระบุอาคารต้นทางที่จ่ายออก"
+                  : "Summary of materials dispensed to machine stations with source warehouse building"}
               </p>
             </div>
           </div>
 
-          <div className="text-left sm:text-right font-mono text-[11px] sm:text-xs font-bold text-amber-600 dark:text-amber-400">
-            {isThai ? "น้ำหนักรวมเบิกจ่าย: " : "Total Dispensed: "}
-            <span className="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
-              {totalDispensedWeightKg.toLocaleString()} kg
-            </span>{" "}
-            ({(totalDispensedWeightKg / 1000).toFixed(3)} TON)
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Compact Source Building Filter */}
+            <div className="flex items-center gap-1.5">
+              <Building2 size={13} className="text-[#6a6d70] dark:text-slate-400 shrink-0" />
+              <select
+                value={dispensingBuildingFilter}
+                onChange={(e) => setDispensingBuildingFilter(e.target.value as "all" | OutboundBuildingId)}
+                aria-label={isThai ? "กรองตามอาคารต้นทาง" : "Filter by Source Building"}
+                className={`${FIORI_CONTROL_INPUT} !h-[28px] !px-2 !text-[11.5px] cursor-pointer`}
+              >
+                <option value="all">{isThai ? "ทุกอาคาร" : "All Buildings"}</option>
+                {dispensingByBuildingSummary.map((b) => (
+                  <option key={b.buildingId} value={b.buildingId}>
+                    {b.label} ({b.coils})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="text-left sm:text-right font-mono text-[11.5px] font-semibold text-[#b45309] dark:text-amber-400 tabular-nums whitespace-nowrap">
+              {isThai ? "น้ำหนักรวมเบิกจ่าย: " : "Total Dispensed: "}
+              <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white">
+                {filteredDispensedWeightKg.toLocaleString()} kg
+              </span>{" "}
+              <span className="text-[#6a6d70] dark:text-slate-400">({(filteredDispensedWeightKg / 1000).toFixed(3)} TON)</span>
+            </div>
           </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-[10.5px] sm:text-xs border-collapse">
+          <table className="w-full text-left text-[12px] border-collapse">
             <thead>
-              <tr className="bg-slate-100 dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-[#1e3a5f] whitespace-nowrap">
-                <th className="!p-1.5 sm:!p-3 !text-center w-10 sm:w-14">#</th>
-                <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "เวลา" : "Time"}</th>
-                <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "เลขที่ใบสั่งเบิก" : "Order No."}</th>
-                <th className="!p-1.5 sm:!p-3 !text-left">{isThai ? "เลขที่ Batch" : "Batch Barcode"}</th>
-                <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "เครื่องจักรปลายทาง" : "Destination Machine"}</th>
-                <th className="!p-1.5 sm:!p-3 !text-right">{isThai ? "น้ำหนักที่เบิก (kg)" : "Dispensed Wt (kg)"}</th>
-                <th className="!p-1.5 sm:!p-3 !text-center">{isThai ? "สถานะการเบิก" : "Status"}</th>
+              <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300 whitespace-nowrap">
+                <th className="!px-2.5 !py-2 !text-center w-10">#</th>
+                <th className="!px-2.5 !py-2 !text-center">{isThai ? "เวลา" : "Time"}</th>
+                <th className="!px-2.5 !py-2 !text-center">{isThai ? "เลขที่ใบสั่งเบิก" : "Order No."}</th>
+                <th className="!px-2.5 !py-2 !text-left">{isThai ? "เลขที่ Batch" : "Batch Barcode"}</th>
+                <th className="!px-2.5 !py-2 !text-center">{isThai ? "ออกจากอาคาร" : "Source Building"}</th>
+                <th className="!px-2.5 !py-2 !text-center">{isThai ? "เครื่องจักรปลายทาง" : "Destination Machine"}</th>
+                <th className="!px-2.5 !py-2 !text-right">{isThai ? "น้ำหนักที่เบิก (kg)" : "Dispensed Wt (kg)"}</th>
+                <th className="!px-2.5 !py-2 !text-center">{isThai ? "สถานะการเบิก" : "Status"}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
-              {machineDispensingRecords.length === 0 ? (
+            <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
+              {filteredMachineDispensingRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="!p-5 sm:!p-8 !text-center text-slate-400 text-[11px] sm:text-xs font-medium">
-                    {isThai
+                  <td colSpan={8} className="!px-4 !py-6 !text-center text-[#6a6d70] dark:text-slate-400 text-[12px] font-medium">
+                    {dispensingBuildingFilter !== "all"
+                      ? isThai
+                        ? `ไม่พบข้อมูลการเบิกจ่ายที่ออกจาก ${getOutboundBuildingLabel(dispensingBuildingFilter, true)} ในกะนี้`
+                        : `No machine dispensing data from ${getOutboundBuildingLabel(dispensingBuildingFilter, false)} in this shift.`
+                      : isThai
                       ? `ไม่พบข้อมูลการเบิกจ่ายหน้าเครื่อง ในวันที่ ${selectedDate} (${
                           selectedShift === "day" ? "กะเช้า" : "กะดึก"
                         })`
@@ -4417,28 +4822,47 @@ export function DailyReportView({
                   </td>
                 </tr>
               ) : (
-                machineDispensingRecords.map((r, idx) => (
+                filteredMachineDispensingRecords.map((r, idx) => (
                   <tr
                     key={r.id || r.batch + idx}
-                    className="hover:bg-amber-50/40 dark:hover:bg-amber-950/20 transition-colors whitespace-nowrap"
+                    className="hover:bg-[#f5faff] dark:hover:bg-[#152544] transition-colors whitespace-nowrap"
                   >
-                    <td className="!p-1.5 sm:!p-3 !text-center font-mono text-slate-400 tabular-nums">{idx + 1}</td>
-                    <td className="!p-1.5 sm:!p-3 !text-center font-mono font-bold text-slate-600 dark:text-slate-300 tabular-nums">{r.time}</td>
-                    <td className="!p-1.5 sm:!p-3 !text-center font-mono font-bold text-amber-600 dark:text-amber-400">
+                    <td className="!px-2.5 !py-2 !text-center font-mono text-[11.5px] text-[#6a6d70] dark:text-slate-400 tabular-nums">{idx + 1}</td>
+                    <td className="!px-2.5 !py-2 !text-center font-mono font-semibold text-[#32363a] dark:text-slate-300 tabular-nums">{r.time}</td>
+                    <td className="!px-2.5 !py-2 !text-center font-mono font-semibold text-[#b45309] dark:text-amber-400">
                       {r.orderNo !== "-" ? `#${r.orderNo}` : "-"}
                     </td>
-                    <td className="!p-1.5 sm:!p-3 !text-left font-mono font-black text-slate-900 dark:text-white">{r.batch}</td>
-                    <td className="!p-1.5 sm:!p-3 !text-center">
-                      <span className="px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-bold font-mono bg-purple-100 dark:bg-purple-950 text-purple-800 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
+                    <td className="!px-2.5 !py-2 !text-left font-mono font-bold text-[#1d2d3e] dark:text-white">{r.batch}</td>
+                    <td className="!px-2.5 !py-2 !text-center">
+                      <div className="inline-flex items-center justify-center gap-1.5">
+                        <span
+                          className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] text-[11px] font-bold border ${
+                            r.sourceBuildingId === "UNKNOWN"
+                              ? "bg-[#f5f7fa] dark:bg-[#0d1b33] text-[#6a6d70] dark:text-slate-400 border-[#d9e0e5] dark:border-[#1e3a5f]"
+                              : "bg-[#edf7fb] dark:bg-[#0d2442] text-[#075985] dark:text-[#38bdf8] border-[#b9c9d2] dark:border-[#1e3a5f]"
+                          }`}
+                        >
+                          <Building2 size={11} className="shrink-0" />
+                          <span>{r.sourceBuildingLabel}</span>
+                        </span>
+                        {r.sourceLocation && (
+                          <span className="font-mono text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                            {r.sourceLocation}
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="!px-2.5 !py-2 !text-center">
+                      <span className="px-1.5 py-0.5 rounded-[3px] text-[11px] font-bold font-mono bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
                         {r.destinationMachine}
                       </span>
                     </td>
-                    <td className="!p-1.5 sm:!p-3 !text-right font-mono font-black text-slate-900 dark:text-white tabular-nums">
+                    <td className="!px-2.5 !py-2 !text-right font-mono font-bold text-[#1d2d3e] dark:text-white tabular-nums">
                       {r.weightKg.toLocaleString()} kg
                     </td>
-                    <td className="!p-1.5 sm:!p-3 !text-center">
-                      <span className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-0.5 rounded-md text-[10px] sm:text-[10.5px] font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                        <CheckCircle2 size={11} className="sm:w-3 sm:h-3" />
+                    <td className="!px-2.5 !py-2 !text-center">
+                      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#107e3e] dark:text-emerald-400">
+                        <CheckCircle2 size={12} className="shrink-0" />
                         <span>{r.status}</span>
                       </span>
                     </td>
@@ -4446,17 +4870,23 @@ export function DailyReportView({
                 ))
               )}
             </tbody>
-            {machineDispensingRecords.length > 0 && (
-              <tfoot className="bg-slate-100 dark:bg-[#0c1930] font-bold border-t-2 border-slate-300 dark:border-[#1e3a5f] whitespace-nowrap">
+            {filteredMachineDispensingRecords.length > 0 && (
+              <tfoot className="bg-[#f2f5f7] dark:bg-[#0a162b] font-bold border-t border-[#d9e0e5] dark:border-[#1e3a5f] whitespace-nowrap">
                 <tr>
-                  <td colSpan={5} className="!p-1.5 sm:!p-3 !text-right uppercase tracking-wider text-slate-600 dark:text-slate-300">
-                    {isThai ? "ยอดรวมน้ำหนักเบิกจ่ายทั้งหมด (Total Dispensed Weight):" : "Total Dispensed Weight:"}
+                  <td colSpan={6} className="!px-2.5 !py-2 !text-right text-[11.5px] text-[#4a5568] dark:text-slate-300">
+                    {dispensingBuildingFilter !== "all"
+                      ? isThai
+                        ? `ยอดรวมเบิกจ่าย (${getOutboundBuildingLabel(dispensingBuildingFilter, true)}):`
+                        : `Total Dispensed (${getOutboundBuildingLabel(dispensingBuildingFilter, false)}):`
+                      : isThai
+                      ? "ยอดรวมน้ำหนักเบิกจ่ายทั้งหมด (Total Dispensed Weight):"
+                      : "Total Dispensed Weight:"}
                   </td>
-                  <td className="!p-1.5 sm:!p-3 !text-right font-mono font-black text-xs sm:text-sm text-amber-600 dark:text-amber-400 tabular-nums">
-                    {totalDispensedWeightKg.toLocaleString()} kg
+                  <td className="!px-2.5 !py-2 !text-right font-mono font-bold text-[12.5px] text-[#b45309] dark:text-amber-400 tabular-nums">
+                    {filteredDispensedWeightKg.toLocaleString()} kg
                   </td>
-                  <td className="!p-1.5 sm:!p-3 !text-center font-mono text-[10.5px] sm:text-xs text-slate-500 tabular-nums">
-                    ({(totalDispensedWeightKg / 1000).toFixed(3)} TON)
+                  <td className="!px-2.5 !py-2 !text-center font-mono text-[11.5px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                    ({(filteredDispensedWeightKg / 1000).toFixed(3)} TON)
                   </td>
                 </tr>
               </tfoot>

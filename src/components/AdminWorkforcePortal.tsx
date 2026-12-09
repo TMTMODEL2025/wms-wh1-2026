@@ -161,6 +161,7 @@ export function AdminWorkforcePortal({
           onNavigateToVehicles={onNavigateToVehicles}
           onLogTransaction={onLogTransaction}
           hideSubTabs
+          hideAssignedVehicleColumn
         />
       )}
     </div>
