@@ -165,14 +165,14 @@ function isOutboundLocationString(loc?: string): boolean {
 function getStatusBadgeClasses(status: BasketLayerState["status"]): string {
   switch (status) {
     case "EMPTY":
-      return "bg-emerald-500/15 text-emerald-300 border-emerald-500/40";
+      return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40";
     case "PARTIAL":
-      return "bg-sky-500/15 text-sky-300 border-sky-500/40";
+      return "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/40";
     case "NEAR_FULL":
-      return "bg-amber-500/15 text-amber-300 border-amber-500/40";
+      return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/40";
     case "FULL":
     case "OVERFLOW":
-      return "bg-rose-500/15 text-rose-300 border-rose-500/40";
+      return "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/40";
   }
 }
 
@@ -189,6 +189,24 @@ function getStatusBarColor(status: BasketLayerState["status"]): string {
       return "bg-rose-500";
   }
 }
+
+// Compact SAP Fiori Horizon tokens matching TransportOperations.tsx
+const B3D_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white text-[#1d2d3e] shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-100 dark:shadow-none";
+const B3D_PANEL_HEADER =
+  "border-b border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const B3D_BTN_PRIMARY =
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border border-[#087eaf] bg-[#087eaf] px-2.5 !text-[11.5px] font-semibold leading-none text-white whitespace-nowrap shrink-0 transition-colors hover:bg-[#066992] active:bg-[#05587a] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer dark:border-[#0284c7] dark:bg-[#0284c7] dark:hover:bg-[#0369a1]";
+const B3D_BTN_SUCCESS =
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border border-[#107e3e] bg-[#107e3e] px-2.5 !text-[11.5px] font-semibold leading-none text-white whitespace-nowrap shrink-0 transition-colors hover:bg-[#0d6833] active:bg-[#0a5429] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer dark:border-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500";
+const B3D_BTN_SECONDARY =
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[11.5px] font-semibold leading-none text-[#1d2d3e] whitespace-nowrap shrink-0 transition-colors hover:border-[#087eaf] hover:bg-[#eff4f8] hover:text-[#087eaf] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-200 dark:hover:border-[#38bdf8] dark:hover:bg-[#162848] dark:hover:text-[#38bdf8]";
+const B3D_BTN_COMPACT =
+  "inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold leading-none text-[#1d2d3e] whitespace-nowrap shrink-0 transition-colors hover:border-[#087eaf] hover:bg-[#eff4f8] hover:text-[#087eaf] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:border-[#38bdf8] dark:hover:text-[#38bdf8]";
+const B3D_INPUT =
+  "h-[30px] rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[11.5px] font-medium text-[#1d2d3e] placeholder:text-[#83919c] outline-none transition-colors focus:border-[#087eaf] focus:ring-1 focus:ring-[#087eaf]/25 dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-[#38bdf8]";
+const B3D_DOCK_SELECT =
+  "h-[26px] rounded-[4px] border border-[#1e3a5f] bg-[#081020] px-2 !text-[11px] font-semibold text-slate-200 outline-none transition-colors hover:border-[#38bdf8]/70 focus:border-[#38bdf8] cursor-pointer";
 
 export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
   inboundList,
@@ -1235,22 +1253,24 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
   return (
     <div className="flex-1 min-h-0 h-full flex flex-col gap-2 select-none overflow-hidden">
-      {/* Compact Single-Screen Top Control Header (Solid crisp dark slate, zero backdrop-filter) */}
-      <div className="shrink-0 rounded-2xl border border-slate-700/80 bg-slate-900 text-slate-100 px-3 py-2 shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Compact SAP Fiori Top Control Header + Unified KPI Strip */}
+      <div className={`shrink-0 ${B3D_PANEL}`}>
+        <div
+          className={`${B3D_PANEL_HEADER} px-3 py-1.5 flex flex-wrap items-center justify-between gap-2`}
+        >
           {/* Compact Title + Building Switcher */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-blue-600/20 border border-blue-500/40 flex items-center justify-center text-blue-400 shrink-0">
-                <Box className="w-4 h-4" />
+              <div className="h-7 w-7 rounded-[4px] bg-[#eff4f8] border border-[#cde0ec] flex items-center justify-center text-[#087eaf] shrink-0 dark:bg-[#152847] dark:border-[#1e3a5f] dark:text-[#38bdf8]">
+                <Box className="w-3.5 h-3.5" />
               </div>
               <div className="leading-tight">
-                <h2 className="text-sm font-extrabold tracking-tight text-white">
+                <h2 className="text-[13px] font-bold tracking-tight text-[#1d2d3e] dark:text-slate-100">
                   {isThai
                     ? "Location 3D ตะกร้าฟ้า"
                     : "3D Blue Basket Location"}
                 </h2>
-                <p className="text-[10px] text-slate-400 hidden sm:block">
+                <p className="text-[10.5px] text-[#6a6d70] dark:text-slate-400 hidden sm:block">
                   {isCurrentCradle
                     ? isThai
                       ? "E10 แคร่เหล็กสามเหลี่ยมขา 2 ม. | แถว A ชิดผนังซ้าย + ถนนกลาง + Slitting Machine"
@@ -1266,8 +1286,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               </div>
             </div>
 
-            {/* Building Tabs: E9, H2, F, E10 */}
-            <div className="flex items-center gap-1 bg-slate-950 p-0.5 rounded-xl border border-slate-800">
+            {/* Compact Segmented Building Tabs: E9, H2, F, E10 */}
+            <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[4px] border border-[#d9e0e5] bg-[#eff4f8] p-0.5 dark:border-[#1e3a5f] dark:bg-[#091224]">
               {BLUE_BASKET_BUILDINGS.map((bId) => {
                 const bLayout = allBuildingLayouts[bId];
                 const active = selectedBuilding === bId;
@@ -1284,22 +1304,22 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       setFocusedBasketCode(null);
                       setSearchFeedback(null);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+                    className={`inline-flex h-[26px] items-center gap-1 rounded-[3px] px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                       active
                         ? isCradle
-                          ? "bg-amber-600 text-white shadow-sm shadow-amber-600/30"
-                          : "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
-                        : "text-slate-300 hover:bg-slate-800 hover:text-white"
+                          ? "bg-amber-600 text-white shadow-xs"
+                          : "bg-[#087eaf] text-white shadow-xs dark:bg-[#0284c7]"
+                        : "text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:bg-[#162848] dark:hover:text-white"
                     }`}
                   >
-                    <Building2 className="w-3 h-3" />
+                    <Building2 className="w-3 h-3 shrink-0" />
                     <span>{isThai ? `อาคาร ${bId}` : bId}</span>
                     {isDual && (
                       <span
-                        className={`px-1 py-0.2 rounded text-[9px] font-black ${
+                        className={`text-[10px] font-bold ${
                           active
-                            ? "bg-black/25 text-cyan-100"
-                            : "bg-cyan-500/20 text-cyan-300"
+                            ? "text-sky-100"
+                            : "text-[#087eaf] dark:text-cyan-300"
                         }`}
                       >
                         H2/H4
@@ -1307,23 +1327,23 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     )}
                     {isCradle && (
                       <span
-                        className={`px-1 py-0.2 rounded text-[9px] font-black ${
+                        className={`text-[10px] font-bold ${
                           active
-                            ? "bg-black/25 text-amber-100"
-                            : "bg-amber-500/20 text-amber-300"
+                            ? "text-amber-100"
+                            : "text-amber-700 dark:text-amber-300"
                         }`}
                       >
                         {isThai ? "แคร่เหล็ก" : "Cradle"}
                       </span>
                     )}
                     <span
-                      className={`px-1.5 py-0.2 rounded text-[10px] font-bold ${
+                      className={`font-mono text-[10.5px] font-bold tabular-nums ${
                         active
-                          ? "bg-white/20 text-white"
-                          : "bg-slate-800 text-sky-300"
+                          ? "text-white/90"
+                          : "text-[#6a6d70] dark:text-sky-300"
                       }`}
                     >
-                      {bLayout.stats.totalCoils}
+                      ({bLayout.stats.totalCoils})
                     </span>
                   </button>
                 );
@@ -1331,23 +1351,23 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
             </div>
           </div>
 
-          {/* Right Actions: Search + 4-Step Inbound + Manage Rows + Reference */}
+          {/* Right Actions: Compact Search + 4-Step Inbound + Manage Rows + Reference */}
           <div className="flex flex-wrap items-center gap-1.5">
             <form
               onSubmit={handleSearchSubmit}
-              className="flex items-center gap-1 bg-slate-950 border border-slate-700 rounded-xl px-2 py-1 w-[195px] sm:w-[215px]"
+              className="flex h-[30px] items-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 w-[185px] sm:w-[205px] focus-within:border-[#087eaf] focus-within:ring-1 focus-within:ring-[#087eaf]/25 dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:focus-within:border-[#38bdf8]"
             >
-              <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              <Search className="w-3.5 h-3.5 text-[#6a6d70] dark:text-slate-400 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={
                   isThai
-                    ? "ค้นหา Batch / E9-A01 / E10-A01"
-                    : "Search Batch / E9-A01 / E10-A01"
+                    ? "ค้นหา Batch / E9-A01"
+                    : "Search Batch / E9-A01"
                 }
-                className="bg-transparent text-[11px] text-white placeholder-slate-500 outline-none w-full"
+                className="bg-transparent !text-[11.5px] font-medium text-[#1d2d3e] dark:text-slate-100 placeholder:text-[#83919c] dark:placeholder:text-slate-500 outline-none w-full"
               />
               {searchQuery && (
                 <button
@@ -1357,14 +1377,15 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     setSearchFeedback(null);
                     setFocusedBasketCode(null);
                   }}
-                  className="text-slate-400 hover:text-white cursor-pointer"
+                  className="text-[#6a6d70] hover:text-[#1d2d3e] dark:text-slate-400 dark:hover:text-white cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
               )}
               <button
                 type="submit"
-                className="p-1 rounded-md bg-slate-800 hover:bg-slate-700 text-sky-300 cursor-pointer shrink-0"
+                className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[3px] bg-[#eff4f8] hover:bg-[#dcebf4] text-[#087eaf] dark:bg-[#162848] dark:hover:bg-[#1e3a5f] dark:text-sky-300 cursor-pointer shrink-0 transition-colors"
+                title={isThai ? "ค้นหาและโฟกัส" : "Find & Focus"}
               >
                 <Crosshair className="w-3 h-3" />
               </button>
@@ -1377,13 +1398,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   ? setShowInboundDrawer(false)
                   : openInboundDrawer()
               }
-              className={`px-3 py-1.5 rounded-xl text-[11px] font-extrabold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm ${
+              className={
                 showInboundDrawer
-                  ? "bg-emerald-500 text-slate-950"
-                  : "bg-emerald-600 hover:bg-emerald-500 text-white"
-              }`}
+                  ? `${B3D_BTN_SUCCESS} ring-1 ring-emerald-500/40`
+                  : B3D_BTN_SUCCESS
+              }
             >
-              <ScanBarcode className="w-3.5 h-3.5" />
+              <ScanBarcode className="w-3.5 h-3.5 shrink-0" />
               <span>
                 {isThai ? "รับเข้าลงตะกร้าฟ้า" : "Inbound to Basket"}
               </span>
@@ -1398,19 +1419,19 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                 );
                 setShowRowManager(true);
               }}
-              className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1 cursor-pointer"
+              className={B3D_BTN_SECONDARY}
             >
-              <Settings2 className="w-3.5 h-3.5 text-amber-400" />
+              <Settings2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>{isThai ? "จัดการแถว A–D" : "Manage Rows"}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowReferenceModal(true)}
-              className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1 cursor-pointer"
+              className={B3D_BTN_SECONDARY}
               title={isThai ? "ดูภาพแบบตะกร้าฟ้าอ้างอิง" : "View Basket Reference"}
             >
-              <ImageIcon className="w-3.5 h-3.5 text-sky-400" />
+              <ImageIcon className="w-3.5 h-3.5 text-[#087eaf] dark:text-sky-400 shrink-0" />
               <span className="hidden md:inline">
                 {isThai ? "แบบตะกร้า" : "Reference"}
               </span>
@@ -1418,76 +1439,88 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
           </div>
         </div>
 
-        {/* Slim Single-Line Inline KPI Strip (Zero vertical bloat) */}
-        <div className="mt-1.5 pt-1.5 border-t border-slate-800/90 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-400 font-semibold">
-              {isThai ? "ช่องใช้งาน:" : "Occupied:"}
+        {/* Unified Compact Divided KPI Strip (Zero vertical bloat) */}
+        <div className="grid grid-cols-3 lg:grid-cols-6 divide-x divide-y lg:divide-y-0 divide-[#e5eaee] dark:divide-[#1e3a5f] bg-white dark:bg-[#111e38]">
+          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
+              {isThai ? "ช่องใช้งาน" : "Occupied"}
             </span>
-            <span className="font-black text-white tabular-nums">
+            <span className="font-mono text-[12.5px] font-bold text-[#1d2d3e] dark:text-white tabular-nums whitespace-nowrap shrink-0">
               {currentLayout.stats.occupiedSlots}/{currentLayout.stats.totalSlots}
             </span>
           </div>
 
-          {isCurrentCradle ? (
-            <div className="flex items-center gap-1 text-amber-300">
-              <Layers className="w-3 h-3" />
-              <span className="text-slate-400 font-semibold">
-                {isThai ? "รูปแบบวาง:" : "Rack:"}
+          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
+              <Layers
+                className={`w-3 h-3 shrink-0 ${
+                  isCurrentCradle
+                    ? "text-amber-600 dark:text-amber-400"
+                    : "text-[#087eaf] dark:text-sky-400"
+                }`}
+              />
+              <span className="truncate">
+                {isCurrentCradle
+                  ? isThai
+                    ? "รูปแบบวาง"
+                    : "Rack"
+                  : isThai
+                  ? "ซ้อน 2 ชั้น"
+                  : "2-Layer"}
               </span>
-              <span className="font-black">
-                {isThai ? "แคร่เหล็กสามเหลี่ยม ขา 2 ม. (ชั้นเดียว)" : "2m Steel Cradle (1-Tier)"}
-              </span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-1 text-sky-300">
-              <Layers className="w-3 h-3" />
-              <span className="text-slate-400 font-semibold">
-                {isThai ? "ซ้อน 2 ชั้น:" : "2-Layer:"}
-              </span>
-              <span className="font-black tabular-nums">
-                {currentLayout.stats.stacked2LayerCount} จุด
-              </span>
-            </div>
-          )}
-
-          <div className="flex items-center gap-1 text-emerald-400">
-            <Package className="w-3 h-3" />
-            <span className="text-slate-400 font-semibold">
-              {isThai ? "ม้วนสลิต:" : "Coils:"}
             </span>
-            <span className="font-black tabular-nums">
+            <span
+              className={`font-mono text-[12.5px] font-bold tabular-nums whitespace-nowrap shrink-0 ${
+                isCurrentCradle
+                  ? "text-amber-700 dark:text-amber-300"
+                  : "text-[#087eaf] dark:text-sky-300"
+              }`}
+            >
+              {isCurrentCradle
+                ? isThai
+                  ? "แคร่ 2 ม. (1 ชั้น)"
+                  : "2m (1-Tier)"
+                : `${currentLayout.stats.stacked2LayerCount} จุด`}
+            </span>
+          </div>
+
+          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
+              <Package className="w-3 h-3 text-[#107e3e] dark:text-emerald-400 shrink-0" />
+              <span className="truncate">{isThai ? "ม้วนสลิต" : "Coils"}</span>
+            </span>
+            <span className="font-mono text-[12.5px] font-bold text-[#107e3e] dark:text-emerald-400 tabular-nums whitespace-nowrap shrink-0">
               {currentLayout.stats.totalCoils.toLocaleString()} ม้วน
             </span>
           </div>
 
-          <div className="flex items-center gap-1 text-white">
-            <Scale className="w-3 h-3 text-blue-400" />
-            <span className="text-slate-400 font-semibold">
-              {isThai ? "น้ำหนัก:" : "Weight:"}
+          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
+              <Scale className="w-3 h-3 text-[#087eaf] dark:text-blue-400 shrink-0" />
+              <span className="truncate">{isThai ? "น้ำหนักรวม" : "Weight"}</span>
             </span>
-            <span className="font-black tabular-nums">
+            <span className="font-mono text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums whitespace-nowrap shrink-0">
               {currentLayout.stats.totalWeightTons.toFixed(2)} ตัน
             </span>
           </div>
 
-          <div className="flex items-center gap-1 text-amber-400">
-            <Ruler className="w-3 h-3" />
-            <span className="text-slate-400 font-semibold">
-              {isThai ? "เต็มเฉลี่ย:" : "Avg Fill:"}
+          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
+              <Ruler className="w-3 h-3 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span className="truncate">{isThai ? "เต็มเฉลี่ย" : "Avg Fill"}</span>
             </span>
-            <span className="font-black tabular-nums">
+            <span className="font-mono text-[12.5px] font-bold text-amber-700 dark:text-amber-400 tabular-nums whitespace-nowrap shrink-0">
               {currentLayout.stats.avgUtilizationPercent}%
             </span>
           </div>
 
-          <div className="flex items-center gap-1 text-rose-400">
-            <span className="text-slate-400 font-semibold">
-              {isThai ? "เต็ม/ใกล้เต็ม:" : "Full/Near:"}
+          <div className="px-2.5 py-1.5 flex items-center justify-between gap-1.5 min-w-0">
+            <span className="text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 truncate">
+              {isThai ? "เต็ม / ใกล้เต็ม" : "Full / Near"}
             </span>
-            <span className="font-black tabular-nums">
+            <span className="font-mono text-[12.5px] font-bold text-rose-600 dark:text-rose-400 tabular-nums whitespace-nowrap shrink-0">
               {currentLayout.stats.fullLayers}
-              <span className="text-amber-400">
+              <span className="text-amber-600 dark:text-amber-400">
                 /{currentLayout.stats.nearFullLayers}
               </span>
             </span>
@@ -1499,7 +1532,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
       <div className="flex-1 min-h-0 grid grid-cols-1 xl:grid-cols-12 gap-2 items-stretch overflow-hidden">
         {/* 3D Interactive Canvas Container */}
         <div
-          className={`relative h-full min-h-0 rounded-2xl border border-slate-700/80 bg-slate-950 overflow-hidden shadow-xl ${
+          className={`relative h-full min-h-0 rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#091224] overflow-hidden shadow-sm ${
             showInboundDrawer || selectedSlot
               ? "xl:col-span-8"
               : "xl:col-span-12"
@@ -1510,9 +1543,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
           {/* WebGL Error Fallback */}
           {webglError && (
-            <div className="absolute inset-0 bg-slate-950 flex flex-col items-center justify-center p-6 text-center z-30">
-              <AlertTriangle className="w-10 h-10 text-amber-400 mb-3" />
-              <h3 className="text-base font-bold text-white mb-1">
+            <div className="absolute inset-0 bg-[#091224] flex flex-col items-center justify-center p-6 text-center z-30">
+              <AlertTriangle className="w-9 h-9 text-amber-400 mb-2.5" />
+              <h3 className="text-sm font-bold text-white mb-1">
                 {isThai ? "ไม่สามารถแสดงผลฉาก 3D ได้" : "Unable to render 3D Scene"}
               </h3>
               <p className="text-xs text-slate-400 max-w-md">{webglError}</p>
@@ -1520,11 +1553,11 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
           )}
 
           {/* Top-Left Compact Building Tag */}
-          <div className="absolute top-2.5 left-2.5 z-10 pointer-events-none flex flex-wrap items-center gap-1.5">
-            <div className="px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-[11px] font-extrabold text-white flex items-center gap-1.5 shadow-md">
+          <div className="absolute top-2 left-2 z-10 pointer-events-none flex flex-wrap items-center gap-1.5">
+            <div className="px-2 py-1 rounded-[4px] bg-[#0d1b33]/95 border border-[#1e3a5f] text-[10.5px] font-semibold text-slate-100 flex items-center gap-1.5 shadow-sm">
               <span
-                className={`w-2 h-2 rounded-full ${
-                  isCurrentCradle ? "bg-amber-400" : "bg-blue-500"
+                className={`w-2 h-2 rounded-[2px] shrink-0 ${
+                  isCurrentCradle ? "bg-amber-400" : "bg-[#38bdf8]"
                 }`}
               />
               <span>
@@ -1538,7 +1571,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               </span>
             </div>
             {showInboundDrawer && (
-              <div className="px-2.5 py-1 rounded-xl bg-emerald-950 border border-emerald-600/60 text-[11px] font-bold text-emerald-300 shadow-md">
+              <div className="px-2 py-1 rounded-[4px] bg-emerald-950/95 border border-emerald-600/60 text-[10.5px] font-semibold text-emerald-300 shadow-sm">
                 {isCurrentCradle
                   ? isThai
                     ? "คลิกแคร่เหล็กในฉาก 3D เพื่อเลือกช่องรับเข้าได้ทันที"
@@ -1552,13 +1585,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
           {/* Top-Right Floating Search Feedback & Toast Banners (Never shifts viewport height) */}
           {(searchFeedback || toastMessage) && (
-            <div className="absolute top-2.5 right-2.5 z-20 flex flex-col items-end gap-1.5 max-w-md">
+            <div className="absolute top-2 right-2 z-20 flex flex-col items-end gap-1.5 max-w-md">
               {searchFeedback && (
                 <div
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 border shadow-lg ${
+                  className={`px-2.5 py-1.5 rounded-[4px] text-[11.5px] font-semibold flex items-center gap-2 border shadow-md ${
                     searchFeedback.type === "found"
-                      ? "bg-slate-900 text-purple-200 border-purple-500/60"
-                      : "bg-slate-900 text-rose-200 border-rose-500/60"
+                      ? "bg-[#0d1b33]/95 text-purple-200 border-purple-500/60"
+                      : "bg-[#0d1b33]/95 text-rose-200 border-rose-500/60"
                   }`}
                 >
                   <Crosshair className="w-3.5 h-3.5 shrink-0" />
@@ -1568,19 +1601,19 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     onClick={() => setSearchFeedback(null)}
                     className="ml-1 opacity-75 hover:opacity-100 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3 h-3" />
                   </button>
                 </div>
               )}
 
               {toastMessage && (
                 <div
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-2 border shadow-lg ${
+                  className={`px-2.5 py-1.5 rounded-[4px] text-[11.5px] font-semibold flex items-center gap-2 border shadow-md ${
                     toastMessage.type === "success"
-                      ? "bg-slate-900 text-emerald-200 border-emerald-500/60"
+                      ? "bg-[#0d1b33]/95 text-emerald-200 border-emerald-500/60"
                       : toastMessage.type === "error"
-                      ? "bg-slate-900 text-rose-200 border-rose-500/60"
-                      : "bg-slate-900 text-sky-200 border-sky-500/60"
+                      ? "bg-[#0d1b33]/95 text-rose-200 border-rose-500/60"
+                      : "bg-[#0d1b33]/95 text-sky-200 border-sky-500/60"
                   }`}
                 >
                   {toastMessage.type === "success" ? (
@@ -1594,28 +1627,28 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                     onClick={() => setToastMessage(null)}
                     className="ml-1 opacity-75 hover:opacity-100 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3 h-3" />
                   </button>
                 </div>
               )}
             </div>
           )}
 
-          {/* Hover Tooltip (Solid surface, no backdrop-filter) */}
+          {/* Compact Hover Tooltip */}
           {hoverInfo && (
             <div
-              className="fixed z-40 pointer-events-none rounded-xl bg-slate-900 border border-slate-600 px-3 py-2 text-xs text-slate-100 shadow-2xl min-w-[205px]"
+              className="fixed z-40 pointer-events-none rounded-[6px] bg-[#0d1b33] border border-[#1e3a5f] px-2.5 py-2 text-[11px] text-slate-100 shadow-xl min-w-[195px]"
               style={{
                 left: Math.min(
                   hoverInfo.clientX + 16,
-                  typeof window !== "undefined" ? window.innerWidth - 240 : 800
+                  typeof window !== "undefined" ? window.innerWidth - 230 : 800
                 ),
                 top: Math.max(hoverInfo.clientY - 12, 12),
               }}
             >
-              <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-slate-700">
+              <div className="flex items-center justify-between gap-2 pb-1 mb-1 border-b border-[#1e3a5f]">
                 <span
-                  className={`font-black ${
+                  className={`font-mono font-bold ${
                     isCradleRackBuilding(hoverInfo.slot.buildingId)
                       ? "text-amber-300"
                       : hoverInfo.slot.side === "opposite"
@@ -1625,7 +1658,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                 >
                   {hoverInfo.slot.basketCode}
                 </span>
-                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
+                <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-[3px] bg-[#162848] text-slate-300">
                   {isCradleRackBuilding(hoverInfo.slot.buildingId)
                     ? isThai
                       ? "แคร่เหล็ก 2 ม."
@@ -1640,10 +1673,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                 </span>
               </div>
               {isCradleRackBuilding(hoverInfo.slot.buildingId) ? (
-                <div className="space-y-1 text-[11px]">
+                <div className="space-y-0.5 text-[10.5px]">
                   <div className="flex justify-between gap-3">
                     <span className="text-slate-400">แคร่ขา 2 ม.:</span>
-                    <span className="font-bold text-white tabular-nums">
+                    <span className="font-mono font-bold text-white tabular-nums">
                       {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} /{" "}
                       {MAX_BASKET_WIDTH_MM} มม. (
                       {hoverInfo.slot.layer1.coils.length} ม้วน)
@@ -1651,10 +1684,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   </div>
                 </div>
               ) : (
-                <div className="space-y-1 text-[11px]">
+                <div className="space-y-0.5 text-[10.5px]">
                   <div className="flex justify-between gap-3">
                     <span className="text-slate-400">ชั้น 1 (ฐาน):</span>
-                    <span className="font-bold text-white tabular-nums">
+                    <span className="font-mono font-bold text-white tabular-nums">
                       {hoverInfo.slot.layer1.usedWidthMm.toLocaleString()} /{" "}
                       {MAX_BASKET_WIDTH_MM} มม. (
                       {hoverInfo.slot.layer1.coils.length} ม้วน)
@@ -1662,7 +1695,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   </div>
                   <div className="flex justify-between gap-3">
                     <span className="text-slate-400">ชั้น 2 (ซ้อน):</span>
-                    <span className="font-bold text-sky-300 tabular-nums">
+                    <span className="font-mono font-bold text-sky-300 tabular-nums">
                       {hoverInfo.slot.layer2.usedWidthMm.toLocaleString()} /{" "}
                       {MAX_BASKET_WIDTH_MM} มม. (
                       {hoverInfo.slot.layer2.coils.length} ม้วน)
@@ -1673,31 +1706,33 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
             </div>
           )}
 
-          {/* Collapsible Bottom 3D Control Dock (Anchored flush to bottom-left corner) */}
+          {/* Compact Collapsible Bottom 3D Control Dock (แถบควบคุม 3D) */}
           <div className="absolute bottom-2 left-2 right-2 z-20 flex flex-col items-start pointer-events-none">
             <div className="pointer-events-auto">
               <button
                 type="button"
                 onClick={() => setDockVisible((v) => !v)}
-                className={`px-2.5 py-1.5 bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-200 hover:text-white hover:border-slate-500 flex items-center gap-1.5 cursor-pointer shadow-md transition-colors ${
-                  dockVisible ? "rounded-t-xl border-b-0" : "rounded-xl"
+                className={`inline-flex h-[26px] items-center gap-1.5 bg-[#0d1b33]/95 border border-[#1e3a5f] px-2.5 !text-[11px] font-semibold leading-none text-slate-200 hover:border-[#38bdf8] hover:text-white whitespace-nowrap shrink-0 cursor-pointer shadow-md transition-colors ${
+                  dockVisible
+                    ? "rounded-t-[4px] border-b-0"
+                    : "rounded-[4px]"
                 }`}
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <SlidersHorizontal className="w-3 h-3 text-[#38bdf8] shrink-0" />
                 <span>{isThai ? "แถบควบคุม 3D" : "3D Controls"}</span>
                 {dockVisible ? (
-                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  <ChevronDown className="w-3 h-3 shrink-0 text-slate-400" />
                 ) : (
-                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                  <ChevronUp className="w-3 h-3 shrink-0 text-slate-400" />
                 )}
               </button>
             </div>
 
             {dockVisible && (
-              <div className="pointer-events-auto w-full max-w-5xl rounded-b-2xl rounded-tr-2xl rounded-tl-none bg-slate-900 border border-slate-700 p-3 shadow-2xl space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  {/* Camera Presets */}
-                  <div className="flex flex-wrap items-center gap-1">
+              <div className="pointer-events-auto w-fit max-w-full rounded-b-[6px] rounded-tr-[6px] rounded-tl-none bg-[#0d1b33]/95 border border-[#1e3a5f] px-2.5 py-2 shadow-xl space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  {/* Segmented Camera Presets */}
+                  <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[4px] border border-[#1e3a5f] bg-[#081020] p-0.5">
                     {(
                       [
                         { id: "isometric", label: "Isometric" },
@@ -1711,26 +1746,28 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         key={cam.id}
                         type="button"
                         onClick={() => handleCameraPreset(cam.id)}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1 ${
+                        className={`inline-flex h-[24px] items-center gap-1 rounded-[3px] px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                           activeCameraPreset === cam.id
-                            ? "bg-blue-600 text-white"
-                            : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                            ? "bg-[#087eaf] text-white"
+                            : "text-slate-300 hover:bg-[#152544] hover:text-white"
                         }`}
                       >
                         {cam.id === "reset" && (
-                          <RotateCcw className="w-3 h-3" />
+                          <RotateCcw className="w-3 h-3 shrink-0" />
                         )}
                         <span>{cam.label}</span>
                       </button>
                     ))}
                   </div>
 
-                  {/* Filters: Row / Layer / Status */}
+                  <span className="hidden sm:block h-4 w-px bg-[#1e3a5f]" />
+
+                  {/* Compact Filters: Row / Layer / Status */}
                   <div className="flex flex-wrap items-center gap-1.5">
                     <select
                       value={rowFilter}
                       onChange={(e) => setRowFilter(e.target.value)}
-                      className="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold outline-none"
+                      className={B3D_DOCK_SELECT}
                     >
                       {currentLayout.dualRoadLayout ? (
                         <>
@@ -1779,7 +1816,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         onChange={(e) =>
                           setLayerFilter(e.target.value as "ALL" | "1" | "2")
                         }
-                        className="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold outline-none"
+                        className={B3D_DOCK_SELECT}
                       >
                         <option value="ALL">ทุกชั้น (ชั้น 1–2)</option>
                         <option value="1">เฉพาะชั้น 1 (ฐานล่าง)</option>
@@ -1798,7 +1835,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             | "NEAR_FULL_OR_FULL"
                         )
                       }
-                      className="bg-slate-950 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 text-[11px] font-bold outline-none"
+                      className={B3D_DOCK_SELECT}
                     >
                       <option value="ALL">สถานะทั้งหมด</option>
                       <option value="EMPTY">เฉพาะช่องว่าง</option>
@@ -1810,36 +1847,36 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   </div>
                 </div>
 
-                {/* Color Legend */}
-                <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                {/* Slim Compact Color Legend */}
+                <div className="pt-1.5 border-t border-[#1e3a5f]/80 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10.5px] text-slate-300">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-[2px] bg-emerald-500 shrink-0" />
                       {isCurrentCradle
-                        ? "แคร่เหล็กเปล่า (0 มม.)"
-                        : "ตะกร้าเปล่าชั้น 1 (0 มม.)"}
+                        ? "แคร่เปล่า (0)"
+                        : "ว่าง (0 มม.)"}
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-sky-400" />
-                      กำลังบรรจุ (&lt;1,600 มม.)
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-[2px] bg-sky-400 shrink-0" />
+                      กำลังบรรจุ (&lt;1,600)
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500" />
-                      ใกล้เต็ม (1,600–1,999 มม.)
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-[2px] bg-amber-500 shrink-0" />
+                      ใกล้เต็ม (1,600–1,999)
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                      เต็มพิกัด (2,000 มม.)
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-[2px] bg-rose-500 shrink-0" />
+                      เต็ม (2,000)
                     </span>
-                    <span className="flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-full bg-purple-500" />
-                      ตำแหน่งที่เลือก / ค้นพบ
+                    <span className="flex items-center gap-1">
+                      <span className="w-2 h-2 rounded-[2px] bg-purple-500 shrink-0" />
+                      เลือก/ค้นพบ
                     </span>
                   </div>
                   <span className="text-[10px] text-slate-400">
                     {isCurrentCradle
-                      ? "ลากเพื่อหมุน · เลื่อนล้อเมาส์เพื่อซูม · คลิกแคร่เหล็ก ROW A เพื่อดูรายละเอียด"
-                      : "ลากเพื่อหมุน · เลื่อนล้อเมาส์เพื่อซูม · คลิกตะกร้าเพื่อดูชั้น 1–2"}
+                      ? "ลากหมุน · เลื่อนซูม · คลิกแคร่เหล็กดูรายละเอียด"
+                      : "ลากหมุน · เลื่อนซูม · คลิกตะกร้าดูชั้น 1–2"}
                   </span>
                 </div>
               </div>
@@ -1849,33 +1886,37 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
         {/* Right Side Panel: 4-Step Guided Inbound Drawer OR Basket Layer 1/2 Inspector */}
         {(showInboundDrawer || selectedSlot) && (
-          <div className="xl:col-span-4 h-full min-h-0 rounded-2xl border border-slate-700/80 bg-slate-900 text-slate-100 shadow-xl flex flex-col overflow-hidden">
-            {/* Mode Toggle Header when both are relevant */}
-            <div className="p-3 border-b border-slate-800 flex items-center justify-between gap-2 bg-slate-950/70">
-              <div className="flex items-center gap-1.5">
+          <div
+            className={`xl:col-span-4 h-full min-h-0 flex flex-col ${B3D_PANEL}`}
+          >
+            {/* Mode Toggle Header */}
+            <div
+              className={`${B3D_PANEL_HEADER} px-2.5 py-1.5 flex items-center justify-between gap-2 shrink-0`}
+            >
+              <div className="inline-flex items-center gap-0.5 rounded-[4px] border border-[#d9e0e5] bg-[#eff4f8] p-0.5 dark:border-[#1e3a5f] dark:bg-[#091224]">
                 <button
                   type="button"
                   onClick={() => setShowInboundDrawer(true)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                  className={`inline-flex h-[26px] items-center gap-1 rounded-[3px] px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                     showInboundDrawer
-                      ? "bg-emerald-600 text-white"
-                      : "bg-slate-800 text-slate-300 hover:text-white"
+                      ? "bg-[#107e3e] text-white dark:bg-emerald-600"
+                      : "text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:bg-[#162848] dark:hover:text-white"
                   }`}
                 >
-                  <ScanBarcode className="w-3.5 h-3.5" />
+                  <ScanBarcode className="w-3 h-3 shrink-0" />
                   <span>รับเข้า 4 สเต็ป</span>
                 </button>
                 {selectedSlot && (
                   <button
                     type="button"
                     onClick={() => setShowInboundDrawer(false)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
+                    className={`inline-flex h-[26px] items-center gap-1 rounded-[3px] px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       !showInboundDrawer
-                        ? "bg-blue-600 text-white"
-                        : "bg-slate-800 text-slate-300 hover:text-white"
+                        ? "bg-[#087eaf] text-white dark:bg-[#0284c7]"
+                        : "text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:bg-[#162848] dark:hover:text-white"
                     }`}
                   >
-                    <Layers className="w-3.5 h-3.5" />
+                    <Layers className="w-3 h-3 shrink-0" />
                     <span>รายละเอียด {selectedSlot.basketCode}</span>
                   </button>
                 )}
@@ -1888,15 +1929,15 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   setSelectedLayer(null);
                   setCameraScanTarget(null);
                 }}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#d9e0e5] bg-white text-[#6a6d70] hover:border-[#087eaf] hover:text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-400 dark:hover:border-[#38bdf8] dark:hover:text-white cursor-pointer transition-colors shrink-0"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
             {/* PANEL A: 4-Step Guided Inbound Flow */}
             {showInboundDrawer ? (
-              <div className="p-3.5 overflow-y-auto flex-1 space-y-3.5">
+              <div className="p-2.5 overflow-y-auto flex-1 space-y-2.5">
                 {/* 4-Step Progress Indicator: สแกน Batch >> อาคาร >> สแกนเบอร์ตะกร้า >> เลือกชั้น */}
                 <div className="grid grid-cols-4 gap-1">
                   {(
@@ -1918,12 +1959,12 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         key={item.step}
                         type="button"
                         onClick={() => setInboundStep(item.step)}
-                        className={`px-1.5 py-2 rounded-xl text-[10px] font-extrabold text-center border transition-all cursor-pointer ${
+                        className={`h-[26px] px-1 rounded-[4px] !text-[10.5px] font-semibold text-center border transition-colors cursor-pointer truncate ${
                           isCurrent
-                            ? "bg-emerald-600/25 border-emerald-400 text-emerald-200"
+                            ? "bg-[#107e3e]/10 border-[#107e3e] text-[#107e3e] dark:bg-emerald-600/25 dark:border-emerald-400 dark:text-emerald-200"
                             : isDone
-                            ? "bg-blue-600/15 border-blue-500/40 text-blue-200"
-                            : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                            ? "bg-[#087eaf]/10 border-[#087eaf]/40 text-[#087eaf] dark:bg-blue-600/15 dark:border-blue-500/40 dark:text-sky-200"
+                            : "bg-[#f7f9fb] border-[#d9e0e5] text-[#6a6d70] hover:text-[#1d2d3e] dark:bg-[#0c1930] dark:border-[#1e3a5f] dark:text-slate-400 dark:hover:text-slate-200"
                         }`}
                       >
                         {item.label}
@@ -1934,9 +1975,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
                 {/* Camera Barcode Scanner Inline Widget */}
                 {cameraScanTarget && (
-                  <div className="rounded-xl border border-sky-500/50 bg-slate-950 p-2.5 space-y-2">
+                  <div className="rounded-[6px] border border-[#087eaf]/50 bg-[#f7f9fb] dark:border-sky-500/50 dark:bg-[#0c1930] p-2 space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-sky-300">
+                      <span className="text-[11px] font-bold text-[#087eaf] dark:text-sky-300">
                         {cameraScanTarget === "batch"
                           ? "กำลังสแกนบาร์โค้ด Batch..."
                           : "กำลังสแกนเบอร์ตะกร้า (เช่น E9-A01)..."}
@@ -1944,7 +1985,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setCameraScanTarget(null)}
-                        className="text-xs text-slate-400 hover:text-white cursor-pointer"
+                        className="text-[11px] font-semibold text-[#6a6d70] hover:text-[#1d2d3e] dark:text-slate-400 dark:hover:text-white cursor-pointer"
                       >
                         ปิดกล้อง
                       </button>
@@ -1967,14 +2008,14 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
                 {/* STEP 1: สแกน Batch */}
                 <div
-                  className={`rounded-xl border p-3 space-y-2.5 ${
+                  className={`rounded-[6px] border p-2.5 space-y-2 ${
                     inboundStep === 1
-                      ? "border-emerald-500/60 bg-slate-950"
-                      : "border-slate-800 bg-slate-950/60"
+                      ? "border-[#107e3e]/70 bg-white dark:border-emerald-500/60 dark:bg-[#0c1930]"
+                      : "border-[#d9e0e5] bg-[#f7f9fb]/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/60"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-emerald-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-bold text-[#107e3e] dark:text-emerald-400">
                       ขั้นที่ 1 · สแกน Batch เหล็กสลิต
                     </span>
                     <button
@@ -1984,9 +2025,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           cameraScanTarget === "batch" ? null : "batch"
                         )
                       }
-                      className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-sky-300 flex items-center gap-1 cursor-pointer"
+                      className={B3D_BTN_COMPACT}
                     >
-                      <Camera className="w-3.5 h-3.5" />
+                      <Camera className="w-3 h-3 text-[#087eaf] dark:text-sky-400 shrink-0" />
                       <span>กล้องสแกน</span>
                     </button>
                   </div>
@@ -2010,22 +2051,22 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         }
                       }}
                       placeholder="ยิงบาร์โค้ดหรือพิมพ์ Batch (เช่น 26SL00189A)"
-                      className="flex-1 rounded-xl bg-slate-900 border border-slate-700 focus:border-emerald-400 px-3 py-2 text-sm font-mono font-bold text-white outline-none"
+                      className={`flex-1 font-mono font-bold ${B3D_INPUT}`}
                     />
                     <button
                       type="button"
                       disabled={!normalizedInboundBatch}
                       onClick={() => handleConfirmStep1Batch()}
-                      className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-xs font-extrabold text-white cursor-pointer flex items-center gap-1"
+                      className={B3D_BTN_SUCCESS}
                     >
                       <span>ถัดไป</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="w-3 h-3 shrink-0" />
                     </button>
                   </div>
 
                   {/* Machine Source Quick Chips */}
                   <div className="flex items-center gap-1 flex-wrap">
-                    <span className="text-[10px] font-bold text-slate-400 mr-1">
+                    <span className="text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400 mr-0.5">
                       รับจาก:
                     </span>
                     {INBOUND_MACHINES.map((m) => (
@@ -2033,10 +2074,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         key={m}
                         type="button"
                         onClick={() => setInboundMachine(m)}
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer ${
+                        className={`h-[22px] px-2 rounded-[3px] !text-[10.5px] font-semibold cursor-pointer transition-colors ${
                           inboundMachine === m
-                            ? "bg-blue-600 text-white"
-                            : "bg-slate-800 text-slate-400 hover:text-white"
+                            ? "bg-[#087eaf] text-white dark:bg-[#0284c7]"
+                            : "bg-[#eff4f8] text-[#4a5568] hover:text-[#1d2d3e] dark:bg-[#162848] dark:text-slate-400 dark:hover:text-white"
                         }`}
                       >
                         {m}
@@ -2046,31 +2087,39 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
                   {/* SAP Data Preview + Width Control */}
                   {normalizedInboundBatch && (
-                    <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-2.5 space-y-2">
+                    <div className="rounded-[4px] border border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#111e38] p-2 space-y-2">
                       {inboundSapItem ? (
-                        <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                        <div className="grid grid-cols-2 gap-1 text-[11px]">
                           <div>
-                            <span className="text-slate-400">เกรด:</span>{" "}
-                            <span className="font-bold text-white">
+                            <span className="text-[#6a6d70] dark:text-slate-400">
+                              เกรด:
+                            </span>{" "}
+                            <span className="font-bold text-[#1d2d3e] dark:text-white">
                               {inboundSapItem.grade || "-"}
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">หนา:</span>{" "}
-                            <span className="font-bold text-white">
+                            <span className="text-[#6a6d70] dark:text-slate-400">
+                              หนา:
+                            </span>{" "}
+                            <span className="font-mono font-bold text-[#1d2d3e] dark:text-white tabular-nums">
                               {inboundSapItem.certThickness || "-"} มม.
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">น้ำหนัก:</span>{" "}
-                            <span className="font-bold text-emerald-300">
+                            <span className="text-[#6a6d70] dark:text-slate-400">
+                              น้ำหนัก:
+                            </span>{" "}
+                            <span className="font-mono font-bold text-[#107e3e] dark:text-emerald-300 tabular-nums">
                               {(inboundSapItem.weightKg || 0).toLocaleString()}{" "}
                               กก.
                             </span>
                           </div>
                           <div>
-                            <span className="text-slate-400">หน้ากว้าง SAP:</span>{" "}
-                            <span className="font-black text-sky-300">
+                            <span className="text-[#6a6d70] dark:text-slate-400">
+                              หน้ากว้าง SAP:
+                            </span>{" "}
+                            <span className="font-mono font-bold text-[#087eaf] dark:text-sky-300 tabular-nums">
                               {sapWidthMm !== null
                                 ? `${sapWidthMm.toLocaleString()} มม.`
                                 : "ไม่ระบุ"}
@@ -2078,7 +2127,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           </div>
                         </div>
                       ) : (
-                        <div className="text-[11px] text-amber-300 flex items-start gap-1.5">
+                        <div className="text-[11px] text-amber-700 dark:text-amber-300 flex items-start gap-1.5">
                           <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                           <span>
                             ยังไม่พบข้อมูล SAP สำหรับ Batch นี้ — กรุณาระบุหน้ากว้าง (มม.) ด้านล่างเพื่อตรวจเงื่อนไขไม่เกิน 2,000 มม.
@@ -2087,7 +2136,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       )}
 
                       {existingActiveRecordForBatch && (
-                        <div className="text-[11px] text-sky-300 bg-sky-500/10 border border-sky-500/30 rounded-lg px-2 py-1">
+                        <div className="text-[11px] text-[#087eaf] dark:text-sky-300 bg-[#eff4f8] dark:bg-sky-500/10 border border-[#cde0ec] dark:border-sky-500/30 rounded-[4px] px-2 py-1">
                           Batch นี้มีในระบบแล้วที่{" "}
                           <strong>{existingActiveRecordForBatch.location}</strong>{" "}
                           — หากยืนยันจะอัปเดตย้ายมาลงตะกร้าใหม่ทันที
@@ -2095,9 +2144,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       )}
 
                       {/* Width (mm) input + presets */}
-                      <div className="space-y-1.5 pt-1 border-t border-slate-800">
+                      <div className="space-y-1.5 pt-1.5 border-t border-[#e5eaee] dark:border-[#1e3a5f]">
                         <div className="flex items-center justify-between gap-2">
-                          <label className="text-[11px] font-bold text-slate-300">
+                          <label className="text-[11px] font-semibold text-[#4a5568] dark:text-slate-300">
                             หน้ากว้างม้วนสลิต (มม.):
                           </label>
                           <div className="flex items-center gap-1">
@@ -2110,9 +2159,11 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                               onChange={(e) =>
                                 setInboundManualWidth(e.target.value)
                               }
-                              className="w-24 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1 text-right text-xs font-black text-sky-300 outline-none"
+                              className="h-[26px] w-20 rounded-[4px] border border-[#b9c9d2] bg-white px-2 text-right font-mono !text-[11.5px] font-bold text-[#087eaf] outline-none focus:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-sky-300 dark:focus:border-[#38bdf8]"
                             />
-                            <span className="text-[11px] text-slate-400">มม.</span>
+                            <span className="text-[10.5px] text-[#6a6d70] dark:text-slate-400">
+                              มม.
+                            </span>
                           </div>
                         </div>
                         <div className="flex flex-wrap gap-1">
@@ -2121,10 +2172,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                               key={w}
                               type="button"
                               onClick={() => setInboundManualWidth(String(w))}
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                              className={`h-[22px] px-2 rounded-[3px] font-mono !text-[10.5px] font-semibold cursor-pointer transition-colors ${
                                 effectiveInboundWidthMm === w
-                                  ? "bg-sky-600 text-white"
-                                  : "bg-slate-800 text-slate-400 hover:text-white"
+                                  ? "bg-[#087eaf] text-white dark:bg-sky-600"
+                                  : "bg-white border border-[#d9e0e5] text-[#4a5568] hover:border-[#087eaf] dark:bg-[#0c1930] dark:border-[#1e3a5f] dark:text-slate-400 dark:hover:text-white"
                               }`}
                             >
                               {w}
@@ -2138,13 +2189,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
                 {/* STEP 2: เลือกอาคาร (E9 / H2 / F / E10) */}
                 <div
-                  className={`rounded-xl border p-3 space-y-2 ${
+                  className={`rounded-[6px] border p-2.5 space-y-2 ${
                     inboundStep === 2
-                      ? "border-emerald-500/60 bg-slate-950"
-                      : "border-slate-800 bg-slate-950/60"
+                      ? "border-[#107e3e]/70 bg-white dark:border-emerald-500/60 dark:bg-[#0c1930]"
+                      : "border-[#d9e0e5] bg-[#f7f9fb]/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/60"
                   }`}
                 >
-                  <div className="text-xs font-extrabold text-sky-400">
+                  <div className="text-[11.5px] font-bold text-[#087eaf] dark:text-sky-400">
                     ขั้นที่ 2 · เลือกอาคารจัดเก็บ (ตะกร้าฟ้า / แคร่เหล็ก E10)
                   </div>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -2164,23 +2215,25 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             if (isCradle) setInboundLayer(1);
                             setInboundStep(3);
                           }}
-                          className={`p-2 rounded-xl border text-center transition-all cursor-pointer ${
+                          className={`px-2 py-1.5 rounded-[4px] border text-center transition-colors cursor-pointer ${
                             active
                               ? isCradle
-                                ? "bg-amber-600 border-amber-400 text-white shadow-md"
-                                : "bg-blue-600 border-blue-400 text-white shadow-md"
-                              : "bg-slate-900 border-slate-700 text-slate-200 hover:border-blue-500"
+                                ? "bg-amber-600 border-amber-500 text-white"
+                                : "bg-[#087eaf] border-[#087eaf] text-white dark:bg-[#0284c7] dark:border-[#38bdf8]"
+                              : "bg-white border-[#d9e0e5] text-[#1d2d3e] hover:border-[#087eaf] dark:bg-[#111e38] dark:border-[#1e3a5f] dark:text-slate-200 dark:hover:border-[#38bdf8]"
                           }`}
                         >
-                          <div className="text-xs font-black">อาคาร {bId}</div>
-                          <div className="text-[9px] opacity-85">
+                          <div className="text-[11.5px] font-bold">
+                            อาคาร {bId}
+                          </div>
+                          <div className="text-[9.5px] opacity-85">
                             {isCradle
                               ? "แคร่เหล็ก"
                               : isDual
                               ? "ประตู H2 / H4"
                               : "ตะกร้าฟ้า"}
                           </div>
-                          <div className="text-[10px] opacity-80 mt-0.5">
+                          <div className="font-mono text-[10px] opacity-80 mt-0.5 tabular-nums">
                             {stats.occupiedSlots}/{stats.totalSlots} ช่อง
                           </div>
                         </button>
@@ -2191,14 +2244,14 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
                 {/* STEP 3: สแกนเบอร์ตะกร้า / แคร่เหล็ก */}
                 <div
-                  className={`rounded-xl border p-3 space-y-2.5 ${
+                  className={`rounded-[6px] border p-2.5 space-y-2 ${
                     inboundStep === 3
-                      ? "border-emerald-500/60 bg-slate-950"
-                      : "border-slate-800 bg-slate-950/60"
+                      ? "border-[#107e3e]/70 bg-white dark:border-emerald-500/60 dark:bg-[#0c1930]"
+                      : "border-[#d9e0e5] bg-[#f7f9fb]/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/60"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-sky-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-bold text-[#087eaf] dark:text-sky-400">
                       ขั้นที่ 3 · สแกน
                       {isCradleRackBuilding(inboundBuilding)
                         ? "เบอร์แคร่เหล็ก"
@@ -2216,9 +2269,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           cameraScanTarget === "basket" ? null : "basket"
                         )
                       }
-                      className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-sky-300 flex items-center gap-1 cursor-pointer"
+                      className={B3D_BTN_COMPACT}
                     >
-                      <Camera className="w-3.5 h-3.5" />
+                      <Camera className="w-3 h-3 text-[#087eaf] dark:text-sky-400 shrink-0" />
                       <span>กล้องสแกน</span>
                     </button>
                   </div>
@@ -2242,12 +2295,12 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           ? "เช่น H2-A01 หรือ H4-A01"
                           : `เช่น ${inboundBuilding}-A01`
                       }
-                      className="flex-1 rounded-xl bg-slate-900 border border-slate-700 focus:border-sky-400 px-3 py-2 text-sm font-mono font-bold text-white outline-none"
+                      className={`flex-1 font-mono font-bold ${B3D_INPUT}`}
                     />
                     <button
                       type="button"
                       onClick={() => handleApplyBasketCodeInput()}
-                      className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white cursor-pointer"
+                      className={B3D_BTN_PRIMARY}
                     >
                       เลือก
                     </button>
@@ -2259,10 +2312,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       <button
                         type="button"
                         onClick={() => setInboundBasketRowFilter("ALL")}
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                        className={`h-[22px] px-2 rounded-[3px] !text-[10.5px] font-semibold cursor-pointer ${
                           inboundBasketRowFilter === "ALL"
-                            ? "bg-sky-600 text-white"
-                            : "bg-slate-800 text-slate-400 hover:text-white"
+                            ? "bg-[#087eaf] text-white dark:bg-sky-600"
+                            : "bg-[#eff4f8] text-[#4a5568] hover:text-[#1d2d3e] dark:bg-[#162848] dark:text-slate-400 dark:hover:text-white"
                         }`}
                       >
                         ทั้งหมด
@@ -2276,11 +2329,11 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                 `GATE:${inboundBuildingLayout.dualRoadLayout!.primaryGateId}`
                               )
                             }
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                            className={`h-[22px] px-2 rounded-[3px] !text-[10.5px] font-semibold cursor-pointer ${
                               inboundBasketRowFilter ===
                               `GATE:${inboundBuildingLayout.dualRoadLayout.primaryGateId}`
                                 ? "bg-amber-600 text-white"
-                                : "bg-slate-800 text-amber-300 hover:text-white"
+                                : "bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-[#162848] dark:text-amber-300 dark:hover:text-white"
                             }`}
                           >
                             ประตู{" "}
@@ -2293,11 +2346,11 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                 `GATE:${inboundBuildingLayout.dualRoadLayout!.oppositeGateId}`
                               )
                             }
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                            className={`h-[22px] px-2 rounded-[3px] !text-[10.5px] font-semibold cursor-pointer ${
                               inboundBasketRowFilter ===
                               `GATE:${inboundBuildingLayout.dualRoadLayout.oppositeGateId}`
                                 ? "bg-cyan-600 text-white"
-                                : "bg-slate-800 text-cyan-300 hover:text-white"
+                                : "bg-cyan-50 text-cyan-700 hover:bg-cyan-100 dark:bg-[#162848] dark:text-cyan-300 dark:hover:text-white"
                             }`}
                           >
                             ประตู{" "}
@@ -2313,10 +2366,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                 key={key}
                                 type="button"
                                 onClick={() => setInboundBasketRowFilter(key)}
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                                className={`h-[22px] px-2 rounded-[3px] !text-[10.5px] font-semibold cursor-pointer ${
                                   inboundBasketRowFilter === key
-                                    ? "bg-sky-600 text-white"
-                                    : "bg-slate-800 text-slate-400 hover:text-white"
+                                    ? "bg-[#087eaf] text-white dark:bg-sky-600"
+                                    : "bg-[#eff4f8] text-[#4a5568] hover:text-[#1d2d3e] dark:bg-[#162848] dark:text-slate-400 dark:hover:text-white"
                                 }`}
                               >
                                 {rp.gateId}-{rp.rowId}
@@ -2330,10 +2383,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             key={r.rowId}
                             type="button"
                             onClick={() => setInboundBasketRowFilter(r.rowId)}
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                            className={`h-[22px] px-2 rounded-[3px] !text-[10.5px] font-semibold cursor-pointer ${
                               inboundBasketRowFilter === r.rowId
-                                ? "bg-sky-600 text-white"
-                                : "bg-slate-800 text-slate-400 hover:text-white"
+                                ? "bg-[#087eaf] text-white dark:bg-sky-600"
+                                : "bg-[#eff4f8] text-[#4a5568] hover:text-[#1d2d3e] dark:bg-[#162848] dark:text-slate-400 dark:hover:text-white"
                             }`}
                           >
                             แถว {r.rowId}
@@ -2361,21 +2414,21 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             onClick={() =>
                               handleApplyBasketCodeInput(slot.basketCode)
                             }
-                            className={`px-1 py-1.5 rounded-lg border text-center text-[10px] font-bold cursor-pointer transition-all ${
+                            className={`px-1 py-1 rounded-[4px] border text-center !text-[10px] font-semibold cursor-pointer transition-colors ${
                               isPicked
                                 ? isOpposite
-                                  ? "bg-cyan-600 border-cyan-300 text-white"
-                                  : "bg-blue-600 border-blue-300 text-white"
+                                  ? "bg-cyan-600 border-cyan-500 text-white"
+                                  : "bg-[#087eaf] border-[#087eaf] text-white dark:bg-[#0284c7] dark:border-[#38bdf8]"
                                 : bothFull
-                                ? "bg-rose-950/50 border-rose-800/60 text-rose-300"
+                                ? "bg-rose-50 border-rose-200 text-rose-700 dark:bg-rose-950/50 dark:border-rose-800/60 dark:text-rose-300"
                                 : slot.hasAnyCoil
-                                ? "bg-slate-900 border-sky-700/50 text-sky-200 hover:border-sky-400"
+                                ? "bg-sky-50 border-sky-200 text-[#087eaf] hover:border-[#087eaf] dark:bg-[#111e38] dark:border-sky-700/50 dark:text-sky-200 dark:hover:border-sky-400"
                                 : isOpposite
-                                ? "bg-slate-900 border-cyan-900/70 text-cyan-300 hover:border-cyan-400"
-                                : "bg-slate-900 border-slate-800 text-emerald-300 hover:border-emerald-400"
+                                ? "bg-white border-cyan-200 text-cyan-700 hover:border-cyan-500 dark:bg-[#111e38] dark:border-cyan-900/70 dark:text-cyan-300 dark:hover:border-cyan-400"
+                                : "bg-white border-[#d9e0e5] text-[#107e3e] hover:border-[#107e3e] dark:bg-[#111e38] dark:border-[#1e3a5f] dark:text-emerald-300 dark:hover:border-emerald-400"
                             }`}
                           >
-                            <div>
+                            <div className="font-mono font-bold">
                               {inboundBuildingLayout.dualRoadLayout
                                 ? `${slot.gateId}-${slot.rowId}${String(
                                     slot.slotNumber
@@ -2398,28 +2451,28 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
                 {/* STEP 4: เลือกชั้น / ยืนยันแคร่เหล็ก + ตรวจสอบไม่เกิน 2,000 มม. */}
                 <div
-                  className={`rounded-xl border p-3 space-y-2.5 ${
+                  className={`rounded-[6px] border p-2.5 space-y-2 ${
                     inboundStep === 4
-                      ? "border-emerald-500/60 bg-slate-950"
-                      : "border-slate-800 bg-slate-950/60"
+                      ? "border-[#107e3e]/70 bg-white dark:border-emerald-500/60 dark:bg-[#0c1930]"
+                      : "border-[#d9e0e5] bg-[#f7f9fb]/70 dark:border-[#1e3a5f] dark:bg-[#0c1930]/60"
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-amber-400">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11.5px] font-bold text-amber-700 dark:text-amber-400">
                       {inboundTargetSlot &&
                       isCradleRackBuilding(inboundTargetSlot.buildingId)
                         ? "ขั้นที่ 4 · แคร่เหล็กขา 2 ม. (วางชั้นเดียว · ≤ 2,000 มม.)"
                         : "ขั้นที่ 4 · เลือกชั้น (สูงสุด 2 ชั้น · ≤ 2,000 มม.)"}
                     </span>
                     {inboundTargetSlot && (
-                      <span className="text-xs font-black text-sky-300">
+                      <span className="font-mono text-[11.5px] font-bold text-[#087eaf] dark:text-sky-300">
                         {inboundTargetSlot.basketCode}
                       </span>
                     )}
                   </div>
 
                   {!inboundTargetSlot ? (
-                    <div className="text-xs text-slate-400 py-2 text-center">
+                    <div className="text-[11px] text-[#6a6d70] dark:text-slate-400 py-1.5 text-center">
                       กรุณาสแกนหรือคลิกเลือกช่องตำแหน่งในขั้นที่ 3 ก่อน
                     </div>
                   ) : (
@@ -2438,7 +2491,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                           ? [
                               {
                                 layer: 1 as const,
-                                title: "แคร่เหล็กสามเหลี่ยม · ขา 2 เมตร (วางพื้นชั้นเดียว)",
+                                title:
+                                  "แคร่เหล็กสามเหลี่ยม · ขา 2 เมตร (วางพื้นชั้นเดียว)",
                                 state: inboundTargetSlot.layer1,
                                 validation: validationL1,
                               },
@@ -2461,7 +2515,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         return (
                           <>
                             <div
-                              className={`grid gap-2 ${
+                              className={`grid gap-1.5 ${
                                 targetIsCradle ? "grid-cols-1" : "grid-cols-2"
                               }`}
                             >
@@ -2497,35 +2551,35 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                         card.layer
                                       );
                                     }}
-                                    className={`p-2.5 rounded-xl border text-left transition-all space-y-1.5 ${
+                                    className={`p-2 rounded-[4px] border text-left transition-colors space-y-1 ${
                                       isL2BlockedByEmptyL1
-                                        ? "bg-slate-900/50 border-slate-800/80 opacity-50 cursor-not-allowed"
+                                        ? "bg-[#f7f9fb] border-[#e5eaee] opacity-55 cursor-not-allowed dark:bg-[#111e38]/50 dark:border-[#1e3a5f]"
                                         : picked
                                         ? overLimit
-                                          ? "bg-rose-950/60 border-rose-400 cursor-pointer"
+                                          ? "bg-rose-50 border-rose-400 cursor-pointer dark:bg-rose-950/60 dark:border-rose-400"
                                           : targetIsCradle
-                                          ? "bg-amber-600/20 border-amber-400 cursor-pointer"
-                                          : "bg-blue-600/20 border-sky-400 cursor-pointer"
-                                        : "bg-slate-900 border-slate-800 hover:border-slate-600 cursor-pointer"
+                                          ? "bg-amber-50 border-amber-500 cursor-pointer dark:bg-amber-600/20 dark:border-amber-400"
+                                          : "bg-[#eff4f8] border-[#087eaf] cursor-pointer dark:bg-blue-600/20 dark:border-sky-400"
+                                        : "bg-white border-[#d9e0e5] hover:border-[#087eaf] cursor-pointer dark:bg-[#111e38] dark:border-[#1e3a5f] dark:hover:border-slate-500"
                                     }`}
                                   >
                                     <div className="flex items-center justify-between gap-1">
-                                      <span className="text-xs font-black text-white">
+                                      <span className="text-[11.5px] font-bold text-[#1d2d3e] dark:text-white">
                                         {card.title}
                                       </span>
                                       {isL2BlockedByEmptyL1 ? (
-                                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40">
+                                        <span className="text-[9.5px] font-bold px-1 py-0.5 rounded-[3px] bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40">
                                           ห้ามวาง
                                         </span>
                                       ) : (
                                         picked && (
-                                          <Check className="w-3.5 h-3.5 text-sky-300" />
+                                          <Check className="w-3.5 h-3.5 text-[#087eaf] dark:text-sky-300 shrink-0" />
                                         )
                                       )}
                                     </div>
-                                    <div className="text-[10px] text-slate-300 tabular-nums">
+                                    <div className="text-[10.5px] text-[#4a5568] dark:text-slate-300 font-mono tabular-nums">
                                       {isL2BlockedByEmptyL1 ? (
-                                        <span className="text-rose-300 font-semibold">
+                                        <span className="font-sans text-rose-600 dark:text-rose-300 font-semibold">
                                           ชั้นล่าง (L1) ยังเป็นตะกร้าเปล่า
                                         </span>
                                       ) : (
@@ -2533,18 +2587,18 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                           เดิม{" "}
                                           {card.state.usedWidthMm.toLocaleString()}{" "}
                                           +{" "}
-                                          <span className="text-emerald-300 font-bold">
+                                          <span className="text-[#107e3e] dark:text-emerald-300 font-bold">
                                             {effectiveInboundWidthMm}
                                           </span>{" "}
                                           มม.
                                         </>
                                       )}
                                     </div>
-                                    <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                                    <div className="h-1.5 rounded-[2px] bg-[#e5eaee] dark:bg-slate-800 overflow-hidden">
                                       <div
                                         className={`h-full transition-all ${
                                           isL2BlockedByEmptyL1
-                                            ? "bg-slate-700"
+                                            ? "bg-slate-400 dark:bg-slate-700"
                                             : overLimit
                                             ? "bg-rose-500"
                                             : projectedPct >= 80
@@ -2561,10 +2615,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                       />
                                     </div>
                                     <div
-                                      className={`text-[10px] font-bold ${
+                                      className={`text-[10.5px] font-bold tabular-nums ${
                                         isL2BlockedByEmptyL1 || overLimit
-                                          ? "text-rose-400"
-                                          : "text-emerald-300"
+                                          ? "text-rose-600 dark:text-rose-400"
+                                          : "text-[#107e3e] dark:text-emerald-300"
                                       }`}
                                     >
                                       {isL2BlockedByEmptyL1
@@ -2581,8 +2635,8 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             {/* Blue Basket Layer 2 stacking rule notice when Layer 1 is empty */}
                             {!targetIsCradle &&
                               inboundTargetSlot.layer1.coils.length === 0 && (
-                                <div className="rounded-xl bg-rose-500/10 border border-rose-500/40 p-2.5 text-[11px] font-semibold text-rose-200 flex items-start gap-2">
-                                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                                <div className="rounded-[4px] bg-rose-50 border border-rose-200 dark:bg-rose-500/10 dark:border-rose-500/40 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-200 flex items-start gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
                                   <span>
                                     ห้ามวางตะกร้าที่มีงานบนชั้น 2 (L2) หากชั้นล่าง (L1) ยังเป็นตะกร้าเปล่า — กรุณาวางงานบนชั้น 1 (L1) ก่อน
                                   </span>
@@ -2592,30 +2646,30 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             {/* Hard Block Error Message (> 2,000 mm or L2 empty L1) */}
                             {!activeLayerValidation.ok &&
                               activeLayerValidation.reasonTh && (
-                                <div className="rounded-xl bg-rose-500/15 border border-rose-500/50 p-2.5 text-[11px] font-bold text-rose-200 flex items-start gap-2">
-                                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                                <div className="rounded-[4px] bg-rose-50 border border-rose-300 dark:bg-rose-500/15 dark:border-rose-500/50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 dark:text-rose-200 flex items-start gap-1.5">
+                                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
                                   <span>{activeLayerValidation.reasonTh}</span>
                                 </div>
                               )}
 
                             {/* Final Target Summary & Submit */}
-                            <div className="rounded-xl bg-slate-900 border border-slate-800 p-2.5 flex items-center justify-between text-xs">
-                              <span className="text-slate-400">
+                            <div className="rounded-[4px] bg-[#f7f9fb] border border-[#d9e0e5] dark:bg-[#111e38] dark:border-[#1e3a5f] px-2.5 py-1.5 flex items-center justify-between text-[11.5px]">
+                              <span className="text-[#6a6d70] dark:text-slate-400 font-semibold">
                                 Location ปลายทาง:
                               </span>
-                              <span className="font-mono font-black text-emerald-300 text-sm">
+                              <span className="font-mono font-bold text-[#107e3e] dark:text-emerald-300 text-[13px]">
                                 {targetLocationLabel}
                               </span>
                             </div>
 
-                            <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer">
+                            <label className="flex items-center gap-2 text-[11px] text-[#4a5568] dark:text-slate-300 cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={keepTargetAfterSave}
                                 onChange={(e) =>
                                   setKeepTargetAfterSave(e.target.checked)
                                 }
-                                className="accent-emerald-500"
+                                className="accent-[#107e3e] dark:accent-emerald-500"
                               />
                               <span>
                                 {targetIsCradle
@@ -2632,9 +2686,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                                 !activeLayerValidation.ok
                               }
                               onClick={handleSaveInboundPlacement}
-                              className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-sm font-black text-white shadow-lg shadow-emerald-600/20 flex items-center justify-center gap-2 cursor-pointer"
+                              className="w-full h-[32px] rounded-[4px] border border-[#107e3e] bg-[#107e3e] hover:bg-[#0d6833] disabled:opacity-45 disabled:cursor-not-allowed !text-[12px] font-bold text-white flex items-center justify-center gap-1.5 cursor-pointer transition-colors dark:border-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-500"
                             >
-                              <CheckCircle2 className="w-4 h-4" />
+                              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                               <span>
                                 {isSavingInbound
                                   ? "กำลังบันทึก..."
@@ -2650,10 +2704,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               </div>
             ) : selectedSlot ? (
               /* PANEL B: Basket Layer 1 & Layer 2 Inspector */
-              <div className="p-3.5 overflow-y-auto flex-1 space-y-3">
-                <div className="rounded-xl bg-slate-950 border border-slate-800 p-3 flex items-center justify-between">
+              <div className="p-2.5 overflow-y-auto flex-1 space-y-2.5">
+                <div className="rounded-[6px] bg-[#f7f9fb] border border-[#d9e0e5] dark:bg-[#0c1930] dark:border-[#1e3a5f] px-3 py-2 flex items-center justify-between">
                   <div>
-                    <div className="text-[11px] font-bold text-slate-400">
+                    <div className="text-[10.5px] font-semibold text-[#6a6d70] dark:text-slate-400">
                       อาคาร {selectedSlot.buildingId}
                       {isDualRoadBuilding(selectedSlot.buildingId)
                         ? ` · ประตู ${selectedSlot.gateId}`
@@ -2661,15 +2715,15 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                       · แถว {selectedSlot.rowId} ช่อง{" "}
                       {String(selectedSlot.slotNumber).padStart(2, "0")}
                     </div>
-                    <div className="text-lg font-black text-white font-mono">
+                    <div className="text-[15px] font-bold text-[#1d2d3e] dark:text-white font-mono">
                       {selectedSlot.basketCode}
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-xs font-extrabold text-emerald-400">
+                    <div className="font-mono text-[12.5px] font-bold text-[#107e3e] dark:text-emerald-400 tabular-nums">
                       {selectedSlot.totalCoils} ม้วน
                     </div>
-                    <div className="text-[11px] text-slate-400">
+                    <div className="font-mono text-[11px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
                       {(selectedSlot.totalWeightKg / 1000).toFixed(2)} ตัน
                     </div>
                   </div>
@@ -2692,23 +2746,23 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                   return (
                     <div
                       key={layerObj.layer}
-                      className={`rounded-xl border p-3 space-y-2.5 ${
+                      className={`rounded-[6px] border p-2.5 space-y-2 ${
                         isL2BlockedByEmptyL1
-                          ? "bg-slate-950/50 border-slate-800/80 opacity-75"
+                          ? "bg-[#f7f9fb] border-[#e5eaee] opacity-75 dark:bg-[#0c1930]/50 dark:border-[#1e3a5f]"
                           : isLayerHighlighted
                           ? slotIsCradle
-                            ? "bg-slate-950 border-amber-500/60"
-                            : "bg-slate-950 border-sky-500/60"
-                          : "bg-slate-950/70 border-slate-800"
+                            ? "bg-white border-amber-400 dark:bg-[#0c1930] dark:border-amber-500/60"
+                            : "bg-white border-[#087eaf] dark:bg-[#0c1930] dark:border-sky-500/60"
+                          : "bg-white border-[#d9e0e5] dark:bg-[#0c1930]/80 dark:border-[#1e3a5f]"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <span
-                            className={`px-2 py-0.5 rounded-lg border text-xs font-black ${
+                            className={`px-2 py-0.5 rounded-[4px] border text-[11px] font-bold truncate ${
                               slotIsCradle
-                                ? "bg-amber-600/20 border-amber-500/40 text-amber-300"
-                                : "bg-blue-600/20 border-blue-500/40 text-sky-300"
+                                ? "bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-600/20 dark:border-amber-500/40 dark:text-amber-300"
+                                : "bg-[#eff4f8] border-[#cde0ec] text-[#087eaf] dark:bg-blue-600/20 dark:border-blue-500/40 dark:text-sky-300"
                             }`}
                           >
                             {slotIsCradle
@@ -2718,7 +2772,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                               : "ชั้น 1 (ฐานล่าง)"}
                           </span>
                           <span
-                            className={`px-2 py-0.5 rounded-lg border text-[10px] font-bold ${getStatusBadgeClasses(
+                            className={`px-1.5 py-0.5 rounded-[4px] border font-mono text-[10.5px] font-bold tabular-nums shrink-0 ${getStatusBadgeClasses(
                               layerObj.status
                             )}`}
                           >
@@ -2744,9 +2798,9 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                               ? "ห้ามวางงานบนชั้น 2 (L2) ขณะที่ชั้นล่าง (L1) ยังเป็นตะกร้าเปล่า"
                               : undefined
                           }
-                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-[11px] font-extrabold text-white flex items-center gap-1 cursor-pointer"
+                          className="inline-flex h-[26px] items-center gap-1 rounded-[4px] bg-[#107e3e] hover:bg-[#0d6833] disabled:opacity-40 disabled:cursor-not-allowed px-2 !text-[11px] font-semibold leading-none text-white whitespace-nowrap shrink-0 cursor-pointer transition-colors dark:bg-emerald-600 dark:hover:bg-emerald-500"
                         >
-                          <Plus className="w-3 h-3" />
+                          <Plus className="w-3 h-3 shrink-0" />
                           <span>
                             {slotIsCradle
                               ? "รับเข้าแคร่นี้"
@@ -2757,19 +2811,21 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         </button>
                       </div>
 
-                      {/* Width Capacity Bar */}
+                      {/* Compact Width Capacity Bar */}
                       <div className="space-y-1">
-                        <div className="flex justify-between text-[11px] tabular-nums">
-                          <span className="text-slate-300 font-bold">
+                        <div className="flex justify-between text-[11px] font-mono tabular-nums">
+                          <span className="text-[#4a5568] dark:text-slate-300 font-semibold">
                             หน้ากว้างสะสม:{" "}
-                            {layerObj.usedWidthMm.toLocaleString()} /{" "}
-                            {MAX_BASKET_WIDTH_MM.toLocaleString()} มม.
+                            <strong className="text-[#1d2d3e] dark:text-white">
+                              {layerObj.usedWidthMm.toLocaleString()}
+                            </strong>{" "}
+                            / {MAX_BASKET_WIDTH_MM.toLocaleString()} มม.
                           </span>
-                          <span className="text-emerald-300 font-bold">
+                          <span className="text-[#107e3e] dark:text-emerald-300 font-bold">
                             เหลือ {layerObj.remainingWidthMm.toLocaleString()} มม.
                           </span>
                         </div>
-                        <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div className="h-2 rounded-[2px] bg-[#e5eaee] dark:bg-slate-800 overflow-hidden">
                           <div
                             className={`h-full transition-all ${getStatusBarColor(
                               layerObj.status
@@ -2779,13 +2835,13 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         </div>
                       </div>
 
-                      {/* Coils List inside this layer */}
+                      {/* Compact Coils Table inside this layer */}
                       {layerObj.coils.length === 0 ? (
                         <div
-                          className={`text-[11px] py-2 px-2 text-center border border-dashed rounded-lg ${
+                          className={`text-[11px] py-2 px-2 text-center border border-dashed rounded-[4px] ${
                             isL2BlockedByEmptyL1
-                              ? "text-rose-300 border-rose-500/40 bg-rose-500/10 font-semibold"
-                              : "text-slate-500 border-slate-800"
+                              ? "text-rose-700 border-rose-300 bg-rose-50 dark:text-rose-300 dark:border-rose-500/40 dark:bg-rose-500/10 font-semibold"
+                              : "text-[#6a6d70] border-[#d9e0e5] dark:text-slate-500 dark:border-[#1e3a5f]"
                           }`}
                         >
                           {isL2BlockedByEmptyL1
@@ -2793,69 +2849,89 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                             : "ว่าง — รองรับได้สูงสุด 2,000 มม."}
                         </div>
                       ) : (
-                        <div className="space-y-1.5">
-                          {layerObj.coils.map((coil) => (
-                            <div
-                              key={coil.record.id}
-                              className="rounded-lg bg-slate-900 border border-slate-800 p-2 text-[11px] space-y-1"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono font-black text-white">
-                                  {coil.batch}
-                                </span>
-                                <div className="flex items-center gap-1.5">
-                                  <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-300 font-bold tabular-nums">
-                                    {coil.widthMm.toLocaleString()} มม.
-                                  </span>
-                                  {confirmDeleteRecordId === coil.record.id ? (
-                                    <div className="flex items-center gap-1">
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          handleDeleteCoilRecord(coil.record)
-                                        }
-                                        className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold cursor-pointer"
-                                      >
-                                        ยืนยันลบ
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setConfirmDeleteRecordId(null)
-                                        }
-                                        className="px-1 py-0.5 rounded bg-slate-700 text-slate-200 text-[10px] cursor-pointer"
-                                      >
-                                        ยกเลิก
-                                      </button>
+                        <div className="overflow-x-auto rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f]">
+                          <table className="w-full border-collapse text-left text-[11px]">
+                            <thead>
+                              <tr className="bg-[#f2f5f7] dark:bg-[#0a162b] border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[10.5px] font-bold text-[#4a5568] dark:text-slate-300">
+                                <th className="px-2 py-1.5">Batch</th>
+                                <th className="px-2 py-1.5">เกรด / หนา</th>
+                                <th className="px-2 py-1.5 text-right">กว้าง</th>
+                                <th className="px-2 py-1.5 text-right">นน.(กก.)</th>
+                                <th className="px-1.5 py-1.5 text-right w-8" />
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]/70 bg-white dark:bg-[#111e38]">
+                              {layerObj.coils.map((coil) => (
+                                <tr
+                                  key={coil.record.id}
+                                  className="hover:bg-[#f5faff] dark:hover:bg-[#152544] transition-colors"
+                                >
+                                  <td className="px-2 py-1.5 align-middle">
+                                    <div className="font-mono font-bold text-[#1d2d3e] dark:text-white leading-tight">
+                                      {coil.batch}
                                     </div>
-                                  ) : (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        setConfirmDeleteRecordId(coil.record.id)
-                                      }
-                                      className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
-                                      title="นำม้วนเหล็กนี้ออกจากตะกร้า"
-                                    >
-                                      <Trash2 className="w-3.5 h-3.5" />
-                                    </button>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-slate-400">
-                                <span>เกรด: {coil.grade}</span>
-                                <span>หนา: {coil.thickness}</span>
-                                <span>
-                                  น้ำหนัก: {coil.weightKg.toLocaleString()} กก.
-                                </span>
-                                {!coil.hasSapData && (
-                                  <span className="text-amber-400 font-bold">
-                                    รอข้อมูล SAP
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
+                                    {!coil.hasSapData && (
+                                      <div className="text-[9.5px] text-amber-600 dark:text-amber-400 font-semibold">
+                                        รอข้อมูล SAP
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-2 py-1.5 align-middle text-[#4a5568] dark:text-slate-300 whitespace-nowrap">
+                                    <span>{coil.grade}</span>
+                                    <span className="text-[#83919c] dark:text-slate-500 mx-1">
+                                      /
+                                    </span>
+                                    <span className="font-mono tabular-nums">
+                                      {coil.thickness}
+                                    </span>
+                                  </td>
+                                  <td className="px-2 py-1.5 align-middle text-right font-mono font-bold text-[#087eaf] dark:text-sky-300 tabular-nums whitespace-nowrap">
+                                    {coil.widthMm.toLocaleString()}
+                                  </td>
+                                  <td className="px-2 py-1.5 align-middle text-right font-mono text-[#1d2d3e] dark:text-slate-200 tabular-nums whitespace-nowrap">
+                                    {coil.weightKg.toLocaleString()}
+                                  </td>
+                                  <td className="px-1.5 py-1.5 align-middle text-right whitespace-nowrap">
+                                    {confirmDeleteRecordId === coil.record.id ? (
+                                      <div className="inline-flex items-center gap-1">
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            handleDeleteCoilRecord(coil.record)
+                                          }
+                                          className="h-[22px] px-1.5 rounded-[3px] bg-rose-600 text-white !text-[10px] font-semibold cursor-pointer"
+                                        >
+                                          ลบ
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setConfirmDeleteRecordId(null)
+                                          }
+                                          className="h-[22px] px-1.5 rounded-[3px] bg-[#eff4f8] text-[#4a5568] dark:bg-slate-700 dark:text-slate-200 !text-[10px] font-semibold cursor-pointer"
+                                        >
+                                          ยกเลิก
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setConfirmDeleteRecordId(
+                                            coil.record.id
+                                          )
+                                        }
+                                        className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[3px] text-[#83919c] hover:text-rose-600 hover:bg-rose-50 dark:text-slate-500 dark:hover:text-rose-400 dark:hover:bg-rose-500/10 cursor-pointer transition-colors"
+                                        title="นำม้วนเหล็กนี้ออกจากตะกร้า"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
                         </div>
                       )}
                     </div>
@@ -2869,16 +2945,18 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
       {/* Modal 1: Row & Slot Manager (จัดการแถว A–D เพิ่ม/ลบแถว & ปรับจำนวนช่อง) */}
       {showRowManager && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-xl rounded-2xl bg-slate-900 border border-slate-700 text-slate-100 shadow-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-950">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className={`w-full max-w-xl shadow-2xl ${B3D_PANEL}`}>
+            <div
+              className={`${B3D_PANEL_HEADER} px-3.5 py-2.5 flex items-center justify-between gap-2`}
+            >
               <div>
-                <h3 className="text-sm font-black text-white">
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                   {isCurrentCradle
                     ? `จัดการแคร่เหล็ก ROW A — อาคาร ${selectedBuilding}`
                     : `จัดการแถวตะกร้าฟ้า — อาคาร ${selectedBuilding}`}
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                   {isCurrentCradle
                     ? "อาคาร E10 วางแคร่เหล็กแถวเดียว (ROW A) ชิดผนังซ้าย · ปรับเพิ่ม/ลดจำนวนแคร่ได้ (1–30 แคร่) · ซิงก์คลาวด์ทันที"
                     : "เพิ่ม/ลบแถว (A, B, C, D, ...) และปรับจำนวนช่องตะกร้าต่อแถว (1–30 ช่อง) · ซิงก์คลาวด์ทันที"}
@@ -2887,15 +2965,15 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowRowManager(false)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#d9e0e5] bg-white text-[#6a6d70] hover:border-[#087eaf] hover:text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-400 dark:hover:border-[#38bdf8] dark:hover:text-white cursor-pointer shrink-0 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="p-4 space-y-3 max-h-[70vh] overflow-y-auto">
+            <div className="p-3 space-y-2.5 max-h-[70vh] overflow-y-auto">
               {/* Building Quick Switcher inside Modal */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex flex-wrap items-center gap-0.5 rounded-[4px] border border-[#d9e0e5] bg-[#eff4f8] p-0.5 dark:border-[#1e3a5f] dark:bg-[#091224]">
                 {BLUE_BASKET_BUILDINGS.map((bId) => (
                   <button
                     key={bId}
@@ -2910,10 +2988,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         )
                       );
                     }}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                    className={`h-[26px] px-2.5 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                       selectedBuilding === bId
-                        ? "bg-blue-600 text-white"
-                        : "bg-slate-800 text-slate-300 hover:text-white"
+                        ? "bg-[#087eaf] text-white dark:bg-[#0284c7]"
+                        : "text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:bg-[#162848] dark:hover:text-white"
                     }`}
                   >
                     อาคาร {bId}
@@ -2923,7 +3001,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
               {/* Dual-Road Gate Switcher inside Row Manager for Building H2 (ประตู H2 vs ประตู H4) */}
               {currentLayout.dualRoadLayout && (
-                <div className="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                <div className="flex items-center gap-0.5 rounded-[4px] border border-[#d9e0e5] bg-[#eff4f8] p-0.5 dark:border-[#1e3a5f] dark:bg-[#091224]">
                   <button
                     type="button"
                     onClick={() => {
@@ -2935,10 +3013,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         )
                       );
                     }}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                    className={`flex-1 h-[26px] rounded-[3px] !text-[11px] font-semibold cursor-pointer transition-colors ${
                       rowManagerSide === "primary"
                         ? "bg-amber-600 text-white"
-                        : "text-slate-400 hover:text-white"
+                        : "text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-400 dark:hover:bg-[#162848] dark:hover:text-white"
                     }`}
                   >
                     ฝั่งประตู {currentLayout.dualRoadLayout.primaryGateId} (ขวา)
@@ -2955,10 +3033,10 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         )
                       );
                     }}
-                    className={`flex-1 py-1.5 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                    className={`flex-1 h-[26px] rounded-[3px] !text-[11px] font-semibold cursor-pointer transition-colors ${
                       rowManagerSide === "opposite"
                         ? "bg-cyan-600 text-white"
-                        : "text-slate-400 hover:text-white"
+                        : "text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-400 dark:hover:bg-[#162848] dark:hover:text-white"
                     }`}
                   >
                     ฝั่งประตู {currentLayout.dualRoadLayout.oppositeGateId} (ตรงข้าม)
@@ -2967,110 +3045,133 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               )}
 
               {rowManagerError && (
-                <div className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-3 py-2 text-xs font-bold text-rose-200 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <div className="rounded-[4px] bg-rose-50 border border-rose-200 dark:bg-rose-500/15 dark:border-rose-500/40 px-2.5 py-1.5 text-[11.5px] font-semibold text-rose-700 dark:text-rose-200 flex items-start gap-2">
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0 mt-0.5" />
                   <span>{rowManagerError}</span>
                 </div>
               )}
 
-              {/* Existing Rows List */}
-              <div className="space-y-2">
-                {currentLayout.rowPositions
-                  .filter(
-                    (rp) =>
-                      !currentLayout.dualRoadLayout ||
-                      rp.side === rowManagerSide
-                  )
-                  .map((rp) => (
-                    <div
-                      key={`${rp.gateId}:${rp.rowId}`}
-                      className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2.5 flex items-center justify-between gap-3"
-                    >
-                      <div>
-                        <div className="text-sm font-black text-white flex items-center gap-2">
-                          <span
-                            className={`px-2 py-0.5 rounded text-xs ${
-                              rp.side === "opposite"
-                                ? "bg-cyan-500/20 text-cyan-300"
-                                : "bg-amber-500/20 text-amber-300"
-                            }`}
-                          >
-                            {currentLayout.dualRoadLayout
-                              ? `ประตู ${rp.gateId} · แถว ${rp.rowId}`
-                              : `แถว ${rp.rowId}`}
-                          </span>
-                          <span className="text-xs font-mono text-slate-400">
-                            {formatBasketCode(rp.gateId, rp.rowId, 1)} –{" "}
-                            {formatBasketCode(
-                              rp.gateId,
-                              rp.rowId,
-                              rp.slotCount
-                            )}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-0.5">
-                          ใช้งาน {rp.occupiedSlots}/{rp.slotCount} ช่อง ·{" "}
-                          {rp.totalCoils} ม้วนสลิต
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        <div className="flex items-center gap-1 bg-slate-900 border border-slate-700 rounded-lg p-1">
-                          <button
-                            type="button"
-                            disabled={
-                              isSavingLayout ||
-                              rp.slotCount <= MIN_SLOTS_PER_ROW
-                            }
-                            onClick={() =>
-                              handleChangeRowSlotCount(rp.rowId, -1, rp.side)
-                            }
-                            className="p-1 rounded hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
-                            title="ลด 1 ช่อง"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="w-12 text-center text-xs font-black tabular-nums">
-                            {rp.slotCount} ช่อง
-                          </span>
-                          <button
-                            type="button"
-                            disabled={
-                              isSavingLayout ||
-                              rp.slotCount >= MAX_SLOTS_PER_ROW
-                            }
-                            onClick={() =>
-                              handleChangeRowSlotCount(rp.rowId, 1, rp.side)
-                            }
-                            className="p-1 rounded hover:bg-slate-800 disabled:opacity-30 cursor-pointer"
-                            title="เพิ่ม 1 ช่อง"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-
-                        <button
-                          type="button"
-                          disabled={isSavingLayout || rp.totalCoils > 0}
-                          onClick={() => handleDeleteRow(rp.rowId, rp.side)}
-                          className="p-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-30 disabled:cursor-not-allowed text-rose-300 cursor-pointer"
-                          title={
-                            rp.totalCoils > 0
-                              ? "ลบไม่ได้เพราะมีม้วนเหล็กวางอยู่ในแถวนี้"
-                              : `ลบแถว ${rp.rowId}`
-                          }
+              {/* Compact SAP Fiori Existing Rows Table */}
+              <div className="overflow-x-auto rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f]">
+                <table className="w-full border-collapse text-left text-[11.5px]">
+                  <thead>
+                    <tr className="bg-[#f2f5f7] dark:bg-[#0a162b] border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[10.5px] font-bold text-[#4a5568] dark:text-slate-300">
+                      <th className="px-2.5 py-1.5">แถว / ช่วงรหัส</th>
+                      <th className="px-2.5 py-1.5 text-center">ใช้งาน / ม้วน</th>
+                      <th className="px-2.5 py-1.5 text-center">จำนวนช่อง</th>
+                      <th className="px-2 py-1.5 text-right w-10">ลบ</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]/70 bg-white dark:bg-[#111e38]">
+                    {currentLayout.rowPositions
+                      .filter(
+                        (rp) =>
+                          !currentLayout.dualRoadLayout ||
+                          rp.side === rowManagerSide
+                      )
+                      .map((rp) => (
+                        <tr
+                          key={`${rp.gateId}:${rp.rowId}`}
+                          className="hover:bg-[#f5faff] dark:hover:bg-[#152544] transition-colors"
                         >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                          <td className="px-2.5 py-1.5 align-middle">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`px-1.5 py-0.5 rounded-[3px] text-[10.5px] font-bold ${
+                                  rp.side === "opposite"
+                                    ? "bg-cyan-50 text-cyan-700 border border-cyan-200 dark:bg-cyan-500/20 dark:text-cyan-300 dark:border-cyan-500/30"
+                                    : "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30"
+                                }`}
+                              >
+                                {currentLayout.dualRoadLayout
+                                  ? `ประตู ${rp.gateId} · แถว ${rp.rowId}`
+                                  : `แถว ${rp.rowId}`}
+                              </span>
+                              <span className="text-[11px] font-mono text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                                {formatBasketCode(rp.gateId, rp.rowId, 1)} –{" "}
+                                {formatBasketCode(
+                                  rp.gateId,
+                                  rp.rowId,
+                                  rp.slotCount
+                                )}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-2.5 py-1.5 align-middle text-center font-mono text-[11px] text-[#4a5568] dark:text-slate-300 tabular-nums whitespace-nowrap">
+                            {rp.occupiedSlots}/{rp.slotCount} ช่อง ·{" "}
+                            <strong className="text-[#1d2d3e] dark:text-white">
+                              {rp.totalCoils}
+                            </strong>{" "}
+                            ม้วน
+                          </td>
+                          <td className="px-2.5 py-1.5 align-middle text-center whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1 rounded-[4px] border border-[#d9e0e5] bg-[#f7f9fb] p-0.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
+                              <button
+                                type="button"
+                                disabled={
+                                  isSavingLayout ||
+                                  rp.slotCount <= MIN_SLOTS_PER_ROW
+                                }
+                                onClick={() =>
+                                  handleChangeRowSlotCount(
+                                    rp.rowId,
+                                    -1,
+                                    rp.side
+                                  )
+                                }
+                                className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[3px] text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:bg-[#162848] disabled:opacity-30 cursor-pointer transition-colors"
+                                title="ลด 1 ช่อง"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="w-11 text-center font-mono text-[11.5px] font-bold text-[#1d2d3e] dark:text-white tabular-nums">
+                                {rp.slotCount} ช่อง
+                              </span>
+                              <button
+                                type="button"
+                                disabled={
+                                  isSavingLayout ||
+                                  rp.slotCount >= MAX_SLOTS_PER_ROW
+                                }
+                                onClick={() =>
+                                  handleChangeRowSlotCount(
+                                    rp.rowId,
+                                    1,
+                                    rp.side
+                                  )
+                                }
+                                className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[3px] text-[#4a5568] hover:bg-white hover:text-[#1d2d3e] dark:text-slate-300 dark:hover:bg-[#162848] disabled:opacity-30 cursor-pointer transition-colors"
+                                title="เพิ่ม 1 ช่อง"
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                          </td>
+                          <td className="px-2 py-1.5 align-middle text-right">
+                            <button
+                              type="button"
+                              disabled={isSavingLayout || rp.totalCoils > 0}
+                              onClick={() => handleDeleteRow(rp.rowId, rp.side)}
+                              className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 disabled:opacity-30 disabled:cursor-not-allowed dark:border-rose-500/30 dark:bg-rose-500/15 dark:hover:bg-rose-500/25 dark:text-rose-300 cursor-pointer transition-colors"
+                              title={
+                                rp.totalCoils > 0
+                                  ? "ลบไม่ได้เพราะมีม้วนเหล็กวางอยู่ในแถวนี้"
+                                  : `ลบแถว ${rp.rowId}`
+                              }
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
               </div>
 
               {/* Add New Row Form (Blue Basket buildings E9/H2/F only — E10 is fixed single ROW A against left wall) */}
               {!isCurrentCradle && (
-                <div className="rounded-xl bg-slate-950 border border-emerald-600/40 p-3 space-y-2">
-                  <div className="text-xs font-extrabold text-emerald-400">
+                <div className="rounded-[6px] bg-[#f7f9fb] border border-[#107e3e]/40 dark:bg-[#0c1930] dark:border-emerald-600/40 p-2.5 space-y-2">
+                  <div className="text-[11.5px] font-bold text-[#107e3e] dark:text-emerald-400">
                     + เพิ่มแถวตะกร้าใหม่ใน
                     {currentLayout.dualRoadLayout
                       ? `ฝั่งประตู ${
@@ -3089,10 +3190,12 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         setNewRowLabel(e.target.value.toUpperCase())
                       }
                       placeholder="ชื่อแถว เช่น E"
-                      className="w-28 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs font-black text-white outline-none"
+                      className={`w-28 font-mono font-bold ${B3D_INPUT}`}
                     />
-                    <div className="flex items-center gap-1.5 text-xs">
-                      <span className="text-slate-400">จำนวนช่อง:</span>
+                    <div className="flex items-center gap-1.5 text-[11.5px]">
+                      <span className="text-[#6a6d70] dark:text-slate-400 font-semibold">
+                        จำนวนช่อง:
+                      </span>
                       <input
                         type="number"
                         min={MIN_SLOTS_PER_ROW}
@@ -3100,19 +3203,20 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
                         value={newRowSlots}
                         onChange={(e) =>
                           setNewRowSlots(
-                            parseInt(e.target.value, 10) || DEFAULT_SLOTS_PER_ROW
+                            parseInt(e.target.value, 10) ||
+                              DEFAULT_SLOTS_PER_ROW
                           )
                         }
-                        className="w-16 rounded-lg bg-slate-900 border border-slate-700 px-2 py-1.5 text-xs font-black text-center text-white outline-none"
+                        className={`w-16 text-center font-mono font-bold ${B3D_INPUT}`}
                       />
                     </div>
                     <button
                       type="button"
                       disabled={isSavingLayout}
                       onClick={handleAddRow}
-                      className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-extrabold text-white flex items-center gap-1 cursor-pointer ml-auto"
+                      className={`${B3D_BTN_SUCCESS} ml-auto`}
                     >
-                      <Plus className="w-3.5 h-3.5" />
+                      <Plus className="w-3.5 h-3.5 shrink-0" />
                       <span>เพิ่มแถว</span>
                     </button>
                   </div>
@@ -3120,14 +3224,14 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               )}
             </div>
 
-            <div className="px-4 py-3 border-t border-slate-800 bg-slate-950 flex items-center justify-between">
+            <div className="px-3.5 py-2 border-t border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] flex items-center justify-between gap-2">
               <button
                 type="button"
                 disabled={isSavingLayout}
                 onClick={handleResetBuildingToDefault}
-                className="text-xs font-bold text-slate-400 hover:text-amber-300 flex items-center gap-1 cursor-pointer"
+                className="inline-flex h-[28px] items-center gap-1.5 !text-[11px] font-semibold text-[#6a6d70] hover:text-amber-700 dark:text-slate-400 dark:hover:text-amber-300 cursor-pointer transition-colors"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3 h-3 shrink-0" />
                 <span>
                   {isCurrentCradle
                     ? "รีเซ็ตเป็นแถว A (8 แคร่)"
@@ -3139,7 +3243,7 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowRowManager(false)}
-                className="px-4 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-extrabold text-white cursor-pointer"
+                className={B3D_BTN_PRIMARY}
               >
                 เสร็จสิ้น
               </button>
@@ -3150,44 +3254,46 @@ export const SlitBlueBasket3DView: React.FC<SlitBlueBasket3DViewProps> = ({
 
       {/* Modal 2: Reference Blueprint & Stacking Rules (Blue Baskets E9/H2/F + Steel Cradle E10) */}
       {showReferenceModal && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
-          <div className="w-full max-w-4xl rounded-2xl bg-slate-900 border border-slate-700 text-slate-100 shadow-2xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-950">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className={`w-full max-w-4xl shadow-2xl ${B3D_PANEL}`}>
+            <div
+              className={`${B3D_PANEL_HEADER} px-3.5 py-2.5 flex items-center justify-between gap-2`}
+            >
               <div>
-                <h3 className="text-sm font-black text-white">
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                   แบบมาตรฐานตะกร้าฟ้า (E9, H2, F) & แคร่เหล็กสามเหลี่ยม (อาคาร E10)
                 </h3>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-[#6a6d70] dark:text-slate-400">
                   ตะกร้าฟ้า E9/H2/F: รวมหน้ากว้าง ≤ 2,000 มม. ซ้อนสูงสุด 2 ชั้น · แคร่เหล็ก E10: ฐานสามเหลี่ยมขา 2 ม. วางพิงหัวแคร่แถวเดียว (ROW A)
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowReferenceModal(false)}
-                className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white cursor-pointer"
+                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#d9e0e5] bg-white text-[#6a6d70] hover:border-[#087eaf] hover:text-[#1d2d3e] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-400 dark:hover:border-[#38bdf8] dark:hover:text-white cursor-pointer shrink-0 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
 
-            <div className="p-4 grid grid-cols-1 md:grid-cols-3 gap-3 max-h-[75vh] overflow-y-auto">
+            <div className="p-3 grid grid-cols-1 md:grid-cols-3 gap-2.5 max-h-[75vh] overflow-y-auto bg-white dark:bg-[#111e38]">
               {REFERENCE_IMAGES.map((img) => (
                 <div
                   key={img.src}
-                  className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden flex flex-col"
+                  className="rounded-[6px] border border-[#d9e0e5] bg-[#f7f9fb] dark:border-[#1e3a5f] dark:bg-[#0c1930] overflow-hidden flex flex-col"
                 >
-                  <div className="bg-white p-2 aspect-square flex items-center justify-center">
+                  <div className="bg-white p-2 aspect-square flex items-center justify-center border-b border-[#e5eaee] dark:border-[#1e3a5f]">
                     <img
                       src={img.src}
                       alt={img.titleTh}
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <div className="p-3 space-y-1">
-                    <div className="text-xs font-black text-sky-300">
+                  <div className="p-2.5 space-y-1">
+                    <div className="text-[11.5px] font-bold text-[#087eaf] dark:text-sky-300">
                       {img.titleTh}
                     </div>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
+                    <p className="text-[11px] text-[#4a5568] dark:text-slate-400 leading-relaxed">
                       {img.captionTh}
                     </p>
                   </div>

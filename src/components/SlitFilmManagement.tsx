@@ -10014,194 +10014,321 @@ export function SlitFilmManagement({
       </section>
       )}
 
-      {/* 5. Relocate Layout View */}
-      {activeMode === "relocate_layout" && (
-        <div className="flex flex-col space-y-2 sm:space-y-2.5 animate-fade-in">
-          {/* Top-Most Primary Camera Viewfinder for Batch or Destination Layout (1D Barcode Only, same size as Inbound Transfer) */}
-          {relocateCameraTarget !== null && (
-            <div className="w-full max-w-md mx-auto">
-              <CameraBarcodeScanner
-                isThai={isThai}
-                barcodeOnly
-                onScan={(decoded) => {
-                  if (relocateCameraTarget === "batch") {
-                    const cleaned = cleanBarcode(decoded);
-                    if (!cleaned) return;
-                    setRelocateBarcodeInput(cleaned);
-                    setRelocateCameraTarget(null);
-                    if (soundEnabled) playScanSound(true);
-                    setTimeout(() => {
-                      relocateInputRef.current?.focus();
-                    }, 100);
-                  } else {
-                    const cleaned = cleanBarcode(decoded)
-                      .replace(/[\r\n\t\0\x02\x03\x04]+/g, "")
-                      .replace(/^\*+|\*+$/g, "")
-                      .toUpperCase();
-                    if (!cleaned) return;
-                    setDestinationLayout(cleaned);
-                    setRelocateCameraTarget(null);
-                    if (soundEnabled) playScanSound(true);
-                    setTimeout(() => {
-                      destinationLayoutInputRef.current?.focus();
-                    }, 100);
-                  }
-                }}
-                onClose={() => {
-                  const target = relocateCameraTarget;
-                  setRelocateCameraTarget(null);
-                  setTimeout(() => {
-                    if (target === "destination") {
-                      destinationLayoutInputRef.current?.focus();
-                    } else {
-                      relocateInputRef.current?.focus();
-                    }
-                  }, 100);
-                }}
-              />
-            </div>
-          )}
+      {/* 5. Relocate Layout View (SAP Fiori Horizon Compact — harmonized with TransportOperations) */}
+      {activeMode === "relocate_layout" && (() => {
+        const relocateTotalWeightKg = relocateBatchList.reduce((sum, item) => sum + (item.weightKg || 0), 0);
+        const relocateUniqueSources = Array.from(
+          new Set(relocateBatchList.map((item) => item.sourceLayout).filter((loc) => loc && loc !== "-"))
+        );
+        const normalizedDestination = destinationLayout.trim().toUpperCase();
+        const canConfirmRelocate = relocateBatchList.length > 0 && normalizedDestination.length > 0;
 
-          {/* Grid Layout: Scan Form & Destination Input */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-2 sm:gap-2.5">
-            {/* Column 1: Batch Scanner Input & Accumulation Table */}
-            <div className="lg:col-span-2 p-2.5 sm:p-3 rounded-xl border bg-white dark:bg-[#111e38] border-slate-200/90 dark:border-[#1e3a5f] shadow-xs space-y-2">
-              <div className="flex items-center justify-between border-b pb-1.5 border-slate-100 dark:border-[#1e3a5f]/60">
-                <h3 className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 uppercase tracking-wider">
-                  <Barcode size={14} className="text-amber-500" />
-                  <span>{isThai ? "สแกน Batch" : "Scan Batch"}</span>
-                </h3>
-                <span className="text-[9px] text-amber-600 dark:text-amber-400 font-bold bg-amber-50 dark:bg-amber-950/50 px-2 py-0.2 rounded-full border border-amber-200 dark:border-amber-800">
-                  {isThai ? "* เฉพาะ Batch ในระบบ" : "* Only Existing Batches"}
-                </span>
-              </div>
+        const relocatePanelClass =
+          "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+        const relocatePanelHeaderClass =
+          "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+        const relocateInputClass =
+          "h-[32px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-mono font-semibold text-[#1d2d3e] placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+        const relocateBtnBase =
+          "inline-flex h-[32px] items-center justify-center gap-1.5 rounded-[4px] border px-3 !text-[12px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+        const relocateBtnSecondary = `${relocateBtnBase} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+        const relocateBtnPrimary = `${relocateBtnBase} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985]`;
+        const relocateBtnSuccess = `${relocateBtnBase} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
+        const relocateBtnDanger = `${relocateBtnBase} border-[#bb0000] bg-[#bb0000] text-white hover:border-[#991b1b] hover:bg-[#991b1b]`;
+        const relocateBtnCompactDangerGhost =
+          "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#fca5a5] bg-white px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 text-[#b91c1c] hover:border-[#ef4444] hover:bg-[#fee2e2] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:border-[#ef4444] dark:hover:bg-[#3b121b] transition-colors cursor-pointer";
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleScanRelocateBatch(relocateBarcodeInput);
-                }}
-                className="space-y-1.5"
-              >
-                <div className="flex gap-1.5">
-                  <div className="relative flex-1 min-w-0">
-                    <input
-                      ref={relocateInputRef}
-                      type="text"
-                      autoComplete="off"
-                      autoCorrect="off"
-                      autoCapitalize="characters"
-                      spellCheck={false}
-                      value={relocateBarcodeInput}
-                      onChange={(e) => {
-                        const val = cleanBarcode(e.target.value);
-                        setRelocateBarcodeInput(val);
-                        if (val.length === 10) {
-                          handleScanRelocateBatch(val);
-                        }
-                      }}
-                      placeholder={isThai ? "ยิงหรือพิมพ์รหัส Batch 10 หลัก..." : "Ready for batch scan..."}
-                      className="w-full pl-3 pr-8 py-1.5 text-xs font-mono font-bold rounded-lg bg-white dark:bg-[#0c1930] border-2 border-amber-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-amber-500/20"
-                    />
-                    <div className="absolute right-2.5 top-2 text-amber-500">
-                      <Barcode size={15} />
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setRelocateCameraTarget((prev) => (prev === "batch" ? null : "batch"))
-                    }
-                    className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0 border ${
-                      relocateCameraTarget === "batch"
-                        ? "bg-rose-600 hover:bg-rose-700 text-white border-rose-500"
-                        : "bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/50 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700"
-                    }`}
-                    title={
-                      isThai
-                        ? relocateCameraTarget === "batch"
-                          ? "ปิดกล้องสแกนบาร์โค้ด Batch"
-                          : "เปิดกล้องสแกนบาร์โค้ด Batch (เฉพาะ Barcode 1D)"
-                        : relocateCameraTarget === "batch"
-                          ? "Close Batch camera"
-                          : "Open camera to scan Batch barcode (1D Barcode only)"
-                    }
-                    aria-label={isThai ? "เปิดกล้องสแกนบาร์โค้ด Batch" : "Scan Batch barcode with camera"}
-                  >
-                    <Camera size={14} />
-                    <span className="hidden sm:inline">
-                      {relocateCameraTarget === "batch"
-                        ? isThai ? "ปิดกล้อง" : "Close Cam"
-                        : isThai ? "สแกนกล้อง" : "Scan Cam"}
-                    </span>
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-3 py-1.5 rounded-lg font-bold text-xs bg-amber-600 hover:bg-amber-700 text-white shadow-xs cursor-pointer transition-all active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
-                  >
-                    <Plus size={13} />
-                    <span>{isThai ? "เพิ่ม" : "Add"}</span>
-                  </button>
-                </div>
-              </form>
-
-              {/* Accumulation Table */}
-              <div className="space-y-1.5 pt-1.5 border-t border-slate-100 dark:border-[#1e3a5f]/60">
-                <div className="flex items-center justify-between text-[11px] font-bold text-slate-700 dark:text-slate-300">
-                  <span>{isThai ? "ตารางสะสมรายการ Batch ที่จะย้าย:" : "Accumulated Batches:"}</span>
-                  <span className="font-mono text-amber-600 dark:text-amber-400">
-                    {relocateBatchList.length} {isThai ? "รายการ" : "items"} (
-                    {relocateBatchList.reduce((s, i) => s + i.weightKg, 0).toLocaleString()} kg)
+        return (
+          <div className="flex flex-col space-y-3 animate-fade-in text-[#1d2d3e] dark:text-slate-100">
+            {/* SAP Fiori Unified 4-Column KPI Summary Strip (matches TransportOperations) */}
+            <div className={relocatePanelClass}>
+              <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+                {/* KPI 1: Batches Queued */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                    {isThai ? "รายการรอย้าย Layout" : "Batches Queued"}
                   </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                      {relocateBatchList.length}
+                    </span>
+                    <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "รายการ" : "items"}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="border rounded-lg overflow-hidden bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f]">
-                  <div className="max-h-56 overflow-x-auto overflow-y-auto">
-                    <table className="w-full text-[11px] text-left whitespace-nowrap border-collapse">
-                      <thead>
-                        <tr className="bg-slate-100 dark:bg-[#0d1b33] text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-[#1e3a5f]">
-                          <th className="py-1 px-2 text-center font-bold">ลำดับ</th>
-                          <th className="py-1 px-2 font-bold bg-amber-50/60 dark:bg-amber-950/20 text-amber-800 dark:text-amber-300">Batch</th>
-                          <th className="py-1 px-2 font-bold text-blue-700 dark:text-blue-400">Layout ต้นทาง</th>
-                          <th className="py-1 px-2 font-bold text-center">สถานะ</th>
-                          <th className="py-1 px-2 text-center font-bold">จัดการ</th>
+                {/* KPI 2: Total Weight */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                    {isThai ? "น้ำหนักรวมที่จะย้าย" : "Total Weight"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
+                      {relocateTotalWeightKg.toLocaleString()}
+                    </span>
+                    <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "กก." : "kg"}
+                      <span className="hidden sm:inline font-mono tabular-nums">
+                        {" "}({(relocateTotalWeightKg / 1000).toFixed(2)} {isThai ? "ตัน" : "T"})
+                      </span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* KPI 3: Source Layouts */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                    {isThai ? "Layout ต้นทาง" : "Source Layouts"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
+                    <span className="font-mono text-[17px] sm:text-[18px] font-bold leading-tight text-[#b45309] tabular-nums dark:text-amber-400 shrink-0">
+                      {relocateUniqueSources.length}
+                    </span>
+                    <span className="truncate text-[11.5px] font-mono font-medium text-[#6a6d70] dark:text-slate-400">
+                      {relocateUniqueSources.length > 0
+                        ? relocateUniqueSources.slice(0, 2).join(", ") + (relocateUniqueSources.length > 2 ? "…" : "")
+                        : isThai ? "ตำแหน่ง" : "locations"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* KPI 4: Destination Layout */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2.5 sm:px-4">
+                  <span className="truncate text-[11.5px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                    {isThai ? "Layout ปลายทาง" : "Destination Layout"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 min-w-0">
+                    <span
+                      className={`truncate font-mono text-[16px] sm:text-[17px] font-bold leading-tight ${
+                        normalizedDestination
+                          ? "text-[#107e3e] dark:text-emerald-400"
+                          : "text-[#8c96a0] dark:text-slate-500"
+                      }`}
+                    >
+                      {normalizedDestination || (isThai ? "ยังไม่ระบุ" : "Not set")}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Top-Most Primary Camera Viewfinder for Batch or Destination Layout (1D Barcode Only) */}
+            {relocateCameraTarget !== null && (
+              <div className="w-full max-w-md mx-auto">
+                <CameraBarcodeScanner
+                  isThai={isThai}
+                  barcodeOnly
+                  onScan={(decoded) => {
+                    if (relocateCameraTarget === "batch") {
+                      const cleaned = cleanBarcode(decoded);
+                      if (!cleaned) return;
+                      setRelocateBarcodeInput(cleaned);
+                      setRelocateCameraTarget(null);
+                      if (soundEnabled) playScanSound(true);
+                      setTimeout(() => {
+                        relocateInputRef.current?.focus();
+                      }, 100);
+                    } else {
+                      const cleaned = cleanBarcode(decoded)
+                        .replace(/[\r\n\t\0\x02\x03\x04]+/g, "")
+                        .replace(/^\*+|\*+$/g, "")
+                        .toUpperCase();
+                      if (!cleaned) return;
+                      setDestinationLayout(cleaned);
+                      setRelocateCameraTarget(null);
+                      if (soundEnabled) playScanSound(true);
+                      setTimeout(() => {
+                        destinationLayoutInputRef.current?.focus();
+                      }, 100);
+                    }
+                  }}
+                  onClose={() => {
+                    const target = relocateCameraTarget;
+                    setRelocateCameraTarget(null);
+                    setTimeout(() => {
+                      if (target === "destination") {
+                        destinationLayoutInputRef.current?.focus();
+                      } else {
+                        relocateInputRef.current?.focus();
+                      }
+                    }, 100);
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Main 2-Column Workbench: Batch Scan + Accumulated Table (Left) & Destination Confirm (Right) */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
+              {/* Column 1: Batch Scanner Input & Accumulation Table */}
+              <section className={`${relocatePanelClass} lg:col-span-2`}>
+                <div className={relocatePanelHeaderClass}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Barcode size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                    <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
+                      {isThai ? "สแกน Batch ที่ต้องการย้าย Layout" : "Scan Batch to Relocate"}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400 whitespace-nowrap">
+                      {isThai ? "เฉพาะ Batch ที่มีในระบบ" : "Existing system batches only"}
+                    </span>
+                    {relocateBatchList.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setRelocateBatchList([])}
+                        className={relocateBtnCompactDangerGhost}
+                      >
+                        <Trash2 size={12} />
+                        <span>{isThai ? "ล้างรายการ" : "Clear All"}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Compact Scanner Toolbar */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleScanRelocateBatch(relocateBarcodeInput);
+                  }}
+                  className="p-3 sm:px-3.5 sm:py-2.5 bg-white dark:bg-[#111e38]"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        ref={relocateInputRef}
+                        type="text"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        value={relocateBarcodeInput}
+                        onChange={(e) => {
+                          const val = cleanBarcode(e.target.value);
+                          setRelocateBarcodeInput(val);
+                          if (val.length === 10) {
+                            handleScanRelocateBatch(val);
+                          }
+                        }}
+                        placeholder={isThai ? "ยิงหรือพิมพ์รหัส Batch 10 หลัก..." : "Scan or enter 10-digit Batch..."}
+                        className={`${relocateInputClass} pr-8`}
+                      />
+                      <Barcode
+                        size={14}
+                        className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#6a6d70] dark:text-slate-400"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setRelocateCameraTarget((prev) => (prev === "batch" ? null : "batch"))
+                      }
+                      className={relocateCameraTarget === "batch" ? relocateBtnDanger : relocateBtnSecondary}
+                      title={
+                        isThai
+                          ? relocateCameraTarget === "batch"
+                            ? "ปิดกล้องสแกนบาร์โค้ด Batch"
+                            : "เปิดกล้องสแกนบาร์โค้ด Batch (เฉพาะ Barcode 1D)"
+                          : relocateCameraTarget === "batch"
+                            ? "Close Batch camera"
+                            : "Open camera to scan Batch barcode (1D Barcode only)"
+                      }
+                      aria-label={isThai ? "เปิดกล้องสแกนบาร์โค้ด Batch" : "Scan Batch barcode with camera"}
+                    >
+                      <Camera size={13} className="shrink-0" />
+                      <span className="hidden sm:inline">
+                        {relocateCameraTarget === "batch"
+                          ? isThai ? "ปิดกล้อง" : "Close"
+                          : isThai ? "สแกนกล้อง" : "Camera"}
+                      </span>
+                    </button>
+                    <button type="submit" className={relocateBtnPrimary}>
+                      <Plus size={13} className="shrink-0" />
+                      <span>{isThai ? "เพิ่ม" : "Add"}</span>
+                    </button>
+                  </div>
+                </form>
+
+                {/* Accumulation Table (Direct hairline divider — no nested card box) */}
+                <div className="border-t border-[#d9e0e5] dark:border-[#1e3a5f]">
+                  <div className="flex items-center justify-between px-3.5 py-1.5 bg-[#fafbfc] dark:bg-[#0c1930] border-b border-[#e5eaee] dark:border-[#1e3a5f] text-[11.5px]">
+                    <span className="font-semibold text-[#4a5568] dark:text-slate-300">
+                      {isThai ? "ตารางสะสมรายการ Batch ที่จะย้าย" : "Accumulated Relocation Queue"}
+                    </span>
+                    <span className="font-mono font-semibold text-[#075985] dark:text-[#38bdf8] tabular-nums">
+                      {relocateBatchList.length} {isThai ? "รายการ" : "items"} · {relocateTotalWeightKg.toLocaleString()} kg
+                    </span>
+                  </div>
+
+                  <div className="max-h-72 overflow-x-auto overflow-y-auto">
+                    <table className="w-full border-collapse text-left text-[12px] whitespace-nowrap">
+                      <thead className="sticky top-0 z-10">
+                        <tr className="border-b border-[#d9e0e5] bg-[#f2f5f7] text-[11.5px] font-bold text-[#4a5568] dark:border-[#1e3a5f] dark:bg-[#0a162b] dark:text-slate-300">
+                          <th className="px-2.5 py-2 text-center w-10">#</th>
+                          <th className="px-3 py-2">Batch</th>
+                          <th className="px-3 py-2">{isThai ? "เกรด / ขนาด" : "Grade / Size"}</th>
+                          <th className="px-3 py-2 text-right">{isThai ? "น้ำหนัก (kg)" : "Weight"}</th>
+                          <th className="px-3 py-2">{isThai ? "Layout ต้นทาง" : "Source Layout"}</th>
+                          <th className="px-3 py-2 text-center">{isThai ? "สถานะ" : "Status"}</th>
+                          <th className="px-2.5 py-2 text-center w-14">{isThai ? "จัดการ" : "Action"}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]">
                         {relocateBatchList.length === 0 ? (
                           <tr>
-                            <td colSpan={5} className="py-5 text-center text-slate-400">
+                            <td colSpan={7} className="px-4 py-7 text-center text-[12px] text-[#6a6d70] dark:text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-1">
-                                <Package size={22} className="text-slate-300 dark:text-slate-600" />
-                                <span className="font-bold text-xs">
+                                <Package size={20} className="text-[#94a3b8] dark:text-slate-600" />
+                                <span className="font-semibold">
                                   {isThai ? "ยังไม่มีรายการ Batch สะสมสำหรับย้าย Layout" : "No batches accumulated yet"}
+                                </span>
+                                <span className="text-[11px] text-[#8c96a0] dark:text-slate-500">
+                                  {isThai ? "สแกนหรือกรอกรหัส Batch 10 หลักด้านบนเพื่อเพิ่มเข้ารายการ" : "Scan or type a 10-digit batch code above to add"}
                                 </span>
                               </div>
                             </td>
                           </tr>
                         ) : (
                           relocateBatchList.map((item, idx) => (
-                            <tr key={item.id} className="hover:bg-slate-100/70 dark:hover:bg-[#142340] transition-colors">
-                              <td className="py-1 px-2 text-center font-mono text-slate-400 text-[10px]">{idx + 1}</td>
-                              <td className="py-1 px-2 font-mono font-bold text-amber-600 dark:text-amber-400 bg-amber-50/40 dark:bg-amber-950/10">
+                            <tr
+                              key={item.id}
+                              className="transition-colors hover:bg-[#f5faff] dark:hover:bg-[#152544]"
+                            >
+                              <td className="px-2.5 py-2 text-center font-mono text-[11.5px] text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                                {idx + 1}
+                              </td>
+                              <td className="px-3 py-2 font-mono font-bold text-[#087eaf] dark:text-[#38bdf8]">
                                 {item.batch}
                               </td>
-                              <td className="py-1 px-2 font-mono">
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold border border-blue-200 dark:border-blue-800 text-[10px]">
-                                  📍 {item.sourceLayout}
+                              <td className="px-3 py-2 font-mono text-[11.5px] text-[#32363a] dark:text-slate-300 tabular-nums">
+                                <span className="font-semibold">{item.grade}</span>
+                                {item.thicknessWidth && item.thicknessWidth !== "- x -" && (
+                                  <span className="ml-1.5 text-[#6a6d70] dark:text-slate-400">
+                                    · {item.thicknessWidth}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-3 py-2 text-right font-mono font-bold text-[#1d2d3e] dark:text-white tabular-nums">
+                                {(item.weightKg || 0).toLocaleString()}
+                              </td>
+                              <td className="px-3 py-2 font-mono">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-[#edf7fb] dark:bg-[#0d2442] text-[#075985] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] text-[11px] font-bold">
+                                  {item.sourceLayout}
                                 </span>
                               </td>
-                              <td className="py-1 px-2 text-center">
-                                <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+                              <td className="px-3 py-2 text-center">
+                                <span className="text-[11.5px] font-semibold text-[#b45309] dark:text-amber-400">
                                   {item.status}
                                 </span>
                               </td>
-                              <td className="py-1 px-2 text-center">
+                              <td className="px-2.5 py-2 text-center">
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveRelocateItem(item.id)}
-                                  className="p-1 rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 transition-colors"
+                                  className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-transparent text-[#b91c1c] hover:border-[#fca5a5] hover:bg-[#fee2e2] dark:text-rose-400 dark:hover:border-rose-800 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
                                   title={isThai ? "ลบออก" : "Remove"}
+                                  aria-label={isThai ? "ลบรายการ" : "Remove item"}
                                 >
                                   <Trash2 size={13} />
                                 </button>
@@ -10213,108 +10340,137 @@ export function SlitFilmManagement({
                     </table>
                   </div>
                 </div>
-              </div>
-            </div>
+              </section>
 
-            {/* Column 2: Destination Layout Selection & Confirm Card */}
-            <div className="p-2.5 sm:p-3 rounded-xl border bg-white dark:bg-[#111e38] border-slate-200/90 dark:border-[#1e3a5f] shadow-xs space-y-2 flex flex-col justify-between">
-              <div className="space-y-2">
-                <div className="border-b pb-1.5 border-slate-100 dark:border-[#1e3a5f]/60">
-                  <h3 className="text-[11px] font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5 uppercase tracking-wider">
-                    <Layers size={14} className="text-emerald-500" />
-                    <span>{isThai ? "ระบุ Layout ปลายทาง" : "Destination"}</span>
-                  </h3>
+              {/* Column 2: Destination Layout Selection & Confirm Panel */}
+              <section className={relocatePanelClass}>
+                <div className={relocatePanelHeaderClass}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Layers size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
+                    <h3 className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
+                      {isThai ? "ระบุ Layout ปลายทาง" : "Destination Layout"}
+                    </h3>
+                  </div>
+                  <span className="text-[11px] font-semibold text-[#bb0000] dark:text-rose-400 whitespace-nowrap">
+                    {isThai ? "* บังคับระบุ" : "* Required"}
+                  </span>
                 </div>
 
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-                    <span>{isThai ? "สแกนหรือระบุ Layout ปลายทาง:" : "Destination Layout:"}</span>
-                    <span className="text-[9px] text-rose-500 font-extrabold uppercase">{isThai ? "* บังคับระบุ" : "* Required"}</span>
-                  </label>
-                  <div className="flex gap-1.5">
-                    <div className="relative flex-1 min-w-0">
-                      <input
-                        ref={destinationLayoutInputRef}
-                        type="text"
-                        value={destinationLayout}
-                        onChange={(e) => setDestinationLayout(e.target.value.toUpperCase())}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && relocateBatchList.length > 0 && destinationLayout.trim()) {
-                            e.preventDefault();
-                            handleConfirmRelocation();
-                          }
-                        }}
-                        placeholder={isThai ? "ยิงบาร์โค้ดหรือระบุ Layout ปลายทาง..." : "Enter Destination..."}
-                        className="w-full pl-3 pr-8 py-1.5 text-xs font-mono font-black rounded-lg bg-white dark:bg-[#0c1930] border-2 border-emerald-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
-                      />
-                      <div className="absolute right-2.5 top-2 text-emerald-500">
-                        <Layers size={16} />
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setRelocateCameraTarget((prev) => (prev === "destination" ? null : "destination"))
-                      }
-                      className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0 border ${
-                        relocateCameraTarget === "destination"
-                          ? "bg-rose-600 hover:bg-rose-700 text-white border-rose-500"
-                          : "bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700"
-                      }`}
-                      title={
-                        isThai
-                          ? relocateCameraTarget === "destination"
-                            ? "ปิดกล้องสแกน Layout ปลายทาง"
-                            : "เปิดกล้องสแกน Layout ปลายทาง (เฉพาะ Barcode 1D)"
-                          : relocateCameraTarget === "destination"
-                            ? "Close Destination camera"
-                            : "Open camera to scan Destination Layout (1D Barcode only)"
-                      }
-                      aria-label={isThai ? "เปิดกล้องสแกน Layout ปลายทาง" : "Scan Destination Layout with camera"}
+                <div className="p-3 sm:p-3.5 space-y-3">
+                  <div>
+                    <label
+                      htmlFor="slit-relocate-destination"
+                      className="mb-1 block text-[12px] font-semibold text-[#32363a] dark:text-slate-200"
                     >
-                      <Camera size={14} />
-                      <span className="hidden sm:inline">
-                        {relocateCameraTarget === "destination"
-                          ? isThai ? "ปิดกล้อง" : "Close Cam"
-                          : isThai ? "สแกนกล้อง" : "Scan Cam"}
+                      {isThai ? "สแกนหรือระบุ Layout ปลายทาง" : "Scan or Enter Destination Layout"}
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <div className="relative flex-1 min-w-0">
+                        <input
+                          id="slit-relocate-destination"
+                          ref={destinationLayoutInputRef}
+                          type="text"
+                          value={destinationLayout}
+                          onChange={(e) => setDestinationLayout(e.target.value.toUpperCase())}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && canConfirmRelocate) {
+                              e.preventDefault();
+                              handleConfirmRelocation();
+                            }
+                          }}
+                          placeholder={isThai ? "เช่น H-A01, F/OC13..." : "e.g. H-A01, F/OC13..."}
+                          className={`${relocateInputClass} pr-8`}
+                        />
+                        <Layers
+                          size={14}
+                          className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#107e3e] dark:text-emerald-400"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setRelocateCameraTarget((prev) => (prev === "destination" ? null : "destination"))
+                        }
+                        className={relocateCameraTarget === "destination" ? relocateBtnDanger : relocateBtnSecondary}
+                        title={
+                          isThai
+                            ? relocateCameraTarget === "destination"
+                              ? "ปิดกล้องสแกน Layout ปลายทาง"
+                              : "เปิดกล้องสแกน Layout ปลายทาง (เฉพาะ Barcode 1D)"
+                            : relocateCameraTarget === "destination"
+                              ? "Close Destination camera"
+                              : "Open camera to scan Destination Layout (1D Barcode only)"
+                        }
+                        aria-label={isThai ? "เปิดกล้องสแกน Layout ปลายทาง" : "Scan Destination Layout with camera"}
+                      >
+                        <Camera size={13} className="shrink-0" />
+                        <span className="hidden sm:inline">
+                          {relocateCameraTarget === "destination"
+                            ? isThai ? "ปิดกล้อง" : "Close"
+                            : isThai ? "สแกนกล้อง" : "Camera"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Clean Hairline-Divided Relocation Summary */}
+                  <div className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f] border-y border-[#e5eaee] dark:border-[#1e3a5f] text-[12px]">
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#6a6d70] dark:text-slate-400">
+                        {isThai ? "จำนวนที่จะย้าย" : "Batches to move"}
                       </span>
-                    </button>
+                      <span className="font-mono font-bold text-[#087eaf] dark:text-[#38bdf8] tabular-nums">
+                        {relocateBatchList.length} {isThai ? "รายการ" : "items"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between py-1.5">
+                      <span className="text-[#6a6d70] dark:text-slate-400">
+                        {isThai ? "น้ำหนักรวม" : "Total weight"}
+                      </span>
+                      <span className="font-mono font-bold text-[#1d2d3e] dark:text-white tabular-nums">
+                        {relocateTotalWeightKg.toLocaleString()} kg
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 py-1.5">
+                      <span className="text-[#6a6d70] dark:text-slate-400 shrink-0">
+                        {isThai ? "Layout ต้นทาง" : "Source"}
+                      </span>
+                      <span className="font-mono font-semibold text-[#32363a] dark:text-slate-200 truncate text-right">
+                        {relocateUniqueSources.length > 0 ? relocateUniqueSources.join(", ") : "-"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 py-1.5">
+                      <span className="text-[#6a6d70] dark:text-slate-400 shrink-0">
+                        {isThai ? "Layout ปลายทาง" : "Destination"}
+                      </span>
+                      <span
+                        className={`font-mono font-bold truncate text-right ${
+                          normalizedDestination
+                            ? "text-[#107e3e] dark:text-emerald-400"
+                            : "text-[#8c96a0] dark:text-slate-500"
+                        }`}
+                      >
+                        {normalizedDestination || "-"}
+                      </span>
+                    </div>
                   </div>
-                </div>
 
-                {/* Relocation Summary Box */}
-                <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] space-y-1 text-[11px] font-mono">
-                  <div className="flex justify-between text-slate-500">
-                    <span>{isThai ? "จำนวนที่จะย้าย:" : "Items to move:"}</span>
-                    <span className="font-bold text-amber-600 dark:text-amber-400">{relocateBatchList.length} รายการ</span>
-                  </div>
-                  <div className="flex justify-between text-slate-500">
-                    <span>{isThai ? "Layout ปลายทาง:" : "Destination:"}</span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">{destinationLayout.trim().toUpperCase() || "-"}</span>
-                  </div>
+                  {/* Confirm Relocation Action */}
+                  <button
+                    type="button"
+                    onClick={handleConfirmRelocation}
+                    disabled={!canConfirmRelocate}
+                    className={`${relocateBtnSuccess} w-full h-[34px]`}
+                  >
+                    <Check size={14} className="shrink-0" />
+                    <span>{isThai ? "ยืนยันการย้าย Layout" : "Confirm Relocation"}</span>
+                  </button>
                 </div>
-              </div>
-
-              {/* Confirm Relocation Button */}
-              <div className="pt-2 border-t border-slate-100 dark:border-[#1e3a5f]/60">
-                <button
-                  type="button"
-                  onClick={handleConfirmRelocation}
-                  disabled={relocateBatchList.length === 0 || !destinationLayout.trim()}
-                  className={`w-full py-2.5 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-all active:scale-95 cursor-pointer ${
-                    relocateBatchList.length === 0 || !destinationLayout.trim()
-                      ? "opacity-50 bg-slate-300 text-slate-500 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed shadow-none"
-                      : "bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-emerald-600/25"
-                  }`}
-                >
-                  <Check size={15} />
-                  <span>{isThai ? "ยืนยันการย้าย Layout" : "Confirm Relocation"}</span>
-                </button>
-              </div>
+              </section>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* 6. Stock Balance View (Stock คงคลัง) */}
       {activeMode === "stock_balance" && (
