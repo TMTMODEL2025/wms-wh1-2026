@@ -49,6 +49,7 @@ import {
   subscribeDailyAttendance,
 } from "../services/dailyAttendanceService";
 import {
+  calculateOtHours,
   DailyOtPlanDoc,
   EmployeeDailyOtPlanEntry,
   loadCachedDailyOtPlan,
@@ -262,7 +263,11 @@ export function AdminDailyReportView({
 
       const otEntry = otPlanDoc?.entries?.[emp.employeeId];
       const otEnabled = Boolean(otEntry?.otEnabled);
-      const otHours = otEnabled ? Number(otEntry?.hours || 0) : 0;
+      const otHours = otEnabled
+        ? otEntry?.startTime && otEntry?.endTime
+          ? calculateOtHours(otEntry.startTime, otEntry.endTime, selectedDate)
+          : Number(otEntry?.hours || 0)
+        : 0;
       const otTimeRange =
         otEnabled && otEntry?.startTime && otEntry?.endTime
           ? `${otEntry.startTime}–${otEntry.endTime}`

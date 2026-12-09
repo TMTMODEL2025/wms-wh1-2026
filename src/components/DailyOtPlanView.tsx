@@ -53,10 +53,11 @@ import {
 import {
   calculateOtHours,
   DailyOtPlanDoc,
-  DEFAULT_OT_TIME_BY_SHIFT,
   EmployeeDailyOtPlanEntry,
   fetchDailyOtPlan,
   getDefaultOtTimes,
+  getSundayOtBreakdown,
+  isSundayYmd,
   loadCachedDailyOtPlan,
   loadCachedOtTaskPresets,
   OtTaskPresetsDoc,
@@ -295,6 +296,7 @@ export function DailyOtPlanView({
   }, [taskPickerEmployee]);
 
   const dayKey = useMemo(() => getDayKeyForYmd(selectedDate), [selectedDate]);
+  const isSunday = useMemo(() => isSundayYmd(selectedDate), [selectedDate]);
   const isViewingToday = selectedDate === todayYmd;
   const formattedDateHeader = useMemo(
     () => formatThaiDateHeader(selectedDate),
@@ -406,10 +408,10 @@ export function DailyOtPlanView({
       }
 
       const otShift = getEffectiveOtShift(emp, current);
-      const defaults = getDefaultOtTimes(otShift);
+      const defaults = getDefaultOtTimes(otShift, selectedDate);
       const startTime = current?.startTime || defaults.startTime;
       const endTime = current?.endTime || defaults.endTime;
-      const hours = calculateOtHours(startTime, endTime);
+      const hours = calculateOtHours(startTime, endTime, selectedDate);
       const resolvedTask =
         noteDrafts[emp.employeeId] ??
         current?.taskOrNote ??
@@ -455,8 +457,8 @@ export function DailyOtPlanView({
       if (!current?.otEnabled) return;
       if (current.shift === nextShift) return;
 
-      const defaults = getDefaultOtTimes(nextShift);
-      const hours = calculateOtHours(defaults.startTime, defaults.endTime);
+      const defaults = getDefaultOtTimes(nextShift, selectedDate);
+      const hours = calculateOtHours(defaults.startTime, defaults.endTime, selectedDate);
 
       const nextEntries: Record<string, EmployeeDailyOtPlanEntry> = {
         ...entriesMap,
@@ -474,11 +476,13 @@ export function DailyOtPlanView({
       persistEntries(nextEntries);
       flashFeedback(
         `ปรับช่วงเวลา OT ของ ${emp.employeeName} เป็น${
-          nextShift === "night" ? "กะดึก (05:30–08:30)" : "กะเช้า (17:30–20:30)"
+          nextShift === "night"
+            ? `กะดึก (${defaults.startTime}–${defaults.endTime})`
+            : `กะเช้า (${defaults.startTime}–${defaults.endTime})`
         }`
       );
     },
-    [entriesMap, persistEntries, flashFeedback]
+    [entriesMap, persistEntries, selectedDate, flashFeedback]
   );
 
   // Update OT start or end time
@@ -487,12 +491,12 @@ export function DailyOtPlanView({
       if (!value) return;
       const current = entriesMap[emp.employeeId];
       const otShift = getEffectiveOtShift(emp, current);
-      const defaults = getDefaultOtTimes(otShift);
+      const defaults = getDefaultOtTimes(otShift, selectedDate);
       const startTime =
         field === "startTime" ? value : current?.startTime || defaults.startTime;
       const endTime =
         field === "endTime" ? value : current?.endTime || defaults.endTime;
-      const hours = calculateOtHours(startTime, endTime);
+      const hours = calculateOtHours(startTime, endTime, selectedDate);
 
       const nextEntries: Record<string, EmployeeDailyOtPlanEntry> = {
         ...entriesMap,
@@ -509,7 +513,7 @@ export function DailyOtPlanView({
       };
       persistEntries(nextEntries);
     },
-    [entriesMap, getEffectiveOtShift, noteDrafts, persistEntries]
+    [entriesMap, getEffectiveOtShift, noteDrafts, persistEntries, selectedDate]
   );
 
   // Reset an employee's OT time back to their shift default
@@ -517,8 +521,8 @@ export function DailyOtPlanView({
     (emp: Employee) => {
       const current = entriesMap[emp.employeeId];
       if (!current?.otEnabled) return;
-      const defaults = getDefaultOtTimes(current.shift);
-      const hours = calculateOtHours(defaults.startTime, defaults.endTime);
+      const defaults = getDefaultOtTimes(current.shift, selectedDate);
+      const hours = calculateOtHours(defaults.startTime, defaults.endTime, selectedDate);
 
       const nextEntries: Record<string, EmployeeDailyOtPlanEntry> = {
         ...entriesMap,
@@ -536,7 +540,7 @@ export function DailyOtPlanView({
         `คืนค่าเวลา OT เริ่มต้น (${defaults.startTime}–${defaults.endTime}) ให้ ${emp.employeeName}`
       );
     },
-    [entriesMap, persistEntries, flashFeedback]
+    [entriesMap, persistEntries, selectedDate, flashFeedback]
   );
 
   // Persist reusable OT task preset list & employee latest duty memory
@@ -688,7 +692,7 @@ export function DailyOtPlanView({
         const scheduledShift = getScheduledShiftForEmployee(emp);
         const attStatus = attendanceEntries[emp.employeeId]?.status;
         if (
-          scheduledShift === "off" ||
+          (!isSunday && scheduledShift === "off") ||
           attStatus === "leave" ||
           attStatus === "absent" ||
           attStatus === "off"
@@ -704,7 +708,7 @@ export function DailyOtPlanView({
             : scheduledShift === "day"
             ? "day"
             : existing?.shift ?? (emp.workShift === "night" ? "night" : "day");
-        const defaults = getDefaultOtTimes(otShift);
+        const defaults = getDefaultOtTimes(otShift, selectedDate);
         const startTime = existing?.otEnabled ? existing.startTime : defaults.startTime;
         const endTime = existing?.otEnabled ? existing.endTime : defaults.endTime;
 
@@ -713,7 +717,7 @@ export function DailyOtPlanView({
           shift: otShift,
           startTime,
           endTime,
-          hours: calculateOtHours(startTime, endTime),
+          hours: calculateOtHours(startTime, endTime, selectedDate),
           taskOrNote: existing?.taskOrNote ?? lastTaskByEmployee[emp.employeeId],
           plannedBy: recorder,
           updatedAt: stampedAt,
@@ -740,6 +744,7 @@ export function DailyOtPlanView({
       entriesMap,
       attendanceEntries,
       getScheduledShiftForEmployee,
+      isSunday,
       lastTaskByEmployee,
       persistEntries,
       selectedDate,
@@ -771,7 +776,7 @@ export function DailyOtPlanView({
         const scheduledShift = getScheduledShiftForEmployee(emp);
         const attStatus = attendanceEntries[empId]?.status;
         if (
-          scheduledShift === "off" ||
+          (!isSunday && scheduledShift === "off") ||
           attStatus === "leave" ||
           attStatus === "off" ||
           attStatus === "absent"
@@ -786,9 +791,9 @@ export function DailyOtPlanView({
             ? "day"
             : prevEntry.shift;
 
-        // If employee changed shift between yesterday and today, use new shift's default window
-        const useDefaults = targetShift !== prevEntry.shift;
-        const defaults = getDefaultOtTimes(targetShift);
+        // If employee changed shift between yesterday and today (or copying onto Sunday), apply target date defaults
+        const useDefaults = targetShift !== prevEntry.shift || isSunday;
+        const defaults = getDefaultOtTimes(targetShift, selectedDate);
         const startTime = useDefaults ? defaults.startTime : prevEntry.startTime;
         const endTime = useDefaults ? defaults.endTime : prevEntry.endTime;
 
@@ -797,7 +802,7 @@ export function DailyOtPlanView({
           shift: targetShift,
           startTime,
           endTime,
-          hours: calculateOtHours(startTime, endTime),
+          hours: calculateOtHours(startTime, endTime, selectedDate),
           taskOrNote: prevEntry.taskOrNote ?? lastTaskByEmployee[empId],
           plannedBy: recorder,
           updatedAt: stampedAt,
@@ -820,6 +825,7 @@ export function DailyOtPlanView({
     }
   }, [
     selectedDate,
+    isSunday,
     entriesMap,
     attendanceEntries,
     lastTaskByEmployee,
@@ -1139,7 +1145,11 @@ export function DailyOtPlanView({
                 )
               }
               className={OT_BTN_PRIMARY}
-              title="กำหนดแผน OT ค่าเริ่มต้น (กะเช้า 17:30-20:30 / กะดึก 05:30-08:30) ให้ทุกคนที่แสดงอยู่ (เว้นผู้ติดวันหยุด/ลา/ขาด)"
+              title={
+                isSunday
+                  ? "กำหนดแผน OT วันอาทิตย์ (กะเช้า 08:00-17:00 = 8 ชม. + หลัง 17:30 นับจริง / กะดึก 05:30-08:30)"
+                  : "กำหนดแผน OT ค่าเริ่มต้น (กะเช้า 17:30-20:30 / กะดึก 05:30-08:30) ให้ทุกคนที่แสดงอยู่ (เว้นผู้ติดวันหยุด/ลา/ขาด)"
+              }
             >
               <CheckCheck size={12} />
               <span>วางแผน OT ที่แสดง ({flatFilteredEmployees.length})</span>
@@ -1193,7 +1203,9 @@ export function DailyOtPlanView({
           </div>
 
           <div className={OT_KPI_CELL}>
-            <div className={OT_KPI_LABEL}>กะเช้า (17:30–20:30)</div>
+            <div className={OT_KPI_LABEL}>
+              {isSunday ? "กะเช้า (อาทิตย์ 08:00–17:00+)" : "กะเช้า (17:30–20:30)"}
+            </div>
             <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
               <span className="font-mono text-[17px] font-bold leading-tight tabular-nums text-amber-700 dark:text-amber-400">
                 {kpi.dayOtCount}
@@ -1391,6 +1403,21 @@ export function DailyOtPlanView({
               <span className="font-semibold text-[#107e3e] dark:text-emerald-400">
                 {statusFeedback}
               </span>
+            ) : isSunday ? (
+              <span>
+                <span className="font-semibold text-[#075985] dark:text-[#38bdf8]">
+                  OT วันอาทิตย์:
+                </span>{" "}
+                ช่วงที่ 1{" "}
+                <span className="font-mono font-semibold text-[#1d2d3e] dark:text-slate-200">
+                  08:00–17:00 = 8 ชม.
+                </span>{" "}
+                · ช่วงที่ 2{" "}
+                <span className="font-mono font-semibold text-[#1d2d3e] dark:text-slate-200">
+                  17:30 เป็นต้นไป
+                </span>{" "}
+                นับตามจริง + ช่วงที่ 1
+              </span>
             ) : (
               <span>
                 ค่าเริ่มต้น: กะเช้า{" "}
@@ -1520,7 +1547,7 @@ export function DailyOtPlanView({
                           const isPlanned = !attSync.blocked && Boolean(entry?.otEnabled);
                           const scheduledShift = getScheduledShiftForEmployee(emp);
                           const effectiveShift = getEffectiveOtShift(emp, entry);
-                          const shiftDefaults = DEFAULT_OT_TIME_BY_SHIFT[effectiveShift];
+                          const shiftDefaults = getDefaultOtTimes(effectiveShift, selectedDate);
                           const isCustomTime =
                             isPlanned &&
                             (entry!.startTime !== shiftDefaults.startTime ||
@@ -1686,11 +1713,15 @@ export function DailyOtPlanView({
                                           entry!.shift === "day" ? "night" : "day"
                                         )
                                       }
-                                      title={`สลับค่าเริ่มต้นช่วงเวลา OT (${
-                                        entry!.shift === "day"
-                                          ? "กำลังใช้กะเช้า 17:30-20:30 · คลิกสลับเป็นกะดึก 05:30-08:30"
-                                          : "กำลังใช้กะดึก 05:30-08:30 · คลิกสลับเป็นกะเช้า 17:30-20:30"
-                                      })`}
+                                      title={(() => {
+                                        const dayDef = getDefaultOtTimes("day", selectedDate);
+                                        const nightDef = getDefaultOtTimes("night", selectedDate);
+                                        return `สลับค่าเริ่มต้นช่วงเวลา OT (${
+                                          entry!.shift === "day"
+                                            ? `กำลังใช้กะเช้า ${dayDef.startTime}-${dayDef.endTime} · คลิกสลับเป็นกะดึก ${nightDef.startTime}-${nightDef.endTime}`
+                                            : `กำลังใช้กะดึก ${nightDef.startTime}-${nightDef.endTime} · คลิกสลับเป็นกะเช้า ${dayDef.startTime}-${dayDef.endTime}`
+                                        })`;
+                                      })()}
                                       className={`inline-flex h-[26px] w-[26px] shrink-0 cursor-pointer items-center justify-center rounded-[4px] border transition-colors ${
                                         entry!.shift === "night"
                                           ? "border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300"
@@ -1753,11 +1784,22 @@ export function DailyOtPlanView({
 
                               {/* Col 6: Calculated OT Hours */}
                               <td className="!px-2 !py-1.5 text-right whitespace-nowrap">
-                                {isPlanned ? (
-                                  <span className="font-mono text-[12px] font-bold tabular-nums text-[#107e3e] dark:text-emerald-400">
-                                    {formatHours(entry!.hours)} ชม.
-                                  </span>
-                                ) : (
+                                {isPlanned ? (() => {
+                                  const sundayBreakdown = isSunday
+                                    ? getSundayOtBreakdown(entry!.startTime, entry!.endTime)
+                                    : null;
+                                  const hoursTooltip = sundayBreakdown
+                                    ? `OT วันอาทิตย์: ช่วงที่ 1 (${formatHours(sundayBreakdown.period1Hours)} ชม.) + ช่วงที่ 2 (${formatHours(sundayBreakdown.period2Hours)} ชม.)`
+                                    : undefined;
+                                  return (
+                                    <span
+                                      title={hoursTooltip}
+                                      className="font-mono text-[12px] font-bold tabular-nums text-[#107e3e] dark:text-emerald-400"
+                                    >
+                                      {formatHours(entry!.hours)} ชม.
+                                    </span>
+                                  );
+                                })() : (
                                   <span className="font-mono text-[11.5px] tabular-nums text-slate-400 dark:text-slate-500">
                                     —
                                   </span>

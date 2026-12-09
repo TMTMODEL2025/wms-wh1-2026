@@ -22,6 +22,18 @@ export const DEFAULT_OT_TIME_BY_SHIFT: Record<
   night: { startTime: "05:30", endTime: "08:30" },
 };
 
+export const SUNDAY_DAY_OT_DEFAULT_TIME = {
+  startTime: "08:00",
+  endTime: "17:00",
+};
+
+export function isSundayYmd(dateYmd?: string): boolean {
+  if (!dateYmd || !/^\d{4}-\d{2}-\d{2}$/.test(dateYmd.trim())) return false;
+  const [y, m, d] = dateYmd.trim().split("-").map(Number);
+  if (!y || !m || !d) return false;
+  return new Date(y, m - 1, d, 12, 0, 0, 0).getDay() === 0;
+}
+
 export interface EmployeeDailyOtPlanEntry {
   otEnabled: boolean;
   shift: PrimaryShift;
@@ -49,12 +61,18 @@ export interface OtTaskPresetsDoc {
   updatedBy?: string;
 }
 
-export function getDefaultOtTimes(shift?: PrimaryShift | "off"): {
+export function getDefaultOtTimes(
+  shift?: PrimaryShift | "off",
+  dateYmd?: string
+): {
   startTime: string;
   endTime: string;
 } {
   if (shift === "night") {
     return { ...DEFAULT_OT_TIME_BY_SHIFT.night };
+  }
+  if (isSundayYmd(dateYmd)) {
+    return { ...SUNDAY_DAY_OT_DEFAULT_TIME };
   }
   return { ...DEFAULT_OT_TIME_BY_SHIFT.day };
 }
@@ -63,8 +81,69 @@ function isValidHm(val: unknown): val is string {
   return typeof val === "string" && /^\d{2}:\d{2}$/.test(val.trim());
 }
 
-export function calculateOtHours(startTime: string, endTime: string): number {
+function overlapMinutes(aStart: number, aEnd: number, bStart: number, bEnd: number): number {
+  return Math.max(0, Math.min(aEnd, bEnd) - Math.max(aStart, bStart));
+}
+
+export function getSundayOtBreakdown(
+  startTime: string,
+  endTime: string
+): { period1Hours: number; period2Hours: number; totalHours: number } {
+  if (!isValidHm(startTime) || !isValidHm(endTime)) {
+    return { period1Hours: 0, period2Hours: 0, totalHours: 0 };
+  }
+  const [sh, sm] = startTime.split(":").map(Number);
+  const [eh, em] = endTime.split(":").map(Number);
+  if (
+    Number.isNaN(sh) ||
+    Number.isNaN(sm) ||
+    Number.isNaN(eh) ||
+    Number.isNaN(em) ||
+    sh > 23 ||
+    eh > 23 ||
+    sm > 59 ||
+    em > 59
+  ) {
+    return { period1Hours: 0, period2Hours: 0, totalHours: 0 };
+  }
+  const startMin = sh * 60 + sm;
+  let endMin = eh * 60 + em;
+  if (endMin <= startMin) {
+    endMin += 24 * 60;
+  }
+  const diffMin = endMin - startMin;
+  if (diffMin <= 0 || diffMin > 20 * 60) {
+    return { period1Hours: 0, period2Hours: 0, totalHours: 0 };
+  }
+
+  // Period 1: 08:00 (480) to 17:00 (1020), excluding 12:00-13:00 (720-780) lunch -> full span = 480 min (8 hrs)
+  const period1Span = overlapMinutes(startMin, endMin, 8 * 60, 17 * 60);
+  const lunchOverlap = overlapMinutes(startMin, endMin, 12 * 60, 13 * 60);
+  const period1Min = Math.max(0, period1Span - lunchOverlap);
+
+  // Any early work strictly before 08:00 (e.g., 05:30-08:00)
+  const earlyMin = overlapMinutes(startMin, endMin, 0, 8 * 60);
+
+  // Period 2: 17:30 (1050) onwards counted at actual duration (17:00-17:30 is evening break)
+  const period2Min = overlapMinutes(startMin, endMin, 17 * 60 + 30, 48 * 60);
+
+  const period1Hours = Math.round(((period1Min + earlyMin) / 60) * 100) / 100;
+  const period2Hours = Math.round((period2Min / 60) * 100) / 100;
+  const totalHours = Math.round(((period1Min + earlyMin + period2Min) / 60) * 100) / 100;
+
+  return { period1Hours, period2Hours, totalHours };
+}
+
+export function calculateOtHours(
+  startTime: string,
+  endTime: string,
+  dateYmd?: string
+): number {
   if (!isValidHm(startTime) || !isValidHm(endTime)) return 0;
+  if (isSundayYmd(dateYmd)) {
+    return getSundayOtBreakdown(startTime, endTime).totalHours;
+  }
+
   const [sh, sm] = startTime.split(":").map(Number);
   const [eh, em] = endTime.split(":").map(Number);
   if (
@@ -105,13 +184,13 @@ export function normalizeDailyOtPlanDoc(
       if (!item || typeof item !== "object") continue;
 
       const shift: PrimaryShift = item.shift === "night" ? "night" : "day";
-      const defaults = getDefaultOtTimes(shift);
+      const defaults = getDefaultOtTimes(shift, safeDate);
       const startTime = isValidHm(item.startTime)
         ? item.startTime.trim()
         : defaults.startTime;
       const endTime = isValidHm(item.endTime) ? item.endTime.trim() : defaults.endTime;
       const otEnabled = Boolean(item.otEnabled);
-      const hours = otEnabled ? calculateOtHours(startTime, endTime) : 0;
+      const hours = otEnabled ? calculateOtHours(startTime, endTime, safeDate) : 0;
 
       const cleanEntry: EmployeeDailyOtPlanEntry = {
         otEnabled,

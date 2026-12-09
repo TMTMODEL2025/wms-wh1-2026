@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   Calendar,
   CalendarOff,
+  Check,
   CheckCheck,
   ChevronDown,
   ChevronLeft,
@@ -22,7 +23,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { Employee } from "../types/officer";
+import { Employee, EMPLOYEE_GRADES, EmployeeGrade } from "../types/officer";
 import { compareEmployeesByPosition } from "../utils/positionOrder";
 import {
   formatLocalTimestamp,
@@ -57,6 +58,8 @@ import {
   subscribeCustomLeaveTypes,
   subscribeDailyAttendance,
 } from "../services/dailyAttendanceService";
+
+type GradeFilterOption = EmployeeGrade | "unassigned";
 
 interface DailyAttendanceViewProps {
   employees: Employee[];
@@ -192,6 +195,9 @@ export function DailyAttendanceView({
   // Filters
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sectionFilter, setSectionFilter] = useState<string>("all");
+  const [selectedGrades, setSelectedGrades] = useState<GradeFilterOption[]>([]);
+  const [isGradeDropdownOpen, setIsGradeDropdownOpen] = useState<boolean>(false);
+  const gradeDropdownRef = useRef<HTMLDivElement | null>(null);
   const [shiftFilter, setShiftFilter] = useState<"all" | DailyShiftValue>("all");
   const [statusFilter, setStatusFilter] = useState<
     "all" | DailyAttendanceStatus | "unchecked"
@@ -284,6 +290,36 @@ export function DailyAttendanceView({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [leavePickerEmployee]);
 
+  // Close multi-select grade dropdown on outside click or Escape key
+  useEffect(() => {
+    if (!isGradeDropdownOpen) return;
+    const handleMouseDown = (e: MouseEvent) => {
+      if (
+        gradeDropdownRef.current &&
+        !gradeDropdownRef.current.contains(e.target as Node)
+      ) {
+        setIsGradeDropdownOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsGradeDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleMouseDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleMouseDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isGradeDropdownOpen]);
+
+  const toggleGradeOption = useCallback((option: GradeFilterOption) => {
+    setSelectedGrades((prev) =>
+      prev.includes(option) ? prev.filter((item) => item !== option) : [...prev, option]
+    );
+  }, []);
+
   const dayKey = useMemo(() => getDayKeyForYmd(selectedDate), [selectedDate]);
   const isViewingToday = selectedDate === todayYmd;
   const formattedDateHeader = useMemo(
@@ -299,6 +335,46 @@ export function DailyAttendanceView({
     () => employees.filter((e) => e.employmentStatus !== "Active").length,
     [employees]
   );
+
+  const gradeCounts = useMemo(() => {
+    const counts: Record<EmployeeGrade, number> & { unassigned: number } = {
+      G0: 0,
+      G1: 0,
+      G2: 0,
+      G3: 0,
+      G4: 0,
+      G5: 0,
+      G6: 0,
+      G7: 0,
+      G8: 0,
+      G9: 0,
+      unassigned: 0,
+    };
+    visibleBaseEmployees.forEach((emp) => {
+      const g = emp.employeeGrade?.trim().toUpperCase() as EmployeeGrade | undefined;
+      if (g && (EMPLOYEE_GRADES as readonly string[]).includes(g)) {
+        counts[g] += 1;
+      } else {
+        counts.unassigned += 1;
+      }
+    });
+    return counts;
+  }, [visibleBaseEmployees]);
+
+  const gradeTriggerLabel = useMemo(() => {
+    if (selectedGrades.length === 0) return "ทุกระดับ (G0–G9)";
+    const orderedLabels: string[] = [];
+    EMPLOYEE_GRADES.forEach((g) => {
+      if (selectedGrades.includes(g)) orderedLabels.push(g);
+    });
+    if (selectedGrades.includes("unassigned")) {
+      orderedLabels.push("ไม่ระบุ");
+    }
+    if (orderedLabels.length <= 3) {
+      return `ระดับ ${orderedLabels.join(", ")}`;
+    }
+    return `ระดับ (${orderedLabels.length} รายการ)`;
+  }, [selectedGrades]);
 
   // Resolve each employee's scheduled shift for the selected date
   const getScheduledShiftForEmployee = useCallback(
@@ -731,6 +807,14 @@ export function DailyAttendanceView({
       const secName = (emp.department || "ไม่ระบุส่วนงาน").trim() || "ไม่ระบุส่วนงาน";
       if (sectionFilter !== "all" && secName !== sectionFilter) return;
 
+      const empGrade = emp.employeeGrade?.trim().toUpperCase() || "";
+      if (selectedGrades.length > 0) {
+        const matchesGrade = selectedGrades.some((g) =>
+          g === "unassigned" ? !empGrade : empGrade === g
+        );
+        if (!matchesGrade) return;
+      }
+
       const entry = entriesMap[emp.employeeId];
       const scheduledShift = getScheduledShiftForEmployee(emp);
 
@@ -750,7 +834,7 @@ export function DailyAttendanceView({
         const leaveNoticeText =
           entry?.status === "leave" ? getLeaveNoticeLabel(entry.leaveNoticeType) : "";
         const offText = entry?.status === "off" ? DEFAULT_OFF_LABEL : "";
-        const hay = `${emp.employeeName} ${emp.employeeId} ${secName} ${emp.jobPosition || ""} ${emp.role || ""} ${entry?.leaveType || ""} ${leaveNoticeText} ${offText} ${entry?.note || ""}`.toLowerCase();
+        const hay = `${emp.employeeName} ${emp.employeeId} ${emp.employeeGrade || ""} ${secName} ${emp.jobPosition || ""} ${emp.role || ""} ${entry?.leaveType || ""} ${leaveNoticeText} ${offText} ${entry?.note || ""}`.toLowerCase();
         if (!hay.includes(q)) return;
       }
 
@@ -793,6 +877,7 @@ export function DailyAttendanceView({
   }, [
     visibleBaseEmployees,
     sectionFilter,
+    selectedGrades,
     shiftFilter,
     statusFilter,
     searchQuery,
@@ -870,6 +955,7 @@ export function DailyAttendanceView({
   const hasActiveFilters =
     Boolean(searchQuery.trim()) ||
     sectionFilter !== "all" ||
+    selectedGrades.length > 0 ||
     shiftFilter !== "all" ||
     statusFilter !== "all";
 
@@ -895,6 +981,7 @@ export function DailyAttendanceView({
           "วันที่": selectedDate,
           "ส่วนงาน": group.sectionName,
           "รหัสพนักงาน": emp.employeeId,
+          "ระดับพนักงาน": emp.employeeGrade || "-",
           "ชื่อพนักงาน": emp.employeeName,
           "ตำแหน่ง": emp.jobPosition || emp.role || "-",
           "กะตามตาราง": shiftText,
@@ -1115,7 +1202,7 @@ export function DailyAttendanceView({
       </div>
 
       {/* Filter Toolbar */}
-      <div className={`${ATT_PANEL} flex flex-wrap items-center justify-between gap-2 px-3.5 py-2`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#d9e0e5] bg-white px-3.5 py-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none">
         <div className="flex flex-1 flex-wrap items-center gap-2">
           {/* Search Input */}
           <div className="relative min-w-[180px] flex-1 sm:max-w-[230px]">
@@ -1146,6 +1233,166 @@ export function DailyAttendanceView({
               </option>
             ))}
           </select>
+
+          {/* Employee Grade Multi-Select Dropdown (G0-G9) */}
+          <div ref={gradeDropdownRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsGradeDropdownOpen((prev) => !prev)}
+              aria-haspopup="listbox"
+              aria-expanded={isGradeDropdownOpen}
+              aria-label="กรองตามระดับพนักงาน (เลือกได้หลายรายการ)"
+              className={`${ATT_INPUT} inline-flex min-w-[152px] cursor-pointer items-center justify-between gap-2 ${
+                selectedGrades.length > 0
+                  ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-[#38bdf8] dark:bg-[#152b4f] dark:text-[#38bdf8]"
+                  : ""
+              }`}
+            >
+              <span className="truncate whitespace-nowrap">{gradeTriggerLabel}</span>
+              <span className="inline-flex items-center gap-1 shrink-0">
+                {selectedGrades.length > 0 && (
+                  <span className="inline-flex h-[16px] min-w-[16px] items-center justify-center rounded-[3px] bg-[#087eaf] px-1 !text-[10px] font-bold !leading-none text-white dark:bg-[#38bdf8] dark:text-[#0c1930]">
+                    {selectedGrades.length}
+                  </span>
+                )}
+                <ChevronDown
+                  size={13}
+                  className={`text-slate-400 transition-transform duration-150 ${
+                    isGradeDropdownOpen ? "rotate-180 text-[#087eaf] dark:text-[#38bdf8]" : ""
+                  }`}
+                />
+              </span>
+            </button>
+
+            {isGradeDropdownOpen && (
+              <div
+                role="listbox"
+                aria-multiselectable="true"
+                aria-label="เลือกระดับพนักงาน"
+                className="absolute left-0 top-full z-40 mt-1 w-[268px] rounded-[6px] border border-[#b9c9d2] bg-white shadow-[0_8px_20px_rgba(15,23,42,0.12)] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:shadow-[0_10px_24px_rgba(0,0,0,0.45)]"
+              >
+                <div className="flex items-center justify-between border-b border-[#e5ecf1] px-2.5 py-2 dark:border-[#1e3a5f]">
+                  <span className="!text-[11px] font-bold !leading-none text-[#1d2d3e] dark:text-slate-200">
+                    ระดับพนักงาน (เลือกหลายรายการ)
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const allOptions: GradeFilterOption[] = [
+                          ...EMPLOYEE_GRADES,
+                          ...(gradeCounts.unassigned > 0 ? (["unassigned"] as const) : []),
+                        ];
+                        setSelectedGrades(allOptions);
+                      }}
+                      className="cursor-pointer !text-[11px] font-semibold !leading-none text-[#087eaf] hover:underline dark:text-[#38bdf8]"
+                    >
+                      เลือกทั้งหมด
+                    </button>
+                    {selectedGrades.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedGrades([])}
+                        className="cursor-pointer !text-[11px] font-semibold !leading-none text-slate-500 hover:text-rose-600 hover:underline dark:text-slate-400 dark:hover:text-rose-400"
+                      >
+                        ล้าง
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-1 p-2">
+                  {EMPLOYEE_GRADES.map((grade) => {
+                    const checked = selectedGrades.includes(grade);
+                    const count = gradeCounts[grade] || 0;
+                    return (
+                      <button
+                        key={grade}
+                        type="button"
+                        role="option"
+                        aria-selected={checked}
+                        onClick={() => toggleGradeOption(grade)}
+                        className={`flex cursor-pointer items-center justify-between rounded-[4px] border px-2 py-1.5 text-left transition-colors ${
+                          checked
+                            ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-[#38bdf8] dark:bg-[#152b4f] dark:text-[#38bdf8]"
+                            : "border-transparent bg-slate-50/70 text-[#1d2d3e] hover:border-[#d9e0e5] hover:bg-slate-100 dark:bg-[#111e38]/70 dark:text-slate-200 dark:hover:border-[#1e3a5f] dark:hover:bg-[#152b4f]/60"
+                        }`}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className={`inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
+                              checked
+                                ? "border-[#087eaf] bg-[#087eaf] text-white dark:border-[#38bdf8] dark:bg-[#38bdf8] dark:text-[#0c1930]"
+                                : "border-[#b9c9d2] bg-white dark:border-[#334e73] dark:bg-[#0c1930]"
+                            }`}
+                          >
+                            {checked && <Check size={10} strokeWidth={3} />}
+                          </span>
+                          <span className="!text-[11.5px] font-semibold !leading-none">
+                            ระดับ {grade}
+                          </span>
+                        </span>
+                        <span className="!text-[10.5px] font-semibold tabular-nums !leading-none text-slate-400 dark:text-slate-400">
+                          {count}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {gradeCounts.unassigned > 0 && (
+                  <div className="border-t border-[#e5ecf1] px-2 pt-1.5 pb-2 dark:border-[#1e3a5f]">
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selectedGrades.includes("unassigned")}
+                      onClick={() => toggleGradeOption("unassigned")}
+                      className={`flex w-full cursor-pointer items-center justify-between rounded-[4px] border px-2 py-1.5 text-left transition-colors ${
+                        selectedGrades.includes("unassigned")
+                          ? "border-[#087eaf] bg-[#edf7fb] text-[#075985] dark:border-[#38bdf8] dark:bg-[#152b4f] dark:text-[#38bdf8]"
+                          : "border-transparent bg-slate-50/70 text-[#1d2d3e] hover:border-[#d9e0e5] hover:bg-slate-100 dark:bg-[#111e38]/70 dark:text-slate-200 dark:hover:border-[#1e3a5f] dark:hover:bg-[#152b4f]/60"
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          className={`inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-[3px] border transition-colors ${
+                            selectedGrades.includes("unassigned")
+                              ? "border-[#087eaf] bg-[#087eaf] text-white dark:border-[#38bdf8] dark:bg-[#38bdf8] dark:text-[#0c1930]"
+                              : "border-[#b9c9d2] bg-white dark:border-[#334e73] dark:bg-[#0c1930]"
+                          }`}
+                        >
+                          {selectedGrades.includes("unassigned") && (
+                            <Check size={10} strokeWidth={3} />
+                          )}
+                        </span>
+                        <span className="!text-[11.5px] font-semibold !leading-none">
+                          ยังไม่ระบุระดับ
+                        </span>
+                      </span>
+                      <span className="!text-[10.5px] font-semibold tabular-nums !leading-none text-slate-400 dark:text-slate-400">
+                        {gradeCounts.unassigned}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between border-t border-[#e5ecf1] bg-[#f8fafc] px-2.5 py-1.5 dark:border-[#1e3a5f] dark:bg-[#0c1930]">
+                  <span className="!text-[10.5px] !leading-none text-slate-500 dark:text-slate-400">
+                    {selectedGrades.length === 0
+                      ? "แสดงทุกระดับ (G0–G9)"
+                      : `เลือกแล้ว ${selectedGrades.length} ระดับ`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsGradeDropdownOpen(false)}
+                    className="cursor-pointer rounded-[3px] bg-[#087eaf] px-2 py-1 !text-[10.5px] font-semibold !leading-none text-white hover:bg-[#075985]"
+                  >
+                    ตกลง
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Shift Filter */}
           <div
@@ -1214,6 +1461,8 @@ export function DailyAttendanceView({
               onClick={() => {
                 setSearchQuery("");
                 setSectionFilter("all");
+                setSelectedGrades([]);
+                setIsGradeDropdownOpen(false);
                 setShiftFilter("all");
                 setStatusFilter("all");
               }}
@@ -1422,6 +1671,14 @@ export function DailyAttendanceView({
                                     <span className="font-mono tabular-nums">
                                       {emp.employeeId}
                                     </span>
+                                    {emp.employeeGrade && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span className="font-mono font-semibold text-[#087eaf] dark:text-[#38bdf8]">
+                                          {emp.employeeGrade}
+                                        </span>
+                                      </>
+                                    )}
                                     <span aria-hidden="true">·</span>
                                     <span className="truncate max-w-[140px]">
                                       {emp.jobPosition || emp.role}
