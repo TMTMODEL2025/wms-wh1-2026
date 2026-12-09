@@ -43,7 +43,13 @@ import {
   AssignmentStatus,
   WmsSectionId,
 } from "../types/officer";
-import { EMPLOYEE_ROLES, isDriverRole, MASTER_DEPARTMENTS } from "../data/officerData";
+import {
+  EMPLOYEE_ROLES,
+  isDriverRole,
+  isMhDepartment,
+  MASTER_DEPARTMENTS,
+  normalizeDepartmentName,
+} from "../data/officerData";
 import {
   getDefaultSectionsForRoleAndDept,
   getSectionMeta,
@@ -155,11 +161,11 @@ const EMP_MODAL_LABEL =
 
 function matchesLockedDepartment(dept?: string, lockedDepartment?: string): boolean {
   if (!lockedDepartment) return true;
-  const clean = String(dept || "").trim().toLowerCase();
-  const target = lockedDepartment.trim().toLowerCase();
+  const clean = normalizeDepartmentName(dept).toLowerCase();
+  const target = normalizeDepartmentName(lockedDepartment).toLowerCase();
   if (clean === target) return true;
-  if (target === "material handling - fleet") {
-    return clean.includes("material handling") && clean.includes("fleet");
+  if (isMhDepartment(target)) {
+    return isMhDepartment(clean);
   }
   return false;
 }
@@ -304,11 +310,12 @@ export function EmployeeManagement({
   // Distinct departments for filter dropdown
   const availableDepartments = useMemo(() => {
     if (lockedDepartment) {
-      return [lockedDepartment];
+      return [normalizeDepartmentName(lockedDepartment) || lockedDepartment];
     }
     const depts = new Set<string>(MASTER_DEPARTMENTS);
     employees.forEach((e) => {
-      if (e.department) depts.add(e.department);
+      const normalized = normalizeDepartmentName(e.department);
+      if (normalized && normalized !== "-") depts.add(normalized);
     });
     return Array.from(depts).sort();
   }, [employees, lockedDepartment]);
@@ -1757,7 +1764,7 @@ function AddEmployeeModal({
     notes?: string;
   }) => { success: boolean; error?: string };
 }) {
-  const defaultDept = departments[0] || "Material Handling - Fleet";
+  const defaultDept = departments.includes("MH") ? "MH" : departments[0] || "MH";
   const [employeeId, setEmployeeId] = useState<string>("");
   const [employeeName, setEmployeeName] = useState<string>("");
   const [department, setDepartment] = useState<string>(defaultDept);

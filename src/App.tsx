@@ -5245,7 +5245,7 @@ function EntryModal({
             <input
               className="field"
               value={form.location}
-              placeholder={module === "admin" ? "Warehouse 1 - Slitting Bay" : "WH1-C03"}
+              placeholder={module === "admin" ? "Film" : "WH1-C03"}
               onChange={(e) => update("location", e.target.value)}
               required
             />
@@ -6879,7 +6879,7 @@ function WmsApp({
                 onLogTransaction={(activity, reference, status) => {
                   logModuleActivity("Employee Management", activity, reference, status, "employees");
                 }}
-                lockedDepartment="Material Handling - Fleet"
+                lockedDepartment="MH"
                 groupBy="position"
               />
             ) : active === "fix-flush" ? (

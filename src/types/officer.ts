@@ -69,7 +69,7 @@ export interface Employee {
   id: string; // Stable internal identifier e.g. "EMP-001"
   employeeId: string; // Unique business identifier e.g. "EMP-001"
   employeeName: string; // Full employee name e.g. "Somchai Prasert"
-  department: string; // Department / Section e.g. "Material Handling - Fleet"
+  department: string; // Department / Section e.g. "MH", "Film", "Coil", "SSRM", "A&I"
   jobPosition: string; // Job Position e.g. "Lead Tugger Operator"
   role: EmployeeRole; // Driver, Officer, Inspector, Operator, Supervisor, Manager, Other
   phoneNumber: string; // e.g. "081-456-7890"
@@ -88,7 +88,7 @@ export interface Driver {
   id: string; // e.g. "DRV-001" or "EMP-001"
   name: string; // e.g. "Somchai Prasert"
   employeeId: string; // e.g. "EMP-001"
-  department: string; // e.g. "Material Handling - Fleet"
+  department: string; // e.g. "MH"
   licenseType: string; // e.g. "Heavy Industrial Equipment"
   phone?: string;
   status: "Active" | "On Leave" | "Inactive";
@@ -108,7 +108,7 @@ export interface Vehicle {
   registrationNumber: string; // e.g. "1กก-4821 BKK", "70-3491 HY"
   activeStatus: VehicleActiveStatus; // "Active" | "Inactive"
   operationalStatus: VehicleOperationalStatus; // "Available" | "In Use" | "Maintenance" | "Out of Service"
-  department: string; // e.g. "Material Handling - Fleet"
+  department: string; // e.g. "MH"
   capacityTon?: number; // e.g. 5.0
   engineType?: string; // e.g. "ดีเซล (Diesel)", "ไฟฟ้า (Electric / EV)", "แก๊ส LPG"
   status: "Available" | "Maintenance" | "Inactive"; // Backward compatibility alias

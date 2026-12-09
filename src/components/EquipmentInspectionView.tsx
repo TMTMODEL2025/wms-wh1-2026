@@ -80,6 +80,25 @@ export interface InspectionLog {
   timestamp: string;
 }
 
+const EQ_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+const EQ_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+const EQ_INPUT =
+  "h-[30px] rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+const EQ_BTN_BASE =
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+const EQ_BTN_SUCCESS = `${EQ_BTN_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
+const EQ_BTN_SECONDARY = `${EQ_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+const EQ_BTN_COMPACT_CHECK =
+  "inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border border-[#86efac] bg-white px-2 !text-[11px] font-semibold leading-none text-[#107e3e] whitespace-nowrap shrink-0 transition-colors hover:border-[#107e3e] hover:bg-[#f0fdf4] cursor-pointer dark:border-emerald-800 dark:bg-[#0d1b33] dark:text-emerald-300 dark:hover:border-emerald-500 dark:hover:bg-emerald-950/50";
+const EQ_BTN_ICON =
+  "inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+const EQ_BTN_ICON_DANGER =
+  "inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] border border-[#fca5a5] bg-white text-[#b91c1c] transition-colors hover:border-[#ef4444] hover:bg-[#fee2e2] cursor-pointer dark:border-rose-800/70 dark:bg-[#0d1b33] dark:text-rose-300 dark:hover:border-rose-500 dark:hover:bg-rose-950/40";
+const EQ_MODAL_LABEL =
+  "mb-1 block text-[11.5px] font-semibold leading-tight text-[#32363a] dark:text-slate-200";
+
 export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean }) {
   // Master Equipment List & Logs synced in real-time with central Firestore collections
   // (localStorage is used strictly as initial cache mirror before the first cloud snapshot arrives)
@@ -208,34 +227,34 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
     }));
   };
 
-  // Status Badge Helper
+  // Clean Unboxed Semantic Status Helper (Zero-Pill Discipline)
   const getStatusBadge = (status: EquipmentStatus) => {
     switch (status) {
       case "ready":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-            <CheckCircle2 size={13} className="text-emerald-600 dark:text-emerald-400" />
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#107e3e] dark:text-emerald-400 whitespace-nowrap">
+            <CheckCircle2 size={13} className="shrink-0" />
             <span>พร้อมใช้งาน</span>
           </span>
         );
       case "repair_needed":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-            <AlertTriangle size={13} className="text-amber-600 dark:text-amber-400" />
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#b45309] dark:text-amber-400 whitespace-nowrap">
+            <AlertTriangle size={13} className="shrink-0" />
             <span>ชำรุด/รอซ่อม</span>
           </span>
         );
       case "in_maintenance":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-950/80 text-blue-800 dark:text-blue-300 border border-blue-300 dark:border-blue-800">
-            <Clock size={13} className="text-blue-600 dark:text-blue-400" />
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#087eaf] dark:text-[#38bdf8] whitespace-nowrap">
+            <Clock size={13} className="shrink-0" />
             <span>ส่งซ่อมบำรุง</span>
           </span>
         );
       case "out_of_service":
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950/80 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800">
-            <XCircle size={13} className="text-rose-600 dark:text-rose-400" />
+          <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#bb0000] dark:text-rose-400 whitespace-nowrap">
+            <XCircle size={13} className="shrink-0" />
             <span>งดใช้งาน</span>
           </span>
         );
@@ -550,395 +569,401 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
   }, [equipmentList]);
 
   return (
-    <div className="space-y-2.5 sm:space-y-4 animate-fade-in font-['Noto_Sans_Thai']">
-      {/* Top Header & KPI Summary Bar */}
-      <div className="p-2.5 sm:p-4 rounded-xl border bg-white dark:bg-[#111e38] border-slate-200 dark:border-[#1e3a5f] shadow-xs space-y-2 sm:space-y-3">
-        <div className="flex flex-row items-center justify-between gap-2 sm:gap-3 pb-2 sm:pb-3 border-b border-slate-100 dark:border-[#1e3a5f]">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-            <div className="p-1.5 sm:p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shrink-0">
-              <ShieldCheck size={16} className="sm:w-[22px] sm:h-[22px]" />
+    <div className="space-y-2.5 animate-fade-in font-['Noto_Sans_Thai'] text-[#1d2d3e] dark:text-slate-100">
+      {/* Top Compact Header & Unified 5-Column KPI Strip (matches TransportOperations) */}
+      <div className={EQ_PANEL}>
+        <div className={EQ_PANEL_HEADER}>
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex h-7 w-7 items-center justify-center rounded-[4px] bg-[#e8f5ee] text-[#107e3e] dark:bg-emerald-950/60 dark:text-emerald-400 shrink-0">
+              <ShieldCheck size={15} />
             </div>
-            <div className="min-w-0">
-              <h2 className="text-xs sm:text-lg font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
-                <span className="sm:hidden">ระบบตรวจสอบอุปกรณ์การทำงาน</span>
-                <span className="hidden sm:inline">
-                  ระบบตรวจสอบอุปกรณ์การทำงาน (Equipment Inspection)
-                </span>
+            <div className="min-w-0 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <h2 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 leading-tight truncate">
+                {isThai ? "ระบบตรวจสอบอุปกรณ์การทำงาน" : "Equipment Inspection"}
               </h2>
-              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                ตรวจเช็คสภาพความพร้อมของเครน, สลิง, โซ่ยก, ตะขอ และอุปกรณ์ความปลอดภัยก่อนเริ่มงาน
-              </p>
+              <span className="hidden md:inline text-[11px] font-medium text-[#6a6d70] dark:text-slate-400 truncate">
+                · ตรวจเช็คสภาพเครน, สลิง, โซ่ยก, ตะขอ และอุปกรณ์ความปลอดภัย
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleExportExcel}
-              className="hidden sm:flex px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 items-center gap-1.5 transition-colors cursor-pointer"
+              className={`hidden sm:inline-flex ${EQ_BTN_SECONDARY}`}
             >
-              <FileSpreadsheet size={15} className="text-emerald-600 dark:text-emerald-400" />
+              <FileSpreadsheet size={13} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
               <span>ส่งออก Excel</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleOpenEquipmentModal()}
-              className="px-2.5 sm:px-3.5 py-1 sm:py-1.5 rounded-lg text-[10.5px] sm:text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer active:scale-95 whitespace-nowrap"
+              className={EQ_BTN_SUCCESS}
             >
-              <Plus size={13} className="sm:w-4 sm:h-4" />
+              <Plus size={13} className="shrink-0" />
               <span className="sm:hidden">เพิ่มอุปกรณ์</span>
-              <span className="hidden sm:inline">+ เพิ่มรายการอุปกรณ์</span>
+              <span className="hidden sm:inline">เพิ่มรายการอุปกรณ์</span>
             </button>
           </div>
         </div>
 
-        {/* KPI Status Summary Tiles */}
-        <div className="grid grid-cols-5 gap-1 sm:gap-2 pt-0.5 sm:pt-1">
-          <div className="px-1 py-1.5 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-center sm:text-left">
-            <div className="text-[8.5px] sm:text-[11px] font-semibold tracking-tighter sm:tracking-normal text-slate-500 dark:text-slate-400 truncate">
-              <span className="sm:hidden">ทั้งหมด</span>
-              <span className="hidden sm:inline">อุปกรณ์ทั้งหมด</span>
-            </div>
-            <div className="text-xs sm:text-lg font-black font-mono text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">
-              {metrics.total.toLocaleString()}{" "}
-              <span className="hidden sm:inline text-xs font-normal text-slate-500">รายการ</span>
+        {/* Unified 5-Column Divided KPI Strip */}
+        <div className="grid grid-cols-2 bg-white sm:grid-cols-3 lg:grid-cols-5 dark:bg-[#111e38] [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+4)]:border-b sm:[&>*:nth-child(odd)]:border-r-0 sm:[&>*:not(:nth-child(3n))]:border-r sm:[&>*:nth-child(-n+3)]:border-b sm:[&>*:nth-child(n+4)]:border-b-0 lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2">
+            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+              อุปกรณ์ทั้งหมด
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
+                {metrics.total.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">รายการ</span>
             </div>
           </div>
 
-          <div className="px-1 py-1.5 sm:p-2.5 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center sm:text-left">
-            <div className="text-[8.5px] sm:text-[11px] font-semibold tracking-tighter sm:tracking-normal text-emerald-800 dark:text-emerald-300 truncate">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2">
+            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               พร้อมใช้งาน
-            </div>
-            <div className="text-xs sm:text-lg font-black font-mono text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
-              {metrics.ready.toLocaleString()}{" "}
-              <span className="hidden sm:inline text-xs font-normal opacity-80">รายการ</span>
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#107e3e] tabular-nums dark:text-emerald-400">
+                {metrics.ready.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">รายการ</span>
             </div>
           </div>
 
-          <div className="px-1 py-1.5 sm:p-2.5 rounded-lg bg-amber-50/70 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-center sm:text-left">
-            <div className="text-[8.5px] sm:text-[11px] font-semibold tracking-tighter sm:tracking-normal text-amber-800 dark:text-amber-300 truncate">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2">
+            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               ชำรุด/รอซ่อม
-            </div>
-            <div className="text-xs sm:text-lg font-black font-mono text-amber-700 dark:text-amber-400 mt-0.5 tabular-nums">
-              {metrics.repair.toLocaleString()}{" "}
-              <span className="hidden sm:inline text-xs font-normal opacity-80">รายการ</span>
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#b45309] tabular-nums dark:text-amber-400">
+                {metrics.repair.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">รายการ</span>
             </div>
           </div>
 
-          <div className="px-1 py-1.5 sm:p-2.5 rounded-lg bg-blue-50/70 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-center sm:text-left">
-            <div className="text-[8.5px] sm:text-[11px] font-semibold tracking-tighter sm:tracking-normal text-blue-800 dark:text-blue-300 truncate">
+          <div className="flex min-w-0 flex-col justify-center px-3.5 py-2">
+            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               ส่งซ่อมบำรุง
-            </div>
-            <div className="text-xs sm:text-lg font-black font-mono text-blue-700 dark:text-blue-400 mt-0.5 tabular-nums">
-              {metrics.maintenance.toLocaleString()}{" "}
-              <span className="hidden sm:inline text-xs font-normal opacity-80">รายการ</span>
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                {metrics.maintenance.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">รายการ</span>
             </div>
           </div>
 
-          <div className="px-1 py-1.5 sm:p-2.5 rounded-lg bg-rose-50/70 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-center sm:text-left">
-            <div className="text-[8.5px] sm:text-[11px] font-semibold tracking-tighter sm:tracking-normal text-rose-800 dark:text-rose-300 truncate">
+          <div className="col-span-2 sm:col-span-1 flex min-w-0 flex-col justify-center px-3.5 py-2">
+            <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
               งดใช้งาน
-            </div>
-            <div className="text-xs sm:text-lg font-black font-mono text-rose-700 dark:text-rose-400 mt-0.5 tabular-nums">
-              {metrics.outOfService.toLocaleString()}{" "}
-              <span className="hidden sm:inline text-xs font-normal opacity-80">รายการ</span>
+            </span>
+            <div className="mt-0.5 flex items-baseline gap-1 whitespace-nowrap">
+              <span className="font-mono text-[17px] font-bold leading-tight text-[#bb0000] tabular-nums dark:text-rose-400">
+                {metrics.outOfService.toLocaleString()}
+              </span>
+              <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">รายการ</span>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Filter & Search Bar */}
-      <div className="filterbar px-3.5 py-2.5 sm:px-[18px] sm:py-3 rounded-xl border bg-white dark:bg-[#111e38] border-slate-200 dark:border-[#1e3a5f] shadow-xs space-y-2">
-        <div className="flex flex-row items-center justify-between gap-2 sm:gap-2.5">
-          {/* Search Box */}
-          <div className="relative flex-1 min-w-0">
-            <Search
-              size={14}
-              className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
-            />
-            <input
-              type="text"
-              value={searchKeyword}
-              onChange={(e) => setSearchKeyword(e.target.value)}
-              placeholder="ค้นหาอุปกรณ์, รหัส, พื้นที่..."
-              className="field w-full rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-xs font-normal text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
-              style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 28px 7px 32px", borderRadius: 6, fontSize: 12 }}
-            />
-            {searchKeyword && (
-              <button
-                type="button"
-                onClick={() => setSearchKeyword("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-              >
-                <X size={13} className="sm:w-3.5 sm:h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Area Dropdown Filter */}
-          <div className="relative flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1 shrink-0">
-              <MapPin size={13} className="text-emerald-500" />
-              <span className="hidden sm:inline">พื้นที่:</span>
-            </span>
-
-            {/* Mobile Custom Right-Aligned Dropdown (Prevents right-edge screen overflow) */}
-            <div className="relative sm:hidden">
-              <button
-                type="button"
-                onClick={() => setIsAreaDropdownOpen((prev) => !prev)}
-                className="rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-800 dark:text-slate-200 font-normal flex items-center justify-between gap-1.5 max-w-[140px] focus:outline-none focus:border-emerald-500 cursor-pointer"
-                style={{ height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
-              >
-                <span className="truncate">
-                  {selectedAreaFilter === "all"
-                    ? `ทุกพื้นที่ (${equipmentList.length})`
-                    : `${selectedAreaFilter} (${
-                        equipmentList.filter((i) => i.area === selectedAreaFilter).length
-                      })`}
-                </span>
-                <ChevronDown
-                  size={12}
-                  className={`shrink-0 text-slate-400 transition-transform ${
-                    isAreaDropdownOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </button>
-
-              {isAreaDropdownOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-30"
-                    onClick={() => setIsAreaDropdownOpen(false)}
-                  />
-                  <div className="absolute right-0 top-full mt-1 z-40 w-48 max-w-[calc(100vw-2rem)] rounded-lg bg-white dark:bg-[#0d1b33] border border-slate-200 dark:border-[#1e3a5f] shadow-xl py-1 max-h-60 overflow-y-auto">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedAreaFilter("all");
-                        setIsAreaDropdownOpen(false);
-                      }}
-                      className={`w-full px-2.5 py-1.5 text-left text-xs font-medium flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
-                        selectedAreaFilter === "all"
-                          ? "bg-emerald-600 text-white"
-                          : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#152646]"
-                      }`}
-                    >
-                      <span className="truncate">ทุกพื้นที่ ({equipmentList.length})</span>
-                      {selectedAreaFilter === "all" && <Check size={12} className="shrink-0" />}
-                    </button>
-
-                    {areaOptions.map((area) => {
-                      const count = equipmentList.filter((i) => i.area === area).length;
-                      const isSelected = selectedAreaFilter === area;
-                      return (
-                        <button
-                          key={area}
-                          type="button"
-                          onClick={() => {
-                            setSelectedAreaFilter(area);
-                            setIsAreaDropdownOpen(false);
-                          }}
-                          className={`w-full px-2.5 py-1.5 text-left text-xs font-medium flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
-                            isSelected
-                              ? "bg-emerald-600 text-white"
-                              : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#152646]"
-                          }`}
-                        >
-                          <span className="truncate">
-                            {area} ({count})
-                          </span>
-                          {isSelected && <Check size={12} className="shrink-0" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
+      {/* Compact Filter & Search Bar + Table Panel */}
+      <div className={EQ_PANEL}>
+        <div className="px-3.5 py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] space-y-2 bg-white dark:bg-[#111e38]">
+          <div className="flex flex-row items-center justify-between gap-2">
+            {/* Search Box */}
+            <div className="relative flex-1 min-w-0">
+              <Search
+                size={13}
+                className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+              />
+              <input
+                type="text"
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                placeholder="ค้นหาอุปกรณ์, รหัส, พื้นที่..."
+                className={`${EQ_INPUT} w-full pl-8 pr-7`}
+              />
+              {searchKeyword && (
+                <button
+                  type="button"
+                  onClick={() => setSearchKeyword("")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-[3px] text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
               )}
             </div>
 
-            {/* Desktop Native Select */}
-            <select
-              value={selectedAreaFilter}
-              onChange={(e) => setSelectedAreaFilter(e.target.value)}
-              className="field hidden sm:block rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-800 dark:text-slate-200 font-normal focus:outline-none focus:border-emerald-500"
-              style={{ height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
-            >
-              <option value="all">ทุกพื้นที่ตรวจเช็ค ({equipmentList.length})</option>
-              {areaOptions.map((area) => {
-                const count = equipmentList.filter((i) => i.area === area).length;
-                return (
-                  <option key={area} value={area}>
-                    {area} ({count})
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-        </div>
+            {/* Area Dropdown Filter */}
+            <div className="relative flex items-center gap-1.5 shrink-0">
+              <span className="text-[11.5px] font-semibold text-[#4a5568] dark:text-slate-300 flex items-center gap-1 shrink-0">
+                <MapPin size={13} className="text-[#107e3e] dark:text-emerald-400" />
+                <span className="hidden sm:inline">พื้นที่:</span>
+              </span>
 
-        {/* Status Filter Segmented Tab Buttons + Group-by-Area Mode Switch */}
-        <div className="pt-2 border-t border-slate-100 dark:border-[#1e3a5f] min-w-0 max-w-full flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-          <div className="flex w-full max-w-full min-w-0 flex-nowrap overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden min-h-[33px] md:inline-flex md:min-h-[35px] md:w-auto md:flex-wrap md:overflow-visible items-center gap-0.5 rounded-md border border-slate-200 dark:border-[#1e3a5f] bg-slate-100 dark:bg-[#0c162c] p-0.5">
-            <button
-              type="button"
-              onClick={() => setSelectedStatusFilter("all")}
-              className={`shrink-0 h-[27px] md:h-[29px] px-2 md:px-2.5 rounded text-[11px] md:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
-                selectedStatusFilter === "all"
-                  ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              ทั้งหมด ({equipmentList.length})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedStatusFilter("ready")}
-              className={`shrink-0 h-[27px] md:h-[29px] px-2 md:px-2.5 rounded text-[11px] md:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
-                selectedStatusFilter === "ready"
-                  ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10"
-              }`}
-            >
-              พร้อมใช้งาน ({metrics.ready})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedStatusFilter("repair_needed")}
-              className={`shrink-0 h-[27px] md:h-[29px] px-2 md:px-2.5 rounded text-[11px] md:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
-                selectedStatusFilter === "repair_needed"
-                  ? "bg-amber-600 text-white shadow-xs"
-                  : "text-amber-700 dark:text-amber-400 hover:bg-amber-500/10"
-              }`}
-            >
-              ชำรุด/รอซ่อม ({metrics.repair})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedStatusFilter("in_maintenance")}
-              className={`shrink-0 h-[27px] md:h-[29px] px-2 md:px-2.5 rounded text-[11px] md:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
-                selectedStatusFilter === "in_maintenance"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-blue-700 dark:text-blue-400 hover:bg-blue-500/10"
-              }`}
-            >
-              ส่งซ่อมบำรุง ({metrics.maintenance})
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedStatusFilter("out_of_service")}
-              className={`shrink-0 h-[27px] md:h-[29px] px-2 md:px-2.5 rounded text-[11px] md:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
-                selectedStatusFilter === "out_of_service"
-                  ? "bg-rose-600 text-white shadow-xs"
-                  : "text-rose-700 dark:text-rose-400 hover:bg-rose-500/10"
-              }`}
-            >
-              งดใช้งาน ({metrics.outOfService})
-            </button>
-          </div>
-
-          {/* Display Mode Toggle: Normal List vs Group by Inspection Area */}
-          <div className="flex items-center justify-between md:justify-end gap-2 shrink-0">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 md:hidden">
-              รูปแบบตาราง:
-            </span>
-            <div className="inline-flex items-center gap-0.5 rounded-md border border-slate-200 dark:border-[#1e3a5f] bg-slate-100 dark:bg-[#0c162c] p-0.5 min-h-[33px] md:min-h-[35px]">
-              <button
-                type="button"
-                onClick={() => setGroupByArea(false)}
-                className={`h-[27px] md:h-[29px] px-2 md:px-2.5 rounded text-[11px] md:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  !groupByArea
-                    ? "bg-white dark:bg-[#1a2f52] text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <List size={13} />
-                <span>แสดงปกติ</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setGroupByArea(true)}
-                className={`h-[27px] md:h-[29px] px-2 md:px-2.5 rounded text-[11px] md:text-xs font-medium whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
-                  groupByArea
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                }`}
-              >
-                <Layers size={13} />
-                <span>จัดกลุ่มตามพื้นที่</span>
-                {groupByArea && groupedEquipment.length > 0 && (
-                  <span className="text-[10px] font-mono bg-white/20 px-1 rounded">
-                    {groupedEquipment.length}
+              {/* Mobile Custom Right-Aligned Dropdown */}
+              <div className="relative sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => setIsAreaDropdownOpen((prev) => !prev)}
+                  className={`${EQ_INPUT} inline-flex items-center justify-between gap-1.5 max-w-[140px] cursor-pointer`}
+                >
+                  <span className="truncate">
+                    {selectedAreaFilter === "all"
+                      ? `ทุกพื้นที่ (${equipmentList.length})`
+                      : `${selectedAreaFilter} (${
+                          equipmentList.filter((i) => i.area === selectedAreaFilter).length
+                        })`}
                   </span>
+                  <ChevronDown
+                    size={12}
+                    className={`shrink-0 text-slate-400 transition-transform ${
+                      isAreaDropdownOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+
+                {isAreaDropdownOpen && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setIsAreaDropdownOpen(false)}
+                    />
+                    <div className="absolute right-0 top-full mt-1 z-40 w-48 max-w-[calc(100vw-2rem)] rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] shadow-lg py-1 max-h-60 overflow-y-auto">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedAreaFilter("all");
+                          setIsAreaDropdownOpen(false);
+                        }}
+                        className={`w-full px-2.5 py-1.5 text-left text-[11.5px] font-medium flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                          selectedAreaFilter === "all"
+                            ? "bg-[#107e3e] text-white"
+                            : "text-[#32363a] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#152646]"
+                        }`}
+                      >
+                        <span className="truncate">ทุกพื้นที่ ({equipmentList.length})</span>
+                        {selectedAreaFilter === "all" && <Check size={12} className="shrink-0" />}
+                      </button>
+
+                      {areaOptions.map((area) => {
+                        const count = equipmentList.filter((i) => i.area === area).length;
+                        const isSelected = selectedAreaFilter === area;
+                        return (
+                          <button
+                            key={area}
+                            type="button"
+                            onClick={() => {
+                              setSelectedAreaFilter(area);
+                              setIsAreaDropdownOpen(false);
+                            }}
+                            className={`w-full px-2.5 py-1.5 text-left text-[11.5px] font-medium flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
+                              isSelected
+                                ? "bg-[#107e3e] text-white"
+                                : "text-[#32363a] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#152646]"
+                            }`}
+                          >
+                            <span className="truncate">
+                              {area} ({count})
+                            </span>
+                            {isSelected && <Check size={12} className="shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
                 )}
+              </div>
+
+              {/* Desktop Native Select */}
+              <select
+                value={selectedAreaFilter}
+                onChange={(e) => setSelectedAreaFilter(e.target.value)}
+                className={`${EQ_INPUT} hidden sm:block cursor-pointer`}
+              >
+                <option value="all">ทุกพื้นที่ตรวจเช็ค ({equipmentList.length})</option>
+                {areaOptions.map((area) => {
+                  const count = equipmentList.filter((i) => i.area === area).length;
+                  return (
+                    <option key={area} value={area}>
+                      {area} ({count})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+
+          {/* Status Filter Segmented Controls + Group-by-Area Switch */}
+          <div className="pt-2 border-t border-[#eef2f5] dark:border-[#1e3a5f] min-w-0 max-w-full flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+            <div className="flex w-full max-w-full min-w-0 flex-nowrap overflow-x-auto overscroll-x-contain touch-pan-x [scrollbar-width:none] [&::-webkit-scrollbar]:hidden h-[30px] md:inline-flex md:w-auto md:flex-wrap md:overflow-visible items-center gap-[2px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0c162c] p-[2px]">
+              <button
+                type="button"
+                onClick={() => setSelectedStatusFilter("all")}
+                className={`shrink-0 h-[24px] px-2 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                  selectedStatusFilter === "all"
+                    ? "bg-[#1d2d3e] text-white dark:bg-slate-200 dark:text-slate-900"
+                    : "text-[#4a5568] dark:text-slate-400 hover:text-[#1d2d3e] dark:hover:text-white"
+                }`}
+              >
+                ทั้งหมด ({equipmentList.length})
               </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatusFilter("ready")}
+                className={`shrink-0 h-[24px] px-2 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                  selectedStatusFilter === "ready"
+                    ? "bg-[#107e3e] text-white"
+                    : "text-[#107e3e] dark:text-emerald-400 hover:bg-emerald-500/10"
+                }`}
+              >
+                พร้อมใช้งาน ({metrics.ready})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatusFilter("repair_needed")}
+                className={`shrink-0 h-[24px] px-2 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                  selectedStatusFilter === "repair_needed"
+                    ? "bg-[#b45309] text-white"
+                    : "text-[#b45309] dark:text-amber-400 hover:bg-amber-500/10"
+                }`}
+              >
+                ชำรุด/รอซ่อม ({metrics.repair})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatusFilter("in_maintenance")}
+                className={`shrink-0 h-[24px] px-2 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                  selectedStatusFilter === "in_maintenance"
+                    ? "bg-[#087eaf] text-white"
+                    : "text-[#087eaf] dark:text-[#38bdf8] hover:bg-sky-500/10"
+                }`}
+              >
+                ส่งซ่อมบำรุง ({metrics.maintenance})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSelectedStatusFilter("out_of_service")}
+                className={`shrink-0 h-[24px] px-2 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer inline-flex items-center justify-center ${
+                  selectedStatusFilter === "out_of_service"
+                    ? "bg-[#bb0000] text-white"
+                    : "text-[#bb0000] dark:text-rose-400 hover:bg-rose-500/10"
+                }`}
+              >
+                งดใช้งาน ({metrics.outOfService})
+              </button>
+            </div>
+
+            {/* Display Mode Toggle: Normal List vs Group by Inspection Area */}
+            <div className="flex items-center justify-between md:justify-end gap-2 shrink-0">
+              <span className="text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 md:hidden">
+                รูปแบบตาราง:
+              </span>
+              <div className="inline-flex h-[30px] items-center gap-[2px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0c162c] p-[2px]">
+                <button
+                  type="button"
+                  onClick={() => setGroupByArea(false)}
+                  className={`h-[24px] px-2 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                    !groupByArea
+                      ? "bg-[#087eaf] text-white"
+                      : "text-[#4a5568] dark:text-slate-400 hover:text-[#1d2d3e] dark:hover:text-white"
+                  }`}
+                >
+                  <List size={12} />
+                  <span>แสดงปกติ</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setGroupByArea(true)}
+                  className={`h-[24px] px-2 rounded-[3px] !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-1 ${
+                    groupByArea
+                      ? "bg-[#107e3e] text-white"
+                      : "text-[#4a5568] dark:text-slate-400 hover:text-[#1d2d3e] dark:hover:text-white"
+                  }`}
+                >
+                  <Layers size={12} />
+                  <span>จัดกลุ่มตามพื้นที่</span>
+                  {groupByArea && groupedEquipment.length > 0 && (
+                    <span className="font-mono text-[10px] opacity-90">
+                      ({groupedEquipment.length})
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Main Table Content View */}
-      <div className="rounded-xl border bg-white dark:bg-[#111e38] border-slate-200 dark:border-[#1e3a5f] shadow-xs overflow-hidden">
+        {/* Main Table Content View */}
         {filteredEquipment.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-[11px] sm:text-xs border-collapse">
-              <thead className="bg-slate-100 dark:bg-[#0d1b33] text-slate-700 dark:text-slate-300 font-bold border-b border-slate-200 dark:border-[#1e3a5f]">
+            <table className="w-full text-left text-[11.5px] border-collapse">
+              <thead className="bg-[#f7f9fb] dark:bg-[#0d1b33] text-[#4a5568] dark:text-slate-300 font-bold text-[11px] border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
                 <tr>
-                  <th className="p-2 sm:p-3 w-8 sm:w-12 text-center">#</th>
-                  <th className="p-2 sm:p-3 whitespace-nowrap">ชื่ออุปกรณ์</th>
-                  <th className="p-2 sm:p-3 font-mono whitespace-nowrap">หมายเลข</th>
-                  <th className="p-2 sm:p-3 whitespace-nowrap">พื้นที่ตรวจเช็ค</th>
-                  <th className="p-2 sm:p-3 text-center w-14 sm:w-20 whitespace-nowrap">จำนวน</th>
-                  <th className="p-2 sm:p-3 text-center whitespace-nowrap">สถานะ</th>
-                  <th className="p-2 sm:p-3 whitespace-nowrap">ผู้ตรวจสอบ</th>
-                  <th className="p-2 sm:p-3 whitespace-nowrap">วันที่ตรวจสอบ</th>
-                  <th className="p-2 sm:p-3 text-center w-28 sm:w-36 whitespace-nowrap">จัดการ</th>
+                  <th className="!py-2 !px-2.5 w-9 text-center">#</th>
+                  <th className="!py-2 !px-2.5 whitespace-nowrap">ชื่ออุปกรณ์</th>
+                  <th className="!py-2 !px-2.5 font-mono whitespace-nowrap">หมายเลข</th>
+                  <th className="!py-2 !px-2.5 whitespace-nowrap">พื้นที่ตรวจเช็ค</th>
+                  <th className="!py-2 !px-2.5 text-center w-16 whitespace-nowrap">จำนวน</th>
+                  <th className="!py-2 !px-2.5 text-center whitespace-nowrap">สถานะ</th>
+                  <th className="!py-2 !px-2.5 whitespace-nowrap">ผู้ตรวจสอบ</th>
+                  <th className="!py-2 !px-2.5 whitespace-nowrap">วันที่ตรวจสอบ</th>
+                  <th className="!py-2 !px-2.5 text-center w-32 whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200 dark:divide-[#1e3a5f]">
+              <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]/70">
                 {groupByArea
                   ? groupedEquipment.map((group) => {
                       const isCollapsed = !!collapsedAreas[group.area];
                       return (
                         <React.Fragment key={`area-group-${group.area}`}>
                           {/* Area Group Header Row */}
-                          <tr className="bg-emerald-50/80 dark:bg-[#0d223f] border-y border-emerald-200/80 dark:border-[#1e3a5f]">
-                            <td colSpan={9} className="px-2.5 sm:px-3 py-2">
+                          <tr className="bg-[#f0f7f4] dark:bg-[#0d223f] border-y border-[#d9e0e5] dark:border-[#1e3a5f]">
+                            <td colSpan={9} className="!px-2.5 !py-1.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <button
                                   type="button"
                                   onClick={() => toggleAreaGroupCollapse(group.area)}
-                                  className="flex items-center gap-1.5 sm:gap-2 text-left font-bold text-slate-900 dark:text-slate-100 hover:text-emerald-700 dark:hover:text-emerald-300 cursor-pointer"
+                                  className="flex items-center gap-1.5 text-left font-bold text-[#1d2d3e] dark:text-slate-100 hover:text-[#107e3e] dark:hover:text-emerald-300 cursor-pointer"
                                 >
                                   {isCollapsed ? (
-                                    <ChevronRight size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <ChevronRight size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
                                   ) : (
-                                    <ChevronDown size={15} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <ChevronDown size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
                                   )}
-                                  <MapPin size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                  <span className="text-xs sm:text-sm">{group.area}</span>
+                                  <MapPin size={13} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
+                                  <span className="text-[12px]">{group.area}</span>
                                 </button>
 
-                                <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] sm:text-xs">
-                                  <span className="px-2 py-0.5 rounded bg-white dark:bg-[#091529] border border-slate-200 dark:border-[#1e3a5f] font-bold text-slate-700 dark:text-slate-200 font-mono tabular-nums">
-                                    {group.items.length} รายการ
-                                  </span>
-                                  <span className="px-2 py-0.5 rounded bg-white dark:bg-[#091529] border border-slate-200 dark:border-[#1e3a5f] font-bold text-blue-700 dark:text-blue-300 font-mono tabular-nums">
+                                <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums text-[#4a5568] dark:text-slate-300">
+                                  <span>{group.items.length} รายการ</span>
+                                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                                  <span className="font-semibold text-[#075985] dark:text-[#38bdf8]">
                                     รวม {group.totalQty.toLocaleString()} ชิ้น
                                   </span>
-                                  <span className="px-2 py-0.5 rounded bg-emerald-100/90 dark:bg-emerald-950/80 border border-emerald-300 dark:border-emerald-800 font-bold text-emerald-800 dark:text-emerald-300 font-mono tabular-nums">
+                                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                                  <span className="font-semibold text-[#107e3e] dark:text-emerald-400">
                                     พร้อมใช้ {group.readyCount}
                                   </span>
                                   {group.issueCount > 0 && (
-                                    <span className="px-2 py-0.5 rounded bg-amber-100/90 dark:bg-amber-950/80 border border-amber-300 dark:border-amber-800 font-bold text-amber-800 dark:text-amber-300 font-mono tabular-nums">
-                                      ชำรุด/ซ่อม/งด {group.issueCount}
-                                    </span>
+                                    <>
+                                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                                      <span className="font-semibold text-[#b45309] dark:text-amber-400">
+                                        ชำรุด/ซ่อม/งด {group.issueCount}
+                                      </span>
+                                    </>
                                   )}
                                 </div>
                               </div>
@@ -950,87 +975,83 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                             group.items.map((item, idx) => (
                               <tr
                                 key={item.id}
-                                className="hover:bg-slate-50 dark:hover:bg-[#152646] transition-colors"
+                                className="hover:bg-[#edf7fb]/50 dark:hover:bg-[#152646] transition-colors"
                               >
-                                <td className="p-2 sm:p-3 text-center font-mono text-slate-400">
+                                <td className="!py-1.5 !px-2.5 text-center font-mono text-slate-400 tabular-nums">
                                   {idx + 1}
                                 </td>
-                                <td className="p-2 sm:p-3 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                                  <div className="flex items-center gap-1.5 sm:gap-2">
-                                    <Wrench size={13} className="text-slate-400 shrink-0 sm:w-[15px] sm:h-[15px]" />
+                                <td className="!py-1.5 !px-2.5 font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                                  <div className="flex items-center gap-1.5">
+                                    <Wrench size={12} className="text-slate-400 shrink-0" />
                                     <span>{item.name}</span>
                                   </div>
                                   {item.notes && (
-                                    <div className="text-[10px] sm:text-[11px] text-slate-400 font-normal mt-0.5">
+                                    <div className="text-[10.5px] text-[#6a6d70] dark:text-slate-400 font-normal mt-0.5">
                                       {item.notes}
                                     </div>
                                   )}
                                 </td>
-                                <td className="p-2 sm:p-3 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                                <td className="!py-1.5 !px-2.5 font-mono font-semibold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
                                   {item.code}
                                 </td>
-                                <td className="p-2 sm:p-3 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
-                                  <span className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-[11px]">
-                                    <MapPin size={11} className="text-emerald-500 sm:w-3 sm:h-3" />
-                                    <span>{item.area}</span>
-                                  </span>
+                                <td className="!py-1.5 !px-2.5 text-[#32363a] dark:text-slate-300 font-medium whitespace-nowrap">
+                                  {item.area}
                                 </td>
-                                <td className="p-2 sm:p-3 text-center font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                                <td className="!py-1.5 !px-2.5 text-center font-mono font-semibold text-[#1d2d3e] dark:text-slate-200 tabular-nums">
                                   {item.quantity}
                                 </td>
-                                <td className="p-2 sm:p-3 text-center whitespace-nowrap">{getStatusBadge(item.status)}</td>
-                                <td className="p-2 sm:p-3 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
+                                <td className="!py-1.5 !px-2.5 text-center whitespace-nowrap">
+                                  {getStatusBadge(item.status)}
+                                </td>
+                                <td className="!py-1.5 !px-2.5 text-[#32363a] dark:text-slate-300 font-medium whitespace-nowrap">
                                   {item.lastInspector ? (
-                                    <div className="flex items-center gap-1">
-                                      <User size={12} className="text-slate-400 sm:w-[13px] sm:h-[13px]" />
-                                      <span>{item.lastInspector}</span>
-                                    </div>
+                                    <span>{item.lastInspector}</span>
                                   ) : (
                                     <span className="text-slate-400 italic">ยังไม่ได้ตรวจ</span>
                                   )}
                                 </td>
-                                <td className="p-2 sm:p-3 font-mono text-slate-600 dark:text-slate-400 text-[10px] sm:text-[11px] whitespace-nowrap">
+                                <td className="!py-1.5 !px-2.5 font-mono text-[#6a6d70] dark:text-slate-400 text-[11px] tabular-nums whitespace-nowrap">
                                   {item.lastInspectionDate ? (
-                                    <div>
-                                      <div>{item.lastInspectionDate}</div>
+                                    <div className="flex items-center gap-1">
+                                      <span>{item.lastInspectionDate}</span>
                                       {item.lastShift && (
-                                        <span className="text-[9.5px] sm:text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                                          ({item.lastShift === "day" ? "กะเช้า" : "กะดึก"})
+                                        <span className="text-[10px] text-[#107e3e] dark:text-emerald-400 font-sans font-semibold">
+                                          ({item.lastShift === "day" ? "เช้า" : "ดึก"})
                                         </span>
                                       )}
                                     </div>
                                   ) : (
-                                    <span className="text-slate-400 italic">-</span>
+                                    <span className="text-slate-400">-</span>
                                   )}
                                 </td>
-                                <td className="p-2 sm:p-3 text-center whitespace-nowrap">
+                                <td className="!py-1.5 !px-2.5 text-center whitespace-nowrap">
                                   <div className="flex items-center justify-center gap-1">
                                     <button
                                       type="button"
                                       onClick={() => handleOpenCheckModal(item)}
-                                      className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold text-[10px] sm:text-[11px] flex items-center gap-1 cursor-pointer"
+                                      className={EQ_BTN_COMPACT_CHECK}
                                       title="บันทึกการตรวจเช็คสภาพประจำวัน"
                                     >
-                                      <ClipboardCheck size={12} className="sm:w-[13px] sm:h-[13px]" />
+                                      <ClipboardCheck size={12} />
                                       <span>ตรวจเช็ค</span>
                                     </button>
 
                                     <button
                                       type="button"
                                       onClick={() => handleOpenEquipmentModal(item)}
-                                      className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                                      className={EQ_BTN_ICON}
                                       title="แก้ไขข้อมูลอุปกรณ์"
                                     >
-                                      <Edit2 size={13} className="sm:w-3.5 sm:h-3.5" />
+                                      <Edit2 size={12} />
                                     </button>
 
                                     <button
                                       type="button"
                                       onClick={() => handleDeleteEquipment(item)}
-                                      className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                                      className={EQ_BTN_ICON_DANGER}
                                       title="ลบรายการ"
                                     >
-                                      <Trash2 size={13} className="sm:w-3.5 sm:h-3.5" />
+                                      <Trash2 size={12} />
                                     </button>
                                   </div>
                                 </td>
@@ -1042,87 +1063,83 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                   : filteredEquipment.map((item, idx) => (
                       <tr
                         key={item.id}
-                        className="hover:bg-slate-50 dark:hover:bg-[#152646] transition-colors"
+                        className="hover:bg-[#edf7fb]/50 dark:hover:bg-[#152646] transition-colors"
                       >
-                        <td className="p-2 sm:p-3 text-center font-mono text-slate-400">
+                        <td className="!py-1.5 !px-2.5 text-center font-mono text-slate-400 tabular-nums">
                           {idx + 1}
                         </td>
-                        <td className="p-2 sm:p-3 font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                          <div className="flex items-center gap-1.5 sm:gap-2">
-                            <Wrench size={13} className="text-slate-400 shrink-0 sm:w-[15px] sm:h-[15px]" />
+                        <td className="!py-1.5 !px-2.5 font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                          <div className="flex items-center gap-1.5">
+                            <Wrench size={12} className="text-slate-400 shrink-0" />
                             <span>{item.name}</span>
                           </div>
                           {item.notes && (
-                            <div className="text-[10px] sm:text-[11px] text-slate-400 font-normal mt-0.5">
+                            <div className="text-[10.5px] text-[#6a6d70] dark:text-slate-400 font-normal mt-0.5">
                               {item.notes}
                             </div>
                           )}
                         </td>
-                        <td className="p-2 sm:p-3 font-mono font-bold text-blue-600 dark:text-blue-400 whitespace-nowrap">
+                        <td className="!py-1.5 !px-2.5 font-mono font-semibold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
                           {item.code}
                         </td>
-                        <td className="p-2 sm:p-3 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 px-1.5 sm:px-2 py-0.5 rounded text-[10px] sm:text-[11px]">
-                            <MapPin size={11} className="text-emerald-500 sm:w-3 sm:h-3" />
-                            <span>{item.area}</span>
-                          </span>
+                        <td className="!py-1.5 !px-2.5 text-[#32363a] dark:text-slate-300 font-medium whitespace-nowrap">
+                          {item.area}
                         </td>
-                        <td className="p-2 sm:p-3 text-center font-mono font-bold text-slate-800 dark:text-slate-200 tabular-nums">
+                        <td className="!py-1.5 !px-2.5 text-center font-mono font-semibold text-[#1d2d3e] dark:text-slate-200 tabular-nums">
                           {item.quantity}
                         </td>
-                        <td className="p-2 sm:p-3 text-center whitespace-nowrap">{getStatusBadge(item.status)}</td>
-                        <td className="p-2 sm:p-3 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">
+                        <td className="!py-1.5 !px-2.5 text-center whitespace-nowrap">
+                          {getStatusBadge(item.status)}
+                        </td>
+                        <td className="!py-1.5 !px-2.5 text-[#32363a] dark:text-slate-300 font-medium whitespace-nowrap">
                           {item.lastInspector ? (
-                            <div className="flex items-center gap-1">
-                              <User size={12} className="text-slate-400 sm:w-[13px] sm:h-[13px]" />
-                              <span>{item.lastInspector}</span>
-                            </div>
+                            <span>{item.lastInspector}</span>
                           ) : (
                             <span className="text-slate-400 italic">ยังไม่ได้ตรวจ</span>
                           )}
                         </td>
-                        <td className="p-2 sm:p-3 font-mono text-slate-600 dark:text-slate-400 text-[10px] sm:text-[11px] whitespace-nowrap">
+                        <td className="!py-1.5 !px-2.5 font-mono text-[#6a6d70] dark:text-slate-400 text-[11px] tabular-nums whitespace-nowrap">
                           {item.lastInspectionDate ? (
-                            <div>
-                              <div>{item.lastInspectionDate}</div>
+                            <div className="flex items-center gap-1">
+                              <span>{item.lastInspectionDate}</span>
                               {item.lastShift && (
-                                <span className="text-[9.5px] sm:text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
-                                  ({item.lastShift === "day" ? "กะเช้า" : "กะดึก"})
+                                <span className="text-[10px] text-[#107e3e] dark:text-emerald-400 font-sans font-semibold">
+                                  ({item.lastShift === "day" ? "เช้า" : "ดึก"})
                                 </span>
                               )}
                             </div>
                           ) : (
-                            <span className="text-slate-400 italic">-</span>
+                            <span className="text-slate-400">-</span>
                           )}
                         </td>
-                        <td className="p-2 sm:p-3 text-center whitespace-nowrap">
+                        <td className="!py-1.5 !px-2.5 text-center whitespace-nowrap">
                           <div className="flex items-center justify-center gap-1">
                             <button
                               type="button"
                               onClick={() => handleOpenCheckModal(item)}
-                              className="px-1.5 sm:px-2 py-0.5 sm:py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:hover:bg-emerald-900 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 font-bold text-[10px] sm:text-[11px] flex items-center gap-1 cursor-pointer"
+                              className={EQ_BTN_COMPACT_CHECK}
                               title="บันทึกการตรวจเช็คสภาพประจำวัน"
                             >
-                              <ClipboardCheck size={12} className="sm:w-[13px] sm:h-[13px]" />
+                              <ClipboardCheck size={12} />
                               <span>ตรวจเช็ค</span>
                             </button>
 
                             <button
                               type="button"
                               onClick={() => handleOpenEquipmentModal(item)}
-                              className="p-1 rounded-md text-slate-500 hover:text-blue-600 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                              className={EQ_BTN_ICON}
                               title="แก้ไขข้อมูลอุปกรณ์"
                             >
-                              <Edit2 size={13} className="sm:w-3.5 sm:h-3.5" />
+                              <Edit2 size={12} />
                             </button>
 
                             <button
                               type="button"
                               onClick={() => handleDeleteEquipment(item)}
-                              className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                              className={EQ_BTN_ICON_DANGER}
                               title="ลบรายการ"
                             >
-                              <Trash2 size={13} className="sm:w-3.5 sm:h-3.5" />
+                              <Trash2 size={12} />
                             </button>
                           </div>
                         </td>
@@ -1133,15 +1150,15 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
           </div>
         ) : (
           /* Empty State View */
-          <div className="p-5 sm:p-8 text-center space-y-2.5 sm:space-y-3">
-            <div className="w-12 h-12 sm:w-16 sm:h-16 mx-auto rounded-full bg-slate-100 dark:bg-slate-800/80 flex items-center justify-center text-slate-400 border border-slate-200 dark:border-slate-700">
-              <Wrench size={24} className="sm:w-8 sm:h-8" />
+          <div className="p-6 text-center space-y-2.5">
+            <div className="w-10 h-10 mx-auto rounded-[4px] bg-[#f7f9fb] dark:bg-[#0d1b33] flex items-center justify-center text-slate-400 border border-[#d9e0e5] dark:border-[#1e3a5f]">
+              <Wrench size={18} />
             </div>
             <div>
-              <h3 className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-200">
+              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-200">
                 ยังไม่มีรายการอุปกรณ์ในระบบ
               </h3>
-              <p className="hidden sm:block text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto mt-1">
+              <p className="text-[11.5px] text-[#6a6d70] dark:text-slate-400 max-w-sm mx-auto mt-0.5">
                 {searchKeyword || selectedAreaFilter !== "all" || selectedStatusFilter !== "all"
                   ? "ไม่พบข้อมูลอุปกรณ์ตามเงื่อนไขการค้นหาที่เลือก"
                   : "เริ่มต้นเพิ่มข้อมูลอุปกรณ์ เช่น เครนยกคอยล์, สลิงผ้าใบ, โซ่ยก หรือตะขอ เพื่อตรวจเช็คสภาพก่อนทำงาน"}
@@ -1150,10 +1167,10 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
             <button
               type="button"
               onClick={() => handleOpenEquipmentModal()}
-              className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer active:scale-95"
+              className={EQ_BTN_SUCCESS}
             >
-              <Plus size={14} className="sm:w-4 sm:h-4" />
-              <span>+ เพิ่มรายการอุปกรณ์แรก</span>
+              <Plus size={13} />
+              <span>เพิ่มรายการอุปกรณ์แรก</span>
             </button>
           </div>
         )}
@@ -1161,27 +1178,27 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
 
       {/* 1. Master Equipment Modal (Add / Edit Equipment) */}
       {isEquipmentModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-2xl overflow-hidden">
-            <div className="p-4 border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/70 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-md rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] shadow-xl overflow-hidden">
+            <div className={EQ_PANEL_HEADER}>
               <div className="flex items-center gap-2">
-                <Wrench size={18} className="text-emerald-500" />
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {editingEquipment ? "แก้ไขข้อมูลอุปกรณ์" : "+ เพิ่มรายการอุปกรณ์ใหม่"}
+                <Wrench size={15} className="text-[#107e3e] dark:text-emerald-400" />
+                <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+                  {editingEquipment ? "แก้ไขข้อมูลอุปกรณ์" : "เพิ่มรายการอุปกรณ์ใหม่"}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setIsEquipmentModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-[#162749] dark:hover:text-slate-200 cursor-pointer"
               >
-                <X size={18} />
+                <X size={15} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveEquipment} className="p-4 space-y-3.5">
+            <form onSubmit={handleSaveEquipment} className="p-3.5 space-y-2.5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className={EQ_MODAL_LABEL}>
                   ชื่ออุปกรณ์ <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -1190,13 +1207,13 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="เช่น เครนยกคอยล์ อาคาร A, สลิงผ้าใบ 5 ตัน"
-                  className="w-full p-2.5 text-xs rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className={`${EQ_INPUT} w-full`}
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className={EQ_MODAL_LABEL}>
                     หมายเลข/รหัสอุปกรณ์ <span className="text-rose-500">*</span>
                   </label>
                   <input
@@ -1205,49 +1222,42 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                     value={formData.code}
                     onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                     placeholder="เช่น CRN-A01"
-                    className="w-full p-2.5 text-xs font-mono font-bold rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-blue-600 dark:text-blue-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className={`${EQ_INPUT} w-full font-mono font-semibold text-[#075985] dark:text-[#38bdf8]`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    จำนวน (ชิ้น/ชุด)
-                  </label>
+                  <label className={EQ_MODAL_LABEL}>จำนวน (ชิ้น/ชุด)</label>
                   <input
                     type="number"
                     min={1}
                     value={formData.quantity}
                     onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                    className="w-full p-2.5 text-xs font-mono font-bold rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className={`${EQ_INPUT} w-full font-mono font-semibold tabular-nums`}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    พื้นที่ตรวจเช็ค
-                  </label>
+                  <label className={EQ_MODAL_LABEL}>พื้นที่ตรวจเช็ค</label>
                   <input
                     type="text"
                     value={formData.area}
                     onChange={(e) => setFormData({ ...formData, area: e.target.value })}
                     placeholder="เช่น อาคาร A, SM01"
-                    className="w-full p-2.5 text-xs rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    className={`${EQ_INPUT} w-full`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    สถานะเริ่มต้น
-                  </label>
+                  <label className={EQ_MODAL_LABEL}>สถานะเริ่มต้น</label>
                   <select
                     value={formData.status}
                     onChange={(e) =>
                       setFormData({ ...formData, status: e.target.value as EquipmentStatus })
                     }
-                    className="field w-full rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 font-normal focus:outline-none focus:border-emerald-500"
-                    style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
+                    className={`${EQ_INPUT} w-full cursor-pointer`}
                   >
                     <option value="ready">พร้อมใช้งาน</option>
                     <option value="repair_needed">ชำรุด/รอซ่อม</option>
@@ -1258,30 +1268,25 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  หมายเหตุเพิ่มเติม
-                </label>
+                <label className={EQ_MODAL_LABEL}>หมายเหตุเพิ่มเติม</label>
                 <textarea
                   rows={2}
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   placeholder="ระบุรายละเอียด เช่น พิกัดรับน้ำหนักสูงสุด..."
-                  className="w-full p-2.5 text-xs rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-1.5 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1e3a5f]">
+              <div className="flex items-center justify-end gap-1.5 pt-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f]">
                 <button
                   type="button"
                   onClick={() => setIsEquipmentModalOpen(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                  className={EQ_BTN_SECONDARY}
                 >
                   ยกเลิก
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
-                >
+                <button type="submit" className={EQ_BTN_SUCCESS}>
                   บันทึกข้อมูล
                 </button>
               </div>
@@ -1292,16 +1297,16 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
 
       {/* 2. Shift Daily Check Modal */}
       {isCheckModalOpen && checkingEquipment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-xs animate-fade-in">
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] shadow-2xl overflow-hidden">
-            <div className="p-4 border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0d1b33] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <ClipboardCheck size={18} className="text-emerald-500" />
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-slate-950/70 backdrop-blur-xs animate-fade-in">
+          <div className="w-full max-w-md rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] shadow-xl overflow-hidden">
+            <div className={EQ_PANEL_HEADER}>
+              <div className="flex items-center gap-2 min-w-0">
+                <ClipboardCheck size={15} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
+                <div className="min-w-0">
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 leading-tight">
                     บันทึกการตรวจเช็คสภาพประจำวัน
                   </h3>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  <div className="text-[11px] text-[#6a6d70] dark:text-slate-400 font-mono truncate">
                     {checkingEquipment.name} ({checkingEquipment.code})
                   </div>
                 </div>
@@ -1309,29 +1314,25 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
               <button
                 type="button"
                 onClick={() => setIsCheckModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-[#162749] dark:hover:text-slate-200 cursor-pointer shrink-0"
               >
-                <X size={18} />
+                <X size={15} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveCheck} className="p-4 space-y-3.5">
-              <div className="p-2.5 rounded-lg bg-blue-50/70 dark:bg-[#0c1930] border border-blue-200 dark:border-blue-900 text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">พื้นที่ตรวจเช็ค:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{checkingEquipment.area}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">จำนวน:</span>
-                  <span className="font-bold font-mono text-slate-800 dark:text-slate-200">{checkingEquipment.quantity} ชิ้น</span>
-                </div>
+            <form onSubmit={handleSaveCheck} className="p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] bg-[#f7f9fb] dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[11.5px]">
+                <span className="text-[#6a6d70] dark:text-slate-400">
+                  พื้นที่: <strong className="text-[#1d2d3e] dark:text-slate-200">{checkingEquipment.area}</strong>
+                </span>
+                <span className="font-mono text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                  จำนวน: <strong className="text-[#1d2d3e] dark:text-slate-200">{checkingEquipment.quantity} ชิ้น</strong>
+                </span>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    วันที่ตรวจเช็ค
-                  </label>
+                  <label className={EQ_MODAL_LABEL}>วันที่ตรวจเช็ค</label>
                   <input
                     type="date"
                     required
@@ -1339,15 +1340,12 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                     onChange={(e) =>
                       setCheckFormData({ ...checkFormData, inspectionDate: e.target.value })
                     }
-                    className="field w-full font-mono rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 dark:[color-scheme:dark] font-normal focus:outline-none focus:border-emerald-500"
-                    style={{ width: "100%", height: 35, minHeight: 35, padding: "6px 8px", borderRadius: 6, fontSize: 12 }}
+                    className={`${EQ_INPUT} w-full font-mono dark:[color-scheme:dark]`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    กะการทำงาน
-                  </label>
+                  <label className={EQ_MODAL_LABEL}>กะการทำงาน</label>
                   <select
                     value={checkFormData.shift}
                     onChange={(e) =>
@@ -1356,8 +1354,7 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                         shift: e.target.value as "day" | "night",
                       })
                     }
-                    className="field w-full rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 font-normal focus:outline-none focus:border-emerald-500"
-                    style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
+                    className={`${EQ_INPUT} w-full cursor-pointer`}
                   >
                     <option value="day">กะเช้า (08:00 - 20:00)</option>
                     <option value="night">กะดึก (20:00 - 08:00)</option>
@@ -1366,15 +1363,15 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className={EQ_MODAL_LABEL}>
                   ผลการประเมินสภาพอุปกรณ์ <span className="text-rose-500">*</span>
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   <label
-                    className={`p-2.5 rounded-lg border flex items-center gap-2 cursor-pointer transition-all ${
+                    className={`px-2.5 py-1.5 rounded-[4px] border flex items-center gap-2 cursor-pointer transition-colors ${
                       checkFormData.status === "ready"
-                        ? "bg-emerald-50 border-emerald-500 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 ring-2 ring-emerald-500/30"
-                        : "bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-700 dark:text-slate-300"
+                        ? "bg-[#f0fdf4] border-[#107e3e] text-[#107e3e] dark:bg-emerald-950/70 dark:border-emerald-600 dark:text-emerald-300"
+                        : "bg-white dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] text-[#4a5568] dark:text-slate-300"
                     }`}
                   >
                     <input
@@ -1383,16 +1380,16 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                       value="ready"
                       checked={checkFormData.status === "ready"}
                       onChange={() => setCheckFormData({ ...checkFormData, status: "ready" })}
-                      className="accent-emerald-600"
+                      className="accent-[#107e3e]"
                     />
-                    <span className="text-xs font-bold">พร้อมใช้งาน</span>
+                    <span className="text-[11.5px] font-semibold">พร้อมใช้งาน</span>
                   </label>
 
                   <label
-                    className={`p-2.5 rounded-lg border flex items-center gap-2 cursor-pointer transition-all ${
+                    className={`px-2.5 py-1.5 rounded-[4px] border flex items-center gap-2 cursor-pointer transition-colors ${
                       checkFormData.status === "repair_needed"
-                        ? "bg-amber-50 border-amber-500 text-amber-800 dark:bg-amber-950/80 dark:text-amber-300 ring-2 ring-amber-500/30"
-                        : "bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-700 dark:text-slate-300"
+                        ? "bg-amber-50 border-[#b45309] text-[#b45309] dark:bg-amber-950/70 dark:border-amber-600 dark:text-amber-300"
+                        : "bg-white dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] text-[#4a5568] dark:text-slate-300"
                     }`}
                   >
                     <input
@@ -1403,16 +1400,16 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                       onChange={() =>
                         setCheckFormData({ ...checkFormData, status: "repair_needed" })
                       }
-                      className="accent-amber-600"
+                      className="accent-[#b45309]"
                     />
-                    <span className="text-xs font-bold">ชำรุด/รอซ่อม</span>
+                    <span className="text-[11.5px] font-semibold">ชำรุด/รอซ่อม</span>
                   </label>
 
                   <label
-                    className={`p-2.5 rounded-lg border flex items-center gap-2 cursor-pointer transition-all ${
+                    className={`px-2.5 py-1.5 rounded-[4px] border flex items-center gap-2 cursor-pointer transition-colors ${
                       checkFormData.status === "in_maintenance"
-                        ? "bg-blue-50 border-blue-500 text-blue-800 dark:bg-blue-950/80 dark:text-blue-300 ring-2 ring-blue-500/30"
-                        : "bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-700 dark:text-slate-300"
+                        ? "bg-[#edf7fb] border-[#087eaf] text-[#075985] dark:bg-sky-950/70 dark:border-sky-600 dark:text-sky-300"
+                        : "bg-white dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] text-[#4a5568] dark:text-slate-300"
                     }`}
                   >
                     <input
@@ -1423,16 +1420,16 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                       onChange={() =>
                         setCheckFormData({ ...checkFormData, status: "in_maintenance" })
                       }
-                      className="accent-blue-600"
+                      className="accent-[#087eaf]"
                     />
-                    <span className="text-xs font-bold">ส่งซ่อมบำรุง</span>
+                    <span className="text-[11.5px] font-semibold">ส่งซ่อมบำรุง</span>
                   </label>
 
                   <label
-                    className={`p-2.5 rounded-lg border flex items-center gap-2 cursor-pointer transition-all ${
+                    className={`px-2.5 py-1.5 rounded-[4px] border flex items-center gap-2 cursor-pointer transition-colors ${
                       checkFormData.status === "out_of_service"
-                        ? "bg-rose-50 border-rose-500 text-rose-800 dark:bg-rose-950/80 dark:text-rose-300 ring-2 ring-rose-500/30"
-                        : "bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-700 dark:text-slate-300"
+                        ? "bg-rose-50 border-[#bb0000] text-[#bb0000] dark:bg-rose-950/70 dark:border-rose-600 dark:text-rose-300"
+                        : "bg-white dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] text-[#4a5568] dark:text-slate-300"
                     }`}
                   >
                     <input
@@ -1443,15 +1440,15 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                       onChange={() =>
                         setCheckFormData({ ...checkFormData, status: "out_of_service" })
                       }
-                      className="accent-rose-600"
+                      className="accent-[#bb0000]"
                     />
-                    <span className="text-xs font-bold">งดใช้งาน</span>
+                    <span className="text-[11.5px] font-semibold">งดใช้งาน</span>
                   </label>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                <label className={EQ_MODAL_LABEL}>
                   ชื่อผู้ตรวจสอบ <span className="text-rose-500">*</span>
                 </label>
                 <input
@@ -1462,14 +1459,12 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                     setCheckFormData({ ...checkFormData, inspector: e.target.value })
                   }
                   placeholder="ระบุชื่อพนักงานผู้ตรวจเช็ค"
-                  className="w-full p-2.5 text-xs rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className={`${EQ_INPUT} w-full`}
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  ข้อสังเกต / รายละเอียดการซ่อม
-                </label>
+                <label className={EQ_MODAL_LABEL}>ข้อสังเกต / รายละเอียดการซ่อม</label>
                 <textarea
                   rows={2}
                   value={checkFormData.remarks}
@@ -1477,22 +1472,19 @@ export function EquipmentInspectionView({ isThai = true }: { isThai?: boolean })
                     setCheckFormData({ ...checkFormData, remarks: e.target.value })
                   }
                   placeholder="ระบุสภาพความชำรุด หรือหมายเหตุเพิ่มเติม..."
-                  className="w-full p-2.5 text-xs rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-1.5 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-[#1e3a5f]">
+              <div className="flex items-center justify-end gap-1.5 pt-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f]">
                 <button
                   type="button"
                   onClick={() => setIsCheckModalOpen(false)}
-                  className="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+                  className={EQ_BTN_SECONDARY}
                 >
                   ยกเลิก
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs cursor-pointer"
-                >
+                <button type="submit" className={EQ_BTN_SUCCESS}>
                   บันทึกผลการตรวจ
                 </button>
               </div>

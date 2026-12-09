@@ -1467,7 +1467,9 @@ function AddVehicleModal({
   const [vehicleType, setVehicleType] = useState<VehicleType>(defaultVehicleType);
   const [description, setDescription] = useState<string>("");
   const [registrationNumber, setRegistrationNumber] = useState<string>("");
-  const [department, setDepartment] = useState<string>(departments[0] || "Material Handling - Fleet");
+  const [department, setDepartment] = useState<string>(
+    departments.includes("MH") ? "MH" : departments[0] || "MH"
+  );
   const [capacityTon, setCapacityTon] = useState<string>("");
   const [engineType, setEngineType] = useState<string>(initialEngine);
   const [operationalStatus, setOperationalStatus] = useState<VehicleOperationalStatus>("Available");

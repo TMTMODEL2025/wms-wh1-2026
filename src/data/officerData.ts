@@ -35,13 +35,44 @@ export function isDriverRole(role?: string): boolean {
 
 export const MASTER_DEPARTMENTS: string[] = [
   "Executive",
-  "Material Handling - Fleet",
-  "Warehouse 1 - Coil Yard",
-  "Warehouse 1 - Slitting Bay",
-  "Warehouse 1 - RM Staging",
+  "MH",
+  "Coil",
+  "Film",
+  "SSRM",
   "Logistics & Shipping Dock",
-  "Admin & Incoming",
+  "A&I",
 ];
+
+export const LEGACY_DEPARTMENT_NAME_MAP: Record<string, string> = {
+  "admin & incoming": "A&I",
+  "material handling - fleet": "MH",
+  "warehouse 1 - coil yard": "Coil",
+  "warehouse 1 - rm staging": "SSRM",
+  "warehouse 1 - slitting bay": "Film",
+};
+
+/**
+ * Normalizes legacy department/section labels to the current standard department names
+ * (A&I, MH, Coil, SSRM, Film) while preserving any other valid/custom department names.
+ */
+export function normalizeDepartmentName(dept?: string | null): string {
+  const trimmed = String(dept || "").trim();
+  if (!trimmed) return "";
+  const mapped = LEGACY_DEPARTMENT_NAME_MAP[trimmed.toLowerCase()];
+  return mapped ?? trimmed;
+}
+
+/**
+ * Checks whether a department belongs to the MH (Material Handling - Fleet) section.
+ */
+export function isMhDepartment(dept?: string | null): boolean {
+  const normalized = normalizeDepartmentName(dept).toLowerCase();
+  return (
+    normalized === "mh" ||
+    normalized === "material handling - fleet" ||
+    (normalized.includes("material handling") && normalized.includes("fleet"))
+  );
+}
 
 export const MASTER_EMPLOYEES: Employee[] = [];
 
@@ -62,7 +93,10 @@ export function loadStoredEmployees(): Employee[] {
     if (data) {
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed)) {
-        return parsed;
+        return parsed.map((emp: Employee) => ({
+          ...emp,
+          department: normalizeDepartmentName(emp.department) || emp.department || "-",
+        }));
       }
     }
   } catch (err) {
@@ -104,7 +138,7 @@ export function getActiveDriversFromEmployees(employees: Employee[]): Driver[] {
       id: emp.legacyDriverId || emp.employeeId,
       name: emp.employeeName,
       employeeId: emp.employeeId,
-      department: emp.department,
+      department: normalizeDepartmentName(emp.department) || emp.department,
       licenseType: emp.licenseType || "-",
       phone: emp.phoneNumber,
       status: "Active",
@@ -118,7 +152,10 @@ export function loadStoredVehicles(): Vehicle[] {
     if (data) {
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed)) {
-        return parsed;
+        return parsed.map((veh: Vehicle) => ({
+          ...veh,
+          department: normalizeDepartmentName(veh.department) || veh.department || "MH",
+        }));
       }
     }
   } catch (err) {
@@ -142,7 +179,10 @@ export function loadStoredAssignments(): VehicleAssignment[] {
     if (data) {
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed)) {
-        return parsed;
+        return parsed.map((a: VehicleAssignment) => ({
+          ...a,
+          department: normalizeDepartmentName(a.department) || a.department,
+        }));
       }
     }
   } catch (err) {

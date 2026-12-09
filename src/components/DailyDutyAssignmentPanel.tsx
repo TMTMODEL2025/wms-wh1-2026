@@ -25,6 +25,7 @@ import {
   FileText,
 } from "lucide-react";
 import { Employee, Vehicle } from "../types/officer";
+import { isMhDepartment } from "../data/officerData";
 import { compareEmployeesByPosition } from "../utils/positionOrder";
 import { isElectricTractorVehicle, isTrailerVehicle } from "../utils/vehicleHelpers";
 import { ForkliftTractorOperationReportModal } from "./ForkliftTractorOperationReportModal";
@@ -252,13 +253,7 @@ export function DailyDutyAssignmentPanel({
     return () => window.clearTimeout(t);
   }, [feedback]);
 
-  const isMhFleetDepartment = (dept?: string): boolean => {
-    const clean = String(dept || "").trim().toLowerCase();
-    return (
-      clean === "material handling - fleet" ||
-      (clean.includes("material handling") && clean.includes("fleet"))
-    );
-  };
+  const isMhFleetDepartment = (dept?: string): boolean => isMhDepartment(dept);
 
   const activeEmployees = useMemo(
     () =>

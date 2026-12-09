@@ -26,6 +26,7 @@ import {
   Database,
 } from "lucide-react";
 import { Employee, Vehicle } from "../types/officer";
+import { isMhDepartment } from "../data/officerData";
 import { useLanguage } from "../contexts/LanguageContext";
 import {
   FORKLIFT_FIREBASE_UPGRADE_URL,
@@ -1117,7 +1118,8 @@ export function MaterialHandlingReportView({
     const activeMhEmployees = employees.filter(
       (e) =>
         e.employmentStatus !== "Inactive" &&
-        (String(e.department || "").toLowerCase().includes("material") ||
+        (isMhDepartment(e.department) ||
+          String(e.department || "").toLowerCase().includes("material") ||
           String(e.role || "").toLowerCase().includes("forklift") ||
           String(e.role || "").toLowerCase().includes("tractor") ||
           String(e.role || "").toLowerCase().includes("driver"))

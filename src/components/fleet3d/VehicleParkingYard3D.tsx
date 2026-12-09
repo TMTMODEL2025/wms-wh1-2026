@@ -126,7 +126,7 @@ const BUILTIN_SC01_CLAMP_VEHICLE: Vehicle = {
   registrationNumber: "SC-01",
   activeStatus: "Active",
   operationalStatus: "Available",
-  department: "Material Handling - Fleet",
+  department: "MH",
   capacityTon: 0.5,
   status: "Available",
   createdAt: "",

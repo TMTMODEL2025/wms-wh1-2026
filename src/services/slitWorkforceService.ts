@@ -11,6 +11,7 @@ import {
   onSnapshot,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import { normalizeDepartmentName } from "../data/officerData";
 
 export const SLIT_WORKFORCE_COLLECTION = "slit_workforce_assignments";
 export const STORAGE_KEY_SLIT_WORKFORCE = "tmt_wms_slit_workforce_assignments_v1";
@@ -170,7 +171,7 @@ export function normalizeSlitWorkforcePayload(
     base.employeeId = String(record.employeeId).trim().toUpperCase().slice(0, 64);
   }
   if (record.department !== undefined && String(record.department).trim() !== "") {
-    base.department = String(record.department).trim().slice(0, 128);
+    base.department = normalizeDepartmentName(record.department).slice(0, 128);
   }
   if (record.notes !== undefined && String(record.notes).trim() !== "") {
     base.notes = String(record.notes).trim().slice(0, 500);
@@ -188,7 +189,12 @@ export function loadCachedSlitWorkforceAssignments(): SlitWorkforceAssignment[] 
     const raw = window.localStorage.getItem(STORAGE_KEY_SLIT_WORKFORCE);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as SlitWorkforceAssignment[]) : [];
+    return Array.isArray(parsed)
+      ? (parsed as SlitWorkforceAssignment[]).map((item) => ({
+          ...item,
+          department: item.department ? normalizeDepartmentName(item.department) : item.department,
+        }))
+      : [];
   } catch {
     return [];
   }
@@ -236,6 +242,7 @@ export function subscribeSlitWorkforceAssignments(
         return {
           ...raw,
           id: raw.id || d.id,
+          department: raw.department ? normalizeDepartmentName(raw.department) : raw.department,
           shift: raw.shift === "night" ? "night" : "day",
           machineGroup: safeGroups[0] || normalizeMachineGroup(raw.machineGroup),
           machineGroups: safeGroups,

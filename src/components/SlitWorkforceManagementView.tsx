@@ -51,6 +51,7 @@ import {
   WeeklyShiftScheduleDoc,
 } from "../services/weeklyShiftScheduleService";
 import type { Employee } from "../types/officer";
+import { isMhDepartment } from "../data/officerData";
 import { compareEmployeesByPosition } from "../utils/positionOrder";
 
 interface SlitWorkforceManagementViewProps {
@@ -58,8 +59,14 @@ interface SlitWorkforceManagementViewProps {
   onLogTransaction?: (activity: string, reference: string, status: string) => void;
 }
 
+const FIORI_PANEL =
+  "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+
+const FIORI_PANEL_HEADER =
+  "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+
 const FIORI_BTN_BASE =
-  "inline-flex min-h-[34px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[7px] !text-[14px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
 
@@ -67,22 +74,31 @@ const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#
 
 const FIORI_BTN_SUCCESS = `${FIORI_BTN_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-700 dark:hover:border-emerald-700`;
 
+const FIORI_BTN_DATE_ICON =
+  "inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+
 const FIORI_BTN_ICON_BASE =
-  "inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[4px] border !text-[12px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[4px] border !text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_ICON_SECONDARY = `${FIORI_BTN_ICON_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 
 const FIORI_BTN_ICON_DANGER = `${FIORI_BTN_ICON_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444]`;
 
 const FIORI_BTN_COMPACT_BASE =
-  "inline-flex min-h-[28px] items-center justify-center gap-1 rounded-[4px] border px-2.5 py-1 !text-[12px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[24px] items-center justify-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 
 const FIORI_BTN_COMPACT_PRIMARY = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
 
 const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 
 const FIORI_CONTROL_INPUT =
-  "h-[36px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[14px] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+  "h-[30px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] px-2.5 !text-[12px] font-medium text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+
+const FIORI_INLINE_SELECT =
+  "h-[28px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] px-2 !text-[11.5px] font-medium text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+
+const FIORI_MODAL_LABEL =
+  "block text-[11px] font-semibold text-[#324a62] dark:text-slate-300 mb-1";
 
 const MACHINE_GROUP_OPTIONS: {
   key: SlitWorkforceMachineGroup;
@@ -418,8 +434,10 @@ function isFilmOrSlitEmployee(emp: Employee): boolean {
     emp.allowedSections.length <= 3 &&
     !dept.includes("coil") &&
     !dept.includes("เหล็กม้วน") &&
+    !dept.includes("ssrm") &&
     !dept.includes("rm") &&
     !dept.includes("เหล็กแผ่น") &&
+    !isMhDepartment(emp.department) &&
     !dept.includes("fleet") &&
     !dept.includes("material handling")
   ) {
@@ -1377,27 +1395,27 @@ export function SlitWorkforceManagementView({
   const renderStatusText = (status?: SlitWorkforceStatus) => {
     if (!status) {
       return (
-        <span className="text-xs font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
+        <span className="text-[11.5px] font-medium text-slate-400 dark:text-slate-500 whitespace-nowrap">
           {isThai ? "รอมอบหมาย" : "Pending"}
         </span>
       );
     }
     if (status === "active") {
       return (
-        <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+        <span className="text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
           {isThai ? "ปฏิบัติงาน" : "Active"}
         </span>
       );
     }
     if (status === "standby") {
       return (
-        <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
+        <span className="text-[11.5px] font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
           {isThai ? "สแตนด์บาย" : "Standby"}
         </span>
       );
     }
     return (
-      <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
+      <span className="text-[11.5px] font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap">
         {isThai ? "เสร็จสิ้น" : "Completed"}
       </span>
     );
@@ -1431,173 +1449,173 @@ export function SlitWorkforceManagementView({
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header Bar with Date Selector */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 bg-white dark:bg-[#0f1d36] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2.5">
-            <Users size={20} className="text-sky-600 dark:text-sky-400 shrink-0" />
-            <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight truncate">
+    <div className="space-y-2.5">
+      {/* Header Bar + Unified Compact KPI Strip */}
+      <div className={FIORI_PANEL}>
+        <div className={FIORI_PANEL_HEADER}>
+          <div className="flex items-center gap-2 min-w-0">
+            <Users size={15} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+            <h2 className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-white tracking-tight truncate">
               {isThai
                 ? "จัดการกำลังพล — เหล็กสลิต / ฟิล์ม"
                 : "Workforce Management — Slit / Film"}
             </h2>
           </div>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* Working Date Switcher (SAP Fiori) */}
-          <div className="inline-flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setSelectedDate((d) => addDaysToYmd(d, -1))}
-              aria-label={isThai ? "วันก่อนหน้า" : "Previous day"}
-              className={FIORI_BTN_ICON_SECONDARY}
-            >
-              <ChevronLeft size={15} />
-            </button>
-            <div className="inline-flex h-[34px] items-center gap-1.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] px-2.5 focus-within:border-[#087eaf] dark:focus-within:border-[#38bdf8]">
-              <Calendar size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-              <input
-                type="date"
-                value={selectedDate}
-                onChange={(e) => {
-                  if (e.target.value) setSelectedDate(e.target.value);
-                }}
-                aria-label={isThai ? "วันที่ปฏิบัติงาน" : "Working date"}
-                className="bg-transparent !text-[14px] font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100 outline-none dark:[color-scheme:dark]"
-              />
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+            {/* Working Date Switcher */}
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setSelectedDate((d) => addDaysToYmd(d, -1))}
+                aria-label={isThai ? "วันก่อนหน้า" : "Previous day"}
+                className={FIORI_BTN_DATE_ICON}
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <div className="inline-flex h-[30px] items-center gap-1.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] px-2 focus-within:border-[#087eaf] dark:focus-within:border-[#38bdf8]">
+                <Calendar size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                <input
+                  type="date"
+                  value={selectedDate}
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedDate(e.target.value);
+                  }}
+                  aria-label={isThai ? "วันที่ปฏิบัติงาน" : "Working date"}
+                  className="bg-transparent !text-[12px] font-mono font-bold tabular-nums text-[#1d2d3e] dark:text-slate-100 outline-none dark:[color-scheme:dark]"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedDate((d) => addDaysToYmd(d, 1))}
+                aria-label={isThai ? "วันถัดไป" : "Next day"}
+                className={FIORI_BTN_DATE_ICON}
+              >
+                <ChevronRight size={14} />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setSelectedDate((d) => addDaysToYmd(d, 1))}
-              aria-label={isThai ? "วันถัดไป" : "Next day"}
-              className={FIORI_BTN_ICON_SECONDARY}
-            >
-              <ChevronRight size={15} />
-            </button>
-          </div>
 
-          {selectedDate !== todayYmd && (
+            {selectedDate !== todayYmd && (
+              <button
+                type="button"
+                onClick={() => setSelectedDate(todayYmd)}
+                className={FIORI_BTN_SECONDARY}
+              >
+                {isThai ? "วันนี้" : "Today"}
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => setSelectedDate(todayYmd)}
+              onClick={() => setActiveView("infographic")}
+              className={FIORI_BTN_SUCCESS}
+            >
+              <BarChart3 size={13} />
+              <span>{isThai ? "รายงาน Infographic (ส่ง LINE)" : "LINE Infographic Report"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={filteredRows.length === 0}
               className={FIORI_BTN_SECONDARY}
             >
-              {isThai ? "วันนี้" : "Today"}
+              <FileSpreadsheet size={13} />
+              <span>{isThai ? "ส่งออก Excel" : "Export Excel"}</span>
             </button>
-          )}
 
-          <button
-            type="button"
-            onClick={() => setActiveView("infographic")}
-            className={FIORI_BTN_SUCCESS}
-          >
-            <BarChart3 size={15} />
-            <span>{isThai ? "รายงาน Infographic (ส่ง LINE)" : "LINE Infographic Report"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={filteredRows.length === 0}
-            className={FIORI_BTN_SECONDARY}
-          >
-            <FileSpreadsheet size={15} />
-            <span>{isThai ? "ส่งออก Excel" : "Export Excel"}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className={FIORI_BTN_PRIMARY}
-          >
-            <Plus size={15} />
-            <span>{isThai ? "มอบหมายเพิ่มเติม" : "Assign Extra"}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* KPI Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white dark:bg-[#0f1d36] border border-slate-200 dark:border-[#1e3a5f] rounded-xl px-4 py-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            {isThai ? "กำลังพลในตาราง / มอบหมายแล้ว" : "Staff Roster / Assigned"}
-          </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
-              {summaryStats.totalStaff}
-            </span>
-            <span className="text-xs text-emerald-700 dark:text-emerald-400 font-mono font-semibold tabular-nums">
-              {isThai
-                ? `กำหนดแล้ว ${summaryStats.assignedCount} คน`
-                : `${summaryStats.assignedCount} assigned`}
-            </span>
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className={FIORI_BTN_PRIMARY}
+            >
+              <Plus size={13} />
+              <span>{isThai ? "มอบหมายเพิ่มเติม" : "Assign Extra"}</span>
+            </button>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#0f1d36] border border-slate-200 dark:border-[#1e3a5f] rounded-xl px-4 py-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            {isThai ? "กะเช้า (08:00 - 20:00)" : "Day Shift (08:00 - 20:00)"}
+        {/* Unified 4-Column Divided KPI Strip */}
+        <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+          <div className="px-3.5 py-2 sm:px-4">
+            <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
+              {isThai ? "กำลังพลในตาราง / มอบหมายแล้ว" : "Staff Roster / Assigned"}
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between gap-2">
+              <span className="font-mono text-[17px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-white">
+                {summaryStats.totalStaff}
+              </span>
+              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-mono font-semibold tabular-nums">
+                {isThai
+                  ? `กำหนดแล้ว ${summaryStats.assignedCount} คน`
+                  : `${summaryStats.assignedCount} assigned`}
+              </span>
+            </div>
           </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
-              {summaryStats.dayCount}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {isThai ? "คน" : "staff"}
-            </span>
-          </div>
-        </div>
 
-        <div className="bg-white dark:bg-[#0f1d36] border border-slate-200 dark:border-[#1e3a5f] rounded-xl px-4 py-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            {isThai ? "กะดึก (20:00 - 08:00)" : "Night Shift (20:00 - 08:00)"}
+          <div className="px-3.5 py-2 sm:px-4">
+            <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
+              {isThai ? "กะเช้า (08:00 - 20:00)" : "Day Shift (08:00 - 20:00)"}
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between gap-2">
+              <span className="font-mono text-[17px] font-bold leading-tight tabular-nums text-amber-600 dark:text-amber-400">
+                {summaryStats.dayCount}
+              </span>
+              <span className="text-[11px] text-[#556b82] dark:text-slate-400">
+                {isThai ? "คน" : "staff"}
+              </span>
+            </div>
           </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2">
-            <span className="text-2xl font-bold font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
-              {summaryStats.nightCount}
-            </span>
-            <span className="text-xs text-slate-500 dark:text-slate-400">
-              {isThai ? "คน" : "staff"}
-            </span>
-          </div>
-        </div>
 
-        <div className="bg-white dark:bg-[#0f1d36] border border-slate-200 dark:border-[#1e3a5f] rounded-xl px-4 py-3">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
-            {isThai ? "กระจายตามกลุ่มเครื่องจักร" : "Machine Group Coverage"}
+          <div className="px-3.5 py-2 sm:px-4">
+            <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
+              {isThai ? "กะดึก (20:00 - 08:00)" : "Night Shift (20:00 - 08:00)"}
+            </div>
+            <div className="mt-0.5 flex items-baseline justify-between gap-2">
+              <span className="font-mono text-[17px] font-bold leading-tight tabular-nums text-indigo-600 dark:text-indigo-400">
+                {summaryStats.nightCount}
+              </span>
+              <span className="text-[11px] text-[#556b82] dark:text-slate-400">
+                {isThai ? "คน" : "staff"}
+              </span>
+            </div>
           </div>
-          <div className="mt-1.5 flex items-center gap-3 text-xs font-mono tabular-nums text-slate-700 dark:text-slate-200 flex-wrap">
-            <span>
-              TM <strong className="text-slate-900 dark:text-white">{summaryStats.groupCounts.TM}</strong>
-            </span>
-            <span className="text-slate-300 dark:text-slate-600">·</span>
-            <span>
-              CF <strong className="text-slate-900 dark:text-white">{summaryStats.groupCounts.CF}</strong>
-            </span>
-            <span className="text-slate-300 dark:text-slate-600">·</span>
-            <span>
-              ML <strong className="text-slate-900 dark:text-white">{summaryStats.groupCounts.ML}</strong>
-            </span>
-            <span className="text-slate-300 dark:text-slate-600">·</span>
-            <span>
-              ZF <strong className="text-slate-900 dark:text-white">{summaryStats.groupCounts.ZF}</strong>
-            </span>
+
+          <div className="px-3.5 py-2 sm:px-4">
+            <div className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
+              {isThai ? "กระจายตามกลุ่มเครื่องจักร" : "Machine Group Coverage"}
+            </div>
+            <div className="mt-1 flex items-center gap-2 text-[11.5px] font-mono tabular-nums text-[#324a62] dark:text-slate-200 flex-wrap leading-tight">
+              <span>
+                TM <strong className="text-[#1d2d3e] dark:text-white">{summaryStats.groupCounts.TM}</strong>
+              </span>
+              <span className="text-slate-300 dark:text-slate-600">·</span>
+              <span>
+                CF <strong className="text-[#1d2d3e] dark:text-white">{summaryStats.groupCounts.CF}</strong>
+              </span>
+              <span className="text-slate-300 dark:text-slate-600">·</span>
+              <span>
+                ML <strong className="text-[#1d2d3e] dark:text-white">{summaryStats.groupCounts.ML}</strong>
+              </span>
+              <span className="text-slate-300 dark:text-slate-600">·</span>
+              <span>
+                ZF <strong className="text-[#1d2d3e] dark:text-white">{summaryStats.groupCounts.ZF}</strong>
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
       {/* Filter Toolbar + Unified Roster & Assignment Table */}
-      <div className="bg-white dark:bg-[#0f1d36] border border-slate-200 dark:border-[#1e3a5f] rounded-xl overflow-hidden">
-        {/* Filter Controls (SAP Fiori Style) */}
-        <div className="p-4 border-b border-slate-200 dark:border-[#1e3a5f] space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className={FIORI_PANEL}>
+        {/* Filter Controls */}
+        <div className="px-3.5 py-2.5 border-b border-[#e5eaee] dark:border-[#1e3a5f] space-y-2 bg-[#fbfcfd] dark:bg-[#0e1a30]">
+          <div className="flex flex-wrap items-center gap-1.5">
             {/* Search */}
             <div className="relative flex-1 min-w-[200px]">
               <Search
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                size={13}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
               <input
                 type="text"
@@ -1608,7 +1626,7 @@ export function SlitWorkforceManagementView({
                     ? "ค้นหาชื่อพนักงาน, รหัส, ส่วนงาน, เครื่องจักร, พื้นที่, หน้าที่..."
                     : "Search employee, ID, section, machine, area, duty..."
                 }
-                className={`w-full pl-9 pr-3 ${FIORI_CONTROL_INPUT}`}
+                className={`w-full !pl-8 ${FIORI_CONTROL_INPUT}`}
               />
             </div>
 
@@ -1617,7 +1635,7 @@ export function SlitWorkforceManagementView({
               value={departmentScope}
               onChange={(e) => setDepartmentScope(e.target.value)}
               aria-label={isThai ? "เลือกส่วนงานพนักงาน" : "Filter by section"}
-              className={`px-3 font-semibold ${FIORI_CONTROL_INPUT}`}
+              className={`font-semibold ${FIORI_CONTROL_INPUT}`}
             >
               <option value="film_slit">
                 {isThai
@@ -1641,7 +1659,7 @@ export function SlitWorkforceManagementView({
               value={filterArea}
               onChange={(e) => setFilterArea(e.target.value)}
               aria-label={isThai ? "กรองตามพื้นที่/อาคาร" : "Filter by area"}
-              className={`px-3 font-semibold ${FIORI_CONTROL_INPUT}`}
+              className={`font-semibold ${FIORI_CONTROL_INPUT}`}
             >
               <option value="all">
                 {isThai ? "ทุกพื้นที่ / อาคาร" : "All Areas / Buildings"}
@@ -1659,59 +1677,73 @@ export function SlitWorkforceManagementView({
                 onClick={handleResetFilters}
                 className={FIORI_BTN_SECONDARY}
               >
-                <RotateCcw size={14} />
+                <RotateCcw size={13} />
                 <span>{isThai ? "ล้างตัวกรอง" : "Reset"}</span>
               </button>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            {/* Shift Filter Buttons (SAP Fiori) */}
-            <div className="inline-flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Shift Filter Segmented Control */}
+            <div className="inline-flex h-[30px] items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f1f5f9] dark:bg-[#091428] p-0.5">
               {(
                 [
                   { key: "all", label: isThai ? "ทุกกะ" : "All Shifts" },
                   { key: "day", label: isThai ? "กะเช้า" : "Day" },
                   { key: "night", label: isThai ? "กะดึก" : "Night" },
                 ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setFilterShift(tab.key)}
-                  className={filterShift === tab.key ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
-                >
-                  {tab.key === "day" && <Sun size={14} />}
-                  {tab.key === "night" && <Moon size={14} />}
-                  <span>{tab.label}</span>
-                </button>
-              ))}
+              ).map((tab) => {
+                const active = filterShift === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setFilterShift(tab.key)}
+                    className={`inline-flex h-[24px] items-center gap-1 rounded-[3px] px-2 !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[#087eaf] text-white shadow-xs"
+                        : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#132544]"
+                    }`}
+                  >
+                    {tab.key === "day" && <Sun size={12} />}
+                    {tab.key === "night" && <Moon size={12} />}
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Machine Group Filter Buttons + Specific Machine Code Filter (SAP Fiori) */}
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex flex-wrap items-center gap-1.5">
-                {(["all", "TM", "CF", "ML", "ZF"] as const).map((grp) => (
-                  <button
-                    key={grp}
-                    type="button"
-                    onClick={() => {
-                      setFilterMachineGroup(grp);
-                      if (
-                        grp !== "all" &&
-                        filterMachineCode !== "all" &&
-                        inferMachineGroupFromCode(filterMachineCode) !== grp
-                      ) {
-                        setFilterMachineCode("all");
-                      }
-                    }}
-                    className={`${
-                      filterMachineGroup === grp ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY
-                    } ${grp !== "all" ? "font-mono" : ""}`}
-                  >
-                    {grp === "all" ? (isThai ? "ทุกกลุ่ม" : "All") : grp}
-                  </button>
-                ))}
+            {/* Machine Group Segmented Filter + Specific Machine Code Filter */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex h-[30px] items-center gap-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f1f5f9] dark:bg-[#091428] p-0.5">
+                {(["all", "TM", "CF", "ML", "ZF"] as const).map((grp) => {
+                  const active = filterMachineGroup === grp;
+                  return (
+                    <button
+                      key={grp}
+                      type="button"
+                      onClick={() => {
+                        setFilterMachineGroup(grp);
+                        if (
+                          grp !== "all" &&
+                          filterMachineCode !== "all" &&
+                          inferMachineGroupFromCode(filterMachineCode) !== grp
+                        ) {
+                          setFilterMachineCode("all");
+                        }
+                      }}
+                      className={`inline-flex h-[24px] items-center rounded-[3px] px-2 !text-[11px] font-semibold leading-none whitespace-nowrap transition-colors cursor-pointer ${
+                        grp !== "all" ? "font-mono" : ""
+                      } ${
+                        active
+                          ? "bg-[#087eaf] text-white shadow-xs"
+                          : "text-[#324a62] dark:text-slate-300 hover:bg-white/70 dark:hover:bg-[#132544]"
+                      }`}
+                    >
+                      {grp === "all" ? (isThai ? "ทุกกลุ่ม" : "All") : grp}
+                    </button>
+                  );
+                })}
               </div>
 
               <select
@@ -1727,7 +1759,7 @@ export function SlitWorkforceManagementView({
                   }
                 }}
                 aria-label={isThai ? "กรองตามรหัสเครื่องจักร" : "Filter by machine code"}
-                className={`px-3 font-mono font-semibold ${FIORI_CONTROL_INPUT}`}
+                className={`font-mono font-semibold ${FIORI_CONTROL_INPUT}`}
               >
                 <option value="all">
                   {isThai ? "ทุกรหัสเครื่อง (23)" : "All Machines (23)"}
@@ -1750,7 +1782,7 @@ export function SlitWorkforceManagementView({
           </div>
 
           {/* Active Date & Live Save Feedback Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400 pt-0.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#556b82] dark:text-slate-400">
             <span>
               {formatThaiDateLabel(selectedDate)}
               {" · "}
@@ -1774,48 +1806,48 @@ export function SlitWorkforceManagementView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0b162a] text-xs font-semibold text-slate-600 dark:text-slate-300">
-                <th className="py-3 px-3 whitespace-nowrap w-10">#</th>
-                <th className="py-3 px-3 whitespace-nowrap min-w-[180px]">
+              <tr className="border-b border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] text-[11px] font-semibold text-[#556b82] dark:text-slate-300">
+                <th className="!py-2 !px-2.5 whitespace-nowrap w-9">#</th>
+                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[175px]">
                   {isThai ? "พนักงาน" : "Employee"}
                 </th>
-                <th className="py-3 px-3 whitespace-nowrap min-w-[130px]">
+                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[120px]">
                   {isThai ? "ส่วนงาน" : "Section"}
                 </th>
-                <th className="py-3 px-3 whitespace-nowrap min-w-[125px]">
+                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[115px]">
                   {isThai ? "กะทำงาน" : "Shift"}
                 </th>
-                <th className="py-3 px-3 whitespace-nowrap min-w-[165px]">
+                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[155px]">
                   {isThai ? "พื้นที่ / อาคาร" : "Area / Building"}
                 </th>
-                <th className="py-3 px-3 whitespace-nowrap min-w-[195px]">
+                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[195px]">
                   {isThai ? "เครื่องจักร (TM / CF / ML / ZF)" : "Machine"}
                 </th>
-                <th className="py-3 px-3 whitespace-nowrap min-w-[205px]">
+                <th className="!py-2 !px-2.5 whitespace-nowrap min-w-[195px]">
                   {isThai ? "หน้าที่รับผิดชอบ" : "Duty"}
                 </th>
-                <th className="py-3 px-3 whitespace-nowrap">
+                <th className="!py-2 !px-2.5 whitespace-nowrap">
                   {isThai ? "สถานะ" : "Status"}
                 </th>
-                <th className="py-3 px-3 text-right whitespace-nowrap">
+                <th className="!py-2 !px-2.5 text-right whitespace-nowrap">
                   {isThai ? "จัดการ" : "Actions"}
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-[#192e50] text-sm">
+            <tbody className="divide-y divide-[#edf1f5] dark:divide-[#1a2e4d] text-[11.5px]">
               {isLoading && unifiedRows.length === 0 ? (
                 Array.from({ length: 4 }).map((_, i) => (
                   <tr key={i} className="animate-pulse">
-                    <td colSpan={9} className="py-3.5 px-4">
-                      <div className="h-4 bg-slate-200 dark:bg-slate-800 rounded w-full" />
+                    <td colSpan={9} className="!py-2.5 !px-3">
+                      <div className="h-3.5 bg-slate-200 dark:bg-slate-800 rounded w-full" />
                     </td>
                   </tr>
                 ))
               ) : filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 px-4 text-center">
-                    <div className="max-w-md mx-auto space-y-2">
-                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                  <td colSpan={9} className="py-10 px-4 text-center">
+                    <div className="max-w-md mx-auto space-y-1.5">
+                      <p className="text-[12.5px] font-semibold text-slate-700 dark:text-slate-200">
                         {departmentScope === "film_slit" && filmSectionEmployees.length === 0
                           ? isThai
                             ? "ยังไม่มีรายชื่อพนักงานที่ระบุส่วนงานฟิล์ม / สลิตในฐานข้อมูลพนักงาน"
@@ -1824,7 +1856,7 @@ export function SlitWorkforceManagementView({
                           ? "ไม่พบรายการกำลังพลที่ตรงกับตัวกรอง"
                           : "No workforce rows match the active filters"}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-[11.5px] text-slate-500 dark:text-slate-400">
                         {departmentScope === "film_slit" && filmSectionEmployees.length === 0
                           ? isThai
                             ? "คุณสามารถเพิ่มพนักงานส่วนงานฟิล์มได้ที่หน้า งานบริหารและกำลังพล หรือเลือกดูพนักงานทั้งหมดเพื่อมอบหมายหน้าที่ได้ทันที"
@@ -1833,7 +1865,7 @@ export function SlitWorkforceManagementView({
                           ? "ลองล้างตัวกรอง หรือกดปุ่ม \"มอบหมายเพิ่มเติม\" เพื่อเพิ่มรายการใหม่"
                           : "Try resetting filters or click \"Assign Extra\"."}
                       </p>
-                      <div className="pt-2 flex items-center justify-center gap-2">
+                      <div className="pt-2 flex items-center justify-center gap-1.5">
                         {departmentScope === "film_slit" && activeEmployees.length > 0 && (
                           <button
                             type="button"
@@ -1849,7 +1881,7 @@ export function SlitWorkforceManagementView({
                             onClick={handleResetFilters}
                             className={FIORI_BTN_PRIMARY}
                           >
-                            <RotateCcw size={14} />
+                            <RotateCcw size={13} />
                             <span>{isThai ? "ล้างตัวกรอง" : "Clear Filters"}</span>
                           </button>
                         )}
@@ -1873,16 +1905,16 @@ export function SlitWorkforceManagementView({
                       className={`transition-colors ${
                         row.effectiveShift === "off"
                           ? "bg-slate-50/70 dark:bg-[#0b1528]/70 opacity-75"
-                          : "hover:bg-slate-50/90 dark:hover:bg-[#132544]/70"
+                          : "hover:bg-[#f4f8fb] dark:hover:bg-[#152645]/70"
                       }`}
                     >
-                      <td className="py-2.5 px-3 font-mono tabular-nums text-xs text-slate-400">
+                      <td className="!py-1.5 !px-2.5 font-mono tabular-nums text-[11px] text-slate-400">
                         {idx + 1}
                       </td>
 
                       {/* Employee Photo + Name + ID */}
-                      <td className="py-2.5 px-3">
-                        <div className="flex items-center gap-2.5">
+                      <td className="!py-1.5 !px-2.5">
+                        <div className="flex items-center gap-2">
                           {showPhoto ? (
                             <img
                               src={row.photoUrl}
@@ -1891,22 +1923,22 @@ export function SlitWorkforceManagementView({
                               onError={() =>
                                 setBrokenPhotoIds((prev) => ({ ...prev, [row.rowKey]: true }))
                               }
-                              className="h-9 w-9 rounded-full border border-slate-200 dark:border-[#2a4570] object-cover shrink-0"
+                              className="h-7 w-7 rounded-full border border-slate-200 dark:border-[#2a4570] object-cover shrink-0"
                             />
                           ) : (
                             <div
                               aria-label={row.employeeName}
-                              className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 dark:border-[#2a4570] bg-slate-100 dark:bg-[#162749] text-xs font-bold text-slate-600 dark:text-slate-200 shrink-0"
+                              className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200 dark:border-[#2a4570] bg-slate-100 dark:bg-[#162749] text-[10.5px] font-bold text-slate-600 dark:text-slate-200 shrink-0"
                             >
                               {getEmployeeInitials(row.employeeName)}
                             </div>
                           )}
                           <div className="min-w-0">
-                            <div className="font-semibold text-slate-900 dark:text-white leading-snug truncate">
+                            <div className="font-semibold text-[11.5px] text-[#1d2d3e] dark:text-white leading-tight truncate">
                               {row.employeeName}
                             </div>
                             {row.employeeId && (
-                              <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                              <div className="text-[10.5px] font-mono tabular-nums text-[#556b82] dark:text-slate-400 leading-tight">
                                 {row.employeeId}
                               </div>
                             )}
@@ -1915,36 +1947,36 @@ export function SlitWorkforceManagementView({
                       </td>
 
                       {/* Section / Department */}
-                      <td className="py-2.5 px-3">
-                        <div className="text-xs font-medium text-slate-700 dark:text-slate-200">
+                      <td className="!py-1.5 !px-2.5">
+                        <div className="text-[11.5px] font-medium text-[#324a62] dark:text-slate-200">
                           {row.department}
                         </div>
                       </td>
 
                       {/* Shift (Auto-pulled from Shift Schedule + Inline Override if Unassigned) */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="!py-1.5 !px-2.5 whitespace-nowrap">
                         {row.effectiveShift === "day" ? (
                           <div>
-                            <div className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-400">
-                              <Sun size={13} />
+                            <div className="inline-flex items-center gap-1 text-[11.5px] font-bold text-amber-700 dark:text-amber-400 leading-tight">
+                              <Sun size={12} />
                               <span>{isThai ? "กะเช้า" : "Day Shift"}</span>
                             </div>
-                            <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            <div className="text-[10.5px] font-mono tabular-nums text-[#556b82] dark:text-slate-400 leading-tight">
                               08:00 - 20:00
                             </div>
                           </div>
                         ) : row.effectiveShift === "night" ? (
                           <div>
-                            <div className="inline-flex items-center gap-1 text-xs font-bold text-indigo-700 dark:text-indigo-400">
-                              <Moon size={13} />
+                            <div className="inline-flex items-center gap-1 text-[11.5px] font-bold text-indigo-700 dark:text-indigo-400 leading-tight">
+                              <Moon size={12} />
                               <span>{isThai ? "กะดึก" : "Night Shift"}</span>
                             </div>
-                            <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                            <div className="text-[10.5px] font-mono tabular-nums text-[#556b82] dark:text-slate-400 leading-tight">
                               20:00 - 08:00
                             </div>
                           </div>
                         ) : row.effectiveShift === "off" ? (
-                          <div className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                          <div className="text-[11.5px] font-semibold text-slate-400 dark:text-slate-500">
                             {isThai ? "วันหยุด (ตารางกะ)" : "Day Off"}
                           </div>
                         ) : (
@@ -1961,7 +1993,7 @@ export function SlitWorkforceManagementView({
                               }
                               className={FIORI_BTN_COMPACT_SECONDARY}
                             >
-                              <Sun size={12} />
+                              <Sun size={11} />
                               <span>{isThai ? "เช้า" : "Day"}</span>
                             </button>
                             <button
@@ -1976,7 +2008,7 @@ export function SlitWorkforceManagementView({
                               }
                               className={FIORI_BTN_COMPACT_SECONDARY}
                             >
-                              <Moon size={12} />
+                              <Moon size={11} />
                               <span>{isThai ? "ดึก" : "Night"}</span>
                             </button>
                           </div>
@@ -1984,7 +2016,7 @@ export function SlitWorkforceManagementView({
                       </td>
 
                       {/* Area / Building Inline Selector */}
-                      <td className="py-2.5 px-3">
+                      <td className="!py-1.5 !px-2.5">
                         <select
                           value={currentArea}
                           disabled={isRowSaving}
@@ -1996,7 +2028,7 @@ export function SlitWorkforceManagementView({
                             )
                           }
                           aria-label={`เลือกพื้นที่สำหรับ ${row.employeeName}`}
-                          className="w-full min-w-[145px] h-[32px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[12px] font-medium text-slate-900 dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none"
+                          className={`w-full min-w-[140px] ${FIORI_INLINE_SELECT}`}
                         >
                           <option value="">
                             {isThai ? "— เลือกพื้นที่/อาคาร —" : "— Select Area —"}
@@ -2013,8 +2045,8 @@ export function SlitWorkforceManagementView({
                       </td>
 
                       {/* Machine Groups Multi-Select Inline Toggle (TM, CF, ML, ZF) + Selected Machines */}
-                      <td className="py-2.5 px-3">
-                        <div className="space-y-1.5 min-w-[205px]">
+                      <td className="!py-1.5 !px-2.5">
+                        <div className="space-y-1 min-w-[195px]">
                           <div className="inline-flex items-center gap-1">
                             {ALL_SLIT_MACHINE_GROUPS.map((grp) => {
                               const selected = currentGroups.includes(grp);
@@ -2045,26 +2077,21 @@ export function SlitWorkforceManagementView({
                             })}
                           </div>
 
-                          <div className="flex items-start justify-between gap-1.5 max-w-[245px]">
+                          <div className="flex items-center justify-between gap-1.5 max-w-[235px]">
                             {machineDesc.isAllMachines ? (
-                              <span className="text-[11px] font-mono font-semibold text-sky-700 dark:text-sky-400 leading-snug">
+                              <span className="text-[10.5px] font-mono font-semibold text-[#075985] dark:text-[#38bdf8] leading-tight">
                                 {machineDesc.compactText}
                               </span>
                             ) : machineDesc.specificCodes.length > 0 ? (
                               <div
                                 title={machineDesc.detailText}
-                                className="flex flex-wrap items-center gap-1"
+                                className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10.5px] font-mono font-semibold text-[#075985] dark:text-[#38bdf8] leading-tight"
                               >
                                 {machineDesc.specificCodes.slice(0, 6).map((code) => (
-                                  <span
-                                    key={code}
-                                    className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200/80 dark:border-sky-800/60 text-[10px] font-mono font-semibold text-sky-700 dark:text-sky-300 leading-none"
-                                  >
-                                    {code}
-                                  </span>
+                                  <span key={code}>{code}</span>
                                 ))}
                                 {machineDesc.specificCodes.length > 6 && (
-                                  <span className="text-[10px] font-mono font-semibold text-sky-600 dark:text-sky-400">
+                                  <span className="text-[#556b82] dark:text-slate-400">
                                     +{machineDesc.specificCodes.length - 6}
                                   </span>
                                 )}
@@ -2078,20 +2105,20 @@ export function SlitWorkforceManagementView({
                                   .map((fullGrp) => (
                                     <span
                                       key={fullGrp}
-                                      className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-[#162749] border border-slate-200 dark:border-[#24426b] text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-300 leading-none"
+                                      className="text-[#556b82] dark:text-slate-400"
                                     >
-                                      {fullGrp} {isThai ? "ทั้งกลุ่ม" : "All"}
+                                      · {fullGrp} {isThai ? "ทั้งกลุ่ม" : "All"}
                                     </span>
                                   ))}
                               </div>
                             ) : currentGroups.length > 0 ? (
-                              <span className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                              <span className="text-[10.5px] text-[#556b82] dark:text-slate-400 leading-tight">
                                 {isThai
                                   ? `ทั้งกลุ่ม ${currentGroups.join(", ")}`
                                   : `Full ${currentGroups.join(", ")}`}
                               </span>
                             ) : (
-                              <span className="text-[11px] text-slate-400 dark:text-slate-500">
+                              <span className="text-[10.5px] text-slate-400 dark:text-slate-500">
                                 {isThai ? "ยังไม่ได้ระบุเครื่อง" : "Not assigned"}
                               </span>
                             )}
@@ -2099,7 +2126,7 @@ export function SlitWorkforceManagementView({
                             <button
                               type="button"
                               onClick={() => openDetailModalForRow(row)}
-                              className="px-2 py-0.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:hover:bg-[#152b4f] !text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                              className="inline-flex h-[22px] items-center px-1.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:hover:bg-[#152b4f] !text-[10.5px] font-semibold leading-none whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               {isThai ? "เลือกเครื่อง" : "Pick"}
                             </button>
@@ -2108,7 +2135,7 @@ export function SlitWorkforceManagementView({
                       </td>
 
                       {/* Duty Inline Selector */}
-                      <td className="py-2.5 px-3">
+                      <td className="!py-1.5 !px-2.5">
                         <select
                           value={currentDuty}
                           disabled={isRowSaving}
@@ -2120,7 +2147,7 @@ export function SlitWorkforceManagementView({
                             )
                           }
                           aria-label={`เลือกหน้าที่สำหรับ ${row.employeeName}`}
-                          className="w-full min-w-[190px] h-[32px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[12px] font-medium text-slate-900 dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none"
+                          className={`w-full min-w-[185px] ${FIORI_INLINE_SELECT}`}
                         >
                           <option value="">
                             {isThai ? "— เลือกหน้าที่ —" : "— Select Duty —"}
@@ -2135,14 +2162,14 @@ export function SlitWorkforceManagementView({
                           )}
                         </select>
                         {asn?.notes && (
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 max-w-[210px] truncate">
+                          <div className="text-[10.5px] text-[#556b82] dark:text-slate-400 mt-0.5 max-w-[205px] truncate">
                             {asn.notes}
                           </div>
                         )}
                       </td>
 
                       {/* Status */}
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <td className="!py-1.5 !px-2.5 whitespace-nowrap">
                         <button
                           type="button"
                           disabled={isRowSaving}
@@ -2154,9 +2181,9 @@ export function SlitWorkforceManagementView({
                         </button>
                       </td>
 
-                      {/* Actions (SAP Fiori Icon Buttons) */}
-                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
+                      {/* Actions (SAP Fiori Compact Icon Buttons) */}
+                      <td className="!py-1.5 !px-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => openDetailModalForRow(row)}
@@ -2167,7 +2194,7 @@ export function SlitWorkforceManagementView({
                             }
                             className={FIORI_BTN_ICON_SECONDARY}
                           >
-                            <Edit2 size={14} />
+                            <Edit2 size={13} />
                           </button>
                           {asn && (
                             <button
@@ -2176,7 +2203,7 @@ export function SlitWorkforceManagementView({
                               title={isThai ? "ล้างการมอบหมาย" : "Clear Assignment"}
                               className={FIORI_BTN_ICON_DANGER}
                             >
-                              <Trash2 size={14} />
+                              <Trash2 size={13} />
                             </button>
                           )}
                         </div>
@@ -2198,13 +2225,13 @@ export function SlitWorkforceManagementView({
           aria-modal="true"
           aria-labelledby="slit-workforce-modal-title"
         >
-          <div className="w-full max-w-2xl bg-white dark:bg-[#0f1d36] border border-slate-200 dark:border-[#1e3a5f] rounded-2xl shadow-2xl overflow-hidden my-4">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-2xl overflow-hidden my-3">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-[#1e3a5f]">
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33]">
               <div>
                 <h3
                   id="slit-workforce-modal-title"
-                  className="text-base font-bold text-slate-900 dark:text-white"
+                  className="text-[13.5px] font-bold text-[#1d2d3e] dark:text-white"
                 >
                   {editingId
                     ? isThai
@@ -2214,7 +2241,7 @@ export function SlitWorkforceManagementView({
                     ? "มอบหมายหน้าที่รับผิดชอบ — เหล็กสลิต / ฟิล์ม"
                     : "Assign Slit / Film Responsibility"}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11px] text-[#556b82] dark:text-slate-400 mt-0.5">
                   {isThai
                     ? "ระบุพนักงาน กะทำงาน พื้นที่/อาคาร เครื่องจักรย่อย (TM, CF, ML, ZF) และหน้าที่"
                     : "Specify employee, shift, area/building, sub-machines, and duty"}
@@ -2226,21 +2253,21 @@ export function SlitWorkforceManagementView({
                 className={FIORI_BTN_ICON_SECONDARY}
                 aria-label={isThai ? "ปิดหน้าต่าง" : "Close modal"}
               >
-                <X size={16} />
+                <X size={14} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveAssignment} className="p-5 space-y-4">
+            <form onSubmit={handleSaveAssignment} className="p-4 space-y-3">
               {formError && (
-                <div className="p-3 rounded-[4px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-xs font-medium text-rose-700 dark:text-rose-300">
+                <div className="px-3 py-2 rounded-[4px] bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-[11.5px] font-medium text-rose-700 dark:text-rose-300">
                   {formError}
                 </div>
               )}
 
               {/* Row 1: Working Date + Shift */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className={FIORI_MODAL_LABEL}>
                     {isThai ? "วันที่ปฏิบัติงาน" : "Working Date"}
                   </label>
                   <input
@@ -2248,21 +2275,21 @@ export function SlitWorkforceManagementView({
                     required
                     value={formWorkingDate}
                     onChange={(e) => setFormWorkingDate(e.target.value)}
-                    className={`w-full px-3 font-mono tabular-nums dark:[color-scheme:dark] ${FIORI_CONTROL_INPUT}`}
+                    className={`w-full font-mono tabular-nums dark:[color-scheme:dark] ${FIORI_CONTROL_INPUT}`}
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className={FIORI_MODAL_LABEL}>
                     {isThai ? "กะทำงาน" : "Shift"}
                   </label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-1.5">
                     <button
                       type="button"
                       onClick={() => setFormShift("day")}
                       className={formShift === "day" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
                     >
-                      <Sun size={14} />
+                      <Sun size={13} />
                       <span>{isThai ? "กะเช้า (08-20)" : "Day (08-20)"}</span>
                     </button>
                     <button
@@ -2270,7 +2297,7 @@ export function SlitWorkforceManagementView({
                       onClick={() => setFormShift("night")}
                       className={formShift === "night" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY}
                     >
-                      <Moon size={14} />
+                      <Moon size={13} />
                       <span>{isThai ? "กะดึก (20-08)" : "Night (20-08)"}</span>
                     </button>
                   </div>
@@ -2279,18 +2306,18 @@ export function SlitWorkforceManagementView({
 
               {/* Row 2: Employee */}
               <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-semibold text-[#324a62] dark:text-slate-300">
                     {isThai ? "พนักงาน" : "Employee"}
                   </label>
                   {activeEmployees.length > 0 && (
-                    <div className="inline-flex items-center gap-1 text-xs">
+                    <div className="inline-flex items-center gap-1 text-[11px]">
                       <button
                         type="button"
                         onClick={() => setFormEmployeeMode("directory")}
-                        className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                        className={`px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
                           formEmployeeMode === "directory"
-                            ? "text-sky-700 dark:text-sky-400 underline underline-offset-4"
+                            ? "text-[#087eaf] dark:text-[#38bdf8] underline underline-offset-4"
                             : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                         }`}
                       >
@@ -2300,9 +2327,9 @@ export function SlitWorkforceManagementView({
                       <button
                         type="button"
                         onClick={() => setFormEmployeeMode("custom")}
-                        className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                        className={`px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
                           formEmployeeMode === "custom"
-                            ? "text-sky-700 dark:text-sky-400 underline underline-offset-4"
+                            ? "text-[#087eaf] dark:text-[#38bdf8] underline underline-offset-4"
                             : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
                         }`}
                       >
@@ -2316,7 +2343,7 @@ export function SlitWorkforceManagementView({
                   <select
                     value={formSelectedEmpId}
                     onChange={(e) => handleModalSelectEmployee(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                    className={`w-full ${FIORI_CONTROL_INPUT}`}
                   >
                     {modalEmployeeList.film.length > 0 && (
                       <optgroup label={isThai ? "ส่วนงานฟิล์ม / สลิต" : "Film / Slit Section"}>
@@ -2340,13 +2367,13 @@ export function SlitWorkforceManagementView({
                     )}
                   </select>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <input
                       type="text"
                       value={formCustomEmpId}
                       onChange={(e) => setFormCustomEmpId(e.target.value)}
                       placeholder={isThai ? "รหัสพนักงาน (ไม่บังคับ)" : "Employee ID (optional)"}
-                      className="px-3 py-2 text-sm font-mono rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                      className={`font-mono ${FIORI_CONTROL_INPUT}`}
                     />
                     <input
                       type="text"
@@ -2354,29 +2381,29 @@ export function SlitWorkforceManagementView({
                       value={formCustomEmpName}
                       onChange={(e) => setFormCustomEmpName(e.target.value)}
                       placeholder={isThai ? "ชื่อ-นามสกุลพนักงาน *" : "Employee Full Name *"}
-                      className="sm:col-span-2 px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                      className={`sm:col-span-2 ${FIORI_CONTROL_INPUT}`}
                     />
                   </div>
                 )}
               </div>
 
               {/* Row 3: Multi-Select Machine Groups (TM, CF, ML, ZF) + Cross-Group Specific Machines */}
-              <div className="space-y-3">
+              <div className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    <label className="block text-[11px] font-semibold text-[#324a62] dark:text-slate-300">
                       {isThai
                         ? "เครื่องจักร (เลือกได้หลายกลุ่ม / หลายเครื่องข้ามกลุ่มพร้อมกัน)"
                         : "Machines (Multi-Group & Cross-Group Multi-Select)"}
                     </label>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-[10.5px] text-[#556b82] dark:text-slate-400">
                       {isThai
                         ? "เลือกกลุ่มเครื่องจักร (TM, CF, ML, ZF) หรือคลิกเลือกรหัสเครื่องย่อยข้ามกลุ่มได้ตามต้องการ"
                         : "Select multiple machine groups or pick any combination of specific machines across groups"}
                     </p>
                   </div>
 
-                  <div className="inline-flex items-center gap-1.5 shrink-0">
+                  <div className="inline-flex items-center gap-1 shrink-0">
                     <button
                       type="button"
                       onClick={handleSelectAllSlitMachines}
@@ -2406,8 +2433,8 @@ export function SlitWorkforceManagementView({
                   </div>
                 </div>
 
-                {/* 4 Group Multi-Select Toggle Cards (SAP Fiori) */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {/* 4 Group Multi-Select Toggle Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                   {MACHINE_GROUP_OPTIONS.map((grp) => {
                     const isSelected = formMachineGroups.includes(grp.key);
                     const selectedInGrpCount = grp.machines.filter((m) =>
@@ -2418,17 +2445,17 @@ export function SlitWorkforceManagementView({
                         key={grp.key}
                         type="button"
                         onClick={() => handleToggleFormMachineGroup(grp.key)}
-                        className={`px-3 py-2 rounded-[4px] border text-left transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1.5 rounded-[4px] border text-left transition-colors cursor-pointer ${
                           isSelected
                             ? "bg-[#edf7fb] dark:bg-[#0d2747] border-[#087eaf] text-[#075985] dark:text-[#7dd3fc]"
                             : "bg-white dark:bg-[#0d1b33] border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-700 dark:text-slate-300 hover:bg-[#edf7fb]/60 dark:hover:bg-[#152b4f]"
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1">
-                          <span className="text-sm font-bold font-mono">{grp.key}</span>
+                          <span className="text-[12.5px] font-bold font-mono">{grp.key}</span>
                           {isSelected && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-mono font-semibold text-[#087eaf] dark:text-[#38bdf8]">
-                              <Check size={12} />
+                              <Check size={11} />
                               {selectedInGrpCount > 0
                                 ? `${selectedInGrpCount}/${grp.machines.length}`
                                 : isThai
@@ -2437,7 +2464,7 @@ export function SlitWorkforceManagementView({
                             </span>
                           )}
                         </div>
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                        <div className="text-[10.5px] text-[#556b82] dark:text-slate-400 truncate">
                           {isThai ? grp.labelTh : grp.labelEn}
                         </div>
                       </button>
@@ -2445,8 +2472,8 @@ export function SlitWorkforceManagementView({
                   })}
                 </div>
 
-                {/* Cross-Group Specific Machines Matrix (All 4 Groups Visible Simultaneously) */}
-                <div className="rounded-xl border border-slate-200 dark:border-[#1e3a5f] bg-slate-50/70 dark:bg-[#081224] divide-y divide-slate-200/80 dark:divide-[#1a3154] max-h-[250px] overflow-y-auto">
+                {/* Cross-Group Specific Machines Matrix */}
+                <div className="rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#081224] divide-y divide-[#e5eaee] dark:divide-[#1a3154] max-h-[220px] overflow-y-auto">
                   {MACHINE_GROUP_OPTIONS.map((grp) => {
                     const groupSelectedCount = grp.machines.filter((m) =>
                       formSelectedMachines.includes(m)
@@ -2455,29 +2482,29 @@ export function SlitWorkforceManagementView({
                     const isGroupActive = formMachineGroups.includes(grp.key);
 
                     return (
-                      <div key={grp.key} className="p-2.5 space-y-1.5">
+                      <div key={grp.key} className="p-2 space-y-1.5">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center gap-1.5 min-w-0">
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold ${
+                              className={`text-[11px] font-mono font-bold ${
                                 isGroupActive
-                                  ? "bg-sky-600 text-white"
-                                  : "bg-slate-200 dark:bg-[#193055] text-slate-700 dark:text-slate-300"
+                                  ? "text-[#087eaf] dark:text-[#38bdf8]"
+                                  : "text-[#324a62] dark:text-slate-300"
                               }`}
                             >
                               {grp.key}
                             </span>
-                            <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                            <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-300 truncate">
                               {isThai ? grp.labelTh : grp.labelEn}
                             </span>
-                            <span className="text-[10px] font-mono text-slate-400 dark:text-slate-500">
+                            <span className="text-[10px] font-mono tabular-nums text-slate-400 dark:text-slate-500">
                               ({groupSelectedCount}/{grp.machines.length})
                             </span>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleToggleAllMachinesInGroup(grp.key)}
-                            className="text-[11px] font-semibold text-sky-600 dark:text-sky-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                            className="text-[11px] font-semibold text-[#087eaf] dark:text-[#38bdf8] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             {allInGroupSelected
                               ? isThai
@@ -2489,7 +2516,7 @@ export function SlitWorkforceManagementView({
                           </button>
                         </div>
 
-                        <div className="flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-1">
                           {grp.machines.map((mCode) => {
                             const active = formSelectedMachines.includes(mCode);
                             const fac = MACHINE_TO_FAC_AREA[mCode];
@@ -2502,11 +2529,11 @@ export function SlitWorkforceManagementView({
                                   active ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY
                                 } font-mono`}
                               >
-                                {active && <Check size={11} />}
+                                {active && <Check size={10} />}
                                 <span>{mCode}</span>
                                 {fac && (
                                   <span
-                                    className={`text-[10px] font-sans ${
+                                    className={`text-[9.5px] font-sans ${
                                       active ? "text-sky-100" : "text-slate-400 dark:text-slate-500"
                                     }`}
                                   >
@@ -2523,11 +2550,11 @@ export function SlitWorkforceManagementView({
                 </div>
 
                 {/* Live Selection Summary */}
-                <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-100/80 dark:bg-[#0a162b] border border-slate-200/80 dark:border-[#1e3a5f] text-[11px]">
-                  <span className="font-semibold text-slate-600 dark:text-slate-300">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-1.5 rounded-[4px] bg-[#f7f9fb] dark:bg-[#0a162b] border border-[#e5eaee] dark:border-[#1e3a5f] text-[11px]">
+                  <span className="font-semibold text-[#556b82] dark:text-slate-300">
                     {isThai ? "สรุปเครื่องจักรที่เลือก:" : "Selected:"}
                   </span>
-                  <span className="font-mono font-semibold text-sky-700 dark:text-sky-300 text-right">
+                  <span className="font-mono font-semibold text-[#075985] dark:text-[#38bdf8] text-right">
                     {ALL_SLIT_MACHINE_CODES.every((c) => formSelectedMachines.includes(c))
                       ? isThai
                         ? `ครบทุกเครื่อง (${ALL_SLIT_MACHINE_CODES.length} เครื่อง · TM, CF, ML, ZF)`
@@ -2551,130 +2578,131 @@ export function SlitWorkforceManagementView({
                 </div>
               </div>
 
-              {/* Row 4: Area / Building */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    {isThai ? "พื้นที่ / อาคาร" : "Area / Building"}
-                  </label>
-                  <div className="inline-flex items-center gap-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setFormAreaMode("preset")}
-                      className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                        formAreaMode === "preset"
-                          ? "text-sky-700 dark:text-sky-400 underline underline-offset-4"
-                          : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                      }`}
-                    >
-                      {isThai ? "เลือกจากรายการ" : "Preset"}
-                    </button>
-                    <span className="text-slate-300 dark:text-slate-600">/</span>
-                    <button
-                      type="button"
-                      onClick={() => setFormAreaMode("custom")}
-                      className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                        formAreaMode === "custom"
-                          ? "text-sky-700 dark:text-sky-400 underline underline-offset-4"
-                          : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                      }`}
-                    >
-                      {isThai ? "ระบุเอง" : "Custom"}
-                    </button>
+              {/* Row 4: Area / Building + Row 5: Duty */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#324a62] dark:text-slate-300">
+                      {isThai ? "พื้นที่ / อาคาร" : "Area / Building"}
+                    </label>
+                    <div className="inline-flex items-center gap-1 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setFormAreaMode("preset")}
+                        className={`px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                          formAreaMode === "preset"
+                            ? "text-[#087eaf] dark:text-[#38bdf8] underline underline-offset-4"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        {isThai ? "เลือกจากรายการ" : "Preset"}
+                      </button>
+                      <span className="text-slate-300 dark:text-slate-600">/</span>
+                      <button
+                        type="button"
+                        onClick={() => setFormAreaMode("custom")}
+                        className={`px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                          formAreaMode === "custom"
+                            ? "text-[#087eaf] dark:text-[#38bdf8] underline underline-offset-4"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        {isThai ? "ระบุเอง" : "Custom"}
+                      </button>
+                    </div>
                   </div>
+
+                  {formAreaMode === "preset" ? (
+                    <select
+                      value={formArea}
+                      onChange={(e) => setFormArea(e.target.value)}
+                      className={`w-full ${FIORI_CONTROL_INPUT}`}
+                    >
+                      {AREA_BUILDING_OPTIONS.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      value={formCustomArea}
+                      onChange={(e) => setFormCustomArea(e.target.value)}
+                      placeholder={isThai ? "ระบุชื่อพื้นที่ / อาคาร *" : "Enter area / building *"}
+                      className={`w-full ${FIORI_CONTROL_INPUT}`}
+                    />
+                  )}
                 </div>
 
-                {formAreaMode === "preset" ? (
-                  <select
-                    value={formArea}
-                    onChange={(e) => setFormArea(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                  >
-                    {AREA_BUILDING_OPTIONS.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    value={formCustomArea}
-                    onChange={(e) => setFormCustomArea(e.target.value)}
-                    placeholder={isThai ? "ระบุชื่อพื้นที่ / อาคาร *" : "Enter area / building *"}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                  />
-                )}
-              </div>
-
-              {/* Row 5: Duty */}
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    {isThai ? "หน้าที่รับผิดชอบ" : "Duty / Responsibility"}
-                  </label>
-                  <div className="inline-flex items-center gap-1 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setFormDutyMode("preset")}
-                      className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                        formDutyMode === "preset"
-                          ? "text-sky-700 dark:text-sky-400 underline underline-offset-4"
-                          : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                      }`}
-                    >
-                      {isThai ? "เลือกจากรายการ" : "Preset"}
-                    </button>
-                    <span className="text-slate-300 dark:text-slate-600">/</span>
-                    <button
-                      type="button"
-                      onClick={() => setFormDutyMode("custom")}
-                      className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                        formDutyMode === "custom"
-                          ? "text-sky-700 dark:text-sky-400 underline underline-offset-4"
-                          : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
-                      }`}
-                    >
-                      {isThai ? "ระบุเอง" : "Custom"}
-                    </button>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-[11px] font-semibold text-[#324a62] dark:text-slate-300">
+                      {isThai ? "หน้าที่รับผิดชอบ" : "Duty / Responsibility"}
+                    </label>
+                    <div className="inline-flex items-center gap-1 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setFormDutyMode("preset")}
+                        className={`px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                          formDutyMode === "preset"
+                            ? "text-[#087eaf] dark:text-[#38bdf8] underline underline-offset-4"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        {isThai ? "เลือกจากรายการ" : "Preset"}
+                      </button>
+                      <span className="text-slate-300 dark:text-slate-600">/</span>
+                      <button
+                        type="button"
+                        onClick={() => setFormDutyMode("custom")}
+                        className={`px-1.5 py-0.5 rounded font-medium transition-colors cursor-pointer ${
+                          formDutyMode === "custom"
+                            ? "text-[#087eaf] dark:text-[#38bdf8] underline underline-offset-4"
+                            : "text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        {isThai ? "ระบุเอง" : "Custom"}
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                {formDutyMode === "preset" ? (
-                  <select
-                    value={formDuty}
-                    onChange={(e) => setFormDuty(e.target.value)}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                  >
-                    {dutyOptions.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    required
-                    value={formCustomDuty}
-                    onChange={(e) => setFormCustomDuty(e.target.value)}
-                    placeholder={isThai ? "ระบุรายละเอียดหน้าที่รับผิดชอบ *" : "Enter duty details *"}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-                  />
-                )}
+                  {formDutyMode === "preset" ? (
+                    <select
+                      value={formDuty}
+                      onChange={(e) => setFormDuty(e.target.value)}
+                      className={`w-full ${FIORI_CONTROL_INPUT}`}
+                    >
+                      {dutyOptions.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      type="text"
+                      required
+                      value={formCustomDuty}
+                      onChange={(e) => setFormCustomDuty(e.target.value)}
+                      placeholder={isThai ? "ระบุรายละเอียดหน้าที่รับผิดชอบ *" : "Enter duty details *"}
+                      className={`w-full ${FIORI_CONTROL_INPUT}`}
+                    />
+                  )}
+                </div>
               </div>
 
               {/* Row 6: Status + Notes */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className={FIORI_MODAL_LABEL}>
                     {isThai ? "สถานะ" : "Status"}
                   </label>
                   <select
                     value={formStatus}
                     onChange={(e) => setFormStatus(e.target.value as SlitWorkforceStatus)}
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                    className={`w-full ${FIORI_CONTROL_INPUT}`}
                   >
                     <option value="active">{isThai ? "ปฏิบัติงาน" : "Active"}</option>
                     <option value="standby">{isThai ? "สแตนด์บาย" : "Standby"}</option>
@@ -2683,7 +2711,7 @@ export function SlitWorkforceManagementView({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  <label className={FIORI_MODAL_LABEL}>
                     {isThai ? "หมายเหตุเพิ่มเติม (ไม่บังคับ)" : "Notes (Optional)"}
                   </label>
                   <input
@@ -2695,13 +2723,13 @@ export function SlitWorkforceManagementView({
                         ? "เช่น รับผิดชอบงานเร่งด่วน, สแตนด์บายเปลี่ยนกะ..."
                         : "Optional remarks or handoff instructions..."
                     }
-                    className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 dark:border-[#24426b] bg-white dark:bg-[#0a1426] text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-500/40"
+                    className={`w-full ${FIORI_CONTROL_INPUT}`}
                   />
                 </div>
               </div>
 
-              {/* Modal Footer (SAP Fiori) */}
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-[#1e3a5f]">
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end gap-1.5 pt-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f]">
                 <button
                   type="button"
                   onClick={() => setIsFormOpen(false)}
@@ -2715,7 +2743,7 @@ export function SlitWorkforceManagementView({
                   disabled={isSaving}
                   className={FIORI_BTN_PRIMARY}
                 >
-                  <Check size={14} />
+                  <Check size={13} />
                   <span>
                     {isSaving
                       ? isThai

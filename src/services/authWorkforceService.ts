@@ -32,6 +32,7 @@ import {
   saveStoredVehicles,
   loadStoredAssignments,
   saveStoredAssignments,
+  normalizeDepartmentName,
 } from "../data/officerData";
 import { compareEmployeesByPosition } from "../utils/positionOrder";
 import {
@@ -104,7 +105,10 @@ let cachedSessionUser: WmsSessionUser | null = (() => {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as WmsSessionUser;
     if (parsed && typeof parsed.employeeId === "string" && parsed.employeeId.trim()) {
-      return parsed;
+      return {
+        ...parsed,
+        department: normalizeDepartmentName(parsed.department) || parsed.department,
+      };
     }
   } catch {
     // ignore storage errors
@@ -117,11 +121,17 @@ export function getActiveWmsSessionUser(): WmsSessionUser | null {
 }
 
 export function setActiveWmsSessionUser(user: WmsSessionUser | null): void {
-  cachedSessionUser = user;
+  const normalizedUser = user
+    ? {
+        ...user,
+        department: normalizeDepartmentName(user.department) || user.department,
+      }
+    : null;
+  cachedSessionUser = normalizedUser;
   if (typeof window === "undefined") return;
   try {
-    if (user) {
-      const serialized = JSON.stringify(user);
+    if (normalizedUser) {
+      const serialized = JSON.stringify(normalizedUser);
       try {
         window.localStorage.setItem(STORAGE_KEY_CURRENT_SESSION, serialized);
       } catch {
@@ -168,15 +178,55 @@ export function getActiveRecorderDisplay(fallback = "WMS System"): {
 // Centralized Employee Directory Cloud Sync (wms_employees)
 // ============================================================================
 let hasSyncedLocalEmployeesToCloud = false;
+const migratedLegacyDepartmentCollections = new Set<string>();
+
+/**
+ * One-time idempotent migration that rewrites legacy department names
+ * (Admin & Incoming -> A&I, Material Handling - Fleet -> MH, Warehouse 1 - Coil Yard -> Coil,
+ * Warehouse 1 - RM Staging -> SSRM, Warehouse 1 - Slitting Bay -> Film) in Firestore.
+ * Performs zero writes if all documents already use current names.
+ */
+async function migrateLegacyDepartmentsInCollectionOnce(
+  collectionName: string,
+  legacyDocs: Array<{ docId: string; department: string }>
+): Promise<void> {
+  if (legacyDocs.length === 0 || migratedLegacyDepartmentCollections.has(collectionName)) {
+    return;
+  }
+  migratedLegacyDepartmentCollections.add(collectionName);
+
+  const CHUNK_SIZE = 400;
+  try {
+    for (let i = 0; i < legacyDocs.length; i += CHUNK_SIZE) {
+      const chunk = legacyDocs.slice(i, i + CHUNK_SIZE);
+      const batch = writeBatch(db);
+      chunk.forEach(({ docId, department }) => {
+        batch.set(doc(db, collectionName, docId), { department }, { merge: true });
+      });
+      await withTimeout(
+        batch.commit(),
+        8000,
+        `migrateLegacyDepartments(${collectionName})`
+      );
+    }
+  } catch (err) {
+    console.warn(`Legacy department migration skipped for ${collectionName}:`, err);
+  }
+}
 
 export async function saveWmsEmployeeToCloud(employee: Employee): Promise<void> {
   const docId = sanitizeDocId(employee.employeeId || employee.id);
-  const payload = stripUndefinedDeep({
+  const normalizedDepartment = normalizeDepartmentName(employee.department) || employee.department || "-";
+  const normalizedEmp: Employee = {
     ...employee,
+    department: normalizedDepartment,
+  };
+  const payload = stripUndefinedDeep({
+    ...normalizedEmp,
     id: docId,
-    employeeId: employee.employeeId.trim().toUpperCase(),
-    allowedSections: resolveEmployeeAllowedSections(employee),
-    updatedAt: employee.updatedAt || formatLocalTimestamp().timestamp,
+    employeeId: normalizedEmp.employeeId.trim().toUpperCase(),
+    allowedSections: resolveEmployeeAllowedSections(normalizedEmp),
+    updatedAt: normalizedEmp.updatedAt || formatLocalTimestamp().timestamp,
   });
 
   try {
@@ -190,7 +240,11 @@ export async function syncEmployeeRosterDiffToCloud(
   prevList: Employee[],
   nextList: Employee[]
 ): Promise<void> {
-  saveStoredEmployees(nextList);
+  const normalizedNextList = nextList.map((emp) => ({
+    ...emp,
+    department: normalizeDepartmentName(emp.department) || emp.department || "-",
+  }));
+  saveStoredEmployees(normalizedNextList);
 
   const prevMap = new Map<string, Employee>();
   prevList.forEach((e) => prevMap.set(sanitizeDocId(e.employeeId || e.id), e));
@@ -198,7 +252,7 @@ export async function syncEmployeeRosterDiffToCloud(
   const nextIds = new Set<string>();
   const upserts: Employee[] = [];
 
-  nextList.forEach((emp) => {
+  normalizedNextList.forEach((emp) => {
     const key = sanitizeDocId(emp.employeeId || emp.id);
     nextIds.add(key);
     const prev = prevMap.get(key);
@@ -287,7 +341,7 @@ function normalizeEmployeeRecord(raw: Partial<Employee>, fallbackDocId: string):
     id: String(raw.id || fallbackDocId || normalizedId),
     employeeId: normalizedId,
     employeeName: String(raw.employeeName || "").trim(),
-    department: String(raw.department || "-"),
+    department: normalizeDepartmentName(raw.department) || "-",
     jobPosition: String(raw.jobPosition || "-"),
     role: (raw.role || "Operator") as Employee["role"],
     phoneNumber: String(raw.phoneNumber || ""),
@@ -460,9 +514,28 @@ export function subscribeToWmsEmployees(
     (snapshot) => {
       if (isDisposed) return;
 
-      const cloudList: Employee[] = snapshot.docs.map((d) =>
-        normalizeEmployeeRecord(d.data() as Partial<Employee>, d.id)
-      );
+      const legacyDeptUpdates: Array<{ docId: string; department: string }> = [];
+      const cloudList: Employee[] = snapshot.docs.map((d) => {
+        const raw = d.data() as Partial<Employee>;
+        const normalized = normalizeEmployeeRecord(raw, d.id);
+        if (
+          !snapshot.metadata.fromCache &&
+          typeof raw.department === "string" &&
+          raw.department.trim() !== "" &&
+          raw.department.trim() !== normalized.department &&
+          normalized.department !== "-"
+        ) {
+          legacyDeptUpdates.push({ docId: d.id, department: normalized.department });
+        }
+        return normalized;
+      });
+
+      if (!snapshot.metadata.fromCache && legacyDeptUpdates.length > 0) {
+        void migrateLegacyDepartmentsInCollectionOnce(
+          WMS_EMPLOYEES_COLLECTION,
+          legacyDeptUpdates
+        );
+      }
 
       // Do NOT treat an empty IndexedDB cache snapshot as an empty database while waiting for server
       if (cloudList.length === 0 && snapshot.metadata.fromCache) {
@@ -675,7 +748,7 @@ function normalizeVehicleRecord(raw: Partial<Vehicle>, fallbackDocId: string): V
     registrationNumber: raw.registrationNumber || `TMT-${normalizedVehicleId}`,
     activeStatus: raw.activeStatus || "Active",
     operationalStatus: raw.operationalStatus || "Available",
-    department: raw.department || "Material Handling - Fleet",
+    department: normalizeDepartmentName(raw.department) || "MH",
     status:
       raw.status ||
       (raw.operationalStatus === "Maintenance"
@@ -793,6 +866,7 @@ export async function saveWmsVehicleToCloud(vehicle: Vehicle): Promise<void> {
     vehicleId: normalizedVehicleId,
     number: normalizedVehicleId,
     vehicleType: resolvedType,
+    department: normalizeDepartmentName(vehicle.department) || "MH",
     updatedAt: vehicle.updatedAt || formatLocalTimestamp().timestamp,
   });
 
@@ -959,9 +1033,27 @@ export function subscribeToWmsVehicles(
     (snapshot) => {
       if (isDisposed) return;
 
-      const cloudList: Vehicle[] = snapshot.docs.map((d) =>
-        normalizeVehicleRecord(d.data() as Partial<Vehicle>, d.id)
-      );
+      const legacyVehicleDeptUpdates: Array<{ docId: string; department: string }> = [];
+      const cloudList: Vehicle[] = snapshot.docs.map((d) => {
+        const raw = d.data() as Partial<Vehicle>;
+        const normalized = normalizeVehicleRecord(raw, d.id);
+        if (
+          !snapshot.metadata.fromCache &&
+          typeof raw.department === "string" &&
+          raw.department.trim() !== "" &&
+          raw.department.trim() !== normalized.department
+        ) {
+          legacyVehicleDeptUpdates.push({ docId: d.id, department: normalized.department });
+        }
+        return normalized;
+      });
+
+      if (!snapshot.metadata.fromCache && legacyVehicleDeptUpdates.length > 0) {
+        void migrateLegacyDepartmentsInCollectionOnce(
+          WMS_VEHICLES_COLLECTION,
+          legacyVehicleDeptUpdates
+        );
+      }
 
       // Do NOT overwrite vehicles with an empty IndexedDB cache snapshot while waiting for server
       if (cloudList.length === 0 && snapshot.metadata.fromCache) {
@@ -1055,6 +1147,7 @@ export async function syncVehicleAssignmentsDiffToCloud(
       const payload = stripUndefinedDeep({
         ...a,
         id: docId,
+        department: normalizeDepartmentName(a.department) || a.department,
       });
       batch.set(doc(db, WMS_VEHICLE_ASSIGNMENTS_COLLECTION, docId), payload, { merge: true });
     });
@@ -1079,13 +1172,31 @@ export function subscribeToWmsVehicleAssignments(
   const unsub = onSnapshot(
     colRef,
     (snapshot) => {
+      const legacyAssignmentDeptUpdates: Array<{ docId: string; department: string }> = [];
       const cloudList: VehicleAssignment[] = snapshot.docs.map((d) => {
         const raw = d.data() as VehicleAssignment;
+        const normalizedDept = normalizeDepartmentName(raw.department) || raw.department;
+        if (
+          !snapshot.metadata.fromCache &&
+          typeof raw.department === "string" &&
+          raw.department.trim() !== "" &&
+          raw.department.trim() !== normalizedDept
+        ) {
+          legacyAssignmentDeptUpdates.push({ docId: d.id, department: normalizedDept });
+        }
         return {
           ...raw,
           id: raw.id || d.id,
+          department: normalizedDept,
         };
       });
+
+      if (!snapshot.metadata.fromCache && legacyAssignmentDeptUpdates.length > 0) {
+        void migrateLegacyDepartmentsInCollectionOnce(
+          WMS_VEHICLE_ASSIGNMENTS_COLLECTION,
+          legacyAssignmentDeptUpdates
+        );
+      }
 
       if (cloudList.length === 0 && !hasSyncedLocalAssignmentsToCloud) {
         hasSyncedLocalAssignmentsToCloud = true;

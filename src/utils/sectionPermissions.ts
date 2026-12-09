@@ -139,7 +139,7 @@ export function getDefaultSectionsForRoleAndDept(
     return [...ALL_WMS_SECTION_IDS];
   }
 
-  const dept = (department || "").toLowerCase();
+  const dept = (department || "").trim().toLowerCase();
   if (dept.includes("executive")) {
     return [...ALL_WMS_SECTION_IDS];
   }
@@ -149,20 +149,27 @@ export function getDefaultSectionsForRoleAndDept(
     sections.push("overview");
   }
 
-  if (dept.includes("admin") || dept.includes("incoming")) {
+  if (dept === "a&i" || dept.includes("a&i") || dept.includes("admin") || dept.includes("incoming")) {
     if (!sections.includes("overview")) sections.push("overview");
     if (!sections.includes("admin_hr")) sections.push("admin_hr");
   }
-  if (dept.includes("material handling") || dept.includes("fleet") || isDriverRole(role)) {
+  if (dept === "mh" || dept.includes("material handling") || dept.includes("fleet") || isDriverRole(role)) {
     if (!sections.includes("fleet_ops")) sections.push("fleet_ops");
   }
-  if (dept.includes("slit") || dept.includes("shipping") || dept.includes("logistics")) {
+  if (
+    dept === "film" ||
+    dept.includes("film") ||
+    dept.includes("ฟิล์ม") ||
+    dept.includes("slit") ||
+    dept.includes("shipping") ||
+    dept.includes("logistics")
+  ) {
     if (!sections.includes("slit_ops")) sections.push("slit_ops");
   }
   if (dept.includes("coil")) {
     if (!sections.includes("coil_ops")) sections.push("coil_ops");
   }
-  if (dept.includes("rm") || dept.includes("staging") || dept.includes("sheet")) {
+  if (dept.includes("ssrm") || dept.includes("rm") || dept.includes("staging") || dept.includes("sheet")) {
     if (!sections.includes("rm_ops")) sections.push("rm_ops");
   }
 
