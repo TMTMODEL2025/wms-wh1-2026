@@ -28,6 +28,31 @@ export type EmployeeRole =
 
 export type EmploymentStatus = "Active" | "Inactive";
 
+export type EmployeeGrade =
+  | "G0"
+  | "G1"
+  | "G2"
+  | "G3"
+  | "G4"
+  | "G5"
+  | "G6"
+  | "G7"
+  | "G8"
+  | "G9";
+
+export const EMPLOYEE_GRADES: readonly EmployeeGrade[] = [
+  "G0",
+  "G1",
+  "G2",
+  "G3",
+  "G4",
+  "G5",
+  "G6",
+  "G7",
+  "G8",
+  "G9",
+] as const;
+
 export type WmsSectionId =
   | "overview"
   | "fleet_ops"
@@ -72,6 +97,7 @@ export interface Employee {
   department: string; // Department / Section e.g. "MH", "Film", "Coil", "SSRM", "A&I"
   jobPosition: string; // Job Position e.g. "Lead Tugger Operator"
   role: EmployeeRole; // Driver, Officer, Inspector, Operator, Supervisor, Manager, Other
+  employeeGrade?: EmployeeGrade; // Employee level grade G0-G9
   phoneNumber: string; // e.g. "081-456-7890"
   employmentStatus: EmploymentStatus; // "Active" | "Inactive"
   allowedSections?: WmsSectionId[]; // Sections this employee is permitted to access

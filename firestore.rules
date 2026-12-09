@@ -280,6 +280,7 @@ service cloud.firestore {
         && data.employmentStatus in ['Active', 'Inactive']
         && (!('allowedSections' in data) || (data.allowedSections is list && data.allowedSections.size() <= 10))
         && (!('workShift' in data) || data.workShift in ['day', 'night'])
+        && (!('employeeGrade' in data) || data.employeeGrade in ['G0', 'G1', 'G2', 'G3', 'G4', 'G5', 'G6', 'G7', 'G8', 'G9'])
         && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 350000));
     }
 

@@ -36,6 +36,8 @@ import {
 } from "lucide-react";
 import {
   Employee,
+  EMPLOYEE_GRADES,
+  EmployeeGrade,
   EmployeeRole,
   EmploymentStatus,
   VehicleAssignment,
@@ -369,6 +371,7 @@ export function EmployeeManagement({
             emp.department,
             emp.jobPosition,
             emp.role,
+            emp.employeeGrade || "",
             emp.phoneNumber,
             emp.notes || "",
           ]
@@ -520,6 +523,7 @@ export function EmployeeManagement({
     department: string;
     jobPosition: string;
     role: EmployeeRole;
+    employeeGrade?: EmployeeGrade;
     phoneNumber: string;
     employmentStatus: EmploymentStatus;
     allowedSections: WmsSectionId[];
@@ -571,6 +575,7 @@ export function EmployeeManagement({
       department: lockedDepartment ? lockedDepartment : form.department.trim(),
       jobPosition: form.jobPosition.trim(),
       role: form.role,
+      employeeGrade: form.employeeGrade || undefined,
       phoneNumber: cleanPhone,
       employmentStatus: form.employmentStatus,
       allowedSections: form.allowedSections,
@@ -611,6 +616,7 @@ export function EmployeeManagement({
     department: string;
     jobPosition: string;
     role: EmployeeRole;
+    employeeGrade?: EmployeeGrade;
     phoneNumber: string;
     employmentStatus: EmploymentStatus;
     allowedSections: WmsSectionId[];
@@ -665,6 +671,7 @@ export function EmployeeManagement({
           department: form.department.trim(),
           jobPosition: form.jobPosition.trim(),
           role: form.role,
+          employeeGrade: form.employeeGrade || undefined,
           phoneNumber: cleanPhone,
           employmentStatus: form.employmentStatus,
           allowedSections: form.allowedSections,
@@ -1306,9 +1313,14 @@ export function EmployeeManagement({
                             </td>
 
                             <td className="!px-2.5 !py-1.5 whitespace-nowrap">
-                              <span className="font-mono text-[11.5px] font-bold text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                              <div className="font-mono text-[11.5px] font-bold text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
                                 {emp.employeeId}
-                              </span>
+                              </div>
+                              {emp.employeeGrade && (
+                                <div className="font-mono text-[10.5px] font-semibold tabular-nums text-[#5b6770] dark:text-slate-400">
+                                  ระดับ {emp.employeeGrade}
+                                </div>
+                              )}
                             </td>
 
                             <td className="!px-2.5 !py-1.5 whitespace-nowrap">
@@ -1756,6 +1768,7 @@ function AddEmployeeModal({
     department: string;
     jobPosition: string;
     role: EmployeeRole;
+    employeeGrade?: EmployeeGrade;
     phoneNumber: string;
     employmentStatus: EmploymentStatus;
     allowedSections: WmsSectionId[];
@@ -1770,6 +1783,7 @@ function AddEmployeeModal({
   const [department, setDepartment] = useState<string>(defaultDept);
   const [jobPosition, setJobPosition] = useState<string>("");
   const [role, setRole] = useState<EmployeeRole>("Forklift Driver");
+  const [employeeGrade, setEmployeeGrade] = useState<EmployeeGrade | "">("");
   const [phoneNumber, setPhoneNumber] = useState<string>("");
   const [employmentStatus, setEmploymentStatus] = useState<EmploymentStatus>("Active");
   const [allowedSections, setAllowedSections] = useState<WmsSectionId[]>(() =>
@@ -1811,6 +1825,7 @@ function AddEmployeeModal({
       department: department.trim(),
       jobPosition: jobPosition.trim(),
       role,
+      employeeGrade: employeeGrade || undefined,
       phoneNumber: phoneNumber.trim(),
       employmentStatus,
       allowedSections,
@@ -1825,13 +1840,13 @@ function AddEmployeeModal({
   };
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop !p-3 sm:!p-4" onMouseDown={onClose}>
       <form
-        className="modal vehicle-modal-card w-[min(620px,100%)] max-h-[90vh] overflow-y-auto !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
+        className="modal vehicle-modal-card !flex min-h-0 !w-[min(620px,100%)] !max-h-[90vh] flex-col !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
         onSubmit={handleSubmit}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
             Add New Employee
           </div>
@@ -1844,7 +1859,7 @@ function AddEmployeeModal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-3 p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
           {errorMessage && (
             <div className="flex items-center gap-2 rounded-[4px] border border-rose-300 bg-rose-50 px-3 py-2 text-[12px] text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-300">
               <AlertTriangle size={15} className="shrink-0" />
@@ -1968,6 +1983,49 @@ function AddEmployeeModal({
             </div>
           </div>
 
+          {/* Employee Grade (G0-G9) */}
+          <div className="rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] p-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-bold text-[#32363a] dark:text-slate-200">
+                ระดับพนักงาน (Employee Grade: G0–G9)
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-[11px] font-semibold tabular-nums text-[#087eaf] dark:text-[#38bdf8]">
+                  {employeeGrade ? `เกรด ${employeeGrade}` : "ยังไม่ระบุ"}
+                </span>
+                {employeeGrade && (
+                  <button
+                    type="button"
+                    onClick={() => setEmployeeGrade("")}
+                    className="cursor-pointer text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:underline dark:text-slate-400 dark:hover:text-rose-400"
+                  >
+                    ล้างค่า
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {EMPLOYEE_GRADES.map((grade) => {
+                const selected = employeeGrade === grade;
+                return (
+                  <button
+                    key={grade}
+                    type="button"
+                    onClick={() => setEmployeeGrade(selected ? "" : grade)}
+                    aria-pressed={selected}
+                    className={`flex h-[28px] cursor-pointer items-center justify-center rounded-[4px] border font-mono text-[11.5px] font-bold tabular-nums transition ${
+                      selected
+                        ? "border-[#087eaf] bg-[#087eaf] text-white"
+                        : "border-[#d9e0e5] bg-white text-[#32363a] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:text-slate-200 dark:hover:border-sky-600 dark:hover:bg-sky-950/50"
+                    }`}
+                  >
+                    {grade}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div>
               <label className={EMP_MODAL_LABEL}>Job Position</label>
@@ -2068,7 +2126,7 @@ function AddEmployeeModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <button type="button" className={EMP_BTN_SECONDARY} onClick={onClose}>
             Cancel
           </button>
@@ -2096,6 +2154,7 @@ function EditEmployeeModal({
     department: string;
     jobPosition: string;
     role: EmployeeRole;
+    employeeGrade?: EmployeeGrade;
     phoneNumber: string;
     employmentStatus: EmploymentStatus;
     allowedSections: WmsSectionId[];
@@ -2109,6 +2168,9 @@ function EditEmployeeModal({
   const [jobPosition, setJobPosition] = useState<string>(employee.jobPosition);
   const [role, setRole] = useState<EmployeeRole>(() =>
     EMPLOYEE_ROLES.includes(employee.role) ? employee.role : "Forklift Driver"
+  );
+  const [employeeGrade, setEmployeeGrade] = useState<EmployeeGrade | "">(
+    employee.employeeGrade || ""
   );
   const [phoneNumber, setPhoneNumber] = useState<string>(employee.phoneNumber || "");
   const [employmentStatus, setEmploymentStatus] = useState<EmploymentStatus>(employee.employmentStatus);
@@ -2144,6 +2206,7 @@ function EditEmployeeModal({
       department: department.trim(),
       jobPosition: jobPosition.trim(),
       role,
+      employeeGrade: employeeGrade || undefined,
       phoneNumber: phoneNumber.trim(),
       employmentStatus,
       allowedSections,
@@ -2158,13 +2221,13 @@ function EditEmployeeModal({
   };
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop !p-3 sm:!p-4" onMouseDown={onClose}>
       <form
-        className="modal vehicle-modal-card w-[min(620px,100%)] max-h-[90vh] overflow-y-auto !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
+        className="modal vehicle-modal-card !flex min-h-0 !w-[min(620px,100%)] !max-h-[90vh] flex-col !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
         onSubmit={handleSubmit}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
             Edit Employee: <span className="font-mono">{employee.employeeId}</span>
           </div>
@@ -2177,7 +2240,7 @@ function EditEmployeeModal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-3 p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
           {errorMessage && (
             <div className="flex items-center gap-2 rounded-[4px] border border-rose-300 bg-rose-50 px-3 py-2 text-[12px] text-rose-700 dark:border-rose-800/70 dark:bg-rose-950/40 dark:text-rose-300">
               <AlertTriangle size={15} className="shrink-0" />
@@ -2286,17 +2349,35 @@ function EditEmployeeModal({
             </div>
           )}
 
-          <div>
-            <label className={EMP_MODAL_LABEL}>Employment Status *</label>
-            <select
-              className={EMP_SELECT}
-              value={employmentStatus}
-              onChange={(e) => setEmploymentStatus(e.target.value as EmploymentStatus)}
-              required
-            >
-              <option value="Active">Active (Eligible for assignment)</option>
-              <option value="Inactive">Inactive (Restricted from assignment)</option>
-            </select>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div>
+              <label className={EMP_MODAL_LABEL}>ระดับพนักงาน (Employee Grade)</label>
+              <select
+                className={EMP_SELECT}
+                value={employeeGrade}
+                onChange={(e) => setEmployeeGrade(e.target.value as EmployeeGrade | "")}
+              >
+                <option value="">— ยังไม่ระบุเกรด —</option>
+                {EMPLOYEE_GRADES.map((grade) => (
+                  <option value={grade} key={grade}>
+                    ระดับ {grade}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className={EMP_MODAL_LABEL}>Employment Status *</label>
+              <select
+                className={EMP_SELECT}
+                value={employmentStatus}
+                onChange={(e) => setEmploymentStatus(e.target.value as EmploymentStatus)}
+                required
+              >
+                <option value="Active">Active (Eligible for assignment)</option>
+                <option value="Inactive">Inactive (Restricted from assignment)</option>
+              </select>
+            </div>
           </div>
 
           {/* Section Access Permissions */}
@@ -2350,7 +2431,7 @@ function EditEmployeeModal({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <button type="button" className={EMP_BTN_SECONDARY} onClick={onClose}>
             Cancel
           </button>
@@ -2395,12 +2476,12 @@ function ViewEmployeeDetailsModal({
   };
 
   return (
-    <div className="modal-backdrop" onMouseDown={onClose}>
+    <div className="modal-backdrop !p-3 sm:!p-4" onMouseDown={onClose}>
       <div
-        className="modal vehicle-modal-card w-[min(560px,100%)] !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
+        className="modal vehicle-modal-card !flex min-h-0 !w-[min(560px,100%)] !max-h-[90vh] flex-col !rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]"
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
             Employee Profile Inspection
           </div>
@@ -2413,7 +2494,7 @@ function ViewEmployeeDetailsModal({
           </button>
         </div>
 
-        <div className="flex flex-col gap-3 p-4">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4">
           {/* Header Card */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[5px] border border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0c162c]">
             <div className="flex items-center gap-3">
@@ -2486,6 +2567,15 @@ function ViewEmployeeDetailsModal({
               <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">Department:</span>
               <div className="mt-0.5 font-semibold text-[#1d2d3e] dark:text-slate-100">
                 {employee.department}
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[11px] text-[#6a6d70] dark:text-slate-400">
+                ระดับพนักงาน (Grade):
+              </span>
+              <div className="mt-0.5 font-mono font-semibold text-[#087eaf] dark:text-[#38bdf8]">
+                {employee.employeeGrade ? `เกรด ${employee.employeeGrade}` : "ยังไม่ระบุ"}
               </div>
             </div>
 
@@ -2575,7 +2665,7 @@ function ViewEmployeeDetailsModal({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#d9e0e5] bg-[#f7f9fb] px-4 py-2.5 dark:border-[#1e3a5f] dark:bg-[#0d1b33]">
           <button type="button" className={EMP_BTN_PRIMARY} onClick={onEdit}>
             Edit Profile
           </button>

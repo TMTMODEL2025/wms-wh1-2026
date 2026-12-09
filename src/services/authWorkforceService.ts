@@ -9,6 +9,7 @@ import {
   getDoc,
   setDoc,
   deleteDoc,
+  deleteField,
   onSnapshot,
   getDocs,
   writeBatch,
@@ -19,6 +20,8 @@ import { db, handleFirestoreError, OperationType } from "./firebase";
 import firebaseConfig from "../../firebase-applet-config.json";
 import {
   Employee,
+  EMPLOYEE_GRADES,
+  EmployeeGrade,
   Vehicle,
   VehicleAssignment,
   WmsActivityLogRecord,
@@ -221,13 +224,16 @@ export async function saveWmsEmployeeToCloud(employee: Employee): Promise<void> 
     ...employee,
     department: normalizedDepartment,
   };
-  const payload = stripUndefinedDeep({
-    ...normalizedEmp,
-    id: docId,
-    employeeId: normalizedEmp.employeeId.trim().toUpperCase(),
-    allowedSections: resolveEmployeeAllowedSections(normalizedEmp),
-    updatedAt: normalizedEmp.updatedAt || formatLocalTimestamp().timestamp,
-  });
+  const payload = {
+    ...stripUndefinedDeep({
+      ...normalizedEmp,
+      id: docId,
+      employeeId: normalizedEmp.employeeId.trim().toUpperCase(),
+      allowedSections: resolveEmployeeAllowedSections(normalizedEmp),
+      updatedAt: normalizedEmp.updatedAt || formatLocalTimestamp().timestamp,
+    }),
+    ...(normalizedEmp.employeeGrade ? {} : { employeeGrade: deleteField() }),
+  };
 
   try {
     await setDoc(doc(db, WMS_EMPLOYEES_COLLECTION, docId), payload, { merge: true });
@@ -272,12 +278,15 @@ export async function syncEmployeeRosterDiffToCloud(
     const batch = writeBatch(db);
     upserts.forEach((emp) => {
       const docId = sanitizeDocId(emp.employeeId || emp.id);
-      const payload = stripUndefinedDeep({
-        ...emp,
-        id: docId,
-        employeeId: emp.employeeId.trim().toUpperCase(),
-        allowedSections: resolveEmployeeAllowedSections(emp),
-      });
+      const payload = {
+        ...stripUndefinedDeep({
+          ...emp,
+          id: docId,
+          employeeId: emp.employeeId.trim().toUpperCase(),
+          allowedSections: resolveEmployeeAllowedSections(emp),
+        }),
+        ...(emp.employeeGrade ? {} : { employeeGrade: deleteField() }),
+      };
       batch.set(doc(db, WMS_EMPLOYEES_COLLECTION, docId), payload, { merge: true });
     });
     deletedIds.forEach((docId) => {
@@ -336,6 +345,10 @@ function normalizeEmployeeRecord(raw: Partial<Employee>, fallbackDocId: string):
   const normalizedId = String(raw.employeeId || fallbackDocId || "")
     .trim()
     .toUpperCase();
+  const rawGrade = typeof raw.employeeGrade === "string" ? raw.employeeGrade.trim().toUpperCase() : "";
+  const validGrade = (EMPLOYEE_GRADES as readonly string[]).includes(rawGrade)
+    ? (rawGrade as EmployeeGrade)
+    : undefined;
   const base = {
     ...raw,
     id: String(raw.id || fallbackDocId || normalizedId),
@@ -344,6 +357,7 @@ function normalizeEmployeeRecord(raw: Partial<Employee>, fallbackDocId: string):
     department: normalizeDepartmentName(raw.department) || "-",
     jobPosition: String(raw.jobPosition || "-"),
     role: (raw.role || "Operator") as Employee["role"],
+    employeeGrade: validGrade,
     phoneNumber: String(raw.phoneNumber || ""),
     employmentStatus: (raw.employmentStatus === "Inactive" ? "Inactive" : "Active") as Employee["employmentStatus"],
     createdAt: String(raw.createdAt || ""),

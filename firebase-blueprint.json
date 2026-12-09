@@ -550,6 +550,7 @@
         "department": { "type": "string", "maxLength": 128 },
         "jobPosition": { "type": "string", "maxLength": 128 },
         "role": { "type": "string", "maxLength": 32 },
+        "employeeGrade": { "type": "string", "enum": ["G0", "G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"], "maxLength": 4 },
         "phoneNumber": { "type": "string", "maxLength": 32 },
         "employmentStatus": { "type": "string", "maxLength": 32 },
         "allowedSections": { "type": "array", "items": { "type": "string" } },

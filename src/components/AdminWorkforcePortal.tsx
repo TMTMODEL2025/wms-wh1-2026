@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from "react";
-import { CalendarClock, ClipboardCheck, Clock, ShieldCheck, Users } from "lucide-react";
+import { CalendarClock, ClipboardCheck, Clock, FileBarChart2, ShieldCheck, Users } from "lucide-react";
 import {
   Employee,
   Vehicle,
@@ -15,12 +15,14 @@ import { EmployeeManagement } from "./EmployeeManagement";
 import { WorkforceShiftScheduleView } from "./WorkforceShiftScheduleView";
 import { DailyAttendanceView } from "./DailyAttendanceView";
 import { DailyOtPlanView } from "./DailyOtPlanView";
+import { AdminDailyReportView } from "./AdminDailyReportView";
 
 export type AdminWorkforceTab =
   | "workforce"
   | "shift_schedule"
   | "daily_attendance"
-  | "ot_plan";
+  | "ot_plan"
+  | "daily_report";
 
 interface AdminWorkforcePortalProps {
   employees: Employee[];
@@ -126,6 +128,21 @@ export function AdminWorkforcePortal({
             <Clock size={13} />
             <span>วางแผน OT (Plan OT)</span>
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "daily_report"}
+            onClick={() => setActiveTab("daily_report")}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 !text-[12px] font-semibold !leading-none transition-colors cursor-pointer ${
+              activeTab === "daily_report"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
+            }`}
+          >
+            <FileBarChart2 size={13} />
+            <span>รายงานประจำวัน</span>
+          </button>
         </div>
 
         <div className="hidden items-center gap-1.5 text-[11.5px] text-[#5b6770] xl:flex dark:text-slate-400">
@@ -148,6 +165,12 @@ export function AdminWorkforcePortal({
       ) : activeTab === "ot_plan" ? (
         <DailyOtPlanView
           employees={employees}
+          onLogTransaction={onLogTransaction}
+        />
+      ) : activeTab === "daily_report" ? (
+        <AdminDailyReportView
+          employees={employees}
+          onNavigateTab={setActiveTab}
           onLogTransaction={onLogTransaction}
         />
       ) : (

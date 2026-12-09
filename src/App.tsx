@@ -6682,6 +6682,13 @@ function WmsApp({
                                         icon: Clock,
                                         color: "#a855f7",
                                       },
+                                      {
+                                        id: "daily_report" as AdminWorkforceTab,
+                                        labelTh: "รายงานประจำวัน",
+                                        labelEn: "Daily Report",
+                                        icon: BarChart3,
+                                        color: "#0ea5e9",
+                                      },
                                     ].map((sub) => {
                                       const SubIcon = sub.icon;
                                       return (
