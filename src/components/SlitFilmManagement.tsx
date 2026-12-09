@@ -10473,1013 +10473,1125 @@ export function SlitFilmManagement({
       })()}
 
       {/* 6. Stock Balance View (Stock คงคลัง) */}
-      {activeMode === "stock_balance" && (
-        <>
-          {/* Top-Right Action Buttons aligned on the same row as main heading 'เหล็กสลิต / ฟิล์ม' */}
-          <div className="flex items-center gap-2 absolute -top-[42px] right-0 z-20">
-            {/* Export Excel Button (SAP Fiori) */}
-            <button
-              type="button"
-              onClick={handleExportStockBalanceExcel}
-              disabled={filteredStockList.length === 0}
-              className={`hidden sm:inline-flex ${FIORI_BTN_SUCCESS} px-[12px] py-[6px] !text-[13.5px]`}
-            >
-              <FileSpreadsheet size={14} className="shrink-0" />
-              <span>{isThai ? "Export Excel" : "Export Excel"}</span>
-            </button>
+      {activeMode === "stock_balance" && (() => {
+        const stockReadyCount = filteredStockList.filter((item) => {
+          const isPendingLoc =
+            !item.location ||
+            item.location === "-" ||
+            item.location === "รอระบุ" ||
+            item.location.includes("รอสแกน");
+          return item.stockStatus === "ready" && !isPendingLoc;
+        }).length;
+        const stockPreparingCount = filteredStockList.filter(
+          (item) => item.stockStatus === "preparing"
+        ).length;
+        const stockPendingLocCount = filteredStockList.filter(
+          (item) =>
+            !item.location ||
+            item.location === "-" ||
+            item.location === "รอระบุ" ||
+            item.location.includes("รอสแกน")
+        ).length;
 
-            {/* SAP Data Upload Button (SAP Fiori) */}
-            <button
-              type="button"
-              onClick={() => setIsSapModalOpen(true)}
-              className={`hidden sm:inline-flex ${FIORI_BTN_PRIMARY} px-[12px] py-[6px] !text-[13.5px]`}
-            >
-              <FileSpreadsheet size={14} className="shrink-0" />
-              <span>{isThai ? "อัปโหลดข้อมูลจาก SAP" : "Upload SAP Data"}</span>
-            </button>
-          </div>
+        const stockPanelClass =
+          "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+        const stockPanelHeaderClass =
+          "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+        const stockInputClass =
+          "h-[30px] rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#087eaf] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-[#38bdf8]";
+        const stockBtnBase =
+          "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+        const stockBtnPrimary = `${stockBtnBase} border-[#087eaf] bg-[#087eaf] text-white hover:border-[#075985] hover:bg-[#075985]`;
+        const stockBtnSuccess = `${stockBtnBase} border-[#107e3e] bg-[#107e3e] text-white hover:border-[#0d6933] hover:bg-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:hover:border-emerald-700 dark:hover:bg-emerald-700`;
+        const stockBtnSecondary = `${stockBtnBase} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+        const stockPageBtnBase =
+          "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold leading-none text-[#075985] whitespace-nowrap shrink-0 transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+        const stockPageIconBtn =
+          "inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] shrink-0 transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
 
-          <section className="w-full max-w-full min-w-0 p-3 sm:p-4 rounded-[6px] border bg-white dark:bg-[#111e38] border-[#d9e2e8] dark:border-[#1e3a5f] shadow-xs space-y-3 font-sans animate-fade-in">
-            {/* Header & Subtitle */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-2.5 border-[#e5edf2] dark:border-[#1e3a5f]">
-              <div className="flex items-start sm:items-center justify-between gap-2 w-full sm:w-auto">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <div className="p-1.5 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d2240] text-[#087eaf] dark:text-[#38bdf8] border border-[#b9c9d2] dark:border-[#1e3a5f] shrink-0">
-                    <Package size={18} />
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 flex flex-wrap items-center gap-2">
-                      <span>{isThai ? "Stock คงคลัง" : "Stock Balance"}</span>
-                      <span className="px-2 py-0.5 text-[11px] font-bold rounded-[4px] bg-emerald-50 dark:bg-emerald-950/60 text-[#107e3e] dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 whitespace-nowrap font-mono tabular-nums">
-                        {filteredStockList.length} {isThai ? "รายการ" : "items"}
+        return (
+          <>
+            {/* Top-Right Compact Action Buttons aligned on the same row as main heading 'เหล็กสลิต / ฟิล์ม' */}
+            <div className="flex items-center gap-1.5 absolute -top-[42px] right-0 z-20">
+              <button
+                type="button"
+                onClick={handleExportStockBalanceExcel}
+                disabled={filteredStockList.length === 0}
+                className={`hidden sm:inline-flex ${stockBtnSuccess}`}
+              >
+                <FileSpreadsheet size={13} className="shrink-0" />
+                <span>{isThai ? "Export Excel" : "Export Excel"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsSapModalOpen(true)}
+                className={`hidden sm:inline-flex ${stockBtnPrimary}`}
+              >
+                <FileSpreadsheet size={13} className="shrink-0" />
+                <span>{isThai ? "อัปโหลดข้อมูลจาก SAP" : "Upload SAP Data"}</span>
+              </button>
+            </div>
+
+            <div className="flex flex-col space-y-2.5 font-sans animate-fade-in text-[#1d2d3e] dark:text-slate-100">
+              {/* SAP Fiori Unified 4-Column KPI Summary Strip (matches TransportOperations) */}
+              <div className={stockPanelClass}>
+                <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+                  {/* KPI 1: Total Items */}
+                  <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                    <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "รายการ Stock คงคลัง" : "Stock Items"}
+                    </span>
+                    <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                      <span className="font-mono text-[17px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                        {filteredStockList.length.toLocaleString()}
                       </span>
-                    </h2>
-                    <p className="hidden text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      {isThai
-                        ? "ตารางแสดงปริมาณวัตถุดิบสลิต/ฟิล์มคงคลังล่าสุด"
-                        : "Real-time Slit Steel & Film inventory balance"}
-                    </p>
+                      <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                        {isThai ? "รายการ" : "items"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* KPI 2: Total Stock Weight */}
+                  <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                    <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "น้ำหนักคงคลังรวม" : "Total Stock Weight"}
+                    </span>
+                    <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                      <span className="font-mono text-[17px] font-bold leading-tight text-[#107e3e] tabular-nums dark:text-emerald-400">
+                        {stockTotalWeightTon}
+                      </span>
+                      <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                        {isThai ? "ตัน" : "TON"}
+                        <span className="hidden sm:inline font-mono tabular-nums">
+                          {" "}({stockTotalWeightKg.toLocaleString()} kg)
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* KPI 3: Ready to Use */}
+                  <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                    <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "พร้อมใช้ (Unrestricted)" : "Ready (Unrestricted)"}
+                    </span>
+                    <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                      <span className="font-mono text-[17px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
+                        {stockReadyCount.toLocaleString()}
+                      </span>
+                      <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                        {isThai ? "รายการ" : "ready"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* KPI 4: Preparing / Pending Location */}
+                  <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                    <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "กำลังเตรียม / รอสแกน Location" : "Preparing / Pending Loc"}
+                    </span>
+                    <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                      <span className="font-mono text-[17px] font-bold leading-tight text-[#b45309] tabular-nums dark:text-amber-400">
+                        {stockPreparingCount.toLocaleString()}
+                      </span>
+                      <span className="text-[11px] font-mono font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                        / {stockPendingLocCount.toLocaleString()} {isThai ? "รอสแกน" : "pending"}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Stock Table Panel */}
+              <section className={`w-full max-w-full min-w-0 ${stockPanelClass}`}>
+                {/* Compact Panel Header */}
+                <div className={stockPanelHeaderClass}>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="h-7 w-7 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d2240] text-[#087eaf] dark:text-[#38bdf8] border border-[#cde0ec] dark:border-[#1e3a5f] flex items-center justify-center shrink-0">
+                      <Package size={15} />
+                    </div>
+                    <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
+                      <h2 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        {isThai ? "Stock คงคลัง" : "Stock Balance"}
+                      </h2>
+                      <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400 font-mono tabular-nums">
+                        · {filteredStockList.length.toLocaleString()} {isThai ? "รายการ" : "items"} · {stockTotalWeightTon} TON
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Mobile Compact Actions */}
+                  <div className="flex sm:hidden items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={handleExportStockBalanceExcel}
+                      disabled={filteredStockList.length === 0}
+                      className={stockBtnSuccess}
+                    >
+                      <FileSpreadsheet size={12} className="shrink-0" />
+                      <span>Excel</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsSapModalOpen(true)}
+                      className={stockBtnPrimary}
+                    >
+                      <FileSpreadsheet size={12} className="shrink-0" />
+                      <span>SAP</span>
+                    </button>
                   </div>
                 </div>
 
-                {/* Mobile Total TON badge on top-right */}
-                <div className="sm:hidden shrink-0 px-2.5 py-1 rounded-[4px] bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-[#107e3e] dark:text-emerald-300 font-mono font-extrabold text-xs whitespace-nowrap tabular-nums">
-                  {stockTotalWeightTon} TON
-                </div>
-              </div>
+                {/* Compact Filter Toolbar */}
+                <div className="w-full max-w-full min-w-0 flex flex-col md:flex-row md:flex-wrap items-stretch md:items-center justify-between gap-2 px-3 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#fbfcfd] dark:bg-[#0c1930]">
+                  {/* Row 1 (Mobile < md): Search + Status | Unwrapped on md+ */}
+                  <div className="flex items-center gap-1.5 w-full min-w-0 md:contents">
+                    {/* Search Input */}
+                    <div className="relative flex-1 min-w-0 md:min-w-[220px] md:order-1">
+                      <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={stockSearchKeyword}
+                        onChange={(e) => {
+                          setStockSearchKeyword(e.target.value);
+                          setStockCurrentPage(1);
+                        }}
+                        placeholder={
+                          isThai
+                            ? "ค้นหา Batch, Location, Grade, Material No..."
+                            : "Search by Batch, Location, Grade..."
+                        }
+                        className={`${stockInputClass} w-full min-w-0 pl-8 pr-7`}
+                      />
+                      {stockSearchKeyword && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStockSearchKeyword("");
+                            setStockCurrentPage(1);
+                          }}
+                          aria-label="Clear search"
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-[3px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors"
+                        >
+                          <X size={12} />
+                        </button>
+                      )}
+                    </div>
 
-              {/* Desktop Total TON */}
-              <div className="hidden sm:flex flex-wrap items-center gap-2 shrink-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-400">
-                    {isThai ? "รวมน้ำหนักคลัง:" : "Total Stock:"}
-                  </span>
-                  <div className="px-3 py-1 rounded-[4px] bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 text-[#107e3e] dark:text-emerald-300 font-mono font-extrabold text-[13px] tabular-nums">
-                    {stockTotalWeightTon} TON
+                    {/* Status Filter */}
+                    <div className="shrink-0 w-[132px] sm:w-[152px] md:w-auto md:order-3 flex items-center md:gap-1.5">
+                      <label className="hidden md:inline text-[11.5px] font-semibold text-[#4a5568] dark:text-slate-300 shrink-0">
+                        {isThai ? "สถานะ:" : "Status:"}
+                      </label>
+                      <div className="relative w-full md:w-auto min-w-0">
+                        <Filter size={12} className="md:hidden pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[#087eaf] dark:text-[#38bdf8]" />
+                        <select
+                          value={stockStatusFilter}
+                          onChange={(e) => {
+                            setStockStatusFilter(e.target.value as "all" | "ready" | "preparing" | "pending_location");
+                            setStockCurrentPage(1);
+                          }}
+                          aria-label={isThai ? "สถานะ" : "Status"}
+                          title={isThai ? "สถานะ" : "Status"}
+                          className={`${stockInputClass} w-full md:w-auto min-w-0 pl-6 pr-2 md:px-2.5 cursor-pointer`}
+                        >
+                          <option value="all">{isThai ? "สถานะทั้งหมด" : "All Status"}</option>
+                          <option value="ready">{isThai ? "พร้อมใช้ (Unrestricted)" : "Ready"}</option>
+                          <option value="preparing">{isThai ? "กำลังเตรียม (Preparing)" : "Preparing"}</option>
+                          <option value="pending_location">{isThai ? "รอสแกน Location" : "Pending Location"}</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </div>
 
-          {/* SAP Fiori Style Top Toolbar: Mobile 2-Row Balanced Layout (< md) + Desktop Inline Row (>= md) */}
-          <div className="filterbar w-full max-w-full min-w-0 flex !flex-col md:!flex-row md:!flex-wrap !items-stretch md:!items-center justify-between !gap-2 p-2.5 md:px-4 md:py-2.5 rounded-[4px] bg-[#f5f8fa] dark:bg-[#0c1930] border border-[#d9e2e8] dark:border-[#1e3a5f]">
-            {/* Row 1 (Mobile < md): Primary Search + Compact Status | Unwrapped into Desktop Row via md:contents */}
-            <div className="flex items-center gap-2 w-full min-w-0 md:contents">
-              {/* Search Input (Primary expandable field) */}
-              <div className="relative flex-1 min-w-0 md:min-w-[220px] md:order-1">
-                <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input
-                  type="text"
-                  value={stockSearchKeyword}
-                  onChange={(e) => {
-                    setStockSearchKeyword(e.target.value);
-                    setStockCurrentPage(1);
-                  }}
-                  placeholder={
-                    isThai
-                      ? "ค้นหา Batch, Location, Grade, Material No..."
-                      : "Search by Batch, Location, Grade..."
-                  }
-                  className={`${FIORI_CONTROL_INPUT} field w-full min-w-0 !h-[36px] !min-h-[36px] !py-[7px] !pl-8 !pr-8 !rounded-[4px] !text-[14px] font-normal`}
-                />
-                {stockSearchKeyword && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStockSearchKeyword("");
-                      setStockCurrentPage(1);
-                    }}
-                    aria-label="Clear search"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-6 w-6 items-center justify-center rounded-[4px] text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer transition-colors"
-                  >
-                    <X size={14} />
-                  </button>
-                )}
-              </div>
+                  {/* Row 2 (Mobile < md): Date + Page Size | Unwrapped on md+ */}
+                  <div className="flex items-end gap-1.5 w-full min-w-0 md:contents">
+                    {/* Date Filter */}
+                    <div className="flex-1 min-w-0 md:flex-initial md:w-auto md:order-2 flex flex-col md:flex-row md:items-center gap-1 md:gap-1.5">
+                      <label className="flex items-center gap-1 text-[11px] md:text-[11.5px] font-semibold text-[#4a5568] dark:text-slate-300">
+                        <Calendar size={12} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                        <span>{isThai ? "วันที่" : "Date"}<span className="hidden md:inline">:</span></span>
+                      </label>
+                      <div className="relative flex items-center w-full md:w-auto min-w-0 gap-1">
+                        <input
+                          type="date"
+                          value={stockDateFilter}
+                          onChange={(e) => {
+                            setStockDateFilter(e.target.value);
+                            setStockCurrentPage(1);
+                          }}
+                          className={`${stockInputClass} flex-1 md:flex-initial w-full md:w-auto min-w-0 max-w-full font-mono dark:[color-scheme:dark] cursor-pointer`}
+                        />
+                        {stockDateFilter && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setStockDateFilter("");
+                              setStockCurrentPage(1);
+                            }}
+                            title={isThai ? "ล้างตัวกรองวันที่ (แสดงทั้งหมด)" : "Clear date filter"}
+                            className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-[4px] border border-[#fca5a5] bg-white text-[#b91c1c] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] cursor-pointer shrink-0 transition-colors"
+                          >
+                            <X size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
 
-              {/* Status Filter (Compact beside Search on Mobile < md, Inline after Date on Desktop >= md) */}
-              <div className="shrink-0 w-[132px] sm:w-[152px] md:w-auto md:order-3 flex items-center md:gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-300">
-                <label className="hidden md:inline text-[13px] font-semibold text-slate-700 dark:text-slate-300 shrink-0">
-                  {isThai ? "สถานะ:" : "Status:"}
-                </label>
-                <div className="relative w-full md:w-auto min-w-0">
-                  <Filter size={13} className="md:hidden pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[#087eaf] dark:text-[#38bdf8]" />
-                  <select
-                    value={stockStatusFilter}
-                    onChange={(e) => {
-                      setStockStatusFilter(e.target.value as "all" | "ready" | "preparing" | "pending_location");
-                      setStockCurrentPage(1);
-                    }}
-                    aria-label={isThai ? "สถานะ" : "Status"}
-                    title={isThai ? "สถานะ" : "Status"}
-                    className={`${FIORI_CONTROL_INPUT} field w-full md:w-auto min-w-0 !h-[36px] !min-h-[36px] !py-1.5 !pl-6 !pr-2 md:!px-3 !rounded-[4px] !text-[14px] font-normal cursor-pointer`}
-                  >
-                    <option value="all">{isThai ? "ทั้งหมด (All)" : "All Status"}</option>
-                    <option value="ready">{isThai ? "🟢 พร้อมใช้ (Unrestricted)" : "🟢 Ready"}</option>
-                    <option value="preparing">{isThai ? "🟠 กำลังเตรียม (Preparing)" : "🟠 Preparing"}</option>
-                    <option value="pending_location">{isThai ? "🟡 รอสแกน Location" : "🟡 Pending Location Scan"}</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+                    {/* Page Size Dropdown */}
+                    <div className="shrink-0 w-[132px] sm:w-[152px] md:w-auto md:order-4 flex flex-col md:flex-row md:items-center gap-1">
+                      <span className="md:hidden text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                        {isThai ? "จำนวนแถว" : "Rows"}
+                      </span>
+                      <select
+                        value={stockPageSize}
+                        onChange={(e) => {
+                          setStockPageSize(Number(e.target.value));
+                          setStockCurrentPage(1);
+                        }}
+                        aria-label="Rows per page"
+                        className={`${stockInputClass} w-full md:w-auto min-w-0 px-2 cursor-pointer`}
+                      >
+                        <option value={10}>10 {isThai ? "แถว" : "rows"}</option>
+                        <option value={20}>20 {isThai ? "แถว" : "rows"}</option>
+                        <option value={50}>50 {isThai ? "แถว" : "rows"}</option>
+                      </select>
+                    </div>
+                  </div>
 
-            {/* Row 2 (Mobile < md): Balanced Date + Page Size | Unwrapped into Desktop Row via md:contents */}
-            <div className="flex items-end gap-2 w-full min-w-0 md:contents">
-              {/* Date Filter */}
-              <div className="flex-1 min-w-0 md:flex-initial md:w-auto md:order-2 flex flex-col md:flex-row md:items-center gap-1 md:gap-1.5 text-[13px] font-semibold text-slate-700 dark:text-slate-300">
-                <label className="flex items-center gap-1 text-[12px] md:text-[13px] font-semibold text-slate-600 dark:text-slate-400 md:text-slate-700 md:dark:text-slate-300">
-                  <Calendar size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
-                  <span>{isThai ? "วันที่" : "Date"}<span className="hidden md:inline">:</span></span>
-                </label>
-                <div className="relative flex items-center w-full md:w-auto min-w-0 gap-1.5">
-                  <input
-                    type="date"
-                    value={stockDateFilter}
-                    onChange={(e) => {
-                      setStockDateFilter(e.target.value);
-                      setStockCurrentPage(1);
-                    }}
-                    className={`${FIORI_CONTROL_INPUT} field flex-1 md:flex-initial w-full md:w-auto min-w-0 max-w-full !h-[36px] !min-h-[36px] !py-1.5 !px-2.5 !rounded-[4px] !text-[14px] font-mono font-normal dark:[color-scheme:dark] cursor-pointer`}
-                  />
-                  {stockDateFilter && (
+                  {/* Reset All Filters Button (when any filter active) */}
+                  {(stockSearchKeyword || stockDateFilter || stockStatusFilter !== "all") && (
                     <button
                       type="button"
                       onClick={() => {
+                        setStockSearchKeyword("");
                         setStockDateFilter("");
+                        setStockStatusFilter("all");
                         setStockCurrentPage(1);
                       }}
-                      title={isThai ? "ล้างตัวกรองวันที่ (แสดงทั้งหมด)" : "Clear date filter"}
-                      className={`${FIORI_BTN_ICON_DANGER} h-[36px] w-[36px]`}
+                      className={`w-full md:w-auto md:order-5 ${stockBtnSecondary}`}
+                      title={isThai ? "ล้างตัวกรองทั้งหมด" : "Reset all filters"}
                     >
-                      <X size={14} />
+                      <RotateCcw size={12} className="shrink-0" />
+                      <span>{isThai ? "ล้างตัวกรอง" : "Reset"}</span>
                     </button>
                   )}
                 </div>
-              </div>
 
-              {/* Page Size Dropdown (Aligned with Status column above on mobile < md, at end on desktop >= md) */}
-              <div className="shrink-0 w-[132px] sm:w-[152px] md:w-auto md:order-4 flex flex-col md:flex-row md:items-center gap-1 text-[13px] font-semibold text-slate-700 dark:text-slate-300">
-                <span className="md:hidden text-[12px] font-semibold text-slate-600 dark:text-slate-400">
-                  {isThai ? "จำนวนแถว" : "Rows"}
-                </span>
-                <select
-                  value={stockPageSize}
-                  onChange={(e) => {
-                    setStockPageSize(Number(e.target.value));
-                    setStockCurrentPage(1);
-                  }}
-                  aria-label="Rows per page"
-                  className={`${FIORI_CONTROL_INPUT} field w-full md:w-auto min-w-0 !h-[36px] !min-h-[36px] !py-1.5 !px-2.5 !rounded-[4px] !text-[14px] font-normal cursor-pointer`}
-                >
-                  <option value={10}>10 {isThai ? "แถว" : "rows"}</option>
-                  <option value={20}>20 {isThai ? "แถว" : "rows"}</option>
-                  <option value={50}>50 {isThai ? "แถว" : "rows"}</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Mobile-only Reset All Filters Button (shown cleanly below Row 2 when any filter is active) */}
-            {(stockSearchKeyword || stockDateFilter || stockStatusFilter !== "all") && (
-              <button
-                type="button"
-                onClick={() => {
-                  setStockSearchKeyword("");
-                  setStockDateFilter("");
-                  setStockStatusFilter("all");
-                  setStockCurrentPage(1);
-                }}
-                className={`md:hidden w-full ${FIORI_BTN_SECONDARY}`}
-                title={isThai ? "ล้างตัวกรองทั้งหมด" : "Reset all filters"}
-              >
-                <RotateCcw size={14} />
-                <span>{isThai ? "ล้างตัวกรองทั้งหมด" : "Reset all filters"}</span>
-              </button>
-            )}
-          </div>
-
-          {/* SAP Fiori Compact Table */}
-          <div className="w-full overflow-x-auto border rounded-[4px] bg-white dark:bg-[#111e38] border-[#d9e2e8] dark:border-[#1e3a5f]">
-            <table className="w-full text-xs border-collapse whitespace-nowrap">
-              <colgroup>
-                <col className="w-14" />
-                <col className="w-36" />
-                <col className="w-32" />
-                <col className="w-36" />
-                <col className="w-64" />
-                <col className="w-36" />
-                <col className="w-28" />
-                <col className="w-36" />
-                <col className="w-20" />
-              </colgroup>
-              <thead>
-                <tr className="bg-[#f5f8fa] dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-b border-[#d9e2e8] dark:border-[#1e3a5f] font-bold">
-                  <th className="!py-2.5 !px-3 !text-center w-14 align-middle">No.</th>
-                  <th className="!py-2.5 !px-3 !text-center text-blue-700 dark:text-blue-400 align-middle">Location</th>
-                  <th className="!py-2.5 !px-3 !text-center text-cyan-700 dark:text-cyan-300 bg-cyan-50/50 dark:bg-cyan-950/20 align-middle">
-                    Batch
-                  </th>
-                  <th className="!py-2.5 !px-3 !text-center font-bold align-middle">
-                    {isThai ? "สถานะ" : "Status"}
-                  </th>
-                  <th className="!py-2.5 !px-3 !text-left align-middle">Description</th>
-                  <th className="!py-2.5 !px-3 !text-center align-middle">หนา (mm) x กว้าง (mm)</th>
-                  <th className="!py-2.5 !px-3 !text-center align-middle">Grade</th>
-                  <th className="!py-2.5 !px-3 !text-right text-emerald-700 dark:text-emerald-400 align-middle">
-                    Unrestricted (kg)
-                  </th>
-                  <th className="!py-2.5 !px-3 !text-center align-middle">จัดการ</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-[#1e3a5f]/60 font-mono">
-                {paginatedStockList.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="!py-8 !px-4 !text-center text-slate-400 font-sans">
-                      <div className="flex flex-col items-center justify-center gap-1.5">
-                        <Package size={28} className="text-slate-300 dark:text-slate-600" />
-                        <span className="font-bold text-xs">
-                          {isThai ? "ไม่พบข้อมูล Stock คงคลังตรงตามเงื่อนไข" : "No stock items found matching filter"}
-                        </span>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  paginatedStockList.map((row, idx) => {
-                    return (
-                      <tr
-                        key={row.id}
-                        className="hover:bg-slate-50/80 dark:hover:bg-[#152646] transition-colors text-slate-800 dark:text-slate-200"
-                      >
-                        {/* No. */}
-                        <td className="!py-2 !px-3 !text-center text-slate-400 text-[11px] align-middle">
-                          {stockStartIndex + idx + 1}
-                        </td>
-
-                        {/* Location */}
-                        <td className="!py-2 !px-3 !text-center align-middle">
-                          <div className="inline-flex items-center justify-center">
-                            {row.location && row.location !== "-" && row.location !== "รอระบุ" && !row.location.includes("รอสแกน") ? (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 font-bold text-[11px]">
-                                📍 {row.location}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 font-semibold text-[10px]">
-                                ⏳ รอสแกน Location
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Batch */}
-                        <td className="!py-2 !px-3 !text-center font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50/40 dark:bg-cyan-950/10 text-[11px] align-middle">
-                          <div>{row.batch}</div>
-                          {row.transferDocNo && (
-                            <div className="mt-0.5 text-[9.5px] font-semibold text-indigo-600 dark:text-indigo-300 font-sans">
-                              {isThai ? `ใบโอนย้าย: ${row.transferDocNo}` : `Transfer: ${row.transferDocNo}`}
-                            </div>
-                          )}
-                        </td>
-
-                        {/* Status Column */}
-                        <td className="!py-2 !px-3 !text-center whitespace-nowrap align-middle">
-                          <div className="inline-flex items-center justify-center">
-                            {row.stockStatus === "preparing" ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10.5px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-                                <span>{isThai ? "กำลังเตรียม" : "Preparing"}</span>
-                                {row.preparedOrderNo && (
-                                  <span className="font-mono text-[9.5px] opacity-90">#{row.preparedOrderNo}</span>
-                                )}
-                              </span>
-                            ) : row.stockStatus === "pending_location" ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10.5px] font-bold bg-amber-100/80 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                                <span>{isThai ? "รอสแกน Location" : "Pending Location"}</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] text-[10.5px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                                <span>{isThai ? "พร้อมใช้" : "Ready"}</span>
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Description */}
-                        <td className="!py-2 !px-3 !text-left font-sans text-xs align-middle">
-                          {row.hasSapData && row.description ? (
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">
-                              {row.description}
-                            </span>
-                          ) : (
-                            <span className="px-1.5 py-0.2 rounded text-[10px] bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold border border-amber-300 dark:border-amber-800">
-                              รอระบบ SAP
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Thickness x Width */}
-                        <td className="!py-2 !px-3 !text-center text-xs font-semibold align-middle">
-                          {row.certThickness || row.width
-                            ? `${formatDimension2Decimals(row.certThickness, "-")} x ${formatDimension2Decimals(row.width, "-")}`
-                            : "-"}
-                        </td>
-
-                        {/* Grade */}
-                        <td className="!py-2 !px-3 !text-center font-semibold text-xs align-middle">
-                          {row.grade || "-"}
-                        </td>
-
-                        {/* Unrestricted Weight */}
-                        <td className="!py-2 !px-3 !text-right font-bold text-emerald-600 dark:text-emerald-400 text-xs align-middle">
-                          {sanitizeWeightKg(row.weightKg, row.unrestricted).toLocaleString()} kg
-                        </td>
-
-                        {/* Actions */}
-                        <td className="!py-2 !px-3 !text-center font-sans align-middle">
-                          <div className="inline-flex items-center justify-center">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedRecord(row)}
-                              className={`${FIORI_BTN_ICON_SECONDARY} h-[30px] w-[30px]`}
-                              title={isThai ? "ดูรายละเอียด" : "View Details"}
-                            >
-                              <Eye size={14} />
-                            </button>
-                          </div>
-                        </td>
+                {/* SAP Fiori Compact Data Table */}
+                <div className="w-full overflow-x-auto bg-white dark:bg-[#111e38]">
+                  <table className="w-full text-[11.5px] border-collapse whitespace-nowrap">
+                    <colgroup>
+                      <col className="w-12" />
+                      <col className="w-32" />
+                      <col className="w-32" />
+                      <col className="w-36" />
+                      <col className="w-60" />
+                      <col className="w-36" />
+                      <col className="w-24" />
+                      <col className="w-32" />
+                      <col className="w-16" />
+                    </colgroup>
+                    <thead>
+                      <tr className="bg-[#f2f5f7] dark:bg-[#0a162b] text-[#4a5568] dark:text-slate-300 border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[11px] font-bold">
+                        <th className="!py-2 !px-2.5 !text-center w-12 align-middle">No.</th>
+                        <th className="!py-2 !px-2.5 !text-center text-[#075985] dark:text-sky-400 align-middle">Location</th>
+                        <th className="!py-2 !px-2.5 !text-center text-cyan-800 dark:text-cyan-300 bg-cyan-50/40 dark:bg-cyan-950/20 align-middle">
+                          Batch
+                        </th>
+                        <th className="!py-2 !px-2.5 !text-center align-middle">
+                          {isThai ? "สถานะ" : "Status"}
+                        </th>
+                        <th className="!py-2 !px-2.5 !text-left align-middle">Description</th>
+                        <th className="!py-2 !px-2.5 !text-center align-middle">หนา (mm) x กว้าง (mm)</th>
+                        <th className="!py-2 !px-2.5 !text-center align-middle">Grade</th>
+                        <th className="!py-2 !px-2.5 !text-right text-[#107e3e] dark:text-emerald-400 align-middle">
+                          Unrestricted (kg)
+                        </th>
+                        <th className="!py-2 !px-2.5 !text-center align-middle">จัดการ</th>
                       </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Footer Summary & Pagination (SAP Fiori) */}
-          <div className="p-3 rounded-[4px] bg-[#f5f8fa] dark:bg-[#0c1930] border border-[#d9e2e8] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-3 text-[13px]">
-            <div className="font-semibold text-slate-700 dark:text-slate-300">
-              {isThai ? "ยอดรวมน้ำหนักคงคลังทั้งหมด (หน้าปัจจุบัน):" : "Total Current Stock Weight:"}{" "}
-              <span className="font-mono font-extrabold text-[#107e3e] dark:text-emerald-400 text-[14px] ml-1 tabular-nums">
-                {stockTotalWeightTon} TON
-              </span>
-            </div>
-
-            {/* Pagination Controls */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setStockCurrentPage(1)}
-                disabled={validStockCurrentPage <= 1}
-                className={FIORI_BTN_ICON_SECONDARY}
-                title={isThai ? "หน้าแรก" : "First page"}
-              >
-                <ChevronsLeft size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setStockCurrentPage(validStockCurrentPage - 1)}
-                disabled={validStockCurrentPage <= 1}
-                className={FIORI_BTN_SECONDARY}
-              >
-                <ChevronLeft size={15} />
-                <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
-              </button>
-
-              <div className="inline-flex min-h-[34px] items-center justify-center px-3 rounded-[4px] bg-white dark:bg-[#0d1b33] font-mono text-[13.5px] font-bold text-slate-800 dark:text-slate-100 border border-[#b9c9d2] dark:border-[#1e3a5f] tabular-nums">
-                {validStockCurrentPage} / {stockTotalPages}
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setStockCurrentPage(validStockCurrentPage + 1)}
-                disabled={validStockCurrentPage >= stockTotalPages}
-                className={FIORI_BTN_SECONDARY}
-              >
-                <span>{isThai ? "ถัดไป" : "Next"}</span>
-                <ChevronRight size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setStockCurrentPage(stockTotalPages)}
-                disabled={validStockCurrentPage >= stockTotalPages}
-                className={FIORI_BTN_ICON_SECONDARY}
-                title={isThai ? "หน้าสุดท้าย" : "Last page"}
-              >
-                <ChevronsRight size={15} />
-              </button>
-            </div>
-          </div>
-          </section>
-        </>
-      )}
-
-      {/* 5. Return to Warehouse (คืนคลัง) View */}
-      {activeMode === "return_warehouse" && (
-        <section className="flex flex-col space-y-2 sm:space-y-3 font-sans">
-          {/* Top-Most Primary Camera Viewfinder when scanning Batch (1D Barcode Only, same size as Inbound Transfer) */}
-          {isReturnCameraActive && (
-            <div className="w-full max-w-md mx-auto">
-              <CameraBarcodeScanner
-                isThai={isThai}
-                barcodeOnly
-                onScan={(decoded) => {
-                  const cleaned = cleanBarcode(decoded);
-                  if (!cleaned) return;
-                  setReturnBarcodeInput(cleaned);
-                  setIsReturnCameraActive(false);
-                  if (soundEnabled) playScanSound(true);
-                  setTimeout(() => {
-                    returnBarcodeInputRef.current?.focus();
-                  }, 100);
-                }}
-                onClose={() => {
-                  setIsReturnCameraActive(false);
-                  setTimeout(() => {
-                    returnBarcodeInputRef.current?.focus();
-                  }, 100);
-                }}
-              />
-            </div>
-          )}
-
-          {/* Header Banner & Stats */}
-          <div className="p-2.5 sm:p-3.5 rounded-xl border bg-white dark:bg-[#111e38] border-slate-200/90 dark:border-[#1e3a5f] shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="p-1.5 sm:p-2 rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20">
-                  <RotateCcw size={18} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5 sm:gap-2">
-                    <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
-                      {isThai ? "คืนคลัง" : "Return to Warehouse"}
-                    </h2>
-                    <span className="px-1.5 py-0.5 rounded-full text-[9.5px] sm:text-[10px] font-bold bg-orange-100 dark:bg-orange-950 text-orange-700 dark:text-orange-300 border border-orange-300 dark:border-orange-800">
-                      {isThai ? "อ้างอิงใบสั่งเบิก" : "Order Referenced"}
-                    </span>
-                  </div>
-                  <p className="hidden text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    {isThai
-                      ? "รับคืนเหล็กสลิตจากหน้าเครื่องจักรกลับเข้าสต็อกคงคลัง (คืนบางส่วนหรือทั้งหมด ข้อมูลจะวิ่งเข้าสต็อกและประวัติการเคลื่อนไหว)"
-                      : "Return dispatched slit steel coils from machines back into warehouse stock balance & movement history."}
-                  </p>
-                </div>
-              </div>
-
-              {/* Action: Bulk Return Button & Clear Return Data Button */}
-              <div className="flex items-center gap-2">
-                {returnableBatches.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleClearAllReturnData}
-                    className="hidden px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-300 transition-colors items-center gap-1.5 border border-slate-200 dark:border-slate-700 shadow-2xs cursor-pointer"
-                    title={isThai ? "ล้างรายการทั้งหมดในตารางคืนคลัง" : "Clear all returnable data"}
-                  >
-                    <Trash2 size={14} />
-                    <span>{isThai ? "ล้างข้อมูลคืนคลัง" : "Clear Return Data"}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => handleExecuteReturnToWarehouse()}
-                  disabled={selectedReturnItems.length === 0}
-                  className={`px-2.5 py-1.5 sm:px-4 sm:py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer whitespace-nowrap ${
-                    selectedReturnItems.length > 0
-                      ? "bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white shadow-orange-600/30 active:scale-95 ring-2 ring-orange-400/30"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-60"
-                  }`}
-                >
-                  <RotateCcw size={13} />
-                  <span>
-                    {isThai
-                      ? `ยืนยันรับคืนคลัง (${selectedReturnItems.length} รายการ)`
-                      : `Confirm Return (${selectedReturnItems.length})`}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            {/* 4 Mini KPI Cards (Hidden per user request) */}
-            <div className="hidden grid-cols-2 sm:grid-cols-4 gap-2 pt-3">
-              <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f]">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-0.5">
-                  {isThai ? "วัตถุดิบหน้าเครื่องทั้งหมด" : "Total at Machines"}
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-base sm:text-lg font-black font-mono text-slate-900 dark:text-slate-100">
-                    {returnableBatches.length}
-                  </span>
-                  <span className="text-[10px] text-slate-500 font-semibold">{isThai ? "แถบ" : "coils"}</span>
-                </div>
-              </div>
-
-              <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f]">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-0.5">
-                  {isThai ? "เครื่องจักรที่มีงาน" : "Active Machines"}
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-base sm:text-lg font-black font-mono text-blue-600 dark:text-blue-400">
-                    {returnableMachineIds.length}
-                  </span>
-                  <span className="text-[10px] text-slate-500 font-semibold">{isThai ? "เครื่อง" : "machines"}</span>
-                </div>
-              </div>
-
-              <div className="p-2 sm:p-2.5 rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f]">
-                <span className="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400 block mb-0.5">
-                  {isThai ? "ใบสั่งเบิกรอคืน" : "Pick Lists"}
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-base sm:text-lg font-black font-mono text-amber-600 dark:text-amber-400">
-                    {returnableOrderNos.length}
-                  </span>
-                  <span className="text-[10px] text-slate-500 font-semibold">{isThai ? "ใบสั่ง" : "orders"}</span>
-                </div>
-              </div>
-
-              <div className="p-2 sm:p-2.5 rounded-lg bg-orange-50/60 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/60">
-                <span className="text-[10px] font-bold uppercase text-orange-700 dark:text-orange-300 block mb-0.5">
-                  {isThai ? "เลือกคืนคลังรอบนี้" : "Selected to Return"}
-                </span>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="text-base sm:text-lg font-black font-mono text-orange-600 dark:text-orange-400">
-                    {selectedReturnItems.length}
-                  </span>
-                  <span className="text-[10px] text-orange-700 dark:text-orange-300 font-semibold">
-                    ({selectedReturnWeightTon} {isThai ? "ตัน" : "TON"})
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Search, Filter & Quick Barcode Scanner Card */}
-          <div className="p-2 sm:p-3 rounded-xl border bg-white dark:bg-[#111e38] border-slate-200/90 dark:border-[#1e3a5f] shadow-xs space-y-2">
-            {/* 1. Barcode Scanner Gun Input (Instant Scan to Select) */}
-            <div>
-              <label className="block text-[11px] sm:text-xs font-bold text-slate-700 dark:text-slate-300 mb-1 flex items-center justify-between">
-                <span className="flex items-center gap-1">
-                  <Barcode size={14} className="text-orange-500" />
-                  <span>{isThai ? "สแกนบาร์โค้ด Batch เพื่อเลือกคืนคลังทันที:" : "Scan Batch Barcode to Select:"}</span>
-                </span>
-              </label>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleScanReturnBatchBarcode(returnBarcodeInput);
-                }}
-                className="flex gap-1.5 sm:gap-2"
-              >
-                <div className="relative flex-1 min-w-0">
-                  <input
-                    ref={returnBarcodeInputRef}
-                    type="text"
-                    autoComplete="off"
-                    autoCorrect="off"
-                    autoCapitalize="characters"
-                    spellCheck={false}
-                    value={returnBarcodeInput}
-                    onChange={(e) => {
-                      const val = cleanBarcode(e.target.value);
-                      setReturnBarcodeInput(val);
-                      if (val.length === 10) {
-                        handleScanReturnBatchBarcode(val);
-                      }
-                    }}
-                    placeholder={isThai ? "ยิงบาร์โค้ด Batch 10 หลัก..." : "Scan 10-char Batch barcode..."}
-                    className="w-full pl-2.5 pr-8 py-1.5 text-xs font-mono font-bold rounded-lg bg-white dark:bg-[#0c1930] border-2 border-orange-500 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 shadow-inner"
-                  />
-                  <div className="absolute right-2.5 top-2 text-orange-500">
-                    <Barcode size={15} />
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsReturnCameraActive((prev) => !prev)}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-lg font-bold text-xs shadow-xs cursor-pointer transition-all active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0 border ${
-                    isReturnCameraActive
-                      ? "bg-rose-600 hover:bg-rose-700 text-white border-rose-500"
-                      : "bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/50 dark:hover:bg-orange-900/60 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-700"
-                  }`}
-                  title={
-                    isThai
-                      ? isReturnCameraActive
-                        ? "ปิดกล้องสแกนบาร์โค้ด"
-                        : "เปิดกล้องสแกนบาร์โค้ด Batch (เฉพาะ Barcode)"
-                      : isReturnCameraActive
-                        ? "Close barcode camera"
-                        : "Open camera to scan Batch barcode (Barcode only)"
-                  }
-                  aria-label={isThai ? "เปิดกล้องสแกนบาร์โค้ด Batch" : "Scan Batch barcode with camera"}
-                >
-                  <Camera size={14} />
-                  <span className="hidden sm:inline">
-                    {isReturnCameraActive
-                      ? isThai ? "ปิดกล้อง" : "Close Cam"
-                      : isThai ? "สแกนกล้อง" : "Scan Cam"}
-                  </span>
-                </button>
-                <button
-                  type="submit"
-                  className="px-3 py-1.5 rounded-lg font-bold text-xs bg-orange-600 hover:bg-orange-700 text-white shadow-xs cursor-pointer transition-all active:scale-95 flex items-center gap-1 whitespace-nowrap shrink-0"
-                >
-                  <Plus size={13} />
-                  <span>{isThai ? "เลือก" : "Select"}</span>
-                </button>
-              </form>
-            </div>
-
-            {/* 2. Filter Bar: Machine, Order No., Keyword (Single Row on Mobile & Desktop) */}
-            <div className="pt-1.5 border-t border-slate-100 dark:border-[#1e3a5f]/60 grid grid-cols-3 gap-1.5 sm:gap-2">
-              {/* Machine Filter */}
-              <div className="min-w-0">
-                <label className="block text-[9.5px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-0.5 truncate">
-                  {isThai ? "เครื่องจักร:" : "Machine:"}
-                </label>
-                <select
-                  value={returnMachineFilter}
-                  onChange={(e) => {
-                    setReturnMachineFilter(e.target.value);
-                    setReturnCurrentPage(1);
-                  }}
-                  className="field w-full font-normal rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-orange-500"
-                  style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
-                >
-                  <option value="all">{isThai ? "ทุกเครื่อง" : "All"}</option>
-                  {returnableMachineIds.map((mId) => (
-                    <option key={mId} value={mId}>
-                      {mId} ({returnableBatches.filter((b) => b.machineId === mId).length})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Order Number Filter */}
-              <div className="min-w-0">
-                <label className="block text-[9.5px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-0.5 truncate">
-                  {isThai ? "เลขที่ใบสั่งเบิก:" : "Pick List:"}
-                </label>
-                <select
-                  value={returnOrderFilter}
-                  onChange={(e) => {
-                    setReturnOrderFilter(e.target.value);
-                    setReturnCurrentPage(1);
-                  }}
-                  className="field w-full font-normal font-mono rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-orange-500"
-                  style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
-                >
-                  <option value="all">{isThai ? "ทุกใบสั่ง" : "All"}</option>
-                  {returnableOrderNos.map((ordNo) => (
-                    <option key={ordNo} value={ordNo}>
-                      #{ordNo} ({returnableBatches.filter((b) => b.orderNo === ordNo).length})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Search Keyword */}
-              <div className="min-w-0">
-                <label className="block text-[9.5px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-0.5 truncate">
-                  {isThai ? "ค้นหาคำค้น:" : "Search:"}
-                </label>
-                <div className="relative">
-                  <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                  <input
-                    type="text"
-                    value={returnSearchKeyword}
-                    onChange={(e) => {
-                      setReturnSearchKeyword(e.target.value);
-                      setReturnCurrentPage(1);
-                    }}
-                    placeholder={isThai ? "Batch, เกรด..." : "Batch, grade..."}
-                    className="field w-full font-normal rounded-md bg-white dark:bg-[#0c1930] border border-slate-300 dark:border-[#1e3a5f] text-slate-800 dark:text-slate-200 focus:outline-none focus:border-orange-500"
-                    style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px 7px 32px", borderRadius: 6, fontSize: 12 }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Selection Toolbar */}
-            <div className="pt-1.5 border-t border-slate-100 dark:border-[#1e3a5f]/60 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 whitespace-nowrap">
-              <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-400 truncate">
-                {isThai
-                  ? `เลือก: ${selectedReturnItems.length}/${filteredReturnBatches.length} รายการ`
-                  : `Selected: ${selectedReturnItems.length}/${filteredReturnBatches.length}`}
-              </span>
-
-              <div className="flex items-center gap-1 sm:gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400 flex-shrink-0">
-                {selectedReturnItems.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={handleDeleteSelectedReturnItems}
-                    className="px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/80 hover:bg-rose-100 dark:hover:bg-rose-900 text-[9.5px] sm:text-[11px] font-bold text-rose-700 dark:text-rose-300 cursor-pointer transition-colors shadow-2xs flex items-center gap-0.5 sm:gap-1 whitespace-nowrap"
-                    title={isThai ? "ลบรายการที่เลือกออกจากตารางคืนคลัง" : "Delete selected items"}
-                  >
-                    <Trash2 size={11} />
-                    <span>{isThai ? `ลบ (${selectedReturnItems.length})` : `Delete (${selectedReturnItems.length})`}</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={handleToggleSelectAllReturn}
-                  className="px-1.5 py-0.5 sm:px-2.5 sm:py-1 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] hover:bg-slate-50 dark:hover:bg-[#152646] text-[9.5px] sm:text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer transition-colors shadow-2xs whitespace-nowrap"
-                >
-                  {returnSelectedBatchIds.length === filteredReturnBatches.length && filteredReturnBatches.length > 0
-                    ? (isThai ? "ยกเลิกเลือก" : "Deselect All")
-                    : (isThai ? `เลือกทั้งหมด (${filteredReturnBatches.length})` : `Select All (${filteredReturnBatches.length})`)}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Return Table Card */}
-          <div className="rounded-xl border bg-white dark:bg-[#111e38] border-slate-200/90 dark:border-[#1e3a5f] shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-[10px] sm:text-xs border-collapse whitespace-nowrap">
-                <colgroup>
-                  <col className="w-8 sm:w-10" />
-                  <col className="w-9 sm:w-12" />
-                  <col className="w-28 sm:w-36" />
-                  <col className="w-28 sm:w-36" />
-                  <col className="w-36 sm:w-48" />
-                  <col className="w-32 sm:w-44" />
-                  <col className="w-16 sm:w-24" />
-                  <col className="w-24 sm:w-32" />
-                  <col className="w-36 sm:w-48" />
-                  <col className="w-28 sm:w-40" />
-                </colgroup>
-                <thead>
-                  <tr className="bg-slate-100 dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-[#1e3a5f] font-bold text-[10px] sm:text-xs">
-                    <th className="!py-1.5 !px-1.5 sm:!py-2.5 sm:!px-3 !text-center w-8 sm:w-10">
-                      <input
-                        type="checkbox"
-                        checked={filteredReturnBatches.length > 0 && returnSelectedBatchIds.length === filteredReturnBatches.length}
-                        onChange={handleToggleSelectAllReturn}
-                        className="rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer"
-                        title={isThai ? "เลือกทั้งหมด" : "Select all"}
-                      />
-                    </th>
-                    <th className="!py-1.5 !px-1.5 sm:!py-2.5 sm:!px-2 !text-center w-9 sm:w-12 text-slate-400">No.</th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-center text-cyan-700 dark:text-cyan-300 bg-cyan-50/50 dark:bg-cyan-950/20">
-                      Batch
-                    </th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-center text-amber-700 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-950/20">
-                      {isThai ? "เลขที่ใบสั่งเบิก" : "Order No."}
-                    </th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-center text-blue-700 dark:text-blue-400">
-                      {isThai ? "เครื่อง / แคร่" : "Machine / Rack"}
-                    </th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-center">{isThai ? "หนา x กว้าง" : "Spec (Thk x Width)"}</th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-center">Grade</th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-right text-emerald-700 dark:text-emerald-400">
-                      {isThai ? "น้ำหนัก (kg)" : "Weight (kg)"}
-                    </th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-center text-orange-700 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20">
-                      {isThai ? "Location รับคืน" : "Return Location"}
-                    </th>
-                    <th className="!py-1.5 !px-2 sm:!py-2.5 sm:!px-3 !text-center">{isThai ? "จัดการ" : "Action"}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#1e3a5f]/60 font-mono text-[10px] sm:text-xs">
-                  {paginatedReturnBatches.length === 0 ? (
-                    <tr>
-                      <td colSpan={10} className="!py-6 sm:!py-12 !px-3 sm:!px-4 !text-center text-slate-400 font-sans">
-                        <div className="flex flex-col items-center justify-center gap-1.5">
-                          <Package size={24} className="text-slate-300 dark:text-slate-600 sm:w-8 sm:h-8" />
-                          <div className="font-bold text-[11px] sm:text-sm text-slate-600 dark:text-slate-300">
-                            {isThai
-                              ? "ไม่มีรายการวัตถุดิบค้างอยู่ที่หน้าเครื่องจักร"
-                              : "No materials currently at machines or matching search filter."}
-                          </div>
-                          <p className="hidden sm:block text-[11px] text-slate-400 max-w-md">
-                            {isThai
-                              ? "เมื่อมีงานที่ถูกเบิกจ่ายหรือรับเข้าหน้าเครื่อง (เช่น TM01, CF01) ข้อมูลจะปรากฏที่นี่เพื่อให้สามารถทำเรื่องคืนคลังได้ทันที"
-                              : "Dispatched coils waiting at machine areas will appear here for partial or full warehouse return."}
-                          </p>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : (
-                    paginatedReturnBatches.map((row, idx) => {
-                      const isSelected = returnSelectedBatchIds.includes(row.batch);
-                      const currentDestLoc = customReturnLocations[row.batch] || row.defaultLocation;
-
-                      return (
-                        <tr
-                          key={row.id}
-                          className={`hover:bg-orange-50/30 dark:hover:bg-[#152646] transition-colors ${
-                            isSelected ? "bg-orange-50/50 dark:bg-orange-950/25" : ""
-                          }`}
-                        >
-                          {/* Checkbox */}
-                          <td className="!py-1.5 !px-1.5 sm:!py-2 sm:!px-3 !text-center w-8 sm:w-10">
-                            <input
-                              type="checkbox"
-                              checked={isSelected}
-                              onChange={() => handleToggleSelectReturnBatch(row.batch)}
-                              className="rounded border-slate-300 text-orange-600 focus:ring-orange-500 cursor-pointer"
-                            />
-                          </td>
-
-                          {/* No. */}
-                          <td className="!py-1.5 !px-1.5 sm:!py-2 sm:!px-2 !text-center w-9 sm:w-12 text-slate-400 text-[10px] sm:text-[11px]">
-                            {returnStartIndex + idx + 1}
-                          </td>
-
-                          {/* Batch Barcode */}
-                          <td className="!py-1.5 !px-2 sm:!py-2 sm:!px-3 !text-center font-bold text-cyan-600 dark:text-cyan-400 bg-cyan-50/30 dark:bg-cyan-950/10 text-[10.5px] sm:text-[11px]">
-                            {row.batch}
-                          </td>
-
-                          {/* Order Number */}
-                          <td className="!py-1.5 !px-2 sm:!py-2 sm:!px-3 !text-center font-bold text-amber-600 dark:text-amber-400 bg-amber-50/20 dark:bg-amber-950/10 text-[10.5px] sm:text-[11px]">
-                            {row.orderNo !== "-" ? `#${row.orderNo}` : "-"}
-                          </td>
-
-                          {/* Machine / Rack */}
-                          <td className="!py-1.5 !px-2 sm:!py-2 sm:!px-3 !text-center">
-                            <div className="inline-flex items-center justify-center gap-1">
-                              <span className="inline-flex items-center gap-0.5 px-1 sm:px-1.5 py-0.5 rounded font-black text-[10px] sm:text-[11px] bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
-                                {row.machineCode}
+                    </thead>
+                    <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]/70 font-mono">
+                      {paginatedStockList.length === 0 ? (
+                        <tr>
+                          <td colSpan={9} className="!py-7 !px-4 !text-center text-[#6a6d70] dark:text-slate-400 font-sans">
+                            <div className="flex flex-col items-center justify-center gap-1">
+                              <Package size={24} className="text-slate-300 dark:text-slate-600" />
+                              <span className="font-semibold text-[12px]">
+                                {isThai ? "ไม่พบข้อมูล Stock คงคลังตรงตามเงื่อนไข" : "No stock items found matching filter"}
                               </span>
-                              {row.rackNameTh && row.rackNameTh !== "-" && (
-                                <span className="inline-flex items-center gap-0.5 px-1 sm:px-1.5 py-0.5 rounded text-[9.5px] sm:text-[10px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                                  {row.rackNameTh}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Spec */}
-                          <td className="!py-1.5 !px-2 sm:!py-2 sm:!px-3 !text-center font-sans text-[10px] sm:text-xs text-slate-700 dark:text-slate-300">
-                            {row.spec}
-                          </td>
-
-                          {/* Grade */}
-                          <td className="!py-1.5 !px-2 sm:!py-2 sm:!px-3 !text-center font-bold text-[10px] sm:text-xs text-slate-800 dark:text-slate-200">
-                            {row.grade}
-                          </td>
-
-                          {/* Weight */}
-                          <td className="!py-1.5 !px-2 sm:!py-2 sm:!px-3 !text-right font-bold text-emerald-600 dark:text-emerald-400 text-[10.5px] sm:text-xs tabular-nums">
-                            {row.weightKg.toLocaleString()}
-                          </td>
-
-                          {/* Return Location (Editable + Quick Chips) */}
-                          <td className="!py-1 !px-2 sm:!py-1.5 sm:!px-3 !text-center bg-orange-50/30 dark:bg-orange-950/10">
-                            <div className="inline-flex items-center justify-center gap-1">
-                              <input
-                                type="text"
-                                value={currentDestLoc}
-                                onChange={(e) => handleSetReturnLocationForBatch(row.batch, e.target.value)}
-                                placeholder={row.defaultLocation}
-                                className="w-20 sm:w-28 px-1.5 py-0.5 text-[10.5px] sm:text-xs font-mono font-bold text-center rounded bg-white dark:bg-[#0c1930] border border-orange-400 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-orange-500"
-                              />
-                              <span
-                                className="text-[9.5px] sm:text-[10px] text-slate-400 font-sans cursor-pointer hover:text-orange-600"
-                                onClick={() => handleSetReturnLocationForBatch(row.batch, row.defaultLocation)}
-                                title={isThai ? `รีเซ็ตเป็นค่าเริ่มต้น (${row.defaultLocation})` : "Reset to default"}
-                              >
-                                ({row.defaultLocation})
-                              </span>
-                            </div>
-                          </td>
-
-                          {/* Action: Single Return & Delete */}
-                          <td className="!py-1.5 !px-2 sm:!py-2 sm:!px-3 !text-center">
-                            <div className="inline-flex items-center justify-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleExecuteReturnToWarehouse(row)}
-                                className="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded text-[10px] sm:text-[11px] font-bold bg-orange-100 hover:bg-orange-200 dark:bg-orange-950/80 dark:hover:bg-orange-900 text-orange-800 dark:text-orange-200 border border-orange-300 dark:border-orange-800 transition-all cursor-pointer flex items-center gap-0.5 sm:gap-1"
-                                title={isThai ? "คืนคลังรายการนี้" : "Return this batch"}
-                              >
-                                <RotateCcw size={11} />
-                                <span>{isThai ? "คืนคลัง" : "Return"}</span>
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteReturnableItem(row)}
-                                className="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded text-[10px] sm:text-[11px] font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/70 dark:hover:bg-rose-900 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 transition-all cursor-pointer flex items-center gap-0.5 sm:gap-1"
-                                title={isThai ? "ลบรายการนี้ออกจากตารางคืนคลัง" : "Delete this item"}
-                              >
-                                <Trash2 size={11} />
-                                <span>{isThai ? "ลบ" : "Delete"}</span>
-                              </button>
                             </div>
                           </td>
                         </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                      ) : (
+                        paginatedStockList.map((row, idx) => {
+                          return (
+                            <tr
+                              key={row.id}
+                              className="hover:bg-[#f5faff] dark:hover:bg-[#152544] transition-colors text-[#1d2d3e] dark:text-slate-200"
+                            >
+                              {/* No. */}
+                              <td className="!py-1.5 !px-2.5 !text-center text-[#83919c] dark:text-slate-500 text-[11px] tabular-nums align-middle">
+                                {stockStartIndex + idx + 1}
+                              </td>
 
-            {/* Table Footer with Summary & Pagination (Single-Row Compact on Mobile) */}
-            <div className="px-2 py-1.5 sm:p-3 bg-slate-50 dark:bg-[#0c1930] border-t border-slate-200 dark:border-[#1e3a5f] flex flex-nowrap items-center justify-between gap-1.5 sm:gap-3 text-[10px] sm:text-xs whitespace-nowrap overflow-x-auto">
-              <div className="flex items-center gap-1.5 sm:gap-2 text-slate-600 dark:text-slate-300 font-medium whitespace-nowrap">
-                <span className="sm:hidden">
-                  {isThai
-                    ? `แสดง ${filteredReturnBatches.length === 0 ? 0 : returnStartIndex + 1}-${returnEndIndex} จาก ${filteredReturnBatches.length}`
-                    : `${filteredReturnBatches.length === 0 ? 0 : returnStartIndex + 1}-${returnEndIndex} of ${filteredReturnBatches.length}`}
-                </span>
-                <span className="hidden sm:inline">
-                  {isThai
-                    ? `แสดง ${filteredReturnBatches.length === 0 ? 0 : returnStartIndex + 1} - ${returnEndIndex} จากทั้งหมด ${filteredReturnBatches.length} รายการ`
-                    : `Showing ${filteredReturnBatches.length === 0 ? 0 : returnStartIndex + 1} - ${returnEndIndex} of ${filteredReturnBatches.length} items`}
-                </span>
-                {selectedReturnItems.length > 0 && (
-                  <span className="px-1.5 py-0.5 sm:px-2 rounded-full font-bold bg-orange-100 dark:bg-orange-950 text-orange-800 dark:text-orange-300 border border-orange-300 dark:border-orange-800 text-[9.5px] sm:text-[11px]">
-                    {isThai ? `เลือก ${selectedReturnItems.length} (${selectedReturnWeightTon} ตัน)` : `Selected ${selectedReturnItems.length}`}
-                  </span>
-                )}
-              </div>
+                              {/* Location */}
+                              <td className="!py-1.5 !px-2.5 !text-center align-middle">
+                                <div className="inline-flex items-center justify-center">
+                                  {row.location && row.location !== "-" && row.location !== "รอระบุ" && !row.location.includes("รอสแกน") ? (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] bg-[#edf7fb] dark:bg-sky-950/50 border border-[#cde0ec] dark:border-sky-800 text-[#075985] dark:text-sky-300 font-bold text-[11px]">
+                                      {row.location}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 font-sans font-semibold text-[10.5px]">
+                                      รอสแกน Location
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
 
-              {/* Rows Per Page & Pagination Controls */}
-              <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
-                <div className="flex items-center gap-0.5 sm:gap-1 text-[10px] sm:text-[11px] text-slate-500">
-                  <span>{isThai ? "แถว:" : "Rows:"}</span>
-                  <select
-                    value={returnPageSize}
-                    onChange={(e) => {
-                      setReturnPageSize(Number(e.target.value));
-                      setReturnCurrentPage(1);
-                    }}
-                    className="px-1 py-0.5 sm:px-1.5 text-[10px] sm:text-xs rounded bg-white dark:bg-[#111e38] border border-slate-300 dark:border-[#1e3a5f] text-slate-800 dark:text-slate-200 cursor-pointer"
-                  >
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                    <option value={50}>50</option>
-                  </select>
+                              {/* Batch */}
+                              <td className="!py-1.5 !px-2.5 !text-center font-bold text-cyan-700 dark:text-cyan-400 bg-cyan-50/30 dark:bg-cyan-950/10 text-[11.5px] align-middle">
+                                <div>{row.batch}</div>
+                                {row.transferDocNo && (
+                                  <div className="mt-0.5 text-[9.5px] font-semibold text-indigo-600 dark:text-indigo-300 font-sans">
+                                    {isThai ? `ใบโอนย้าย: ${row.transferDocNo}` : `Transfer: ${row.transferDocNo}`}
+                                  </div>
+                                )}
+                              </td>
+
+                              {/* Status Column */}
+                              <td className="!py-1.5 !px-2.5 !text-center whitespace-nowrap align-middle font-sans">
+                                <div className="inline-flex items-center justify-center">
+                                  {row.stockStatus === "preparing" ? (
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[3px] text-[10.5px] font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                      <span>{isThai ? "กำลังเตรียม" : "Preparing"}</span>
+                                      {row.preparedOrderNo && (
+                                        <span className="font-mono text-[10px] opacity-90">#{row.preparedOrderNo}</span>
+                                      )}
+                                    </span>
+                                  ) : row.stockStatus === "pending_location" ? (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] text-[10.5px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                      {isThai ? "รอสแกน Location" : "Pending Location"}
+                                    </span>
+                                  ) : (
+                                    <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] text-[10.5px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-[#107e3e] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                      {isThai ? "พร้อมใช้" : "Ready"}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+
+                              {/* Description */}
+                              <td className="!py-1.5 !px-2.5 !text-left font-sans text-[11.5px] align-middle">
+                                {row.hasSapData && row.description ? (
+                                  <span className="font-medium text-[#1d2d3e] dark:text-slate-200">
+                                    {row.description}
+                                  </span>
+                                ) : (
+                                  <span className="px-1.5 py-0.5 rounded-[3px] text-[10px] bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 font-semibold border border-amber-200 dark:border-amber-800">
+                                    รอระบบ SAP
+                                  </span>
+                                )}
+                              </td>
+
+                              {/* Thickness x Width */}
+                              <td className="!py-1.5 !px-2.5 !text-center text-[11.5px] font-semibold tabular-nums align-middle">
+                                {row.certThickness || row.width
+                                  ? `${formatDimension2Decimals(row.certThickness, "-")} x ${formatDimension2Decimals(row.width, "-")}`
+                                  : "-"}
+                              </td>
+
+                              {/* Grade */}
+                              <td className="!py-1.5 !px-2.5 !text-center font-semibold text-[11.5px] align-middle">
+                                {row.grade || "-"}
+                              </td>
+
+                              {/* Unrestricted Weight */}
+                              <td className="!py-1.5 !px-2.5 !text-right font-bold text-[#107e3e] dark:text-emerald-400 text-[11.5px] tabular-nums align-middle">
+                                {sanitizeWeightKg(row.weightKg, row.unrestricted).toLocaleString()} kg
+                              </td>
+
+                              {/* Actions */}
+                              <td className="!py-1.5 !px-2.5 !text-center font-sans align-middle">
+                                <div className="inline-flex items-center justify-center">
+                                  <button
+                                    type="button"
+                                    onClick={() => setSelectedRecord(row)}
+                                    className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f] cursor-pointer transition-colors"
+                                    title={isThai ? "ดูรายละเอียด" : "View Details"}
+                                  >
+                                    <Eye size={13} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
                 </div>
 
-                <div className="flex items-center gap-0.5 sm:gap-1">
-                  <button
-                    type="button"
-                    onClick={() => setReturnCurrentPage(1)}
-                    disabled={validReturnCurrentPage <= 1}
-                    className="p-1 sm:p-1.5 rounded border text-[10px] sm:text-xs font-semibold bg-white dark:bg-[#111e38] border-slate-300 dark:border-[#1e3a5f] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    <ChevronsLeft size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReturnCurrentPage(validReturnCurrentPage - 1)}
-                    disabled={validReturnCurrentPage <= 1}
-                    className="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded border text-[10px] sm:text-xs font-semibold bg-white dark:bg-[#111e38] border-slate-300 dark:border-[#1e3a5f] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-0.5 sm:gap-1 cursor-pointer"
-                  >
-                    <ChevronLeft size={12} />
-                    <span className="hidden sm:inline">{isThai ? "ก่อนหน้า" : "Prev"}</span>
-                  </button>
-
-                  <div className="px-1.5 py-0.5 sm:px-2.5 rounded bg-slate-200/60 dark:bg-[#111e38] font-mono text-[10px] sm:text-xs font-bold border border-slate-300 dark:border-[#1e3a5f]">
-                    {validReturnCurrentPage}/{returnTotalPages}
+                {/* Compact Footer Summary & Pagination */}
+                <div className="px-3 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-t border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                  <div className="font-medium text-[#4a5568] dark:text-slate-300">
+                    {isThai
+                      ? `แสดง ${filteredStockList.length === 0 ? 0 : stockStartIndex + 1}–${stockEndIndex} จาก ${filteredStockList.length.toLocaleString()} รายการ`
+                      : `Showing ${filteredStockList.length === 0 ? 0 : stockStartIndex + 1}–${stockEndIndex} of ${filteredStockList.length.toLocaleString()}`}
+                    <span className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                    <span>{isThai ? "รวมน้ำหนัก:" : "Total:"}</span>{" "}
+                    <span className="font-mono font-bold text-[#107e3e] dark:text-emerald-400 tabular-nums">
+                      {stockTotalWeightTon} TON
+                    </span>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setReturnCurrentPage(validReturnCurrentPage + 1)}
-                    disabled={validReturnCurrentPage >= returnTotalPages}
-                    className="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded border text-[10px] sm:text-xs font-semibold bg-white dark:bg-[#111e38] border-slate-300 dark:border-[#1e3a5f] disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-0.5 sm:gap-1 cursor-pointer"
-                  >
-                    <span className="hidden sm:inline">{isThai ? "ถัดไป" : "Next"}</span>
-                    <ChevronRight size={12} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setReturnCurrentPage(returnTotalPages)}
-                    disabled={validReturnCurrentPage >= returnTotalPages}
-                    className="p-1 sm:p-1.5 rounded border text-[10px] sm:text-xs font-semibold bg-white dark:bg-[#111e38] border-slate-300 dark:border-[#1e3a5f] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-                  >
-                    <ChevronsRight size={12} />
-                  </button>
+                  {/* Compact Pagination Controls */}
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setStockCurrentPage(1)}
+                      disabled={validStockCurrentPage <= 1}
+                      className={stockPageIconBtn}
+                      title={isThai ? "หน้าแรก" : "First page"}
+                    >
+                      <ChevronsLeft size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStockCurrentPage(validStockCurrentPage - 1)}
+                      disabled={validStockCurrentPage <= 1}
+                      className={stockPageBtnBase}
+                    >
+                      <ChevronLeft size={13} />
+                      <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
+                    </button>
+
+                    <div className="inline-flex h-[28px] items-center justify-center px-2.5 rounded-[4px] bg-white dark:bg-[#0c1930] font-mono text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100 border border-[#d9e0e5] dark:border-[#1e3a5f] tabular-nums">
+                      {validStockCurrentPage} / {stockTotalPages}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setStockCurrentPage(validStockCurrentPage + 1)}
+                      disabled={validStockCurrentPage >= stockTotalPages}
+                      className={stockPageBtnBase}
+                    >
+                      <span>{isThai ? "ถัดไป" : "Next"}</span>
+                      <ChevronRight size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStockCurrentPage(stockTotalPages)}
+                      disabled={validStockCurrentPage >= stockTotalPages}
+                      className={stockPageIconBtn}
+                      title={isThai ? "หน้าสุดท้าย" : "Last page"}
+                    >
+                      <ChevronsRight size={13} />
+                    </button>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </>
+        );
+      })()}
+
+      {/* 5. Return to Warehouse (คืนคลัง) View */}
+      {activeMode === "return_warehouse" && (() => {
+        const returnPanelClass =
+          "overflow-hidden rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none";
+        const returnPanelHeaderClass =
+          "flex flex-wrap items-center justify-between gap-2 border-b border-[#d9e0e5] bg-[#f7f9fb] px-3.5 py-2 dark:border-[#1e3a5f] dark:bg-[#0d1b33]";
+        const returnInputClass =
+          "h-[30px] w-full rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[12px] font-medium text-[#1d2d3e] placeholder:text-slate-400 transition-colors focus:border-[#c2410c] focus:outline-none dark:border-[#1e3a5f] dark:bg-[#0c1930] dark:text-slate-100 dark:focus:border-orange-400";
+        const returnBtnBase =
+          "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+        const returnBtnOrange = `${returnBtnBase} border-[#c2410c] bg-[#c2410c] text-white hover:border-[#9a3412] hover:bg-[#9a3412] dark:border-orange-600 dark:bg-orange-600 dark:hover:border-orange-700 dark:hover:bg-orange-700`;
+        const returnBtnSecondary = `${returnBtnBase} border-[#b9c9d2] bg-white text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]`;
+        const returnBtnDanger = `${returnBtnBase} border-[#b91c1c] bg-[#b91c1c] text-white hover:border-[#991b1b] hover:bg-[#991b1b] dark:border-rose-600 dark:bg-rose-600 dark:hover:border-rose-700 dark:hover:bg-rose-700`;
+        const returnPageBtnBase =
+          "inline-flex h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold leading-none text-[#075985] whitespace-nowrap shrink-0 transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+        const returnPageIconBtn =
+          "inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white text-[#075985] shrink-0 transition-colors hover:border-[#087eaf] hover:bg-[#edf7fb] disabled:cursor-not-allowed disabled:opacity-45 cursor-pointer dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f]";
+
+        return (
+          <section className="flex flex-col space-y-2.5 font-sans animate-fade-in text-[#1d2d3e] dark:text-slate-100">
+            {/* Top-Most Primary Camera Viewfinder when scanning Batch (1D Barcode Only) */}
+            {isReturnCameraActive && (
+              <div className="w-full max-w-md mx-auto">
+                <CameraBarcodeScanner
+                  isThai={isThai}
+                  barcodeOnly
+                  onScan={(decoded) => {
+                    const cleaned = cleanBarcode(decoded);
+                    if (!cleaned) return;
+                    setReturnBarcodeInput(cleaned);
+                    setIsReturnCameraActive(false);
+                    if (soundEnabled) playScanSound(true);
+                    setTimeout(() => {
+                      returnBarcodeInputRef.current?.focus();
+                    }, 100);
+                  }}
+                  onClose={() => {
+                    setIsReturnCameraActive(false);
+                    setTimeout(() => {
+                      returnBarcodeInputRef.current?.focus();
+                    }, 100);
+                  }}
+                />
+              </div>
+            )}
+
+            {/* SAP Fiori Unified 4-Column KPI Summary Strip (matches TransportOperations) */}
+            <div className={returnPanelClass}>
+              <div className="grid grid-cols-2 bg-white lg:grid-cols-4 dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+                {/* KPI 1: Total at Machines */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                  <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                    {isThai ? "วัตถุดิบหน้าเครื่องทั้งหมด" : "Total at Machines"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="font-mono text-[17px] font-bold leading-tight text-[#1d2d3e] tabular-nums dark:text-white">
+                      {returnableBatches.length.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "แถบ" : "coils"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* KPI 2: Active Machines */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                  <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                    {isThai ? "เครื่องจักรที่มีงาน" : "Active Machines"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="font-mono text-[17px] font-bold leading-tight text-[#087eaf] tabular-nums dark:text-[#38bdf8]">
+                      {returnableMachineIds.length.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "เครื่อง" : "machines"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* KPI 3: Pick Lists */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                  <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#6a6d70] dark:text-slate-400">
+                    {isThai ? "ใบสั่งเบิกรอคืน" : "Pick Lists"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="font-mono text-[17px] font-bold leading-tight text-[#b45309] tabular-nums dark:text-amber-400">
+                      {returnableOrderNos.length.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-medium text-[#6a6d70] dark:text-slate-400">
+                      {isThai ? "ใบสั่ง" : "orders"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* KPI 4: Selected to Return */}
+                <div className="flex min-w-0 flex-col justify-center px-3.5 py-2 sm:px-4">
+                  <span className="truncate text-[11px] font-semibold whitespace-nowrap text-[#c2410c] dark:text-orange-400">
+                    {isThai ? "เลือกคืนคลังรอบนี้" : "Selected to Return"}
+                  </span>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 whitespace-nowrap">
+                    <span className="font-mono text-[17px] font-bold leading-tight text-[#c2410c] tabular-nums dark:text-orange-400">
+                      {selectedReturnItems.length.toLocaleString()}
+                    </span>
+                    <span className="text-[11px] font-mono font-medium text-[#6a6d70] dark:text-slate-400 tabular-nums">
+                      ({selectedReturnWeightTon} {isThai ? "ตัน" : "TON"})
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
-        </section>
-      )}
+
+            {/* Compact Scanner & Filter Panel */}
+            <div className={returnPanelClass}>
+              {/* Header Bar + Bulk Confirm Return Action */}
+              <div className={returnPanelHeaderClass}>
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="h-7 w-7 rounded-[4px] bg-orange-50 dark:bg-orange-950/50 text-[#c2410c] dark:text-orange-400 border border-orange-200 dark:border-orange-900 flex items-center justify-center shrink-0">
+                    <RotateCcw size={14} />
+                  </div>
+                  <div className="min-w-0 flex flex-wrap items-baseline gap-x-2">
+                    <h2 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                      {isThai ? "คืนคลัง" : "Return to Warehouse"}
+                    </h2>
+                    <span className="text-[11.5px] font-medium text-[#6a6d70] dark:text-slate-400">
+                      · {isThai ? "อ้างอิงใบสั่งเบิก" : "Order Referenced"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {returnableBatches.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleClearAllReturnData}
+                      className="hidden"
+                      title={isThai ? "ล้างรายการทั้งหมดในตารางคืนคลัง" : "Clear all returnable data"}
+                    >
+                      <Trash2 size={13} />
+                      <span>{isThai ? "ล้างข้อมูลคืนคลัง" : "Clear Return Data"}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleExecuteReturnToWarehouse()}
+                    disabled={selectedReturnItems.length === 0}
+                    className={returnBtnOrange}
+                  >
+                    <RotateCcw size={13} className="shrink-0" />
+                    <span>
+                      {isThai
+                        ? `ยืนยันรับคืนคลัง (${selectedReturnItems.length} รายการ)`
+                        : `Confirm Return (${selectedReturnItems.length})`}
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Scanner + 3-Column Filter + Selection Toolbar */}
+              <div className="p-2.5 sm:p-3 space-y-2 bg-white dark:bg-[#111e38]">
+                {/* 1. Barcode Scanner Gun Input */}
+                <div>
+                  <label className="text-[11px] font-semibold text-[#4a5568] dark:text-slate-300 mb-1 flex items-center gap-1">
+                    <Barcode size={13} className="text-[#c2410c] dark:text-orange-400 shrink-0" />
+                    <span>{isThai ? "สแกนบาร์โค้ด Batch เพื่อเลือกคืนคลังทันที:" : "Scan Batch Barcode to Select:"}</span>
+                  </label>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleScanReturnBatchBarcode(returnBarcodeInput);
+                    }}
+                    className="flex gap-1.5"
+                  >
+                    <div className="relative flex-1 min-w-0">
+                      <input
+                        ref={returnBarcodeInputRef}
+                        type="text"
+                        autoComplete="off"
+                        autoCorrect="off"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        value={returnBarcodeInput}
+                        onChange={(e) => {
+                          const val = cleanBarcode(e.target.value);
+                          setReturnBarcodeInput(val);
+                          if (val.length === 10) {
+                            handleScanReturnBatchBarcode(val);
+                          }
+                        }}
+                        placeholder={isThai ? "ยิงบาร์โค้ด Batch 10 หลัก..." : "Scan 10-char Batch barcode..."}
+                        className="h-[30px] w-full pl-2.5 pr-8 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#c2410c] dark:border-orange-500 !text-[12px] font-mono font-bold text-[#1d2d3e] dark:text-slate-100 placeholder:font-sans placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#c2410c]/30 transition-colors"
+                      />
+                      <div className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[#c2410c] dark:text-orange-400">
+                        <Barcode size={14} />
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setIsReturnCameraActive((prev) => !prev)}
+                      className={isReturnCameraActive ? returnBtnDanger : returnBtnSecondary}
+                      title={
+                        isThai
+                          ? isReturnCameraActive
+                            ? "ปิดกล้องสแกนบาร์โค้ด"
+                            : "เปิดกล้องสแกนบาร์โค้ด Batch (เฉพาะ Barcode)"
+                          : isReturnCameraActive
+                            ? "Close barcode camera"
+                            : "Open camera to scan Batch barcode (Barcode only)"
+                      }
+                      aria-label={isThai ? "เปิดกล้องสแกนบาร์โค้ด Batch" : "Scan Batch barcode with camera"}
+                    >
+                      <Camera size={13} className="shrink-0" />
+                      <span className="hidden sm:inline">
+                        {isReturnCameraActive
+                          ? isThai ? "ปิดกล้อง" : "Close Cam"
+                          : isThai ? "สแกนกล้อง" : "Scan Cam"}
+                      </span>
+                    </button>
+                    <button
+                      type="submit"
+                      className={returnBtnOrange}
+                    >
+                      <Plus size={13} className="shrink-0" />
+                      <span>{isThai ? "เลือก" : "Select"}</span>
+                    </button>
+                  </form>
+                </div>
+
+                {/* 2. Filter Bar: Machine, Order No., Keyword */}
+                <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {/* Machine Filter */}
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
+                      {isThai ? "เครื่องจักร:" : "Machine:"}
+                    </label>
+                    <select
+                      value={returnMachineFilter}
+                      onChange={(e) => {
+                        setReturnMachineFilter(e.target.value);
+                        setReturnCurrentPage(1);
+                      }}
+                      className={`${returnInputClass} cursor-pointer`}
+                    >
+                      <option value="all">{isThai ? "ทุกเครื่อง" : "All"}</option>
+                      {returnableMachineIds.map((mId) => (
+                        <option key={mId} value={mId}>
+                          {mId} ({returnableBatches.filter((b) => b.machineId === mId).length})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Order Number Filter */}
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
+                      {isThai ? "เลขที่ใบสั่งเบิก:" : "Pick List:"}
+                    </label>
+                    <select
+                      value={returnOrderFilter}
+                      onChange={(e) => {
+                        setReturnOrderFilter(e.target.value);
+                        setReturnCurrentPage(1);
+                      }}
+                      className={`${returnInputClass} font-mono cursor-pointer`}
+                    >
+                      <option value="all">{isThai ? "ทุกใบสั่ง" : "All"}</option>
+                      {returnableOrderNos.map((ordNo) => (
+                        <option key={ordNo} value={ordNo}>
+                          #{ordNo} ({returnableBatches.filter((b) => b.orderNo === ordNo).length})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {/* Search Keyword */}
+                  <div className="min-w-0">
+                    <label className="block text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400 mb-0.5 truncate">
+                      {isThai ? "ค้นหาคำค้น:" : "Search:"}
+                    </label>
+                    <div className="relative">
+                      <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        value={returnSearchKeyword}
+                        onChange={(e) => {
+                          setReturnSearchKeyword(e.target.value);
+                          setReturnCurrentPage(1);
+                        }}
+                        placeholder={isThai ? "Batch, เกรด..." : "Batch, grade..."}
+                        className={`${returnInputClass} pl-8`}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Selection Toolbar */}
+                <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11.5px] font-semibold text-[#4a5568] dark:text-slate-300 font-mono tabular-nums">
+                    {isThai
+                      ? `เลือก: ${selectedReturnItems.length}/${filteredReturnBatches.length} รายการ`
+                      : `Selected: ${selectedReturnItems.length}/${filteredReturnBatches.length}`}
+                  </span>
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {selectedReturnItems.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleDeleteSelectedReturnItems}
+                        className="inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border border-[#fca5a5] bg-white px-2 !text-[11px] font-semibold leading-none text-[#b91c1c] hover:border-[#ef4444] hover:bg-[#fee2e2] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:border-[#ef4444] dark:hover:bg-[#3b121b] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                        title={isThai ? "ลบรายการที่เลือกออกจากตารางคืนคลัง" : "Delete selected items"}
+                      >
+                        <Trash2 size={11} className="shrink-0" />
+                        <span>{isThai ? `ลบ (${selectedReturnItems.length})` : `Delete (${selectedReturnItems.length})`}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleToggleSelectAllReturn}
+                      className="inline-flex h-[26px] items-center justify-center rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 !text-[11px] font-semibold leading-none text-[#075985] hover:border-[#087eaf] hover:bg-[#edf7fb] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:border-[#38bdf8] dark:hover:bg-[#152b4f] cursor-pointer transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {returnSelectedBatchIds.length === filteredReturnBatches.length && filteredReturnBatches.length > 0
+                        ? (isThai ? "ยกเลิกเลือก" : "Deselect All")
+                        : (isThai ? `เลือกทั้งหมด (${filteredReturnBatches.length})` : `Select All (${filteredReturnBatches.length})`)}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Compact Return Table Panel */}
+            <div className={returnPanelClass}>
+              <div className="overflow-x-auto bg-white dark:bg-[#111e38]">
+                <table className="w-full text-[11.5px] border-collapse whitespace-nowrap">
+                  <colgroup>
+                    <col className="w-9" />
+                    <col className="w-11" />
+                    <col className="w-32" />
+                    <col className="w-32" />
+                    <col className="w-40" />
+                    <col className="w-36" />
+                    <col className="w-20" />
+                    <col className="w-28" />
+                    <col className="w-44" />
+                    <col className="w-36" />
+                  </colgroup>
+                  <thead>
+                    <tr className="bg-[#f2f5f7] dark:bg-[#0a162b] text-[#4a5568] dark:text-slate-300 border-b border-[#d9e0e5] dark:border-[#1e3a5f] text-[11px] font-bold">
+                      <th className="!py-2 !px-2 !text-center w-9 align-middle">
+                        <input
+                          type="checkbox"
+                          checked={filteredReturnBatches.length > 0 && returnSelectedBatchIds.length === filteredReturnBatches.length}
+                          onChange={handleToggleSelectAllReturn}
+                          className="rounded border-slate-300 accent-[#c2410c] cursor-pointer"
+                          title={isThai ? "เลือกทั้งหมด" : "Select all"}
+                        />
+                      </th>
+                      <th className="!py-2 !px-2 !text-center w-11 text-[#6a6d70] dark:text-slate-400 align-middle">No.</th>
+                      <th className="!py-2 !px-2.5 !text-center text-cyan-800 dark:text-cyan-300 bg-cyan-50/40 dark:bg-cyan-950/20 align-middle">
+                        Batch
+                      </th>
+                      <th className="!py-2 !px-2.5 !text-center text-amber-800 dark:text-amber-400 bg-amber-50/40 dark:bg-amber-950/20 align-middle">
+                        {isThai ? "เลขที่ใบสั่งเบิก" : "Order No."}
+                      </th>
+                      <th className="!py-2 !px-2.5 !text-center text-[#075985] dark:text-sky-400 align-middle">
+                        {isThai ? "เครื่อง / แคร่" : "Machine / Rack"}
+                      </th>
+                      <th className="!py-2 !px-2.5 !text-center align-middle">{isThai ? "หนา x กว้าง" : "Spec (Thk x Width)"}</th>
+                      <th className="!py-2 !px-2.5 !text-center align-middle">Grade</th>
+                      <th className="!py-2 !px-2.5 !text-right text-[#107e3e] dark:text-emerald-400 align-middle">
+                        {isThai ? "น้ำหนัก (kg)" : "Weight (kg)"}
+                      </th>
+                      <th className="!py-2 !px-2.5 !text-center text-[#c2410c] dark:text-orange-400 bg-orange-50/40 dark:bg-orange-950/20 align-middle">
+                        {isThai ? "Location รับคืน" : "Return Location"}
+                      </th>
+                      <th className="!py-2 !px-2.5 !text-center align-middle">{isThai ? "จัดการ" : "Action"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#e5eaee] dark:divide-[#1e3a5f]/70 font-mono text-[11.5px]">
+                    {paginatedReturnBatches.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="!py-7 !px-4 !text-center text-[#6a6d70] dark:text-slate-400 font-sans">
+                          <div className="flex flex-col items-center justify-center gap-1">
+                            <Package size={24} className="text-slate-300 dark:text-slate-600" />
+                            <div className="font-semibold text-[12px] text-[#4a5568] dark:text-slate-300">
+                              {isThai
+                                ? "ไม่มีรายการวัตถุดิบค้างอยู่ที่หน้าเครื่องจักร"
+                                : "No materials currently at machines or matching search filter."}
+                            </div>
+                            <p className="hidden sm:block text-[11px] text-[#83919c] dark:text-slate-500 max-w-md">
+                              {isThai
+                                ? "เมื่อมีงานที่ถูกเบิกจ่ายหรือรับเข้าหน้าเครื่อง (เช่น TM01, CF01) ข้อมูลจะปรากฏที่นี่เพื่อให้สามารถทำเรื่องคืนคลังได้ทันที"
+                                : "Dispatched coils waiting at machine areas will appear here for partial or full warehouse return."}
+                            </p>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : (
+                      paginatedReturnBatches.map((row, idx) => {
+                        const isSelected = returnSelectedBatchIds.includes(row.batch);
+                        const currentDestLoc = customReturnLocations[row.batch] || row.defaultLocation;
+
+                        return (
+                          <tr
+                            key={row.id}
+                            className={`hover:bg-[#f5faff] dark:hover:bg-[#152544] transition-colors ${
+                              isSelected ? "bg-orange-50/50 dark:bg-orange-950/25" : ""
+                            }`}
+                          >
+                            {/* Checkbox */}
+                            <td className="!py-1.5 !px-2 !text-center w-9 align-middle">
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => handleToggleSelectReturnBatch(row.batch)}
+                                className="rounded border-slate-300 accent-[#c2410c] cursor-pointer"
+                              />
+                            </td>
+
+                            {/* No. */}
+                            <td className="!py-1.5 !px-2 !text-center w-11 text-[#83919c] dark:text-slate-500 text-[11px] tabular-nums align-middle">
+                              {returnStartIndex + idx + 1}
+                            </td>
+
+                            {/* Batch Barcode */}
+                            <td className="!py-1.5 !px-2.5 !text-center font-bold text-cyan-700 dark:text-cyan-400 bg-cyan-50/25 dark:bg-cyan-950/10 text-[11.5px] align-middle">
+                              {row.batch}
+                            </td>
+
+                            {/* Order Number */}
+                            <td className="!py-1.5 !px-2.5 !text-center font-bold text-amber-700 dark:text-amber-400 bg-amber-50/20 dark:bg-amber-950/10 text-[11.5px] align-middle">
+                              {row.orderNo !== "-" ? `#${row.orderNo}` : "-"}
+                            </td>
+
+                            {/* Machine / Rack */}
+                            <td className="!py-1.5 !px-2.5 !text-center align-middle">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded-[3px] font-bold text-[11px] bg-[#edf7fb] dark:bg-sky-950/60 border border-[#cde0ec] dark:border-sky-800 text-[#075985] dark:text-sky-300">
+                                  {row.machineCode}
+                                </span>
+                                {row.rackNameTh && row.rackNameTh !== "-" && (
+                                  <span className="text-[11px] font-sans font-medium text-[#6a6d70] dark:text-slate-400">
+                                    · {row.rackNameTh}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+
+                            {/* Spec */}
+                            <td className="!py-1.5 !px-2.5 !text-center font-mono text-[11.5px] text-[#4a5568] dark:text-slate-300 tabular-nums align-middle">
+                              {row.spec}
+                            </td>
+
+                            {/* Grade */}
+                            <td className="!py-1.5 !px-2.5 !text-center font-semibold text-[11.5px] text-[#1d2d3e] dark:text-slate-200 align-middle">
+                              {row.grade}
+                            </td>
+
+                            {/* Weight */}
+                            <td className="!py-1.5 !px-2.5 !text-right font-bold text-[#107e3e] dark:text-emerald-400 text-[11.5px] tabular-nums align-middle">
+                              {row.weightKg.toLocaleString()}
+                            </td>
+
+                            {/* Return Location (Compact Editable Input) */}
+                            <td className="!py-1 !px-2.5 !text-center bg-orange-50/25 dark:bg-orange-950/10 align-middle">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <input
+                                  type="text"
+                                  value={currentDestLoc}
+                                  onChange={(e) => handleSetReturnLocationForBatch(row.batch, e.target.value)}
+                                  placeholder={row.defaultLocation}
+                                  className="h-[26px] w-24 sm:w-28 px-2 !text-[11.5px] font-mono font-bold text-center rounded-[4px] bg-white dark:bg-[#0c1930] border border-orange-400 dark:border-orange-600 text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#c2410c]"
+                                />
+                                <button
+                                  type="button"
+                                  className="text-[10.5px] text-[#6a6d70] dark:text-slate-400 font-mono cursor-pointer hover:text-[#c2410c] dark:hover:text-orange-400"
+                                  onClick={() => handleSetReturnLocationForBatch(row.batch, row.defaultLocation)}
+                                  title={isThai ? `รีเซ็ตเป็นค่าเริ่มต้น (${row.defaultLocation})` : "Reset to default"}
+                                >
+                                  ({row.defaultLocation})
+                                </button>
+                              </div>
+                            </td>
+
+                            {/* Action: Compact Single Return & Delete */}
+                            <td className="!py-1.5 !px-2.5 !text-center font-sans align-middle">
+                              <div className="inline-flex items-center justify-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleExecuteReturnToWarehouse(row)}
+                                  className="inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border border-orange-300 dark:border-orange-800 bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/70 dark:hover:bg-orange-900 px-2 !text-[11px] font-semibold leading-none text-[#c2410c] dark:text-orange-200 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                                  title={isThai ? "คืนคลังรายการนี้" : "Return this batch"}
+                                >
+                                  <RotateCcw size={11} className="shrink-0" />
+                                  <span>{isThai ? "คืนคลัง" : "Return"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteReturnableItem(row)}
+                                  className="inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border border-[#fca5a5] dark:border-[#7f1d1d] bg-white hover:bg-[#fee2e2] dark:bg-[#0d1b33] dark:hover:bg-[#3b121b] px-2 !text-[11px] font-semibold leading-none text-[#b91c1c] dark:text-[#fca5a5] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                                  title={isThai ? "ลบรายการนี้ออกจากตารางคืนคลัง" : "Delete this item"}
+                                >
+                                  <Trash2 size={11} className="shrink-0" />
+                                  <span>{isThai ? "ลบ" : "Delete"}</span>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Compact Footer with Summary & Pagination */}
+              <div className="px-3 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-t border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
+                <div className="flex flex-wrap items-center gap-1.5 text-[#4a5568] dark:text-slate-300 font-medium">
+                  <span>
+                    {isThai
+                      ? `แสดง ${filteredReturnBatches.length === 0 ? 0 : returnStartIndex + 1}–${returnEndIndex} จาก ${filteredReturnBatches.length} รายการ`
+                      : `Showing ${filteredReturnBatches.length === 0 ? 0 : returnStartIndex + 1}–${returnEndIndex} of ${filteredReturnBatches.length}`}
+                  </span>
+                  {selectedReturnItems.length > 0 && (
+                    <span className="font-mono font-bold text-[#c2410c] dark:text-orange-400 tabular-nums">
+                      · {isThai ? `เลือก ${selectedReturnItems.length} (${selectedReturnWeightTon} ตัน)` : `Selected ${selectedReturnItems.length} (${selectedReturnWeightTon} TON)`}
+                    </span>
+                  )}
+                </div>
+
+                {/* Compact Rows Per Page & Pagination Controls */}
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1 text-[11px] font-semibold text-[#6a6d70] dark:text-slate-400">
+                    <span>{isThai ? "แถว:" : "Rows:"}</span>
+                    <select
+                      value={returnPageSize}
+                      onChange={(e) => {
+                        setReturnPageSize(Number(e.target.value));
+                        setReturnCurrentPage(1);
+                      }}
+                      className="h-[28px] px-2 !text-[11.5px] rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#b9c9d2] dark:border-[#1e3a5f] text-[#1d2d3e] dark:text-slate-200 cursor-pointer focus:border-[#087eaf] focus:outline-none"
+                    >
+                      <option value={10}>10</option>
+                      <option value={20}>20</option>
+                      <option value={50}>50</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setReturnCurrentPage(1)}
+                      disabled={validReturnCurrentPage <= 1}
+                      className={returnPageIconBtn}
+                      title={isThai ? "หน้าแรก" : "First page"}
+                    >
+                      <ChevronsLeft size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReturnCurrentPage(validReturnCurrentPage - 1)}
+                      disabled={validReturnCurrentPage <= 1}
+                      className={returnPageBtnBase}
+                    >
+                      <ChevronLeft size={13} />
+                      <span className="hidden sm:inline">{isThai ? "ก่อนหน้า" : "Prev"}</span>
+                    </button>
+
+                    <div className="inline-flex h-[28px] items-center justify-center px-2.5 rounded-[4px] bg-white dark:bg-[#0c1930] font-mono text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100 border border-[#d9e0e5] dark:border-[#1e3a5f] tabular-nums">
+                      {validReturnCurrentPage} / {returnTotalPages}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setReturnCurrentPage(validReturnCurrentPage + 1)}
+                      disabled={validReturnCurrentPage >= returnTotalPages}
+                      className={returnPageBtnBase}
+                    >
+                      <span className="hidden sm:inline">{isThai ? "ถัดไป" : "Next"}</span>
+                      <ChevronRight size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReturnCurrentPage(returnTotalPages)}
+                      disabled={validReturnCurrentPage >= returnTotalPages}
+                      className={returnPageIconBtn}
+                      title={isThai ? "หน้าสุดท้าย" : "Last page"}
+                    >
+                      <ChevronsRight size={13} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
 
 

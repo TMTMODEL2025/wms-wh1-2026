@@ -34,6 +34,7 @@ export function isDriverRole(role?: string): boolean {
 }
 
 export const MASTER_DEPARTMENTS: string[] = [
+  "Executive",
   "Material Handling - Fleet",
   "Warehouse 1 - Coil Yard",
   "Warehouse 1 - Slitting Bay",

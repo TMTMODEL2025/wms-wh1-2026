@@ -140,6 +140,9 @@ export function getDefaultSectionsForRoleAndDept(
   }
 
   const dept = (department || "").toLowerCase();
+  if (dept.includes("executive")) {
+    return [...ALL_WMS_SECTION_IDS];
+  }
   const sections: WmsSectionId[] = [];
 
   if (role === "Officer" || role === "Sr.Warehouse Officer") {
