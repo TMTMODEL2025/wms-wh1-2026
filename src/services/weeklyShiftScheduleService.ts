@@ -3,7 +3,17 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  setDoc,
+  where,
+} from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
 
 export const WMS_WEEKLY_SHIFT_COLLECTION = "wms_weekly_shift_schedules";
@@ -307,6 +317,49 @@ export async function fetchWeeklyShiftSchedule(
     );
     return loadCachedWeeklyShiftSchedule(safeWeekId);
   }
+}
+
+export async function fetchWeeklyShiftSchedulesForRange(
+  firstWeekStartYmd: string,
+  lastWeekStartYmd: string
+): Promise<Record<string, WeeklyShiftScheduleDoc>> {
+  const safeFirst = getWeekStartYmd(firstWeekStartYmd);
+  const safeLast = getWeekStartYmd(lastWeekStartYmd);
+  const result: Record<string, WeeklyShiftScheduleDoc> = {};
+
+  let cursor = safeFirst;
+  for (let i = 0; i < 10 && cursor <= safeLast; i += 1) {
+    const cached = loadCachedWeeklyShiftSchedule(cursor);
+    if (cached) {
+      result[cursor] = cached;
+    }
+    cursor = addDaysToYmd(cursor, 7);
+  }
+
+  try {
+    const q = query(
+      collection(db, WMS_WEEKLY_SHIFT_COLLECTION),
+      where("weekStartYmd", ">=", safeFirst),
+      where("weekStartYmd", "<=", safeLast),
+      limit(12)
+    );
+    const snap = await getDocs(q);
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as Partial<WeeklyShiftScheduleDoc>;
+      const wStart = getWeekStartYmd(String(data?.weekStartYmd || docSnap.id));
+      const normalized = normalizeWeeklyShiftScheduleDoc(wStart, data);
+      saveCachedWeeklyShiftSchedule(normalized);
+      result[wStart] = normalized;
+    });
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.LIST,
+      `${WMS_WEEKLY_SHIFT_COLLECTION}:${safeFirst}_${safeLast}`
+    );
+  }
+
+  return result;
 }
 
 export async function saveWeeklyShiftSchedule(

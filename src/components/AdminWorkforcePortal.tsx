@@ -4,7 +4,15 @@
  */
 
 import React, { useState } from "react";
-import { CalendarClock, ClipboardCheck, Clock, FileBarChart2, ShieldCheck, Users } from "lucide-react";
+import {
+  CalendarClock,
+  CalendarDays,
+  ClipboardCheck,
+  Clock,
+  FileBarChart2,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import {
   Employee,
   Vehicle,
@@ -16,13 +24,15 @@ import { WorkforceShiftScheduleView } from "./WorkforceShiftScheduleView";
 import { DailyAttendanceView } from "./DailyAttendanceView";
 import { DailyOtPlanView } from "./DailyOtPlanView";
 import { AdminDailyReportView } from "./AdminDailyReportView";
+import { AdminLeaveCalendarView } from "./AdminLeaveCalendarView";
 
 export type AdminWorkforceTab =
   | "workforce"
   | "shift_schedule"
   | "daily_attendance"
   | "ot_plan"
-  | "daily_report";
+  | "daily_report"
+  | "leave_calendar";
 
 interface AdminWorkforcePortalProps {
   employees: Employee[];
@@ -143,6 +153,21 @@ export function AdminWorkforcePortal({
             <FileBarChart2 size={13} />
             <span>รายงานประจำวัน</span>
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "leave_calendar"}
+            onClick={() => setActiveTab("leave_calendar")}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 !text-[12px] font-semibold !leading-none transition-colors cursor-pointer ${
+              activeTab === "leave_calendar"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
+            }`}
+          >
+            <CalendarDays size={13} />
+            <span>ปฎิทิน</span>
+          </button>
         </div>
 
         <div className="hidden items-center gap-1.5 text-[11.5px] text-[#5b6770] xl:flex dark:text-slate-400">
@@ -172,6 +197,11 @@ export function AdminWorkforcePortal({
           employees={employees}
           onNavigateTab={setActiveTab}
           onLogTransaction={onLogTransaction}
+        />
+      ) : activeTab === "leave_calendar" ? (
+        <AdminLeaveCalendarView
+          employees={employees}
+          onNavigateTab={setActiveTab}
         />
       ) : (
         <EmployeeManagement

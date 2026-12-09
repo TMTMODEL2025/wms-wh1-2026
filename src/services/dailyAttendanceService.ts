@@ -3,9 +3,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  setDoc,
+  where,
+} from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
-import { formatLocalYmd, parseLocalYmd, PrimaryShift } from "./weeklyShiftScheduleService";
+import {
+  addDaysToYmd,
+  formatLocalYmd,
+  parseLocalYmd,
+  PrimaryShift,
+} from "./weeklyShiftScheduleService";
 
 export const WMS_DAILY_ATTENDANCE_COLLECTION = "wms_daily_attendance";
 export const WMS_ATTENDANCE_SETTINGS_COLLECTION = "wms_attendance_settings";
@@ -277,6 +292,53 @@ export async function fetchDailyAttendance(
     );
     return loadCachedDailyAttendance(safeDate);
   }
+}
+
+export async function fetchMonthlyDailyAttendance(
+  startYmd: string,
+  endYmd: string
+): Promise<Record<string, DailyAttendanceDoc>> {
+  const safeStart = getSafeDateYmd(startYmd);
+  const safeEnd = getSafeDateYmd(endYmd);
+  const result: Record<string, DailyAttendanceDoc> = {};
+
+  // Pre-seed from localStorage cache for every date in range (up to 42 days)
+  let cursor = safeStart;
+  for (let i = 0; i < 42 && cursor <= safeEnd; i += 1) {
+    const cached = loadCachedDailyAttendance(cursor);
+    if (cached) {
+      result[cursor] = cached;
+    }
+    cursor = addDaysToYmd(cursor, 1);
+  }
+
+  try {
+    const q = query(
+      collection(db, WMS_DAILY_ATTENDANCE_COLLECTION),
+      where("dateYmd", ">=", safeStart),
+      where("dateYmd", "<=", safeEnd),
+      limit(45)
+    );
+    const snap = await getDocs(q);
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as Partial<DailyAttendanceDoc>;
+      const docYmd = isValidYmd(String(data?.dateYmd || docSnap.id))
+        ? String(data?.dateYmd || docSnap.id)
+        : null;
+      if (!docYmd) return;
+      const normalized = normalizeDailyAttendanceDoc(docYmd, data);
+      saveCachedDailyAttendance(normalized);
+      result[docYmd] = normalized;
+    });
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.LIST,
+      `${WMS_DAILY_ATTENDANCE_COLLECTION}:${safeStart}_${safeEnd}`
+    );
+  }
+
+  return result;
 }
 
 export async function saveDailyAttendance(

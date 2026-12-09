@@ -45,6 +45,7 @@ import {
   ArrowLeftRight,
   BarChart3,
   CalendarClock,
+  CalendarDays,
   Gauge,
   BatteryCharging,
 } from "lucide-react";
@@ -6688,6 +6689,13 @@ function WmsApp({
                                         labelEn: "Daily Report",
                                         icon: BarChart3,
                                         color: "#0ea5e9",
+                                      },
+                                      {
+                                        id: "leave_calendar" as AdminWorkforceTab,
+                                        labelTh: "ปฎิทิน",
+                                        labelEn: "Leave & Off Calendar",
+                                        icon: CalendarDays,
+                                        color: "#0284c7",
                                       },
                                     ].map((sub) => {
                                       const SubIcon = sub.icon;
