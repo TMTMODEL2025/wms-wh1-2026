@@ -3,10 +3,20 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { doc, getDoc, onSnapshot, setDoc } from "firebase/firestore";
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  setDoc,
+  where,
+} from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
-import { PrimaryShift } from "./weeklyShiftScheduleService";
-import { getSafeDateYmd } from "./dailyAttendanceService";
+import { addDaysToYmd, PrimaryShift } from "./weeklyShiftScheduleService";
+import { getSafeDateYmd, isValidYmd } from "./dailyAttendanceService";
 
 export const WMS_DAILY_OT_PLANS_COLLECTION = "wms_daily_ot_plans";
 export const WMS_OT_PLAN_SETTINGS_COLLECTION = "wms_ot_plan_settings";
@@ -308,6 +318,52 @@ export async function fetchDailyOtPlan(dateYmd: string): Promise<DailyOtPlanDoc 
     );
     return loadCachedDailyOtPlan(safeDate);
   }
+}
+
+export async function fetchDailyOtPlansForRange(
+  startYmd: string,
+  endYmd: string
+): Promise<Record<string, DailyOtPlanDoc>> {
+  const safeStart = getSafeDateYmd(startYmd);
+  const safeEnd = getSafeDateYmd(endYmd);
+  const result: Record<string, DailyOtPlanDoc> = {};
+
+  let cursor = safeStart;
+  for (let i = 0; i < 95 && cursor <= safeEnd; i += 1) {
+    const cached = loadCachedDailyOtPlan(cursor);
+    if (cached) {
+      result[cursor] = cached;
+    }
+    cursor = addDaysToYmd(cursor, 1);
+  }
+
+  try {
+    const q = query(
+      collection(db, WMS_DAILY_OT_PLANS_COLLECTION),
+      where("dateYmd", ">=", safeStart),
+      where("dateYmd", "<=", safeEnd),
+      limit(100)
+    );
+    const snap = await getDocs(q);
+    snap.forEach((docSnap) => {
+      const data = docSnap.data() as Partial<DailyOtPlanDoc>;
+      const docYmd = isValidYmd(String(data?.dateYmd || docSnap.id))
+        ? String(data?.dateYmd || docSnap.id)
+        : null;
+      if (!docYmd) return;
+      const normalized = normalizeDailyOtPlanDoc(docYmd, data);
+      saveCachedDailyOtPlan(normalized);
+      result[docYmd] = normalized;
+    });
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.LIST,
+      `${WMS_DAILY_OT_PLANS_COLLECTION}:${safeStart}_${safeEnd}`
+    );
+  }
+
+  return result;
 }
 
 export async function saveDailyOtPlan(record: DailyOtPlanDoc): Promise<DailyOtPlanDoc> {

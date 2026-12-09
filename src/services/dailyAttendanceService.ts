@@ -302,9 +302,9 @@ export async function fetchMonthlyDailyAttendance(
   const safeEnd = getSafeDateYmd(endYmd);
   const result: Record<string, DailyAttendanceDoc> = {};
 
-  // Pre-seed from localStorage cache for every date in range (up to 42 days)
+  // Pre-seed from localStorage cache for every date in range (up to 95 days)
   let cursor = safeStart;
-  for (let i = 0; i < 42 && cursor <= safeEnd; i += 1) {
+  for (let i = 0; i < 95 && cursor <= safeEnd; i += 1) {
     const cached = loadCachedDailyAttendance(cursor);
     if (cached) {
       result[cursor] = cached;
@@ -317,7 +317,7 @@ export async function fetchMonthlyDailyAttendance(
       collection(db, WMS_DAILY_ATTENDANCE_COLLECTION),
       where("dateYmd", ">=", safeStart),
       where("dateYmd", "<=", safeEnd),
-      limit(45)
+      limit(100)
     );
     const snap = await getDocs(q);
     snap.forEach((docSnap) => {

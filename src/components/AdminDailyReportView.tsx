@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Search,
   Sun,
+  TrendingUp,
   Users,
 } from "lucide-react";
 import { Employee } from "../types/officer";
@@ -56,6 +57,9 @@ import {
   subscribeDailyOtPlan,
 } from "../services/dailyOtPlanService";
 import type { AdminWorkforceTab } from "./AdminWorkforcePortal";
+import { AdminWorkforceStatsView } from "./AdminWorkforceStatsView";
+
+type ReportSubTab = "daily" | "performance_stats";
 
 interface AdminDailyReportViewProps {
   employees: Employee[];
@@ -189,6 +193,7 @@ export function AdminDailyReportView({
   onNavigateTab,
   onLogTransaction,
 }: AdminDailyReportViewProps) {
+  const [reportSubTab, setReportSubTab] = useState<ReportSubTab>("daily");
   const todayYmd = useMemo(() => getSafeDateYmd(), []);
   const [selectedDate, setSelectedDate] = useState<string>(todayYmd);
 
@@ -893,6 +898,58 @@ export function AdminDailyReportView({
 
   return (
     <div className="space-y-2.5">
+      {/* Sub-Tab Bar inside Daily Report: รายงานประจำวัน | สถิติการปฎิบัติงาน */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#d9e0e5] bg-white px-3.5 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] dark:shadow-none print:hidden">
+        <div
+          role="tablist"
+          aria-label="แท็บย่อยรายงานประจำวัน"
+          className="inline-flex h-[28px] items-stretch divide-x divide-[#b9c9d2] overflow-hidden rounded-[4px] border border-[#b9c9d2] dark:divide-[#1e3a5f] dark:border-[#1e3a5f]"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={reportSubTab === "daily"}
+            onClick={() => setReportSubTab("daily")}
+            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 !text-[11.5px] font-semibold !leading-none transition-colors ${
+              reportSubTab === "daily"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
+            }`}
+          >
+            <FileBarChart2 size={12} />
+            <span>รายงานประจำวัน</span>
+          </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={reportSubTab === "performance_stats"}
+            onClick={() => setReportSubTab("performance_stats")}
+            className={`inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-3 !text-[11.5px] font-semibold !leading-none transition-colors ${
+              reportSubTab === "performance_stats"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
+            }`}
+          >
+            <TrendingUp size={12} />
+            <span>สถิติการปฎิบัติงาน</span>
+          </button>
+        </div>
+
+        <span className="text-[11px] text-[#5b6770] dark:text-slate-400">
+          {reportSubTab === "daily"
+            ? "มุมมองสรุปรายวัน (ตารางกะ · เช็คชื่อ · แผน OT)"
+            : "มุมมองวิเคราะห์สถิติสะสมรายบุคคลและรายส่วนงาน (ขาด · ลา · มาสาย · OT)"}
+        </span>
+      </div>
+
+      {reportSubTab === "performance_stats" ? (
+        <AdminWorkforceStatsView
+          employees={employees}
+          onLogTransaction={onLogTransaction}
+        />
+      ) : (
+        <>
       {/* Top Control Header + Unified Divided KPI Strip */}
       <div className={REPORT_PANEL}>
         {/* Header Bar */}
@@ -2045,6 +2102,8 @@ export function AdminDailyReportView({
           </table>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }
