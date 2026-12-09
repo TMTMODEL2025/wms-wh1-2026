@@ -892,7 +892,7 @@ const CSS = `
 
   .layout {
     display: grid;
-    grid-template-columns: 248px minmax(0, 1fr);
+    grid-template-columns: 218px minmax(0, 1fr);
     flex: 1;
     min-height: 0;
     overflow: hidden;
@@ -900,7 +900,7 @@ const CSS = `
   }
 
   .layout.collapsed {
-    grid-template-columns: 68px minmax(0, 1fr);
+    grid-template-columns: 60px minmax(0, 1fr);
   }
 
   .sidebar-mobile-backdrop,
@@ -946,7 +946,7 @@ const CSS = `
   .sidebar {
     background: linear-gradient(180deg, #091322 0%, #0c182a 50%, #08101c 100%);
     border-right: 1px solid rgba(56, 189, 248, 0.18);
-    padding: 16px 8px;
+    padding: 10px 7px;
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
@@ -958,8 +958,8 @@ const CSS = `
   }
 
   .sidebar.collapsed {
-    width: 68px;
-    padding: 12px 4px;
+    width: 60px;
+    padding: 10px 4px;
     align-items: center;
   }
 
@@ -967,16 +967,16 @@ const CSS = `
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 12px;
-    padding-bottom: 8px;
+    margin-bottom: 8px;
+    padding-bottom: 5px;
     border-bottom: 1px solid rgba(255, 255, 255, 0.1);
     width: 100%;
   }
 
   .sidebar.collapsed .sidebar-header-row {
     justify-content: center;
-    margin-bottom: 8px;
-    padding-bottom: 6px;
+    margin-bottom: 6px;
+    padding-bottom: 5px;
   }
 
   .sidebar.collapsed nav {
@@ -988,14 +988,14 @@ const CSS = `
 
   .nav-caption {
     color: #64748b;
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 800;
-    letter-spacing: 1.4px;
+    letter-spacing: 1px;
     text-transform: uppercase;
-    padding: 10px 8px 8px;
+    padding: 4px 6px;
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
   }
   .nav-caption::after {
     content: "";
@@ -1048,29 +1048,30 @@ const CSS = `
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  /* Industrial Steel Main Menu Button Cards (Prominent Primary Level) */
+  /* Industrial Steel Main Menu Button Cards (Compact Primary Level) */
   .nav-card-btn {
     width: 100%;
     position: relative;
     overflow: hidden;
     display: flex;
     align-items: center;
-    gap: 11px;
+    gap: 8px;
     text-align: left;
     border: 1px solid rgba(56, 189, 248, 0.24);
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
     color: #f8fafc;
-    padding: 11px 12px;
-    margin-bottom: 7px;
-    border-radius: 9px;
-    font-size: 13.5px;
+    padding: 6px 9px;
+    margin-bottom: 4px;
+    border-radius: 7px;
+    font-size: 11.5px;
     font-weight: 700;
-    letter-spacing: 0.2px;
+    line-height: 1.25;
+    letter-spacing: 0.15px;
     cursor: pointer;
     transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   }
 
   /* Dark steel protective overlay */
@@ -1164,9 +1165,9 @@ const CSS = `
   }
 
   .nav-card-btn .nav-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
     background: linear-gradient(135deg, rgba(14, 165, 233, 0.24) 0%, rgba(15, 23, 42, 0.85) 100%);
     border: 1px solid rgba(56, 189, 248, 0.4);
     display: grid;
@@ -1174,7 +1175,7 @@ const CSS = `
     color: #38bdf8;
     flex-shrink: 0;
     transition: all 0.2s ease;
-    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.28);
   }
   .nav-card-btn:not(.nav-overview-hero) .nav-icon {
     background: linear-gradient(135deg, rgba(14, 165, 233, 0.2) 0%, rgba(15, 23, 42, 0.8) 100%);
@@ -1220,19 +1221,19 @@ const CSS = `
   }
 
   .sidebar.collapsed .nav-card-btn {
-    width: 48px;
-    height: 44px;
+    width: 42px;
+    height: 36px;
     padding: 0;
     justify-content: center;
     align-items: center;
     margin: 0 auto;
-    border-radius: 8px;
+    border-radius: 7px;
     position: relative;
   }
 
   .sidebar.collapsed .nav-card-btn .nav-icon {
-    width: 28px;
-    height: 28px;
+    width: 24px;
+    height: 24px;
     display: grid;
     place-items: center;
     margin: 0;
@@ -1273,27 +1274,27 @@ const CSS = `
   .nav-submenu {
     display: flex;
     flex-direction: column;
-    padding-left: 10px;
-    margin-left: 18px;
+    padding-left: 8px;
+    margin-left: 14px;
     border-left: 1.5px dashed rgba(56, 189, 248, 0.28);
-    margin-bottom: 10px;
+    margin-bottom: 6px;
     margin-top: 2px;
-    gap: 2px;
+    gap: 1px;
   }
 
   .nav-sub-btn {
     width: 100%;
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     text-align: left;
     border: 1px solid transparent;
     border-left: 2px solid transparent;
     background: transparent;
     color: #94a3b8;
-    padding: 6px 10px;
-    border-radius: 6px;
-    font-size: 11px;
+    padding: 5px 8px;
+    border-radius: 5px;
+    font-size: 10.5px;
     font-weight: 500;
     transition:
       background 0.18s ease,
@@ -1350,8 +1351,8 @@ const CSS = `
   }
 
   .sidebar.collapsed .nav-sub-btn {
-    width: 40px;
-    height: 40px;
+    width: 34px;
+    height: 34px;
     padding: 0;
     justify-content: center;
     align-items: center;
@@ -2320,11 +2321,11 @@ const CSS = `
       position: fixed !important;
       top: 0 !important;
       left: 0 !important;
-      width: 290px !important;
+      width: 248px !important;
       max-width: 85vw !important;
       height: 100vh !important;
       height: 100dvh !important;
-      padding: 16px 12px !important;
+      padding: 12px 10px !important;
       border-right: 1px solid rgba(56, 189, 248, 0.3) !important;
       border-bottom: 0 !important;
       background: #091322 !important;
@@ -2344,16 +2345,16 @@ const CSS = `
       display: flex !important;
       align-items: center !important;
       justify-content: space-between !important;
-      padding: 0 4px 10px 4px !important;
-      margin-bottom: 12px !important;
+      padding: 0 4px 8px 4px !important;
+      margin-bottom: 8px !important;
       border-bottom: 1px solid rgba(56, 189, 248, 0.2) !important;
     }
 
     .sidebar-header-title {
-      font-size: 13px !important;
+      font-size: 11.5px !important;
       font-weight: 700 !important;
       color: #38bdf8 !important;
-      letter-spacing: 0.5px !important;
+      letter-spacing: 0.4px !important;
       margin: 0 !important;
     }
 
@@ -2362,8 +2363,8 @@ const CSS = `
       background: rgba(255, 255, 255, 0.08) !important;
       border: 1px solid rgba(255, 255, 255, 0.2) !important;
       color: #cbd5e1 !important;
-      width: 32px !important;
-      height: 32px !important;
+      width: 28px !important;
+      height: 28px !important;
       border-radius: 6px !important;
       place-items: center !important;
       cursor: pointer !important;
@@ -2379,7 +2380,7 @@ const CSS = `
     .nav-caption {
       display: block !important;
       color: #38bdf8 !important;
-      font-size: 11px !important;
+      font-size: 10px !important;
       font-weight: 700 !important;
       margin: 0 !important;
     }
@@ -2391,21 +2392,21 @@ const CSS = `
     .nav-submenu {
       display: flex !important;
       flex-direction: column !important;
-      padding-left: 10px !important;
-      margin-left: 18px !important;
+      padding-left: 8px !important;
+      margin-left: 14px !important;
       border-left: 1.5px dashed rgba(56, 189, 248, 0.28) !important;
-      margin-bottom: 8px !important;
-      gap: 2px !important;
+      margin-bottom: 6px !important;
+      gap: 1px !important;
     }
 
     .nav-sub-btn {
       width: 100% !important;
       margin: 0 !important;
-      padding: 6px 10px !important;
+      padding: 5px 8px !important;
       border-left: 1px solid transparent !important;
       border-bottom: 1px solid transparent !important;
-      border-radius: 6px !important;
-      font-size: 11px !important;
+      border-radius: 5px !important;
+      font-size: 10.5px !important;
     }
 
     .nav-sub-btn.active {
@@ -5864,7 +5865,7 @@ function WmsApp({
                           title={translations.executiveOverview}
                         >
                           <span className="nav-icon">
-                            <LayoutDashboard size={18} />
+                            <LayoutDashboard size={15} />
                           </span>
                         </button>
 
@@ -5888,7 +5889,7 @@ function WmsApp({
                           title={item.label}
                         >
                           <span className="nav-icon">
-                            <Icon size={18} />
+                            <Icon size={15} />
                           </span>
                         </button>
                       );
@@ -5919,7 +5920,7 @@ function WmsApp({
                           title={item.label}
                         >
                           <span className="nav-icon">
-                            <Icon size={18} />
+                            <Icon size={15} />
                           </span>
                         </button>
                       );
@@ -5944,7 +5945,7 @@ function WmsApp({
                           title={item.label}
                         >
                           <span className="nav-icon">
-                            <Icon size={18} />
+                            <Icon size={15} />
                           </span>
                         </button>
                       );
@@ -5971,7 +5972,7 @@ function WmsApp({
                         title={translations.executiveOverview}
                       >
                         <span className="nav-icon">
-                          <LayoutDashboard size={16} />
+                          <LayoutDashboard size={14} />
                         </span>
                         <span>{translations.executiveOverview}</span>
                       </button>
@@ -5979,7 +5980,7 @@ function WmsApp({
 
                     {/* 2. Material Handling Parent Menu */}
                     {materialHandlingSubmenu.length > 0 && (
-                    <div style={{ marginTop: 8, marginBottom: 4 }}>
+                    <div style={{ marginTop: 4, marginBottom: 2 }}>
                       <button
                         type="button"
                         className={`nav-card-btn ${
@@ -5994,9 +5995,9 @@ function WmsApp({
                         }}
                         title={translations.materialHandling}
                       >
-                        <div style={{ display: "flex", alignItems: "center", gap: 10, justifyContent: "flex-start", width: "100%" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "flex-start", width: "100%" }}>
                           <span className="nav-icon">
-                            <Truck size={16} />
+                            <Truck size={14} />
                           </span>
                           <span>{translations.materialHandling}</span>
                         </div>
@@ -6006,7 +6007,7 @@ function WmsApp({
                             transform: materialHandlingExpanded ? "rotate(0deg)" : "rotate(-90deg)",
                           }}
                         >
-                          <ChevronDown size={14} />
+                          <ChevronDown size={12} />
                         </span>
                       </button>
 
@@ -6051,7 +6052,7 @@ function WmsApp({
 
                     {/* 3. Warehouse Inventory items promoted directly to top-level menu buttons */}
                     {warehouseInventoryItems.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, marginBottom: 4 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 4, marginBottom: 2 }}>
                       {warehouseInventoryItems.map((item) => {
                         const Icon = item.icon;
                         const isActive = active === item.id;
@@ -6067,7 +6068,7 @@ function WmsApp({
                                     (isSlit && slitMenuExpanded) ||
                                     (isCoil && coilMenuExpanded) ||
                                     (isRm && rmMenuExpanded)
-                                      ? 4
+                                      ? 2
                                       : 0,
                                 }}
                               >
@@ -6103,9 +6104,9 @@ function WmsApp({
                                   }}
                                   title={item.label}
                                 >
-                                  <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
                                     <span className="nav-icon">
-                                      <Icon size={16} />
+                                      <Icon size={14} />
                                     </span>
                                     <span>{item.label}</span>
                                   </div>
@@ -6126,7 +6127,7 @@ function WmsApp({
                                           : "rotate(-90deg)",
                                       }}
                                     >
-                                      <ChevronDown size={14} />
+                                      <ChevronDown size={12} />
                                     </span>
                                   )}
                                 </button>
@@ -6600,7 +6601,7 @@ function WmsApp({
 
                     {/* 4. Administration items promoted directly to top-level menu buttons */}
                     {administrationItems.length > 0 && (
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, marginBottom: 4 }}>
+                    <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 4, marginBottom: 2 }}>
                       {administrationItems.map((item) => {
                         const Icon = item.icon;
                         const isActive = active === item.id;
@@ -6629,9 +6630,9 @@ function WmsApp({
                               }}
                               title={item.label}
                             >
-                              <div style={{ display: "flex", alignItems: "center", gap: 10, width: "100%" }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 8, width: "100%" }}>
                                 <span className="nav-icon">
-                                  <Icon size={16} />
+                                  <Icon size={14} />
                                 </span>
                                 <span>{item.label}</span>
                               </div>
@@ -6642,7 +6643,7 @@ function WmsApp({
                                     transform: adminMenuExpanded ? "rotate(0deg)" : "rotate(-90deg)",
                                   }}
                                 >
-                                  <ChevronDown size={14} />
+                                  <ChevronDown size={12} />
                                 </span>
                               )}
                             </button>
