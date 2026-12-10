@@ -185,7 +185,7 @@ function formatThaiMonthHeader(ym: string): string {
 function listDatesInRange(startYmd: string, endYmd: string): string[] {
   const dates: string[] = [];
   let cursor = startYmd;
-  for (let i = 0; i < 95 && cursor <= endYmd; i += 1) {
+  for (let i = 0; i < 370 && cursor <= endYmd; i += 1) {
     dates.push(cursor);
     cursor = addDaysToYmd(cursor, 1);
   }
@@ -252,7 +252,7 @@ export function AdminWorkforceStatsView({
   const [highlightTab, setHighlightTab] = useState<HighlightTab>("top_ot");
   const [detailEmployeeId, setDetailEmployeeId] = useState<string | null>(null);
 
-  // Resolve effective start/end YMD (capped at 90 days for custom ranges)
+  // Resolve effective start/end YMD (supports up to 1 full year / 366 days for custom ranges)
   const dateRange = useMemo(() => {
     if (preset === "this_month" || preset === "prev_month") {
       const bounds = getMonthBounds(selectedMonthYm);
@@ -282,7 +282,7 @@ export function AdminWorkforceStatsView({
     const safeEnd = getSafeDateYmd(customEndYmd);
     const orderedStart = safeStart <= safeEnd ? safeStart : safeEnd;
     const rawEnd = safeStart <= safeEnd ? safeEnd : safeStart;
-    const maxAllowedEnd = addDaysToYmd(orderedStart, 89);
+    const maxAllowedEnd = addDaysToYmd(orderedStart, 365);
     const cappedEnd = rawEnd <= maxAllowedEnd ? rawEnd : maxAllowedEnd;
     return {
       startYmd: orderedStart,

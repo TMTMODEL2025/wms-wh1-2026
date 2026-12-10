@@ -262,31 +262,49 @@ export function subscribeDailyOtPlan(
   onError?: (error: unknown) => void
 ): () => void {
   const safeDate = getSafeDateYmd(dateYmd);
-  const docRef = doc(db, WMS_DAILY_OT_PLANS_COLLECTION, safeDate);
+  try {
+    const docRef = doc(db, WMS_DAILY_OT_PLANS_COLLECTION, safeDate);
 
-  return onSnapshot(
-    docRef,
-    (snapshot) => {
-      if (!snapshot.exists()) {
-        onUpdate(null);
-        return;
+    return onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          onUpdate(null);
+          return;
+        }
+        const normalized = normalizeDailyOtPlanDoc(
+          safeDate,
+          snapshot.data() as Partial<DailyOtPlanDoc>
+        );
+        saveCachedDailyOtPlan(normalized);
+        onUpdate(normalized);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(
+            error,
+            OperationType.GET,
+            `${WMS_DAILY_OT_PLANS_COLLECTION}/${safeDate}`
+          );
+        } catch (handledErr) {
+          console.error("DailyOtPlan subscription error:", handledErr);
+        }
+        onError?.(error);
       }
-      const normalized = normalizeDailyOtPlanDoc(
-        safeDate,
-        snapshot.data() as Partial<DailyOtPlanDoc>
-      );
-      saveCachedDailyOtPlan(normalized);
-      onUpdate(normalized);
-    },
-    (error) => {
+    );
+  } catch (error) {
+    try {
       handleFirestoreError(
         error,
         OperationType.GET,
         `${WMS_DAILY_OT_PLANS_COLLECTION}/${safeDate}`
       );
-      onError?.(error);
+    } catch (handledErr) {
+      console.error("DailyOtPlan subscription setup failed:", handledErr);
     }
-  );
+    onError?.(error);
+    return () => {};
+  }
 }
 
 export async function fetchDailyOtPlan(dateYmd: string): Promise<DailyOtPlanDoc | null> {
@@ -313,6 +331,8 @@ export async function fetchDailyOtPlan(dateYmd: string): Promise<DailyOtPlanDoc 
   }
 }
 
+const memoryOtPlanCache = new Map<string, DailyOtPlanDoc>();
+
 export async function fetchDailyOtPlansForRange(
   startYmd: string,
   endYmd: string
@@ -322,8 +342,8 @@ export async function fetchDailyOtPlansForRange(
   const result: Record<string, DailyOtPlanDoc> = {};
 
   let cursor = safeStart;
-  for (let i = 0; i < 95 && cursor <= safeEnd; i += 1) {
-    const cached = loadCachedDailyOtPlan(cursor);
+  for (let i = 0; i < 370 && cursor <= safeEnd; i += 1) {
+    const cached = memoryOtPlanCache.get(cursor) ?? loadCachedDailyOtPlan(cursor);
     if (cached) {
       result[cursor] = cached;
     }
@@ -335,9 +355,10 @@ export async function fetchDailyOtPlansForRange(
       collection(db, WMS_DAILY_OT_PLANS_COLLECTION),
       where("dateYmd", ">=", safeStart),
       where("dateYmd", "<=", safeEnd),
-      limit(100)
+      limit(400)
     );
     const snap = await getDocs(q);
+    const fetchedDocs: DailyOtPlanDoc[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as Partial<DailyOtPlanDoc>;
       const docYmd = isValidYmd(String(data?.dateYmd || docSnap.id))
@@ -345,9 +366,16 @@ export async function fetchDailyOtPlansForRange(
         : null;
       if (!docYmd) return;
       const normalized = normalizeDailyOtPlanDoc(docYmd, data);
-      saveCachedDailyOtPlan(normalized);
+      memoryOtPlanCache.set(docYmd, normalized);
       result[docYmd] = normalized;
+      fetchedDocs.push(normalized);
     });
+
+    // Keep localStorage light by persisting only the newest 14 days
+    fetchedDocs
+      .sort((a, b) => b.dateYmd.localeCompare(a.dateYmd))
+      .slice(0, 14)
+      .forEach((docItem) => saveCachedDailyOtPlan(docItem));
   } catch (error) {
     handleFirestoreError(
       error,
@@ -364,6 +392,7 @@ export async function saveDailyOtPlan(record: DailyOtPlanDoc): Promise<DailyOtPl
     ...record,
     updatedAt: new Date().toISOString(),
   });
+  memoryOtPlanCache.set(normalized.dateYmd, normalized);
   saveCachedDailyOtPlan(normalized);
 
   try {

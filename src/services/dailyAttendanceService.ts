@@ -305,6 +305,8 @@ export async function fetchDailyAttendance(
   }
 }
 
+const memoryAttendanceCache = new Map<string, DailyAttendanceDoc>();
+
 export async function fetchMonthlyDailyAttendance(
   startYmd: string,
   endYmd: string
@@ -313,10 +315,10 @@ export async function fetchMonthlyDailyAttendance(
   const safeEnd = getSafeDateYmd(endYmd);
   const result: Record<string, DailyAttendanceDoc> = {};
 
-  // Pre-seed from localStorage cache for every date in range (up to 95 days)
+  // Pre-seed from in-memory & localStorage cache for every date in range (up to 370 days / 1 full year)
   let cursor = safeStart;
-  for (let i = 0; i < 95 && cursor <= safeEnd; i += 1) {
-    const cached = loadCachedDailyAttendance(cursor);
+  for (let i = 0; i < 370 && cursor <= safeEnd; i += 1) {
+    const cached = memoryAttendanceCache.get(cursor) ?? loadCachedDailyAttendance(cursor);
     if (cached) {
       result[cursor] = cached;
     }
@@ -328,9 +330,10 @@ export async function fetchMonthlyDailyAttendance(
       collection(db, WMS_DAILY_ATTENDANCE_COLLECTION),
       where("dateYmd", ">=", safeStart),
       where("dateYmd", "<=", safeEnd),
-      limit(100)
+      limit(400)
     );
     const snap = await getDocs(q);
+    const fetchedDocs: DailyAttendanceDoc[] = [];
     snap.forEach((docSnap) => {
       const data = docSnap.data() as Partial<DailyAttendanceDoc>;
       const docYmd = isValidYmd(String(data?.dateYmd || docSnap.id))
@@ -338,9 +341,16 @@ export async function fetchMonthlyDailyAttendance(
         : null;
       if (!docYmd) return;
       const normalized = normalizeDailyAttendanceDoc(docYmd, data);
-      saveCachedDailyAttendance(normalized);
+      memoryAttendanceCache.set(docYmd, normalized);
       result[docYmd] = normalized;
+      fetchedDocs.push(normalized);
     });
+
+    // Only write the newest 14 fetched dates into localStorage so full-year queries never fill 5 MB browser quota
+    fetchedDocs
+      .sort((a, b) => b.dateYmd.localeCompare(a.dateYmd))
+      .slice(0, 14)
+      .forEach((docItem) => saveCachedDailyAttendance(docItem));
   } catch (error) {
     handleFirestoreError(
       error,
@@ -359,6 +369,7 @@ export async function saveDailyAttendance(
     ...record,
     updatedAt: new Date().toISOString(),
   });
+  memoryAttendanceCache.set(normalized.dateYmd, normalized);
   saveCachedDailyAttendance(normalized);
 
   try {
