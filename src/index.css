@@ -4041,6 +4041,80 @@ table.rm-stock-table tbody td.rm-col-right {
     color: #93c5fd !important;
   }
 
+  /* Scoped Compact SAP Fiori Density for Coil & RM Sheet Management (aligned with Transport Operations) */
+  .coil-fiori-page .filterbar,
+  .rm-fiori-page .filterbar {
+    padding: 8px 12px;
+    gap: 6px;
+    background: #ffffff;
+    border-bottom: 1px solid #d9e0e5;
+  }
+  .dark .coil-fiori-page .filterbar,
+  .shell.theme-dark .coil-fiori-page .filterbar,
+  .dark .rm-fiori-page .filterbar,
+  .shell.theme-dark .rm-fiori-page .filterbar {
+    background: #0d1b33;
+    border-bottom-color: #1e3a5f;
+  }
+  .coil-fiori-page .field,
+  .rm-fiori-page .field {
+    height: 30px;
+    min-height: 30px;
+    padding: 4px 9px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    line-height: 1.25;
+    border-color: #b9c9d2;
+  }
+  .dark .coil-fiori-page .field,
+  .shell.theme-dark .coil-fiori-page .field,
+  .dark .rm-fiori-page .field,
+  .shell.theme-dark .rm-fiori-page .field {
+    border-color: #1e3a5f;
+  }
+  .coil-fiori-page table,
+  .rm-fiori-page table {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .coil-fiori-page thead th,
+  .rm-fiori-page thead th,
+  .rm-fiori-page table.rm-stock-table thead th {
+    padding: 7px 10px;
+    font-size: 11px;
+    line-height: 1.3;
+    font-weight: 700;
+    color: #4a5568;
+    background: #f2f5f7;
+    border-bottom: 1px solid #d9e0e5;
+  }
+  .dark .coil-fiori-page thead th,
+  .shell.theme-dark .coil-fiori-page thead th,
+  .dark .rm-fiori-page thead th,
+  .shell.theme-dark .rm-fiori-page thead th,
+  .dark .rm-fiori-page table.rm-stock-table thead th,
+  .shell.theme-dark .rm-fiori-page table.rm-stock-table thead th {
+    color: #cbd5e1;
+    background: #0a162b;
+    border-bottom-color: #1e3a5f;
+  }
+  .coil-fiori-page tbody td,
+  .rm-fiori-page tbody td,
+  .rm-fiori-page table.rm-stock-table tbody td {
+    padding: 6px 10px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    border-bottom: 1px solid #e5eaee;
+  }
+  .dark .coil-fiori-page tbody td,
+  .shell.theme-dark .coil-fiori-page tbody td,
+  .dark .rm-fiori-page tbody td,
+  .shell.theme-dark .rm-fiori-page tbody td,
+  .dark .rm-fiori-page table.rm-stock-table tbody td,
+  .shell.theme-dark .rm-fiori-page table.rm-stock-table tbody td {
+    border-bottom-color: #1e3a5f;
+  }
+
   @media print {
     .topbar, .sidebar, .heading-actions, .filterbar, .notice, .footer, .button {
       display: none !important;

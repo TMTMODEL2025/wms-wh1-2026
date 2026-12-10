@@ -399,9 +399,9 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
   return (
     <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
       {/* Top Bar: Building Group Switcher + Live Batch Search + Live Bay KPIs */}
-      <div className="shrink-0 bg-[#0d1629] border border-[#1e3154] rounded-xl p-2 shadow-sm flex flex-wrap items-center justify-between gap-2">
+      <div className="shrink-0 bg-[#0d1629] border border-[#1e3154] rounded-[6px] p-1.5 shadow-xs flex flex-wrap items-center justify-between gap-1.5">
         {/* 4 Building Group Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           {BUILDING_GROUPS.map((grp) => {
             const info = groupCounts[grp.id];
             const active = grp.id === selectedGroupId;
@@ -410,16 +410,16 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                 key={grp.id}
                 type="button"
                 onClick={() => handleSelectGroup(grp.id)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border transition-colors cursor-pointer whitespace-nowrap ${
                   active
                     ? "bg-blue-600 text-white border-blue-400 shadow-xs"
                     : "bg-[#13203b] text-slate-300 border-[#22365c] hover:bg-[#1a2b4f] hover:text-white"
                 }`}
               >
-                <Building2 size={14} className="shrink-0" />
+                <Building2 size={12} className="shrink-0" />
                 <span>{isThai ? grp.labelTh : grp.labelEn}</span>
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-extrabold ${
+                  className={`px-1.5 py-0.5 rounded-[3px] text-[9.5px] font-bold leading-none ${
                     active
                       ? "bg-white/20 text-white"
                       : "bg-[#0a1222] text-sky-300"
@@ -433,11 +433,11 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
         </div>
 
         {/* Batch Search & Zoom-to-Focus */}
-        <div className="relative flex-1 min-w-[230px] max-w-md">
+        <div className="relative flex-1 min-w-[210px] max-w-md">
           <form onSubmit={handleBatchSearchSubmit} className="flex items-center gap-1.5">
             <div className="relative flex-1">
               <Search
-                size={14}
+                size={13}
                 className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
               />
               <input
@@ -452,7 +452,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                     ? "ค้นหา Batch / Coil No. เพื่อซูมโฟกัส 3D..."
                     : "Search Batch / Coil No. to focus..."
                 }
-                className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-[#091020] border border-[#253b63] text-xs text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-purple-400"
+                className="w-full h-[28px] pl-8 pr-6 rounded-[4px] bg-[#091020] border border-[#253b63] !text-[11.5px] text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-purple-400"
               />
               {searchQuery && (
                 <button
@@ -464,22 +464,22 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
                   aria-label="Clear search"
                 >
-                  <X size={13} />
+                  <X size={12} />
                 </button>
               )}
             </div>
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold cursor-pointer transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[4px] bg-purple-600 hover:bg-purple-500 text-white !text-[11px] font-semibold leading-none cursor-pointer transition-colors whitespace-nowrap"
             >
-              <Crosshair size={13} />
+              <Crosshair size={12} />
               <span>{isThai ? "ซูมโฟกัส" : "Focus"}</span>
             </button>
           </form>
 
           {/* Instant Search Suggestions Dropdown */}
           {searchSuggestions.length > 0 && (
-            <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-[#0d1629] border border-[#2a426d] rounded-lg shadow-xl overflow-hidden">
+            <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-[#0d1629] border border-[#2a426d] rounded-[6px] shadow-xl overflow-hidden">
               {searchSuggestions.map((coil) => {
                 const parsed = parseCoilLocationTo3D(coil.location);
                 return (
@@ -490,7 +490,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                       setSearchQuery(coil.batch);
                       focusCoilRecord(coil);
                     }}
-                    className="w-full px-3 py-2 text-left flex items-center justify-between gap-2 hover:bg-[#192949] text-xs border-b border-[#1b2d4d] last:border-b-0 cursor-pointer"
+                    className="w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-[#192949] text-[11.5px] border-b border-[#1b2d4d] last:border-b-0 cursor-pointer"
                   >
                     <div className="min-w-0">
                       <div className="font-mono font-bold text-slate-100 truncate">
@@ -501,7 +501,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                         {Number(coil.weightKg || 0).toLocaleString()} kg
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-blue-500/20 text-sky-300 font-bold text-[10px] shrink-0">
+                    <span className="px-1.5 py-0.5 rounded-[3px] bg-blue-500/20 text-sky-300 font-bold text-[10px] shrink-0">
                       {parsed.door}/{parsed.row}
                     </span>
                   </button>
@@ -511,25 +511,25 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
           )}
         </div>
 
-        {/* Live Bay Metrics */}
-        <div className="flex items-center gap-2 text-[11px] font-bold">
-          <div className="px-2.5 py-1 rounded-lg bg-[#13203b] border border-[#22365c] text-slate-200 flex items-center gap-1.5">
-            <Package size={13} className="text-sky-400" />
-            <span>
+        {/* Live Bay Metrics (Unified Compact Strip) */}
+        <div className="inline-flex items-center rounded-[4px] bg-[#13203b] border border-[#22365c] divide-x divide-[#22365c] text-[11px] font-semibold text-slate-200">
+          <div className="h-[28px] px-2.5 flex items-center gap-1.5 whitespace-nowrap">
+            <Package size={12} className="text-sky-400" />
+            <span className="font-mono tabular-nums">
               {layout.stats.totalCoils.toLocaleString()}{" "}
-              {isThai ? "ม้วน" : "coils"}
+              <span className="font-sans text-slate-400">{isThai ? "ม้วน" : "coils"}</span>
             </span>
           </div>
-          <div className="px-2.5 py-1 rounded-lg bg-[#13203b] border border-[#22365c] text-slate-200 flex items-center gap-1.5">
-            <Scale size={13} className="text-emerald-400" />
-            <span>
+          <div className="h-[28px] px-2.5 flex items-center gap-1.5 whitespace-nowrap">
+            <Scale size={12} className="text-emerald-400" />
+            <span className="font-mono tabular-nums">
               {layout.stats.totalWeightTons.toFixed(2)}{" "}
-              {isThai ? "ตัน" : "t"}
+              <span className="font-sans text-slate-400">{isThai ? "ตัน" : "t"}</span>
             </span>
           </div>
-          <div className="hidden xl:flex px-2.5 py-1 rounded-lg bg-[#13203b] border border-[#22365c] text-slate-200 items-center gap-1.5">
-            <Box size={13} className="text-amber-400" />
-            <span>
+          <div className="hidden xl:flex h-[28px] px-2.5 items-center gap-1.5 whitespace-nowrap">
+            <Box size={12} className="text-amber-400" />
+            <span className="tabular-nums">
               {isThai ? "ใช้งานฐาน" : "Floor"} {utilizationPct}%
             </span>
           </div>
@@ -566,7 +566,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
       {/* =====================================================================
           MAIN 3D VIEWPORT CONTAINER (Fits remaining screen height, zero overflow)
          ===================================================================== */}
-      <div className="relative flex-1 min-h-0 w-full rounded-xl overflow-hidden border border-[#1e3154] bg-[#0b1324] shadow-lg select-none">
+      <div className="relative flex-1 min-h-0 w-full rounded-[6px] overflow-hidden border border-[#1e3154] bg-[#0b1324] shadow-md select-none">
         {/* WebGL Canvas Mount */}
         <div ref={canvasHostRef} className="absolute inset-0 w-full h-full overflow-hidden" />
 
@@ -779,9 +779,9 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                   <button
                     type="button"
                     onClick={() => engineRef.current?.focusOnSlot(selectedSlot)}
-                    className="w-full py-1.5 px-3 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    className="w-full h-[28px] px-3 rounded-[4px] bg-purple-600 hover:bg-purple-500 text-white !text-[11px] font-semibold leading-none flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <Crosshair size={13} />
+                    <Crosshair size={12} />
                     <span>{isThai ? "ซูมเข้าใกล้ม้วนนี้" : "Zoom to Coil"}</span>
                   </button>
                 </>
@@ -820,14 +820,14 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
         {/* ===================================================================
             BOTTOM COLLAPSIBLE 3D CONTROL DOCK (Faithful to Reference Image)
            =================================================================== */}
-        <div className="absolute left-3 right-3 bottom-3 z-20 flex flex-col items-start gap-2 pointer-events-none max-h-[calc(100%-24px)]">
-          {/* Collapse / Expand Toggle Pill */}
+        <div className="absolute left-2.5 right-2.5 bottom-2.5 z-20 flex flex-col items-start gap-1.5 pointer-events-none max-h-[calc(100%-20px)]">
+          {/* Collapse / Expand Toggle */}
           <button
             type="button"
             onClick={() => setDockVisible((v) => !v)}
-            className="pointer-events-auto shrink-0 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#0d1629]/95 hover:bg-[#152442] border border-[#273d66] text-slate-200 text-xs font-bold shadow-md cursor-pointer transition-colors"
+            className="pointer-events-auto shrink-0 inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-[4px] bg-[#0d1629]/95 hover:bg-[#152442] border border-[#273d66] text-slate-200 !text-[11px] font-semibold leading-none shadow-md cursor-pointer transition-colors"
           >
-            {dockVisible ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+            {dockVisible ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
             <span>
               {dockVisible
                 ? isThai
@@ -841,11 +841,11 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
 
           {/* Main Dock Panel */}
           {dockVisible && (
-            <div className="pointer-events-auto w-full max-h-[55vh] overflow-y-auto bg-[#0d1629]/95 border border-[#24385f] rounded-xl px-3 py-2 shadow-2xl space-y-2">
+            <div className="pointer-events-auto w-full max-h-[55vh] overflow-y-auto bg-[#0d1629]/95 border border-[#24385f] rounded-[6px] px-2.5 py-1.5 shadow-2xl space-y-1.5">
               {/* Row 1: Camera Presets (Left) + Compact Filters, Pending SAP, Crane Demo, Color Legend Toggle (Right) */}
               <div className="flex flex-wrap items-center justify-between gap-1.5">
                 {/* Camera Presets */}
-                <div className="inline-flex items-center bg-[#091020] border border-[#1f3255] rounded-lg p-0.5 gap-0.5">
+                <div className="inline-flex items-center bg-[#091020] border border-[#1f3255] rounded-[4px] p-0.5 gap-0.5">
                   {(
                     [
                       { id: "isometric", label: "Isometric" },
@@ -858,7 +858,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                       key={cam.id}
                       type="button"
                       onClick={() => handleCameraPreset(cam.id)}
-                      className={`px-2 py-1 rounded-md text-[11px] font-bold transition-colors cursor-pointer ${
+                      className={`h-[24px] px-2 rounded-[3px] !text-[10.5px] font-semibold leading-none transition-colors cursor-pointer ${
                         activeCameraPreset === cam.id
                           ? "bg-[#1e3358] text-white border border-[#38578f]"
                           : "text-slate-300 hover:text-white hover:bg-[#142340] border border-transparent"
@@ -870,21 +870,21 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                   <button
                     type="button"
                     onClick={() => handleCameraPreset("reset")}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold text-slate-300 hover:text-white hover:bg-[#142340] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 h-[24px] px-2 rounded-[3px] !text-[10.5px] font-semibold leading-none text-slate-300 hover:text-white hover:bg-[#142340] cursor-pointer transition-colors"
                   >
-                    <RotateCcw size={11} />
+                    <RotateCcw size={10} />
                     <span>Reset</span>
                   </button>
                 </div>
 
                 {/* Filters + Pending SAP + Crane Demo + Legend Toggle */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   {/* Door Filter */}
                   <select
                     value={doorFilter}
                     onChange={(e) => setDoorFilter(e.target.value)}
                     aria-label="Filter by Door"
-                    className="px-2 py-1 rounded-lg bg-[#091020] border border-[#243961] text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-blue-400 cursor-pointer"
+                    className="h-[26px] px-2 rounded-[4px] bg-[#091020] border border-[#243961] !text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-blue-400 cursor-pointer"
                   >
                     <option value="ALL">
                       {isThai ? "Door ทั้งหมด" : "All Doors"}
@@ -901,7 +901,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                     value={rowFilter}
                     onChange={(e) => setRowFilter(e.target.value)}
                     aria-label="Filter by Row"
-                    className="px-2 py-1 rounded-lg bg-[#091020] border border-[#243961] text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-blue-400 cursor-pointer"
+                    className="h-[26px] px-2 rounded-[4px] bg-[#091020] border border-[#243961] !text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-blue-400 cursor-pointer"
                   >
                     <option value="ALL">
                       {isThai ? "Row ทั้งหมด" : "All Rows"}
@@ -918,7 +918,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                     value={levelFilter}
                     onChange={(e) => setLevelFilter(e.target.value)}
                     aria-label="Filter by Level"
-                    className="px-2 py-1 rounded-lg bg-[#091020] border border-[#243961] text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-blue-400 cursor-pointer"
+                    className="h-[26px] px-2 rounded-[4px] bg-[#091020] border border-[#243961] !text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-blue-400 cursor-pointer"
                   >
                     <option value="ALL">
                       {isThai ? "Level ทั้งหมด" : "All Levels"}
@@ -932,30 +932,30 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
 
                   {/* Base Coils Per Row Stepper (Expandable 6..30 coils/row) */}
                   <div
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#091020] border border-[#243961] text-[11px] text-slate-200"
+                    className="inline-flex items-center gap-1 h-[26px] px-1.5 rounded-[4px] bg-[#091020] border border-[#243961] text-[11px] text-slate-200"
                     title={
                       isThai
                         ? "ปรับจำนวนม้วนฐานชั้นที่ 1 ต่อ 1 แถว (ขยายได้ 6 - 30 ลูก/แถว)"
                         : "Adjust Level 1 base coils per row (6 - 30 coils/row)"
                     }
                   >
-                    <span className="text-[11px] font-bold text-slate-400 whitespace-nowrap">
+                    <span className="text-[10.5px] font-semibold text-slate-400 whitespace-nowrap">
                       {isThai ? "ฐาน/แถว:" : "Base/Row:"}
                     </span>
                     <button
                       type="button"
                       onClick={() => handleUpdateBaseSlots(effectiveBaseSlotsPerRow - 1)}
                       disabled={effectiveBaseSlotsPerRow <= MIN_BASE_SLOTS_PER_ROW}
-                      className="w-5 h-5 rounded bg-[#13203b] hover:bg-[#1e3358] disabled:opacity-40 text-slate-200 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                      className="w-4 h-4 rounded-[3px] bg-[#13203b] hover:bg-[#1e3358] disabled:opacity-40 text-slate-200 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                       aria-label="Decrease coils per row"
                     >
-                      <Minus size={11} />
+                      <Minus size={10} />
                     </button>
                     <select
                       value={effectiveBaseSlotsPerRow}
                       onChange={(e) => handleUpdateBaseSlots(Number(e.target.value))}
                       aria-label="Coils per row"
-                      className="bg-transparent text-[11px] font-mono font-extrabold text-emerald-300 focus:outline-none cursor-pointer px-0.5"
+                      className="bg-transparent text-[11px] font-mono font-bold text-emerald-300 focus:outline-none cursor-pointer px-0.5"
                     >
                       {Array.from(
                         { length: MAX_BASE_SLOTS_PER_ROW - MIN_BASE_SLOTS_PER_ROW + 1 },
@@ -970,10 +970,10 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                       type="button"
                       onClick={() => handleUpdateBaseSlots(effectiveBaseSlotsPerRow + 1)}
                       disabled={effectiveBaseSlotsPerRow >= MAX_BASE_SLOTS_PER_ROW}
-                      className="w-5 h-5 rounded bg-[#13203b] hover:bg-[#1e3358] disabled:opacity-40 text-slate-200 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
+                      className="w-4 h-4 rounded-[3px] bg-[#13203b] hover:bg-[#1e3358] disabled:opacity-40 text-slate-200 inline-flex items-center justify-center cursor-pointer disabled:cursor-not-allowed"
                       aria-label="Increase coils per row"
                     >
-                      <Plus size={11} />
+                      <Plus size={10} />
                     </button>
                   </div>
 
@@ -981,14 +981,14 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setOnlyPendingSap((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-1 h-[26px] px-2 rounded-[4px] !text-[10.5px] font-semibold leading-none border cursor-pointer transition-colors whitespace-nowrap ${
                       onlyPendingSap
                         ? "bg-amber-500 text-slate-950 border-amber-300"
                         : "bg-amber-500/15 text-amber-300 border-amber-500/45 hover:bg-amber-500/25"
                     }`}
                   >
                     <span
-                      className={`w-2 h-2 rounded-full ${
+                      className={`w-1.5 h-1.5 rounded-full ${
                         onlyPendingSap ? "bg-slate-950" : "bg-amber-400"
                       }`}
                     />
@@ -1003,16 +1003,16 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setCraneDemoEnabled((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-1 h-[26px] px-2 rounded-[4px] !text-[10.5px] font-semibold leading-none border cursor-pointer transition-colors whitespace-nowrap ${
                       craneDemoEnabled
                         ? "bg-yellow-500 text-slate-950 border-yellow-300"
                         : "bg-[#111e38] text-slate-200 border-[#2b426d] hover:bg-[#1a2c4f]"
                     }`}
                   >
                     {craneDemoEnabled ? (
-                      <Square size={10} className="fill-current" />
+                      <Square size={9} className="fill-current" />
                     ) : (
-                      <Play size={10} />
+                      <Play size={9} />
                     )}
                     <span>Crane Demo</span>
                   </button>
@@ -1022,7 +1022,7 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                     type="button"
                     onClick={() => setLegendVisible((v) => !v)}
                     aria-expanded={legendVisible}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-1 h-[26px] px-2 rounded-[4px] !text-[10.5px] font-semibold leading-none border cursor-pointer transition-colors whitespace-nowrap ${
                       legendVisible
                         ? "bg-sky-500/20 text-sky-200 border-sky-400/50"
                         : "bg-[#111e38] text-slate-300 border-[#2b426d] hover:bg-[#1a2c4f] hover:text-white"
@@ -1033,12 +1033,12 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
                         : "Toggle color status legend"
                     }
                   >
-                    <Info size={12} className="shrink-0 text-sky-400" />
+                    <Info size={11} className="shrink-0 text-sky-400" />
                     <span>{isThai ? "สถานะสี" : "Legend"}</span>
                     {legendVisible ? (
-                      <ChevronUp size={12} className="shrink-0" />
+                      <ChevronUp size={11} className="shrink-0" />
                     ) : (
-                      <ChevronDown size={12} className="shrink-0" />
+                      <ChevronDown size={11} className="shrink-0" />
                     )}
                   </button>
                 </div>

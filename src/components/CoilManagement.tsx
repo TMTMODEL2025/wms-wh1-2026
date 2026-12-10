@@ -3332,14 +3332,14 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     <div
       className={
         activeMode === "warehouse_3d"
-          ? "flex-1 min-h-0 flex flex-col gap-2 overflow-hidden"
-          : "space-y-3 pb-16"
+          ? "coil-fiori-page flex-1 min-h-0 flex flex-col gap-2 overflow-hidden"
+          : "coil-fiori-page space-y-2.5 pb-12"
       }
     >
       {/* Top Control Bar: Sub-Tabs + Isolated Cloud DB Status & Real-Time Toggle */}
-      <div className="shrink-0 bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-2.5 shadow-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="shrink-0 bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-2 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-1.5">
         {/* Primary Sub-Tabs */}
-        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 w-full lg:w-auto">
+        <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1 w-full lg:w-auto">
           {TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeMode === tab.id;
@@ -3348,17 +3348,17 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveMode(tab.id)}
-                className={`inline-flex items-center justify-center gap-1.5 py-2 px-2.5 sm:px-3.5 rounded-lg text-[11px] sm:text-xs font-bold transition-all cursor-pointer border whitespace-nowrap ${
+                className={`inline-flex items-center justify-center gap-1.5 h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-semibold leading-none transition-colors cursor-pointer border whitespace-nowrap ${
                   isActive
                     ? tab.activeColor
-                    : "bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-[#0c1930] dark:text-slate-300 dark:hover:bg-[#152646] border-transparent"
+                    : "bg-[#f5f7f9] text-[#334155] hover:bg-[#eaf0f4] dark:bg-[#0c1930] dark:text-slate-300 dark:hover:bg-[#152646] border-transparent"
                 }`}
               >
-                <Icon size={14} className="flex-shrink-0" />
+                <Icon size={13} className="flex-shrink-0" />
                 <span className="truncate">{isThai ? tab.labelTh : tab.labelEn}</span>
                 {typeof tab.badgeCount === "number" && tab.badgeCount > 0 && (
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-extrabold ${
+                    className={`px-1.5 py-0.5 rounded-[3px] text-[9.5px] font-bold leading-none ${
                       isActive
                         ? "bg-white/25 text-white"
                         : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
@@ -3375,7 +3375,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
         {/* Right Utilities: Isolated DB Badge, Cloud Real-time Toggle, Reload, Sound, Reset */}
         <div className="flex items-center gap-1.5 ml-auto flex-wrap">
           <span
-            className="hidden xl:inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/60 text-sky-700 dark:text-sky-300"
+            className="hidden xl:inline-flex items-center gap-1 h-[28px] px-2 rounded-[4px] text-[10px] font-semibold bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/60 text-sky-700 dark:text-sky-300 whitespace-nowrap"
             title="ฐานข้อมูลแยกอิสระสำหรับเหล็กม้วน (dbCoil: coil_stock, coil_transactions, coil_staging, coil_layouts)"
           >
             <Database size={11} />
@@ -3399,7 +3399,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 nextState ? "success" : "info"
               );
             }}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold border cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 h-[28px] px-2 rounded-[4px] !text-[10.5px] font-semibold leading-none border cursor-pointer transition-colors whitespace-nowrap ${
               isCloudRealtime
                 ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100"
                 : "bg-slate-100 dark:bg-slate-800/70 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300"
@@ -3415,7 +3415,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
             }
           >
             <span
-              className={`w-2 h-2 rounded-full ${
+              className={`w-1.5 h-1.5 rounded-full ${
                 isCloudRealtime ? "bg-emerald-500 animate-pulse" : "bg-slate-400"
               }`}
             />
@@ -3433,7 +3433,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   "info"
                 );
               }}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold border bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 cursor-pointer"
+              className="inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-700 dark:text-blue-300 cursor-pointer whitespace-nowrap"
             >
               <RefreshCw size={12} className={isCloudLoading ? "animate-spin" : ""} />
               <span>{isThai ? "โหลดข้อมูล" : "Reload"}</span>
@@ -3443,7 +3443,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           <button
             type="button"
             onClick={() => setSoundEnabled(!soundEnabled)}
-            className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
+            className="inline-flex items-center justify-center h-[28px] w-[28px] rounded-[4px] border bg-slate-50 dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
             title={isThai ? "เปิด/ปิดเสียงแจ้งเตือนสแกน" : "Toggle Sound"}
           >
             {soundEnabled ? (
@@ -3560,9 +3560,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 }
               });
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 cursor-pointer"
+            className="inline-flex items-center gap-1 h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 cursor-pointer whitespace-nowrap"
           >
-            <Trash2 size={13} />
+            <Trash2 size={12} />
             <span className="hidden sm:inline">{isThai ? "รีเซ็ต" : "Reset"}</span>
           </button>
         </div>
@@ -3572,44 +3572,44 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           TAB 1: + รับเข้า (INBOUND COIL)
          ===================================================================== */}
       {activeMode === "inbound" && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {/* Inbound Source Type Switcher */}
-          <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f]">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[6px] bg-slate-100 dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f]">
             <button
               type="button"
               onClick={() => setInboundSourceType("external")}
-              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-semibold leading-none transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 inboundSourceType === "external"
                   ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-[#132240]"
               }`}
             >
-              <Factory size={15} />
+              <Factory size={13} />
               <span>{isThai ? "รับเข้าเหล็กม้วน" : "Supplier Mother Coil Inbound"}</span>
             </button>
             <button
               type="button"
               onClick={() => setInboundSourceType("internal")}
-              className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+              className={`h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-semibold leading-none transition-colors flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 inboundSourceType === "internal"
                   ? "bg-teal-600 text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-[#132240]"
               }`}
             >
-              <Cpu size={15} />
+              <Cpu size={13} />
               <span>{isThai ? "คืนคลัง" : "Return from Machine (CL01 - CL06, SM01 - SM04)"}</span>
             </button>
           </div>
 
           {/* Inbound Entry & Fast Shop-Floor Scanner Card */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4 shadow-xs space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 dark:border-[#1e3a5f] pb-2.5">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] pb-2">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-500">
-                  <ArrowDownRight size={18} />
+                <div className="w-7 h-7 rounded-[4px] bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
+                  <ArrowDownRight size={15} />
                 </div>
                 <div>
-                  <h2 className="text-sm font-extrabold text-slate-800 dark:text-slate-100 m-0">
+                  <h2 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
                     {inboundSourceType === "internal"
                       ? isThai
                         ? "สแกนรับเหล็กม้วนคืนคลัง"
@@ -3618,7 +3618,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       ? "สแกนรับเข้าเหล็กม้วน (+รับเข้า)"
                       : "Scan Coil Inbound"}
                   </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">
+                  <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0 mt-0.5">
                     {isThai
                       ? "ทำตาม 4 ขั้นตอน: สแกน Batch → เลือกประตู → เลือกแถว → เลือกชั้น (ระบบแนะนำชั้นและลำดับวางต่ออัตโนมัติ)"
                       : "4-Step Inbound: Scan Batch → Select Door → Select Row → Select Level (Auto-recommended Slot)"}
@@ -3630,12 +3630,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
             {/* Machine Selector when in Return to Warehouse ("คืนคลัง") mode */}
             {inboundSourceType === "internal" && (
-              <div className="p-3 rounded-xl bg-teal-50/60 dark:bg-[#0c1930] border border-teal-200 dark:border-teal-900/60 space-y-1.5">
-                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                  <Cpu size={14} className="text-teal-500" />
+              <div className="p-2.5 rounded-[6px] bg-teal-50/60 dark:bg-[#0c1930] border border-teal-200 dark:border-teal-900/60 space-y-1.5">
+                <label className="text-[11.5px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                  <Cpu size={13} className="text-teal-500" />
                   <span>{isThai ? "รับคืนจากเครื่องจักร:" : "Return from Machine:"}</span>
                 </label>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   {SLITTING_MACHINES.map((m) => (
                     <button
                       key={m}
@@ -3644,10 +3644,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         setInboundMachine(m);
                         focusInboundBatchInput();
                       }}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-extrabold border cursor-pointer transition-all ${
+                      className={`h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border cursor-pointer transition-colors ${
                         inboundMachine === m
                           ? "bg-teal-600 text-white border-teal-500 shadow-xs"
-                          : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#1e3a5f] hover:border-teal-400"
+                          : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-300 border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-teal-400"
                       }`}
                     >
                       {m}
@@ -3701,13 +3701,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
 
               {/* Primary Action Row: Scan Button First + Optional Manual Key-in Toggle */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setIsCameraOpen(true)}
-                  className="flex-1 py-3 px-4 rounded-xl text-sm sm:text-base font-extrabold bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white shadow-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  className="flex-1 h-[32px] px-3.5 rounded-[4px] !text-[11.5px] font-semibold leading-none bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white shadow-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Camera size={18} />
+                  <Camera size={14} />
                   <span>
                     {isInboundLocationComplete
                       ? isThai
@@ -3728,13 +3728,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       focusInboundBatchInput();
                     }
                   }}
-                  className={`py-3 px-4 rounded-xl text-xs sm:text-sm font-bold border flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer ${
+                  className={`h-[32px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none border flex items-center justify-center gap-1.5 shrink-0 transition-colors cursor-pointer whitespace-nowrap ${
                     showInboundManualBatchInput
                       ? "bg-slate-200/80 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-300 dark:border-slate-600"
-                      : "bg-slate-50 dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#1e3a5f] hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400"
+                      : "bg-[#f5f7f9] dark:bg-[#0c1930] text-slate-700 dark:text-slate-200 border-[#b9c9d2] dark:border-[#1e3a5f] hover:border-emerald-400 hover:text-emerald-600 dark:hover:text-emerald-400"
                   }`}
                 >
-                  <Keyboard size={15} />
+                  <Keyboard size={13} />
                   <span>
                     {showInboundManualBatchInput
                       ? isThai
@@ -3744,20 +3744,20 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       ? "คีย์มือ (บาร์โค้ดชำรุด)"
                       : "Manual Key-in"}
                   </span>
-                  {showInboundManualBatchInput ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                  {showInboundManualBatchInput ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                 </button>
               </div>
 
               {/* Pending Scanned Batch Bar (when scanned before selecting location while manual input is hidden) */}
               {!showInboundManualBatchInput && inboundScanInput.trim() && (
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2 rounded-[6px] bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/70">
                   <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Barcode size={16} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
-                      <span className="text-xs font-bold text-slate-600 dark:text-slate-300 shrink-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Barcode size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <span className="text-[11.5px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                         {isThai ? "Batch ที่สแกนได้:" : "Scanned Batch:"}
                       </span>
-                      <span className="font-mono text-sm font-black text-emerald-700 dark:text-emerald-300 truncate">
+                      <span className="font-mono text-[12.5px] font-bold text-emerald-700 dark:text-emerald-300 truncate">
                         {inboundScanInput}
                       </span>
                     </div>
@@ -3765,21 +3765,21 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       type="button"
                       onClick={() => setInboundScanInput("")}
                       title={isThai ? "ล้างรหัส Batch" : "Clear Batch"}
-                      className="p-1 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer shrink-0"
+                      className="p-1 rounded-[4px] text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer shrink-0"
                     >
-                      <X size={14} />
+                      <X size={13} />
                     </button>
                   </div>
                   <button
                     type="submit"
                     disabled={!isInboundLocationComplete}
-                    className={`py-2 px-4 rounded-lg text-xs font-extrabold flex items-center justify-center gap-1.5 shrink-0 transition-all ${
+                    className={`h-[30px] px-3 rounded-[4px] !text-[11px] font-semibold leading-none flex items-center justify-center gap-1.5 shrink-0 transition-colors whitespace-nowrap ${
                       isInboundLocationComplete
                         ? "bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer"
                         : "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 cursor-not-allowed"
                     }`}
                   >
-                    {isInboundLocationComplete ? <Plus size={14} /> : <Lock size={13} />}
+                    {isInboundLocationComplete ? <Plus size={13} /> : <Lock size={12} />}
                     <span>
                       {isInboundLocationComplete
                         ? isThai
@@ -3795,7 +3795,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
               {/* Collapsible Manual Batch Key-in Panel (for damaged / unreadable barcodes) */}
               {showInboundManualBatchInput && (
-                <div className="p-3 rounded-xl bg-slate-50/90 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] space-y-2">
+                <div className="p-2.5 rounded-[6px] bg-[#f7f9fb] dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f] space-y-1.5">
                   <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                     <span className="flex items-center gap-1.5 font-semibold">
                       <Keyboard size={12} className="text-emerald-500" />
@@ -3810,15 +3810,15 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           setInboundScanInput("");
                           focusInboundBatchInput();
                         }}
-                        className="text-[11px] font-bold text-slate-400 hover:text-red-500 cursor-pointer"
+                        className="text-[11px] font-semibold text-slate-400 hover:text-red-500 cursor-pointer"
                       >
                         {isThai ? "ล้างช่อง" : "Clear"}
                       </button>
                     )}
                   </div>
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
                     <div className="relative flex-1 flex items-center">
-                      <Barcode size={18} className="absolute left-3.5 text-emerald-500" />
+                      <Barcode size={15} className="absolute left-2.5 text-emerald-500" />
                       <input
                         ref={inboundBatchInputRef}
                         type="text"
@@ -3834,7 +3834,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             ? "พิมพ์รหัส Batch แล้วเลือก ประตู → แถว → ชั้น ด้านล่างให้ครบก่อนบันทึก..."
                             : "Type Batch, then select Door → Row → Level below before saving..."
                         }
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl text-sm sm:text-base font-mono font-black border-2 border-emerald-500 dark:border-emerald-500 bg-white dark:bg-[#111e38] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                        className="w-full h-[32px] pl-8 pr-3 rounded-[4px] !text-[12px] font-mono font-bold border border-emerald-500 dark:border-emerald-500 bg-white dark:bg-[#111e38] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
                       />
                     </div>
                     <button
@@ -3847,13 +3847,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             : "Select Door, Row, and Level before saving"
                           : undefined
                       }
-                      className={`py-2.5 px-5 rounded-xl text-xs sm:text-sm font-extrabold shadow-sm flex items-center justify-center gap-1.5 shrink-0 transition-all ${
+                      className={`h-[32px] px-3.5 rounded-[4px] !text-[11.5px] font-semibold leading-none shadow-xs flex items-center justify-center gap-1.5 shrink-0 transition-colors whitespace-nowrap ${
                         isInboundLocationComplete
                           ? "bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
                           : "bg-slate-200 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-300 dark:border-slate-700 cursor-not-allowed"
                       }`}
                     >
-                      {isInboundLocationComplete ? <Plus size={16} /> : <Lock size={15} />}
+                      {isInboundLocationComplete ? <Plus size={14} /> : <Lock size={13} />}
                       <span>
                         {isInboundLocationComplete
                           ? isThai
@@ -3870,25 +3870,25 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
             </form>
 
             {/* STEPS 2, 3, 4: Guided Door -> Row -> Level (Sequential Selection) */}
-            <div className="p-3.5 rounded-xl bg-slate-50/90 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] space-y-3.5">
+            <div className="p-2.5 rounded-[6px] bg-[#f7f9fb] dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f] space-y-2.5">
               {/* STEP 2: Select Door (Synced with 3D Warehouse: E7, E8, H9, H10, H7, 05, 21) */}
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                    <span className="w-5 h-5 rounded-full bg-emerald-600 text-white text-[11px] font-black inline-flex items-center justify-center">
+                  <label className="text-[11.5px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                    <span className="w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px] font-bold inline-flex items-center justify-center">
                       2
                     </span>
-                    <Building2 size={14} className="text-emerald-500" />
+                    <Building2 size={13} className="text-emerald-500" />
                     <span>{isThai ? "เลือกประตูที่วาง (เช่น E7 หรือ E8):" : "Step 2: Select Door (e.g. E7, E8):"}</span>
                   </label>
                   <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-bold ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] border text-[10.5px] font-semibold ${
                       isInboundLocationComplete
                         ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-600 dark:text-emerald-400"
                         : "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300"
                     }`}
                   >
-                    <Lock size={11} />
+                    <Lock size={10} />
                     <span>
                       {isInboundLocationComplete
                         ? isThai
@@ -3908,7 +3908,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     </span>
                   </span>
                 </div>
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-2">
+                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-1.5">
                   {INBOUND_BUILDINGS.map((doorCode) => {
                     const isSelected = hasSelectedInboundDoor && inboundBuilding.toUpperCase() === doorCode;
                     const doorCount = inboundDoorCoilCounts[doorCode] || 0;
@@ -3917,16 +3917,16 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         key={doorCode}
                         type="button"
                         onClick={() => handleSelectInboundBuilding(doorCode)}
-                        className={`py-2 px-3 rounded-xl text-sm font-black border transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                        className={`h-[30px] px-2 rounded-[4px] !text-[11.5px] font-bold leading-none border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                           isSelected
-                            ? "bg-emerald-600 text-white border-emerald-500 shadow-sm ring-2 ring-emerald-500/30"
-                            : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#1e3a5f] hover:border-emerald-400"
+                            ? "bg-emerald-600 text-white border-emerald-500 shadow-xs ring-1 ring-emerald-500/30"
+                            : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-emerald-400"
                         }`}
                       >
-                        <MapPin size={14} className={isSelected ? "text-white" : "text-emerald-500"} />
+                        <MapPin size={12} className={isSelected ? "text-white" : "text-emerald-500"} />
                         <span>{doorCode}</span>
                         <span
-                          className={`text-[10px] px-1.5 py-0.2 rounded font-bold ${
+                          className={`text-[9.5px] px-1 py-0.5 rounded-[3px] font-semibold leading-none ${
                             isSelected
                               ? "bg-white/20 text-white"
                               : "bg-slate-100 dark:bg-[#0a1428] text-slate-500 dark:text-slate-400"
@@ -3941,10 +3941,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
 
               {/* STEP 3: Select Row (Revealed only after Door is selected) */}
-              <div className="pt-2.5 border-t border-slate-200/70 dark:border-[#1e3a5f]/80">
-                <label className="text-xs font-extrabold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 mb-2">
+              <div className="pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f]/80">
+                <label className="text-[11.5px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 mb-1.5">
                   <span
-                    className={`w-5 h-5 rounded-full text-white text-[11px] font-black inline-flex items-center justify-center ${
+                    className={`w-4 h-4 rounded-full text-white text-[10px] font-bold inline-flex items-center justify-center ${
                       hasSelectedInboundDoor ? "bg-emerald-600" : "bg-slate-400 dark:bg-slate-600"
                     }`}
                   >
@@ -3961,8 +3961,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   </span>
                 </label>
                 {!hasSelectedInboundDoor ? (
-                  <div className="px-3 py-2.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-[#0f1c33]/60 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                    <Info size={14} className="text-amber-500 shrink-0" />
+                  <div className="px-2.5 py-2 rounded-[4px] border border-dashed border-slate-300 dark:border-slate-700 bg-white/60 dark:bg-[#0f1c33]/60 text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                    <Info size={13} className="text-amber-500 shrink-0" />
                     <span>
                       {isThai
                         ? "กรุณาเลือกประตูที่วางในขั้นตอนที่ 2 ก่อน เพื่อแสดงรายการแถวและจำนวนม้วนของประตูนั้น"
@@ -3970,7 +3970,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     </span>
                   </div>
                 ) : (
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1">
                     {INBOUND_QUICK_ROWS.map((r) => {
                       const rowNum = parseInt(r, 10);
                       const isRowActive = hasSelectedInboundRow && inboundRow.toUpperCase() === r;
@@ -3982,17 +3982,17 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           key={r}
                           type="button"
                           onClick={() => handleSelectInboundRow(r, true)}
-                          className={`min-w-[52px] h-10 px-2.5 rounded-lg text-xs font-black border transition-all cursor-pointer flex flex-col items-center justify-center leading-tight ${
+                          className={`min-w-[46px] h-[34px] px-2 rounded-[4px] !text-[11px] font-bold border transition-colors cursor-pointer flex flex-col items-center justify-center leading-tight ${
                             isRowActive
-                              ? "bg-emerald-600 text-white border-emerald-500 shadow-xs ring-2 ring-emerald-500/25"
+                              ? "bg-emerald-600 text-white border-emerald-500 shadow-xs ring-1 ring-emerald-500/25"
                               : isFullRow
                               ? "bg-red-50 dark:bg-red-950/30 text-red-600 dark:text-red-300 border-red-200 dark:border-red-800/60"
-                              : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-slate-200 dark:border-[#1e3a5f] hover:border-emerald-400"
+                              : "bg-white dark:bg-[#111e38] text-slate-700 dark:text-slate-200 border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-emerald-400"
                           }`}
                         >
                           <span>{isThai ? `แถว ${r}` : `R${r}`}</span>
                           <span
-                            className={`text-[9.5px] font-bold ${
+                            className={`text-[9px] font-semibold ${
                               isRowActive
                                 ? "text-emerald-100"
                                 : isFullRow
@@ -4012,7 +4012,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       value={inboundRow}
                       onChange={(e) => handleSelectInboundRow(e.target.value, false)}
                       placeholder={isThai ? "ระบุแถว..." : "Row..."}
-                      className="w-24 h-10 px-2.5 rounded-lg text-xs font-mono font-bold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-900 dark:text-white"
+                      className="w-20 h-[34px] px-2 rounded-[4px] !text-[11px] font-mono font-bold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-slate-900 dark:text-white"
                       title={isThai ? "พิมพ์เลขแถวที่วางเองได้" : "Type custom row"}
                     />
                   </div>
@@ -4156,12 +4156,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         type="button"
                         aria-disabled={isLocked}
                         onClick={() => handleSelectInboundLevel(lv)}
-                        className={`text-left p-2.5 rounded-xl border transition-all space-y-2 ${
+                        className={`text-left p-2 rounded-[6px] border transition-colors space-y-1.5 ${
                           isLocked
-                            ? "bg-slate-50/80 dark:bg-[#0c162b] border-slate-200 dark:border-slate-800 opacity-75 cursor-not-allowed"
+                            ? "bg-slate-50/80 dark:bg-[#0c162b] border-[#d9e0e5] dark:border-slate-800 opacity-75 cursor-not-allowed"
                             : isSelected
                             ? `${t.selectedCard} cursor-pointer`
-                            : `bg-white dark:bg-[#111e38] border-slate-200 dark:border-[#1e3a5f] ${t.hoverCard} cursor-pointer`
+                            : `bg-white dark:bg-[#111e38] border-[#d9e0e5] dark:border-[#1e3a5f] ${t.hoverCard} cursor-pointer`
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5">
@@ -4600,11 +4600,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               return `${c.batch} ${c.location}`.toLowerCase().includes(q);
             });
             return (
-              <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl overflow-hidden shadow-xs">
-                <div className="px-4 py-3 border-b border-slate-200 dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Layers size={15} className="text-emerald-500" />
-                    <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+              <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+                <div className="px-3.5 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Layers size={14} className="text-emerald-500" />
+                    <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                       {isThai
                         ? `รายการรับเข้าล่าสุด (${availableInboundCoils.length} รายการ)`
                         : `Recent Inbound Coils (${availableInboundCoils.length})`}
@@ -4617,8 +4617,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       value={inboundSearch}
                       onChange={(e) => setInboundSearch(e.target.value)}
                       placeholder={isThai ? "ค้นหา Batch หรือ Location..." : "Search Batch or Location..."}
-                      className="field w-full rounded-md font-normal border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
-                      style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px 7px 32px", borderRadius: 6, fontSize: 12 }}
+                      className="field w-full !h-[30px] !min-h-[30px] !pl-8 !pr-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-emerald-500"
                     />
                   </div>
                 </div>
@@ -4674,21 +4673,21 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           TAB 2: จ่ายออก (ISSUE / OPERATOR RECEIVE AT MACHINE)
          ===================================================================== */}
       {activeMode === "operator_receive" && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {/* Machine Selection Grid Card for Operator */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4 shadow-xs space-y-3">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 text-xs font-extrabold flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-500 dark:text-indigo-400 text-[11px] font-bold flex items-center justify-center">
                   1
                 </span>
                 <div>
-                  <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                  <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                     {isThai
                       ? "เลือกเครื่องจักรของผู้ปฏิบัติงาน (Operator Machine Selection)"
                       : "Operator Machine Selection"}
                   </span>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">
+                  <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0">
                     {isThai
                       ? "เลือกเครื่องจักรเพื่อดูรายการใบสั่งเบิกที่เจ้าหน้าที่คลังเตรียมไว้ (สถานะ 'เตรียมแล้ว') และกดสแกนจ่ายออกเข้าเครื่อง"
                       : "Select machine to view staged Pick Lists and scan to issue coils"}
@@ -4697,7 +4696,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
 
               {/* Machine Category Filter Buttons */}
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1">
                 {COIL_MACHINE_CATEGORIES.map((cat) => {
                   const isActive = activeMachineCategory === cat.id;
                   return (
@@ -4710,10 +4709,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           setSelectedMachineId(cat.machines[0]);
                         }
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                      className={`h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border transition-colors cursor-pointer whitespace-nowrap ${
                         isActive
                           ? "bg-indigo-600 text-white border-indigo-500 shadow-xs"
-                          : "bg-slate-50 dark:bg-[#0c1930] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-[#1e3a5f]"
+                          : "bg-[#f5f7f9] dark:bg-[#0c1930] text-slate-600 dark:text-slate-300 border-[#d9e0e5] dark:border-[#1e3a5f]"
                       }`}
                     >
                       {cat.label}
@@ -4746,29 +4745,29 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     key={mId}
                     type="button"
                     onClick={() => setSelectedMachineId(mId)}
-                    className={`p-2 rounded-xl border text-left transition-all cursor-pointer relative ${
+                    className={`p-1.5 rounded-[4px] border text-left transition-colors cursor-pointer relative ${
                       isSelected
-                        ? "bg-indigo-600/15 dark:bg-indigo-500/20 border-indigo-500 ring-2 ring-indigo-500/30"
-                        : "bg-slate-50/70 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] hover:border-indigo-400"
+                        ? "bg-indigo-600/15 dark:bg-indigo-500/20 border-indigo-500 ring-1 ring-indigo-500/30"
+                        : "bg-[#f7f9fb] dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-indigo-400"
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-xs font-extrabold font-mono ${
+                        className={`text-[11.5px] font-bold font-mono ${
                           isSelected
                             ? "text-indigo-600 dark:text-indigo-300"
-                            : "text-slate-800 dark:text-slate-100"
+                            : "text-[#1d2d3e] dark:text-slate-100"
                         }`}
                       >
                         {mId}
                       </span>
                       {readyCount > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-amber-500 text-white text-[9.5px] font-extrabold">
+                        <span className="px-1.5 py-0.5 rounded-[3px] bg-amber-500 text-white text-[9.5px] font-bold leading-none">
                           {readyCount}
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {totalCount > 0
                         ? `${issuedCount}/${totalCount} ${isThai ? "จ่ายแล้ว" : "Issued"}`
                         : isThai
@@ -4782,18 +4781,18 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           </div>
 
           {/* Operator Scan to Issue & Machine Orders Table */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4 shadow-xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-[#1e3a5f]">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="w-6 h-6 rounded-full bg-indigo-500/20 text-indigo-400 text-xs font-extrabold flex items-center justify-center">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="w-5 h-5 rounded-full bg-indigo-500/20 text-indigo-500 dark:text-indigo-400 text-[11px] font-bold flex items-center justify-center">
                   2
                 </span>
-                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                   {isThai
                     ? `รายการใบสั่งเบิกที่เตรียมไว้สำหรับเครื่อง:`
                     : `Staged Pick Lists for Machine:`}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-600 dark:text-indigo-300 font-mono font-extrabold text-xs">
+                <span className="px-2 py-0.5 rounded-[4px] bg-indigo-500/15 border border-indigo-500/35 text-indigo-600 dark:text-indigo-300 font-mono font-bold text-[11.5px]">
                   {selectedMachineId}
                 </span>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -4815,13 +4814,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   setIsOperatorScannerOpen(true);
                 }}
                 disabled={machineFilteredOrders.length === 0}
-                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${
+                className={`h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                   machineFilteredOrders.length > 0
                     ? "bg-indigo-600 hover:bg-indigo-500 text-white shadow-xs cursor-pointer"
                     : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
                 }`}
               >
-                <ScanLine size={15} />
+                <ScanLine size={13} />
                 <span>
                   {isThai
                     ? `สแกนจ่ายเข้าเครื่อง ${selectedMachineId}`
@@ -4893,57 +4892,57 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     return (
                       <div
                         key={ord.orderNo}
-                        className="rounded-xl border border-slate-200 dark:border-[#1e3a5f] overflow-hidden"
+                        className="rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f] overflow-hidden"
                       >
                         <div
                           onClick={() => toggleOrderExpand(ord.orderNo)}
-                          className="px-3.5 py-2.5 bg-slate-100/80 dark:bg-[#0c1930] border-b border-slate-200 dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 cursor-pointer hover:bg-slate-200/60 dark:hover:bg-[#132647] transition-colors"
+                          className="px-3 py-1.5 bg-[#f7f9fb] dark:bg-[#0c1930] border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 cursor-pointer hover:bg-[#edf2f6] dark:hover:bg-[#132647] transition-colors"
                         >
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <button
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 toggleOrderExpand(ord.orderNo);
                               }}
-                              className="w-6 h-6 rounded-md bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
+                              className="w-5 h-5 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
                             >
-                              {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                              {isExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                             </button>
-                            <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                               Order:
                             </span>
-                            <span className="font-mono font-extrabold text-xs text-indigo-600 dark:text-indigo-300">
+                            <span className="font-mono font-bold text-[12px] text-indigo-600 dark:text-indigo-300">
                               {ord.orderNo}
                             </span>
                             {ord.isTemporary && (
-                              <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[10px] font-extrabold">
+                              <span className="px-1.5 py-0.5 rounded-[3px] bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[10px] font-bold">
                                 {isThai ? "เบิกฉุกเฉิน (TEMP)" : "TEMP"}
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[10.5px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded-[3px] bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[10.5px] font-semibold">
                               Machine: {ord.machineId}
                             </span>
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-[10.5px] text-slate-400">
                               ({ord.createdDate} {ord.createdAt})
                             </span>
                           </div>
 
-                          <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             {pendingPrepCount > 0 && (
-                              <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-slate-500/15 text-slate-500 dark:text-slate-400">
+                              <span className="px-2 py-0.5 rounded-[3px] text-[10px] font-semibold bg-slate-500/15 text-slate-500 dark:text-slate-400">
                                 {isThai
                                   ? `คลังยังไม่ได้เตรียม: ${pendingPrepCount}`
                                   : `Unprepared: ${pendingPrepCount}`}
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded-full text-[10.5px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400">
+                            <span className="px-2 py-0.5 rounded-[3px] text-[10px] font-semibold bg-amber-500/20 text-amber-600 dark:text-amber-400">
                               {isThai
                                 ? `เตรียมแล้ว (รอสแกนจ่าย): ${readyToReceiveCount}`
                                 : `Ready to Issue: ${readyToReceiveCount}`}
                             </span>
                             <span
-                              className={`px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold ${
+                              className={`px-2 py-0.5 rounded-[3px] text-[10px] font-bold ${
                                 isAllIssued
                                   ? "bg-emerald-500/20 text-emerald-500"
                                   : "bg-indigo-500/20 text-indigo-500"
@@ -4969,7 +4968,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                 setIsOperatorCameraActive(true);
                                 setIsOperatorScannerOpen(true);
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                              className="h-[26px] px-2.5 rounded-[4px] bg-indigo-600 hover:bg-indigo-500 text-white !text-[11px] font-semibold leading-none inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                             >
                               <ScanLine size={12} />
                               <span>{isThai ? "สแกนจ่าย" : "Scan Issue"}</span>
@@ -4982,7 +4981,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                   e.stopPropagation();
                                   handleDismissCompletedOrder(ord);
                                 }}
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                                className="h-[26px] px-2.5 rounded-[4px] bg-emerald-600 hover:bg-emerald-500 text-white !text-[11px] font-semibold leading-none inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
                               >
                                 <CheckCircle2 size={12} />
                                 <span>{isThai ? "เสร็จสิ้น (ซ่อนใบเบิก)" : "Complete"}</span>
@@ -5145,9 +5144,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           </div>
 
           {/* Issue History Table */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl overflow-hidden shadow-xs">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-[#1e3a5f]">
-              <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="px-3.5 py-2 bg-[#f7f9fb] dark:bg-[#0d1b33] border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
+              <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 {isThai ? "ประวัติการตัดจ่ายออกเหล็กม้วนล่าสุด" : "Recent Coil Issue History"}
               </span>
             </div>
@@ -5199,21 +5198,21 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           TAB 3: - เตรียมเบิก (OUTBOUND STAGING / PICKLIST PREP)
          ===================================================================== */}
       {activeMode === "outbound" && (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {/* Step 1: Machine Selection & Officer Import / Emergency TEMP Actions */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4 shadow-xs space-y-3">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-400 text-xs font-extrabold flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-500 dark:text-blue-400 text-[11px] font-bold flex items-center justify-center">
                   1
                 </span>
                 <div>
-                  <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                  <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                     {isThai
                       ? "เลือกเครื่องจักรที่จะนำใบสั่งเบิกไปใช้ (Target Machine Selection)"
                       : "Select Target Machine for Pick List"}
                   </span>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0">
+                  <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0">
                     {isThai
                       ? "เพิ่มใบสั่งเบิกจากตาราง SAP หรือเบิกฉุกเฉิน (TEMP) แล้วสแกนบาร์โค้ด Batch เพื่อเปลี่ยนสถานะเป็น 'เตรียมแล้ว'"
                       : "Import SAP Pick List or Emergency TEMP staging, then scan Batches to mark as Staged"}
@@ -5221,9 +5220,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {/* Machine Category Filter Buttons */}
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {COIL_MACHINE_CATEGORIES.map((cat) => {
                     const isActive = activeMachineCategory === cat.id;
                     return (
@@ -5236,10 +5235,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             setSelectedMachineId(cat.machines[0]);
                           }
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                        className={`h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border transition-colors cursor-pointer whitespace-nowrap ${
                           isActive
                             ? "bg-blue-600 text-white border-blue-500 shadow-xs"
-                            : "bg-slate-50 dark:bg-[#0c1930] text-slate-600 dark:text-slate-300 border-slate-200 dark:border-[#1e3a5f]"
+                            : "bg-[#f5f7f9] dark:bg-[#0c1930] text-slate-600 dark:text-slate-300 border-[#d9e0e5] dark:border-[#1e3a5f]"
                         }`}
                       >
                         {cat.label}
@@ -5252,14 +5251,14 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenEmergencyModal}
-                  className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-amber-600 hover:bg-amber-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-amber-600 hover:bg-amber-500 text-white shadow-xs flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                   title={
                     isThai
                       ? "เตรียมเบิกฉุกเฉินก่อนได้รับเลข Order จากวางแผน (ระบบจะจับคู่ให้อัตโนมัติเมื่อนำเข้าใบสั่งเบิกภายหลัง)"
                       : "Emergency Pre-Staging before receiving SAP Order"
                   }
                 >
-                  <Zap size={14} />
+                  <Zap size={12} />
                   <span>{isThai ? "เบิกฉุกเฉิน (TEMP)" : "Emergency (TEMP)"}</span>
                 </button>
 
@@ -5273,9 +5272,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     setImportError("");
                     setIsImportModalOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                  className="h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                 >
-                  <FileSpreadsheet size={14} />
+                  <FileSpreadsheet size={12} />
                   <span>
                     {isThai
                       ? "+ เพิ่มใบสั่งเบิก (สำหรับเจ้าหน้าที่)"
@@ -5309,29 +5308,29 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     key={mId}
                     type="button"
                     onClick={() => setSelectedMachineId(mId)}
-                    className={`p-2 rounded-xl border text-left transition-all cursor-pointer relative ${
+                    className={`p-1.5 rounded-[4px] border text-left transition-colors cursor-pointer relative ${
                       isSelected
-                        ? "bg-blue-600/15 dark:bg-blue-500/20 border-blue-500 ring-2 ring-blue-500/30"
-                        : "bg-slate-50/70 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] hover:border-blue-400"
+                        ? "bg-blue-600/15 dark:bg-blue-500/20 border-blue-500 ring-1 ring-blue-500/30"
+                        : "bg-[#f7f9fb] dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] hover:border-blue-400"
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-xs font-extrabold font-mono ${
+                        className={`text-[11.5px] font-bold font-mono ${
                           isSelected
                             ? "text-blue-600 dark:text-blue-300"
-                            : "text-slate-800 dark:text-slate-100"
+                            : "text-[#1d2d3e] dark:text-slate-100"
                         }`}
                       >
                         {mId}
                       </span>
                       {mOrders.length > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-500 dark:text-blue-300 text-[9.5px] font-extrabold">
+                        <span className="px-1.5 py-0.5 rounded-[3px] bg-blue-500/20 text-blue-600 dark:text-blue-300 text-[9.5px] font-bold leading-none">
                           {mOrders.length} {isThai ? "ใบ" : "Ord"}
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
                       {mOrders.length > 0
                         ? `${stagedCount}/${stagedCount + pendingCount} ${
                             isThai ? "เตรียมแล้ว" : "Staged"
@@ -5347,22 +5346,22 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           </div>
 
           {/* Step 2: Order Selection & Pick List Table for Selected Machine */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4 shadow-xs space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200 dark:border-[#1e3a5f]">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="w-6 h-6 rounded-full bg-amber-500/20 text-amber-400 text-xs font-extrabold flex items-center justify-center">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-500 dark:text-amber-400 text-[11px] font-bold flex items-center justify-center">
                   2
                 </span>
-                <span className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
+                <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                   {isThai ? "รายการใบสั่งเบิก (Pick List) ของเครื่อง:" : "Pick List Orders for Machine:"}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-lg bg-blue-500/20 border border-blue-500/40 text-blue-500 dark:text-blue-300 font-mono font-extrabold text-xs">
+                <span className="px-2 py-0.5 rounded-[4px] bg-blue-500/15 border border-blue-500/35 text-blue-600 dark:text-blue-300 font-mono font-bold text-[11.5px]">
                   {selectedMachineId}
                 </span>
               </div>
 
               {/* Order Tabs & Action Buttons */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {machineFilteredOrders.map((ord) => {
                   const isOrdSelected = activeOrder?.orderNo === ord.orderNo;
                   const doneCount = ord.items.filter(
@@ -5373,18 +5372,18 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       key={ord.orderNo}
                       type="button"
                       onClick={() => setSelectedOrderNo(ord.orderNo)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold border transition-all cursor-pointer flex items-center gap-1.5 ${
+                      className={`h-[28px] px-2.5 rounded-[4px] !text-[11px] font-mono font-semibold leading-none border transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                         isOrdSelected
                           ? ord.isTemporary
                             ? "bg-amber-600 text-white border-amber-500 shadow-xs"
                             : "bg-blue-600 text-white border-blue-500 shadow-xs"
-                          : "bg-slate-50 dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#1e3a5f]"
+                          : "bg-[#f5f7f9] dark:bg-[#0c1930] text-slate-700 dark:text-slate-300 border-[#d9e0e5] dark:border-[#1e3a5f]"
                       }`}
                     >
-                      {ord.isTemporary && <Zap size={12} />}
+                      {ord.isTemporary && <Zap size={11} />}
                       <span>Order: {ord.orderNo}</span>
                       <span
-                        className={`px-1.5 py-0.2 rounded text-[10px] ${
+                        className={`px-1 py-0.5 rounded-[3px] text-[9.5px] leading-none ${
                           isOrdSelected
                             ? "bg-white/20 text-white"
                             : "bg-slate-200 dark:bg-slate-800 text-slate-500"
@@ -5410,13 +5409,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     setIsOutboundScannerOpen(true);
                   }}
                   disabled={!activeOrder}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold flex items-center gap-1.5 transition-all ${
+                  className={`h-[28px] px-3 rounded-[4px] !text-[11px] font-semibold leading-none flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                     activeOrder
                       ? "bg-blue-600 hover:bg-blue-500 text-white shadow-xs cursor-pointer"
                       : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
                   }`}
                 >
-                  <ScanLine size={15} />
+                  <ScanLine size={13} />
                   <span>{isThai ? "สแกนบาร์โค้ด" : "Scan Barcode"}</span>
                 </button>
               </div>
@@ -5424,8 +5423,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
             {/* Active Pick List Table */}
             {!activeOrder ? (
-              <div className="py-10 text-center space-y-2">
-                <ClipboardList size={28} className="mx-auto text-slate-400 opacity-50" />
+              <div className="py-8 text-center space-y-1.5">
+                <ClipboardList size={26} className="mx-auto text-slate-400 opacity-50" />
                 <div className="text-xs font-bold text-slate-500 dark:text-slate-300">
                   {isThai
                     ? `ยังไม่มีใบสั่งเบิกสำหรับเครื่องจักร ${selectedMachineId}`
@@ -5448,28 +5447,28 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   return (
                     <div
                       onClick={() => toggleOrderExpand(activeOrder.orderNo)}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0c1930] border border-slate-200/80 dark:border-[#1e3a5f] text-xs cursor-pointer hover:bg-slate-100 dark:hover:bg-[#132647] transition-colors"
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-[6px] bg-[#f7f9fb] dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f] text-[11.5px] cursor-pointer hover:bg-[#edf2f6] dark:hover:bg-[#132647] transition-colors"
                     >
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             toggleOrderExpand(activeOrder.orderNo);
                           }}
-                          className="w-6 h-6 rounded-md bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
+                          className="w-5 h-5 rounded-[4px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer"
                         >
-                          {isOrderExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                          {isOrderExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
                         </button>
                         <span>
                           <strong className="text-slate-500 dark:text-slate-400">Order:</strong>{" "}
-                          <span className="font-mono font-extrabold text-blue-600 dark:text-blue-300">
+                          <span className="font-mono font-bold text-blue-600 dark:text-blue-300">
                             {activeOrder.orderNo}
                           </span>
                         </span>
                         {activeOrder.isTemporary && (
-                          <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[10.5px] font-extrabold flex items-center gap-1">
-                            <Zap size={11} />
+                          <span className="px-1.5 py-0.5 rounded-[3px] bg-amber-500/20 border border-amber-500/40 text-amber-600 dark:text-amber-300 text-[10px] font-bold flex items-center gap-1">
+                            <Zap size={10} />
                             <span>
                               {isThai
                                 ? "ใบเบิกฉุกเฉิน (รอจับคู่ Order จริง)"
@@ -5478,23 +5477,23 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           </span>
                         )}
                         {activeOrder.matchedOrderNo && (
-                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 text-[10.5px] font-bold">
+                          <span className="px-1.5 py-0.5 rounded-[3px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-300 text-[10px] font-semibold">
                             Matched: {activeOrder.matchedOrderNo}
                           </span>
                         )}
                         <span>
                           <strong className="text-slate-500 dark:text-slate-400">Machine:</strong>{" "}
-                          <span className="font-extrabold text-amber-500">
+                          <span className="font-bold text-amber-500">
                             {activeOrder.machineId}
                           </span>
                         </span>
-                        <span className="text-slate-400 text-[11px]">
+                        <span className="text-slate-400 text-[10.5px]">
                           {isThai ? "สร้างเมื่อ:" : "Created:"} {activeOrder.createdDate}{" "}
                           {activeOrder.createdAt}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-1.5 flex-wrap">
                         {activeOrder.isTemporary && (
                           <button
                             type="button"
@@ -5502,18 +5501,18 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                               e.stopPropagation();
                               handleManualMatchTempOrder(activeOrder.orderNo);
                             }}
-                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-extrabold text-[11px] flex items-center gap-1 cursor-pointer transition-colors"
+                            className="h-[26px] px-2 rounded-[4px] bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-semibold !text-[10.5px] leading-none flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                           >
-                            <CheckCircle2 size={12} />
+                            <CheckCircle2 size={11} />
                             <span>
                               {isThai ? "ผูกเลข Order จริง" : "Match Real Order"}
                             </span>
                           </button>
                         )}
-                        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                           {isThai ? "ความคืบหน้าการเตรียมเบิก:" : "Progress:"}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-500/20 text-emerald-500">
+                        <span className="px-2 py-0.5 rounded-[3px] text-[11px] font-bold bg-emerald-500/20 text-emerald-600 dark:text-emerald-400">
                           {doneCount} / {activeOrder.items.length}{" "}
                           {isThai ? "รายการ" : "Items"}
                         </span>
@@ -5524,9 +5523,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             e.stopPropagation();
                             setDeleteModalOrderNo(activeOrder.orderNo);
                           }}
-                          className="px-2 py-1 rounded-lg text-[11px] font-bold border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-300 flex items-center gap-1 cursor-pointer transition-all"
+                          className="h-[26px] px-2 rounded-[4px] !text-[10.5px] font-semibold leading-none border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-300 flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap"
                         >
-                          <Trash2 size={12} />
+                          <Trash2 size={11} />
                           <span>{isThai ? "ลบใบสั่งเบิก" : "Delete"}</span>
                         </button>
                       </div>
@@ -5755,19 +5754,19 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         )}
 
                         {/* Action Bar: Save Draft vs Confirm Outbound Preparation */}
-                        <div className="mt-2 pt-3 border-t border-slate-200 dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
+                        <div className="mt-2 pt-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             {isThai
                               ? "สามารถกด 'บันทึกใบสั่งเบิก (พักไว้สแกนต่อ)' เพื่อกลับมาสแกนต่อภายหลัง หรือกด 'ยืนยันการเตรียมเบิก' เมื่อเตรียมเสร็จสิ้น"
                               : "Save draft to continue scanning later, or confirm outbound preparation when finished."}
                           </div>
-                          <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => handleSaveOutboundDraft(activeOrder.orderNo)}
-                              className="px-3.5 py-2 rounded-lg text-xs font-extrabold bg-slate-100 hover:bg-slate-200 dark:bg-[#0c1930] dark:hover:bg-[#162a4a] text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-[#1e3a5f] flex items-center gap-1.5 cursor-pointer transition-all"
+                              className="h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none bg-[#f5f7f9] hover:bg-[#e8eef3] dark:bg-[#0c1930] dark:hover:bg-[#162a4a] text-slate-700 dark:text-slate-200 border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
                             >
-                              <Save size={14} className="text-blue-500" />
+                              <Save size={13} className="text-blue-500" />
                               <span>
                                 {isThai
                                   ? "บันทึกใบสั่งเบิก (พักไว้สแกนต่อ)"
@@ -5777,9 +5776,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             <button
                               type="button"
                               onClick={() => handleConfirmOutboundFinal(activeOrder.orderNo)}
-                              className="px-4 py-2 rounded-lg text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer transition-all"
+                              className="h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap"
                             >
-                              <CheckCircle2 size={14} />
+                              <CheckCircle2 size={13} />
                               <span>
                                 {isThai
                                   ? "ยืนยันการเตรียมเบิก"
@@ -5899,10 +5898,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           )}
 
           {/* Scan & Select Coils to Relocate */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl p-4 shadow-xs space-y-3">
-            <form onSubmit={(e) => handleRelocateScanAdd(e)} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] space-y-2.5">
+            <form onSubmit={(e) => handleRelocateScanAdd(e)} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                   {isThai ? "1. สแกนบาร์โค้ดม้วนเหล็กที่ต้องการย้าย" : "1. Scan Coil Barcode"}
                 </label>
                 <input
@@ -5910,21 +5909,21 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   value={relocateScanInput}
                   onChange={(e) => setRelocateScanInput(e.target.value)}
                   placeholder={isThai ? "สแกนรหัส Batch เพื่อเพิ่มเข้าคิวย้าย..." : "Scan Batch..."}
-                  className="w-full px-3 py-2 rounded-lg text-xs font-mono font-bold border border-purple-400 dark:border-purple-700 bg-white dark:bg-[#0c1930]"
+                  className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold border border-purple-400 dark:border-purple-700 bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                   {isThai ? "2. เลือกหรือพิมพ์ Layout ปลายทาง" : "2. Target Layout Bay"}
                 </label>
                 <input
                   type="text"
                   value={relocateTargetLocation}
                   onChange={(e) => setRelocateTargetLocation(e.target.value.toUpperCase())}
-                  className={`w-full px-3 py-2 rounded-lg text-xs font-mono font-bold border bg-white dark:bg-[#0c1930] ${
+                  className={`w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold border bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 ${
                     relocatePlacementValidation && !relocatePlacementValidation.valid
                       ? "border-red-500 text-red-600 dark:text-red-400"
-                      : "border-slate-300 dark:border-[#1e3a5f]"
+                      : "border-[#b9c9d2] dark:border-[#1e3a5f]"
                   }`}
                 />
                 {relocatePlacementValidation && !relocatePlacementValidation.valid && (
@@ -5942,9 +5941,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 <button
                   type="button"
                   onClick={handleConfirmRelocate}
-                  className="w-full py-2 px-4 rounded-lg text-xs font-extrabold bg-purple-600 hover:bg-purple-500 text-white cursor-pointer flex items-center justify-center gap-1.5"
+                  className="w-full h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none bg-purple-600 hover:bg-purple-500 text-white cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                 >
-                  <ArrowRightLeft size={14} />
+                  <ArrowRightLeft size={13} />
                   <span>
                     {isThai
                       ? `ยืนยันย้าย Layout (${selectedRelocateBatches.length} ม้วน -> ${relocateTargetLocation})`
@@ -6011,52 +6010,60 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           TAB 5: สต๊อก (COIL STOCK BALANCE & INVENTORY OVERVIEW)
          ===================================================================== */}
       {activeMode === "stock_balance" && (
-        <div className="space-y-3">
-          {/* 4 KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-            <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] border-t-3 border-t-cyan-500 rounded-xl p-3">
-              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+        <div className="space-y-2.5">
+          {/* Unified Compact SAP Fiori 4-Column KPI Strip (aligned with Transport Operations) */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 rounded-[6px] border border-[#d9e0e5] bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-[#1e3a5f] dark:bg-[#111e38] [&>*:nth-child(odd)]:border-r [&>*:nth-child(-n+2)]:border-b lg:[&>*:not(:last-child)]:border-r lg:[&>*]:border-b-0 [&>*]:border-[#e5eaee] dark:[&>*]:border-[#1e3a5f]">
+            <div className="px-3.5 py-2 sm:px-4 sm:py-2.5">
+              <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
                 {isThai ? "สต๊อกเหล็กม้วนคงเหลือรวม" : "Total Active Coils"}
               </div>
-              <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
-                {activeStockCoils.length.toLocaleString()}{" "}
-                <span className="text-xs font-semibold text-slate-400">
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-white">
+                  {activeStockCoils.length.toLocaleString()}
+                </span>
+                <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
                   {isThai ? "ม้วน" : "Coils"}
                 </span>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] border-t-3 border-t-emerald-500 rounded-xl p-3">
-              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <div className="px-3.5 py-2 sm:px-4 sm:py-2.5">
+              <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
                 {isThai ? "น้ำหนักสต๊อกรวม (ตัน / kg)" : "Total Stock Weight"}
               </div>
-              <div className="text-xl font-black text-emerald-500 mt-1">
-                {totalActiveTons.toLocaleString()}{" "}
-                <span className="text-xs font-semibold text-slate-400">
+              <div className="mt-0.5 flex items-baseline gap-1.5 flex-wrap">
+                <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#107e3e] dark:text-emerald-400">
+                  {totalActiveTons.toLocaleString()}
+                </span>
+                <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
                   TON ({totalActiveWeightKg.toLocaleString()} kg)
                 </span>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] border-t-3 border-t-sky-500 rounded-xl p-3">
-              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <div className="px-3.5 py-2 sm:px-4 sm:py-2.5">
+              <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
                 {isThai ? "พร้อมเบิกใช้งาน (Available)" : "Available Ready"}
               </div>
-              <div className="text-xl font-black text-sky-400 mt-1">
-                {availableCoils.length.toLocaleString()}{" "}
-                <span className="text-xs font-semibold text-slate-400">
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#0070f2] dark:text-sky-400">
+                  {availableCoils.length.toLocaleString()}
+                </span>
+                <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
                   {isThai ? "ม้วน" : "Coils"}
                 </span>
               </div>
             </div>
 
-            <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] border-t-3 border-t-amber-500 rounded-xl p-3">
-              <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <div className="px-3.5 py-2 sm:px-4 sm:py-2.5">
+              <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
                 {isThai ? "เตรียมเบิกรอจ่าย (Staged)" : "Staged for Machine"}
               </div>
-              <div className="text-xl font-black text-amber-400 mt-1">
-                {stagedCoils.length.toLocaleString()}{" "}
-                <span className="text-xs font-semibold text-slate-400">
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#b45309] dark:text-amber-400">
+                  {stagedCoils.length.toLocaleString()}
+                </span>
+                <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
                   {isThai ? "ม้วน" : "Coils"}
                 </span>
               </div>
@@ -6064,10 +6071,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           </div>
 
           {/* Filter & Search Bar */}
-          <div className="bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-xl overflow-hidden shadow-xs">
-            <div className="filterbar px-3 py-2.5 sm:px-[18px] sm:py-3 border-b border-slate-200 dark:border-[#1e3a5f] flex flex-wrap items-center gap-3">
+          <div className="bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <div className="filterbar flex flex-wrap items-center gap-1.5">
               <div className="relative flex-1 min-w-[200px]">
-                <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={stockSearch}
@@ -6077,8 +6084,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       ? "ค้นหาด้วย Batch, Coil No., เกรด, ขนาด, ผู้ผลิต, Location..."
                       : "Search Batch, Coil No., Grade, Location..."
                   }
-                  className="field w-full rounded-md font-normal border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-500"
-                  style={{ width: "100%", height: 35, minHeight: 35, padding: "7px 10px 7px 32px", borderRadius: 6, fontSize: 12 }}
+                  className="field w-full !h-[30px] !min-h-[30px] !pl-8 !pr-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-cyan-500"
                 />
               </div>
 
@@ -6087,8 +6093,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 onChange={(e) =>
                   setStockStatusFilter(e.target.value as typeof stockStatusFilter)
                 }
-                className="field rounded-md font-normal border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-cyan-500 max-w-[230px]"
-                style={{ height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
+                className="field !h-[30px] !min-h-[30px] !px-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-cyan-500 max-w-[220px]"
               >
                 <option value="ACTIVE">{isThai ? "สต๊อกคงเหลือ (พร้อมใช้ + เตรียมเบิก)" : "Active Stock (Available + Staged)"}</option>
                 <option value="available">{isThai ? "เฉพาะพร้อมใช้ (Available)" : "Available Only"}</option>
@@ -6100,8 +6105,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               <select
                 value={stockBayFilter}
                 onChange={(e) => setStockBayFilter(e.target.value)}
-                className="field rounded-md font-normal border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-cyan-500"
-                style={{ height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
+                className="field !h-[30px] !min-h-[30px] !px-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-cyan-500"
               >
                 <option value="ALL">{isThai ? "ทุก Layout Bay" : "All Layout Bays"}</option>
                 {layoutZones.map((z) => (
@@ -6114,8 +6118,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               <select
                 value={stockGradeFilter}
                 onChange={(e) => setStockGradeFilter(e.target.value)}
-                className="field rounded-md font-normal border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-cyan-500"
-                style={{ height: 35, minHeight: 35, padding: "7px 10px", borderRadius: 6, fontSize: 12 }}
+                className="field !h-[30px] !min-h-[30px] !px-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-cyan-500"
               >
                 <option value="ALL">{isThai ? "ทุกเกรดเหล็ก" : "All Grades"}</option>
                 {COMMON_GRADES.map((g) => (
@@ -6131,17 +6134,17 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   setIsSapModalOpen(true);
                   setTimeout(() => sapTextAreaRef.current?.focus(), 80);
                 }}
-                className="h-[35px] px-3 rounded-md text-xs font-extrabold bg-cyan-600 hover:bg-cyan-500 text-white inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+                className="h-[30px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-cyan-600 hover:bg-cyan-500 text-white inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
                 title={
                   isThai
                     ? "อัปโหลดไฟล์สต็อก SAP (Excel/CSV/TSV) เพื่อจับคู่ Batch และเติมข้อมูลสต๊อกอัตโนมัติ"
                     : "Upload SAP Stock (Excel/CSV/TSV) to match Batch and update stock fields"
                 }
               >
-                <Upload size={13} />
+                <Upload size={12} />
                 <span>{isThai ? "อัปโหลดสต็อก SAP" : "Upload SAP Stock"}</span>
                 {coilSapMap.size > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-white/25 text-white font-mono">
+                  <span className="px-1.5 py-0.5 rounded-[3px] text-[9.5px] bg-white/25 text-white font-mono leading-none">
                     {coilSapMap.size.toLocaleString()}
                   </span>
                 )}
@@ -6150,9 +6153,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               <button
                 type="button"
                 onClick={handleExportStockExcel}
-                className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-1.5 cursor-pointer"
+                className="h-[30px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-emerald-600 hover:bg-emerald-500 text-white inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
               >
-                <FileSpreadsheet size={13} />
+                <FileSpreadsheet size={12} />
                 <span>Export Excel</span>
               </button>
             </div>
@@ -6259,28 +6262,28 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           }}
         >
           <div
-            className="w-full max-w-3xl rounded-2xl border bg-white dark:bg-[#111e38] border-slate-200 dark:border-[#1e3a5f] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+            className="w-full max-w-3xl rounded-[8px] border bg-white dark:bg-[#111e38] border-[#d9e0e5] dark:border-[#1e3a5f] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
             onMouseDown={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
-            <div className="p-4 border-b flex items-center justify-between bg-slate-50 dark:bg-[#0d1b33] border-slate-200 dark:border-[#1e3a5f]">
-              <div className="flex items-center gap-3">
+            <div className="px-4 py-2.5 border-b flex items-center justify-between bg-[#f7f9fb] dark:bg-[#0d1b33] border-[#d9e0e5] dark:border-[#1e3a5f]">
+              <div className="flex items-center gap-2.5">
                 <div
-                  className={`p-2.5 rounded-xl border ${
+                  className={`p-1.5 rounded-[4px] border ${
                     isSapProcessing
                       ? "bg-cyan-500/15 text-cyan-500 border-cyan-500/30"
                       : "bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border-cyan-500/20"
                   }`}
                 >
-                  <Database size={20} className={isSapProcessing ? "animate-pulse" : ""} />
+                  <Database size={16} className={isSapProcessing ? "animate-pulse" : ""} />
                 </div>
                 <div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 m-0">
+                  <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
                     {isThai
                       ? "นำเข้าสต๊อกเหล็กม้วนจากระบบ SAP (Upload SAP Stock)"
                       : "Import Coil Stock from SAP"}
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0 mt-0.5">
+                  <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0 mt-0.5">
                     {isThai
                       ? "รองรับไฟล์ Excel (.xlsx, .xls), CSV/TSV จาก SAP หรือคลิกแล้วกด Ctrl+V เพื่อวางตารางข้อมูลทันที"
                       : "Supports Excel (.xlsx, .xls), CSV/TSV from SAP, or paste table data (Ctrl+V)"}
@@ -6293,13 +6296,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 onClick={() => {
                   if (!isSapProcessing) setIsSapModalOpen(false);
                 }}
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`p-1 rounded-[4px] transition-colors ${
                   isSapProcessing
                     ? "text-slate-300 dark:text-slate-700 cursor-not-allowed"
                     : "text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 }`}
               >
-                <X size={20} />
+                <X size={16} />
               </button>
             </div>
 
@@ -6372,9 +6375,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   <button
                     type="button"
                     onClick={() => sapFileInputRef.current?.click()}
-                    className="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-cyan-600 hover:bg-cyan-500 text-white inline-flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="h-[30px] px-3 rounded-[4px] !text-[11px] font-semibold leading-none bg-cyan-600 hover:bg-cyan-500 text-white inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
                   >
-                    <Upload size={14} />
+                    <Upload size={13} />
                     <span>{isThai ? "อัปโหลดไฟล์ SAP (.xlsx / .xls / .csv)" : "Choose SAP File (.xlsx / .csv)"}</span>
                   </button>
                 </div>
@@ -6567,9 +6570,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             }
                           });
                         }}
-                        className="px-3 py-2 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/70 inline-flex items-center gap-1.5 cursor-pointer"
+                        className="h-[30px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/70 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
-                        <Trash2 size={14} />
+                        <Trash2 size={12} />
                         <span>
                           {isThai
                             ? `ล้างข้อมูล SAP เดิม (${coilSapMap.size.toLocaleString()})`
@@ -6579,11 +6582,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 ml-auto">
+                  <div className="flex items-center gap-1.5 ml-auto">
                     <button
                       type="button"
                       onClick={() => setIsSapModalOpen(false)}
-                      className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] cursor-pointer"
+                      className="h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] cursor-pointer"
                     >
                       {isThai ? "ปิด" : "Close"}
                     </button>
@@ -6591,13 +6594,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       type="button"
                       disabled={parsedSapPreviewItems.length === 0}
                       onClick={() => executeCoilSapImport(parsedSapPreviewItems, "Paste/Table")}
-                      className={`px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
+                      className={`h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                         parsedSapPreviewItems.length > 0
                           ? "bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-xs"
                           : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
                       }`}
                     >
-                      <CheckCircle2 size={14} />
+                      <CheckCircle2 size={13} />
                       <span>
                         {isThai
                           ? `อัปโหลดและนำเข้าสต๊อก SAP (${parsedSapPreviewItems.length.toLocaleString()})`
@@ -6698,7 +6701,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     </span>
                   </button>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-1.5">
                   <input
                     ref={outboundScannerInputRef}
                     type="text"
@@ -6706,11 +6709,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     value={outboundBarcodeInput}
                     onChange={(e) => setOutboundBarcodeInput(e.target.value.toUpperCase())}
                     placeholder={isThai ? "เช่น 23A0967518" : "e.g. 23A0967518"}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl text-sm font-mono font-extrabold border-2 border-blue-500 bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white focus:outline-none"
+                    className="flex-1 h-[32px] px-3 rounded-[4px] !text-[12px] font-mono font-bold border border-blue-500 bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold cursor-pointer"
+                    className="h-[32px] px-3.5 rounded-[4px] bg-blue-600 hover:bg-blue-500 text-white !text-[11.5px] font-semibold leading-none cursor-pointer whitespace-nowrap"
                   >
                     {isThai ? "ยืนยันสแกน" : "Submit"}
                   </button>
@@ -6797,11 +6800,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
               </div>
 
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => void handleFinishOutboundScan(true)}
-                  className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold cursor-pointer"
+                  className="h-[30px] px-3.5 rounded-[4px] bg-emerald-600 hover:bg-emerald-500 text-white !text-[11.5px] font-semibold leading-none cursor-pointer"
                 >
                   {isThai ? "เสร็จสิ้นการสแกน" : "Done"}
                 </button>
@@ -6846,9 +6849,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               onSubmit={handleSaveImportedPickList}
               className="p-5 space-y-4 max-h-[84vh] overflow-y-auto"
             >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {isThai
                       ? "1. เลือกเครื่องจักรเป้าหมาย (Target Machine):"
                       : "1. Target Machine:"}
@@ -6856,7 +6859,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   <select
                     value={importMachineId}
                     onChange={(e) => setImportMachineId(e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
+                    className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
                   >
                     {SLITTING_MACHINES.map((m) => (
                       <option key={m} value={m}>
@@ -6867,7 +6870,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {isThai
                       ? "2. เลขที่ใบสั่งเบิก (Order No.) [เว้นว่างได้ถ้าในตารางมีคอลัมน์ Order]:"
                       : "2. Order No. (Optional if table has Order column):"}
@@ -6881,7 +6884,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         ? "เช่น 1020045890 (หรือดึงจากคอลัมน์แรกของตารางอัตโนมัติ)"
                         : "e.g. 1020045890"
                     }
-                    className="w-full px-3 py-2 rounded-xl text-xs font-mono font-bold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
+                    className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
                   />
                 </div>
               </div>
@@ -6971,19 +6974,19 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-1.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setIsImportModalOpen(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   {isThai ? "ยกเลิก" : "Cancel"}
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer flex items-center gap-1.5"
+                  className="h-[30px] px-3.5 rounded-[4px] !text-[11.5px] font-semibold leading-none bg-emerald-600 hover:bg-emerald-500 text-white shadow-xs cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  <CheckCircle2 size={14} />
+                  <CheckCircle2 size={13} />
                   <span>
                     {isThai
                       ? `บันทึกใบสั่งเบิก (${parsedPreviewItems.length} รายการ)`
@@ -7031,9 +7034,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
             </div>
 
             <div className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {isThai ? "1. เลือกเครื่องจักร (Machine):" : "1. Target Machine:"}
                   </label>
                   <select
@@ -7045,7 +7048,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         prev.replace(/^TEMP-[A-Z0-9]+-/, `TEMP-${nextM}-`)
                       );
                     }}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-extrabold border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
+                    className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
                   >
                     {SLITTING_MACHINES.map((m) => (
                       <option key={m} value={m}>
@@ -7056,20 +7059,20 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {isThai ? "2. รหัสใบเบิกชั่วคราว (TEMP Order No.):" : "2. TEMP Order No.:"}
                   </label>
                   <input
                     type="text"
                     value={emergencyTempOrderNo}
                     onChange={(e) => setEmergencyTempOrderNo(e.target.value.toUpperCase())}
-                    className="w-full px-3 py-2 rounded-xl text-xs font-mono font-bold border border-amber-400 dark:border-amber-700 bg-amber-50/40 dark:bg-[#0c1930] text-amber-700 dark:text-amber-300"
+                    className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold border border-amber-400 dark:border-amber-700 bg-amber-50/40 dark:bg-[#0c1930] text-amber-700 dark:text-amber-300"
                   />
                 </div>
               </div>
 
               {isEmergencyCameraActive && (
-                <div className="rounded-xl overflow-hidden border border-amber-500/40">
+                <div className="rounded-[6px] overflow-hidden border border-amber-500/40">
                   <CameraBarcodeScanner
                     isThai={isThai}
                     barcodeOnly={true}
@@ -7079,9 +7082,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
               )}
 
-              <form onSubmit={handleAddEmergencyBatch} className="space-y-2">
+              <form onSubmit={handleAddEmergencyBatch} className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs font-extrabold text-slate-700 dark:text-slate-200">
+                  <label className="text-[11.5px] font-semibold text-slate-700 dark:text-slate-200">
                     {isThai
                       ? "3. สแกนบาร์โค้ด Batch 10 หลัก ที่ต้องการเบิกฉุกเฉิน:"
                       : "3. Scan 10-Digit Batch Barcode:"}
@@ -7089,9 +7092,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   <button
                     type="button"
                     onClick={() => setIsEmergencyCameraActive((v) => !v)}
-                    className="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 flex items-center gap-1 cursor-pointer"
+                    className="h-[26px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 flex items-center gap-1 cursor-pointer"
                   >
-                    <Camera size={13} />
+                    <Camera size={12} />
                     <span>
                       {isEmergencyCameraActive
                         ? isThai
@@ -7103,7 +7106,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     </span>
                   </button>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-1.5">
                   <input
                     ref={emergencyBarcodeRef}
                     type="text"
@@ -7111,11 +7114,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     value={emergencyBarcodeInput}
                     onChange={(e) => setEmergencyBarcodeInput(e.target.value.toUpperCase())}
                     placeholder={isThai ? "สแกนรหัส Batch 10 หลัก..." : "Scan 10-digit Batch..."}
-                    className="flex-1 px-3.5 py-2 rounded-xl text-sm font-mono font-extrabold border-2 border-amber-500 bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
+                    className="flex-1 h-[32px] px-3 rounded-[4px] !text-[12px] font-mono font-bold border border-amber-500 bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-extrabold cursor-pointer"
+                    className="h-[32px] px-3 rounded-[4px] bg-amber-600 hover:bg-amber-500 text-white !text-[11.5px] font-semibold leading-none cursor-pointer whitespace-nowrap"
                   >
                     {isThai ? "+ เพิ่ม Batch" : "+ Add Batch"}
                   </button>
@@ -7186,14 +7189,14 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2">
+              <div className="flex items-center justify-end gap-1.5 pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setIsEmergencyCameraActive(false);
                     setIsEmergencyModalOpen(false);
                   }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
+                  className="h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   {isThai ? "ยกเลิก" : "Cancel"}
                 </button>
@@ -7201,13 +7204,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   type="button"
                   onClick={handleConfirmEmergencyStaging}
                   disabled={emergencyScannedBatches.length === 0}
-                  className={`px-5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 ${
+                  className={`h-[30px] px-3.5 rounded-[4px] !text-[11.5px] font-semibold leading-none flex items-center gap-1.5 whitespace-nowrap ${
                     emergencyScannedBatches.length > 0
                       ? "bg-amber-600 hover:bg-amber-500 text-white cursor-pointer shadow-xs"
                       : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
                   }`}
                 >
-                  <CheckCircle2 size={14} />
+                  <CheckCircle2 size={13} />
                   <span>
                     {isThai
                       ? `ยืนยันสร้างใบเบิกฉุกเฉิน (${emergencyScannedBatches.length} ม้วน)`
@@ -7290,7 +7293,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     </span>
                   </button>
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-1.5">
                   <input
                     ref={operatorScannerInputRef}
                     type="text"
@@ -7298,11 +7301,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     value={operatorBarcodeInput}
                     onChange={(e) => setOperatorBarcodeInput(e.target.value.toUpperCase())}
                     placeholder={isThai ? "เช่น 23A0967518" : "e.g. 23A0967518"}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl text-sm font-mono font-extrabold border-2 border-indigo-500 bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white focus:outline-none"
+                    className="flex-1 h-[32px] px-3 rounded-[4px] !text-[12px] font-mono font-bold border border-indigo-500 bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold cursor-pointer"
+                    className="h-[32px] px-3.5 rounded-[4px] bg-indigo-600 hover:bg-indigo-500 text-white !text-[11.5px] font-semibold leading-none cursor-pointer whitespace-nowrap"
                   >
                     {isThai ? "ยืนยันจ่ายออก" : "Issue"}
                   </button>
@@ -7310,35 +7313,35 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </form>
 
               <div
-                className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 ${
+                className={`p-2.5 rounded-[6px] border text-xs font-semibold flex items-center gap-2 ${
                   operatorScanStatus.type === "success"
                     ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-300"
                     : operatorScanStatus.type === "error"
                     ? "bg-red-500/15 border-red-500/40 text-red-600 dark:text-red-300"
                     : operatorScanStatus.type === "warning"
                     ? "bg-amber-500/15 border-amber-500/40 text-amber-600 dark:text-amber-300"
-                    : "bg-slate-100 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
+                    : "bg-slate-100 dark:bg-[#0c1930] border-[#d9e0e5] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300"
                 }`}
               >
                 {operatorScanStatus.type === "success" ? (
-                  <CheckCircle2 size={16} className="shrink-0" />
+                  <CheckCircle2 size={15} className="shrink-0" />
                 ) : operatorScanStatus.type === "error" ||
                   operatorScanStatus.type === "warning" ? (
-                  <AlertTriangle size={16} className="shrink-0" />
+                  <AlertTriangle size={15} className="shrink-0" />
                 ) : (
-                  <Barcode size={16} className="shrink-0" />
+                  <Barcode size={15} className="shrink-0" />
                 )}
                 <span>{operatorScanStatus.message}</span>
               </div>
 
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setIsOperatorCameraActive(false);
                     setIsOperatorScannerOpen(false);
                   }}
-                  className="px-5 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-extrabold cursor-pointer"
+                  className="h-[30px] px-3.5 rounded-[4px] bg-slate-700 hover:bg-slate-600 text-white !text-[11.5px] font-semibold leading-none cursor-pointer"
                 >
                   {isThai ? "ปิดหน้าต่างสแกน" : "Close"}
                 </button>
@@ -7353,28 +7356,28 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
          ===================================================================== */}
       {operatorWarningModal.isOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#111e38] border-2 border-red-500 rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-            <div className="px-5 py-3.5 bg-red-600 text-white flex items-center gap-2">
-              <AlertTriangle size={20} />
-              <h3 className="text-sm font-extrabold m-0">{operatorWarningModal.title}</h3>
+          <div className="w-full max-w-md bg-white dark:bg-[#111e38] border-2 border-red-500 rounded-[8px] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="px-4 py-2.5 bg-red-600 text-white flex items-center gap-2">
+              <AlertTriangle size={16} />
+              <h3 className="text-[13px] font-bold m-0">{operatorWarningModal.title}</h3>
             </div>
-            <div className="p-5 space-y-3">
-              <p className="text-xs font-extrabold text-red-600 dark:text-red-400 m-0 leading-relaxed">
+            <div className="p-4 space-y-2.5">
+              <p className="text-xs font-bold text-red-600 dark:text-red-400 m-0 leading-relaxed">
                 {operatorWarningModal.message}
               </p>
               {operatorWarningModal.detail && (
-                <p className="text-xs text-slate-600 dark:text-slate-300 m-0 leading-relaxed bg-slate-100 dark:bg-[#0c1930] p-3 rounded-xl border border-slate-200 dark:border-[#1e3a5f]">
+                <p className="text-xs text-slate-600 dark:text-slate-300 m-0 leading-relaxed bg-slate-100 dark:bg-[#0c1930] p-2.5 rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f]">
                   {operatorWarningModal.detail}
                 </p>
               )}
-              <div className="flex justify-end pt-2">
+              <div className="flex justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     setOperatorWarningModal({ isOpen: false, title: "", message: "" });
                     setTimeout(() => operatorScannerInputRef.current?.focus(), 60);
                   }}
-                  className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-extrabold cursor-pointer"
+                  className="h-[30px] px-3.5 rounded-[4px] bg-red-600 hover:bg-red-500 text-white !text-[11.5px] font-semibold leading-none cursor-pointer"
                 >
                   {isThai ? "รับทราบ" : "Acknowledge"}
                 </button>
@@ -7389,10 +7392,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
          ===================================================================== */}
       {deleteModalOrderNo && (
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-md bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-2xl shadow-2xl overflow-hidden p-5 space-y-4">
-            <div className="flex items-center gap-2.5 text-red-600 dark:text-red-400">
-              <Trash2 size={20} />
-              <h3 className="text-sm font-extrabold m-0">
+          <div className="w-full max-w-md bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[8px] shadow-2xl overflow-hidden p-4 space-y-3">
+            <div className="flex items-center gap-2 text-red-600 dark:text-red-400">
+              <Trash2 size={17} />
+              <h3 className="text-[13px] font-bold m-0">
                 {isThai ? "ยืนยันการลบใบสั่งเบิก" : "Confirm Delete Pick List Order"}
               </h3>
             </div>
@@ -7401,18 +7404,18 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 ? `คุณต้องการลบใบสั่งเบิก Order [${deleteModalOrderNo}] ออกจากระบบใช่หรือไม่? (รายการที่ยังไม่จ่ายออกจะถูกปลดล็อกกลับเป็นสถานะพร้อมใช้)`
                 : `Are you sure you want to delete Order [${deleteModalOrderNo}]?`}
             </p>
-            <div className="flex items-center justify-end gap-2">
+            <div className="flex items-center justify-end gap-1.5">
               <button
                 type="button"
                 onClick={() => setDeleteModalOrderNo(null)}
-                className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-300 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
+                className="h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 cursor-pointer"
               >
                 {isThai ? "ยกเลิก" : "Cancel"}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDeleteOrder}
-                className="px-4 py-2 rounded-xl text-xs font-extrabold bg-red-600 hover:bg-red-500 text-white cursor-pointer"
+                className="h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none bg-red-600 hover:bg-red-500 text-white cursor-pointer"
               >
                 {isThai ? "ยืนยันลบใบสั่งเบิก" : "Confirm Delete"}
               </button>

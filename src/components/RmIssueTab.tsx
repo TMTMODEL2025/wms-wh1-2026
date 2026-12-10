@@ -40,20 +40,20 @@ import {
 const FIORI_PANEL =
   "bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 const FIORI_LABEL =
-  "flex items-center gap-1.5 text-[12px] font-semibold text-[#32363a] dark:text-slate-200 leading-tight";
+  "flex items-center gap-1 text-[11px] font-semibold text-[#32363a] dark:text-slate-200 leading-tight";
 const FIORI_BTN_BASE =
-  "inline-flex min-h-[36px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[6px] !text-[13px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
 const FIORI_BTN_CRITICAL = `${FIORI_BTN_BASE} border-[#b45309] bg-[#b45309] text-white hover:bg-[#92400e] hover:border-[#92400e] dark:border-amber-600 dark:bg-amber-600 dark:text-white dark:hover:bg-amber-700`;
 const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 const FIORI_BTN_COMPACT_SECONDARY =
-  "inline-flex min-h-[28px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2.5 py-1 !text-[11px] font-semibold text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] transition-colors cursor-pointer whitespace-nowrap";
+  "inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border border-[#b9c9d2] bg-white px-2 !text-[11px] font-semibold leading-none text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] transition-colors cursor-pointer whitespace-nowrap";
 const FIORI_CONTROL_INPUT =
-  "h-[36px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[13px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+  "h-[30px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[11.5px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
 const FIORI_SEARCH_INPUT =
-  "w-full h-[34px] pl-8 pr-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[13px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+  "w-full h-[30px] pl-7 pr-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[11.5px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
 const FIORI_SELECT_COMPACT =
-  "h-[30px] px-2.5 rounded-[4px] !text-[12px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none cursor-pointer";
+  "h-[26px] px-2 rounded-[4px] !text-[11px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none cursor-pointer";
 
 export interface RmBatchStockViewRow {
   key: string;
@@ -1101,16 +1101,16 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
     !isSubmitting;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* =====================================================================
           SECTION 1: Scan & Issue Deduction Form
          ===================================================================== */}
       <div className={`${FIORI_PANEL} overflow-visible`}>
-        <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 rounded-t-[6px]">
+        <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2 rounded-t-[6px]">
           <div className="flex items-center gap-2">
-            <ArrowUpRight size={17} className="text-[#b45309] dark:text-amber-400" />
+            <ArrowUpRight size={15} className="text-[#b45309] dark:text-amber-400" />
             <div>
-              <h3 className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
+              <h3 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
                 {isThai
                   ? "จ่ายออกเหล็กแผ่น RM (สแกนและระบุจำนวนตัดสต๊อก)"
                   : "RM Sheet Issue (Scan & Deduct Stock)"}
@@ -1123,7 +1123,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] text-[#556b82] dark:text-slate-300 font-semibold">
+          <div className="flex items-center gap-2 text-[11px] text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
             <span>
               {isThai
                 ? `สต๊อกพร้อมจ่าย: Batch ${batchStockRows.length.toLocaleString()} • Bundle ${bundleStockRows.length.toLocaleString()}`
@@ -1132,13 +1132,13 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
           </div>
         </div>
 
-        <form onSubmit={handleConfirmIssue} className="p-4 space-y-4">
+        <form onSubmit={handleConfirmIssue} className="p-3 space-y-2.5">
           {/* Primary Single-Row Scan & Issue Inputs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_0.9fr_1fr_auto] gap-3 items-end">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.5fr_1fr_0.9fr_1fr_auto] gap-2.5 items-end">
             {/* 1. Scan Barcode (Batch / BAHCH HU) with Live Stock Batch Dropdown */}
-            <div className="space-y-1.5" ref={scanComboRef}>
+            <div className="space-y-1" ref={scanComboRef}>
               <label className={FIORI_LABEL}>
-                <Barcode size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                <Barcode size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <span>
                   {isThai ? "สแกน Batch / BAHCH HU *" : "Scan Batch / BAHCH HU *"}
                 </span>
@@ -1344,19 +1344,19 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowCameraScanner((prev) => !prev)}
-                  className={`${FIORI_BTN_SECONDARY} !px-2.5`}
+                  className={`${FIORI_BTN_SECONDARY} !px-2`}
                   title={isThai ? "สแกนด้วยกล้อง" : "Camera Scanner"}
                 >
-                  <Camera size={15} />
+                  <Camera size={13} />
                 </button>
               </div>
             </div>
 
             {/* 2. Issue Quantity (Sheets) */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="flex items-center justify-between gap-1">
                 <label className={FIORI_LABEL}>
-                  <Layers size={13} className="text-[#b45309] dark:text-amber-400" />
+                  <Layers size={12} className="text-[#b45309] dark:text-amber-400" />
                   <span>{isThai ? "จำนวนจ่ายออก (แผ่น) *" : "Issue Qty (Sheets) *"}</span>
                 </label>
                 {resolvedTarget && resolvedTarget.availableQty > 0 && (
@@ -1366,7 +1366,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       setIssueQtyInput(String(resolvedTarget.availableQty));
                       qtyInputRef.current?.focus();
                     }}
-                    className="text-[11px] font-bold text-[#087eaf] dark:text-[#38bdf8] hover:underline cursor-pointer"
+                    className="text-[10.5px] font-bold text-[#087eaf] dark:text-[#38bdf8] hover:underline cursor-pointer"
                   >
                     {isThai
                       ? `ทั้งหมด (${resolvedTarget.availableQty.toLocaleString()})`
@@ -1391,7 +1391,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                     ? "ระบุจำนวนแผ่น..."
                     : "Enter qty..."
                 }
-                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-bold text-right ${
+                className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-bold text-right ${
                   deductionPreview.exceedsStock
                     ? "!border-rose-500 !text-rose-600 dark:!text-rose-400"
                     : ""
@@ -1400,12 +1400,12 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
             </div>
 
             {/* 3. Auto-Calculated Weight to Deduct (KG) */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className={FIORI_LABEL}>
-                <Package size={13} className="text-[#556b82] dark:text-slate-400" />
+                <Package size={12} className="text-[#556b82] dark:text-slate-400" />
                 <span>{isThai ? "น้ำหนักตัดออก (KG)" : "Deduct Weight (KG)"}</span>
               </label>
-              <div className="h-[36px] px-3 rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f5f6f7] dark:bg-[#0a162b] flex items-center justify-end font-mono text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+              <div className="h-[30px] px-2.5 rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-[#f5f6f7] dark:bg-[#0a162b] flex items-center justify-end font-mono text-[11.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 {deductionPreview.issuedWeightKg > 0
                   ? `-${deductionPreview.issuedWeightKg.toLocaleString(undefined, {
                       minimumFractionDigits: 2,
@@ -1416,9 +1416,9 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
             </div>
 
             {/* 4. Machine (Required) */}
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className={FIORI_LABEL}>
-                <Cpu size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                <Cpu size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <span>{isThai ? "เครื่องจักร *" : "Machine *"}</span>
               </label>
               <input
@@ -1428,7 +1428,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                 value={machineInput}
                 onChange={(e) => setMachineInput(e.target.value)}
                 placeholder={isThai ? "ระบุเครื่องจักร * (เช่น SL01)" : "Enter Machine * (e.g. SL01)"}
-                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono uppercase ${
+                className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono uppercase ${
                   resolvedTarget && parsedIssueQty > 0 && !hasMachineInput
                     ? "!border-amber-500 dark:!border-amber-400"
                     : ""
@@ -1440,9 +1440,9 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
             <button
               type="submit"
               disabled={!canSubmit}
-              className={FIORI_BTN_CRITICAL}
+              className={`${FIORI_BTN_CRITICAL} px-3.5`}
             >
-              <ArrowUpRight size={15} />
+              <ArrowUpRight size={13} />
               <span>
                 {isSubmitting
                   ? isThai
@@ -1643,18 +1643,18 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                     </div>
                   )}
 
-                  {/* 3-Card Stock Deduction Summary */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-                    {/* Card 1: Current Stock */}
-                    <div className="rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] px-3 py-2.5">
+                  {/* Unified Compact 3-Column Stock Deduction Strip */}
+                  <div className="rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[#e5eaee] dark:divide-[#1e3a5f] overflow-hidden">
+                    {/* Cell 1: Current Stock */}
+                    <div className="px-3.5 py-2">
                       <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
                         {isThai ? "สต๊อกคงเหลือเดิม" : "Current Stock"}
                       </div>
-                      <div className="mt-1 flex items-baseline justify-between gap-2">
-                        <span className="text-[16px] font-bold font-mono text-[#1d2d3e] dark:text-slate-100">
+                      <div className="mt-0.5 flex items-baseline justify-between gap-2 tabular-nums">
+                        <span className="text-[15px] font-bold font-mono text-[#1d2d3e] dark:text-slate-100 leading-tight">
                           {resolvedTarget.availableQty.toLocaleString()} {isThai ? "แผ่น" : "pcs"}
                         </span>
-                        <span className="text-[12px] font-mono text-[#556b82] dark:text-slate-300">
+                        <span className="text-[11px] font-mono text-[#556b82] dark:text-slate-300">
                           {resolvedTarget.availableWeightKg.toLocaleString(undefined, {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 3,
@@ -1664,19 +1664,19 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       </div>
                     </div>
 
-                    {/* Card 2: Deducting Now */}
-                    <div className="rounded-[4px] border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 px-3 py-2.5">
+                    {/* Cell 2: Deducting Now */}
+                    <div className="px-3.5 py-2 bg-amber-50/50 dark:bg-amber-950/20">
                       <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
                         {isThai ? "- จ่ายออกครั้งนี้" : "- Issuing Now"}
                       </div>
-                      <div className="mt-1 flex items-baseline justify-between gap-2">
-                        <span className="text-[16px] font-bold font-mono text-amber-800 dark:text-amber-300">
+                      <div className="mt-0.5 flex items-baseline justify-between gap-2 tabular-nums">
+                        <span className="text-[15px] font-bold font-mono text-amber-800 dark:text-amber-300 leading-tight">
                           {parsedIssueQty > 0 && !deductionPreview.exceedsStock
                             ? `-${parsedIssueQty.toLocaleString()}`
                             : "0"}{" "}
                           {isThai ? "แผ่น" : "pcs"}
                         </span>
-                        <span className="text-[12px] font-mono text-amber-700 dark:text-amber-400">
+                        <span className="text-[11px] font-mono text-amber-700 dark:text-amber-400">
                           {deductionPreview.issuedWeightKg > 0
                             ? `-${deductionPreview.issuedWeightKg.toLocaleString(undefined, {
                                 minimumFractionDigits: 2,
@@ -1688,14 +1688,14 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       </div>
                     </div>
 
-                    {/* Card 3: Remaining After Issue */}
+                    {/* Cell 3: Remaining After Issue */}
                     <div
-                      className={`rounded-[4px] border px-3 py-2.5 ${
+                      className={`px-3.5 py-2 ${
                         deductionPreview.exceedsStock
-                          ? "border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30"
+                          ? "bg-rose-50/70 dark:bg-rose-950/30"
                           : deductionPreview.isFullIssue
-                          ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30"
-                          : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38]"
+                          ? "bg-emerald-50/70 dark:bg-emerald-950/25"
+                          : ""
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
@@ -1708,9 +1708,9 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <div className="mt-0.5 flex items-baseline justify-between gap-2 tabular-nums">
                         <span
-                          className={`text-[16px] font-bold font-mono ${
+                          className={`text-[15px] font-bold font-mono leading-tight ${
                             deductionPreview.exceedsStock
                               ? "text-rose-600 dark:text-rose-400"
                               : deductionPreview.isFullIssue
@@ -1727,7 +1727,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                               }`}
                         </span>
                         {!deductionPreview.exceedsStock && (
-                          <span className="text-[12px] font-mono text-[#556b82] dark:text-slate-300">
+                          <span className="text-[11px] font-mono text-[#556b82] dark:text-slate-300">
                             {deductionPreview.remainingWeightKg.toLocaleString(undefined, {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 3,
@@ -1741,8 +1741,8 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
 
                   {/* Over-stock Error */}
                   {deductionPreview.exceedsStock && (
-                    <div className="flex items-center gap-2 text-[12px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-[4px] px-3 py-2">
-                      <AlertTriangle size={14} className="shrink-0" />
+                    <div className="flex items-center gap-2 text-[11.5px] font-semibold text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-[4px] px-3 py-1.5">
+                      <AlertTriangle size={13} className="shrink-0" />
                       <span>
                         {isThai
                           ? `จำนวนจ่ายออก (${parsedIssueQty.toLocaleString()} แผ่น) เกินยอดคงเหลือในสต๊อก (สูงสุด ${resolvedTarget.availableQty.toLocaleString()} แผ่น)`
@@ -1763,7 +1763,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       placeholder={
                         isThai ? "ระบุหมายเหตุการจ่ายออก..." : "Add issue remark..."
                       }
-                      className="flex-1 h-[30px] px-2.5 rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[12px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] focus:outline-none"
+                      className="flex-1 h-[28px] px-2.5 rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[11.5px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -1834,18 +1834,18 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
          ===================================================================== */}
       {pendingPlanRows.length > 0 && (
         <div className={`${FIORI_PANEL} overflow-hidden`}>
-          <div className="px-4 py-2.5 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ClipboardList size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
-              <span className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100">
+          <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <ClipboardList size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 {isThai
                   ? `รายการรอจ่ายออกตามแผนเตรียมเบิก (${pendingPlanRows.length} รายการ)`
                   : `Pending Production Plan Items (${pendingPlanRows.length})`}
               </span>
             </div>
-            <div className="relative w-full sm:w-[260px]">
+            <div className="relative w-full sm:w-[240px]">
               <Search
-                size={13}
+                size={12}
                 className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
@@ -1860,35 +1860,17 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
 
           <div className="overflow-x-auto max-h-[240px] overflow-y-auto">
             <table className="rm-stock-table w-full text-xs border-collapse">
-              <thead className="sticky top-0 z-10 bg-[#f5f6f7] dark:bg-[#0d1b33] text-[#32363a] dark:text-slate-200 border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
+              <thead className="sticky top-0 z-10">
                 <tr>
-                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
-                    Production order
-                  </th>
-                  <th className="rm-col-center px-3 py-2 font-semibold whitespace-nowrap">
-                    Machine
-                  </th>
-                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
-                    Batch no.
-                  </th>
-                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
-                    Location
-                  </th>
-                  <th className="rm-col-right px-3 py-2 font-semibold whitespace-nowrap">
-                    {isThai ? "ตามแผน (แผ่น)" : "Planned"}
-                  </th>
-                  <th className="rm-col-right px-3 py-2 font-semibold whitespace-nowrap">
-                    {isThai ? "จ่ายแล้ว / รอจ่าย" : "Issued / Rem."}
-                  </th>
-                  <th className="rm-col-right px-3 py-2 font-semibold whitespace-nowrap">
-                    {isThai ? "คงเหลือในสต๊อก" : "In Stock"}
-                  </th>
-                  <th className="rm-col-left px-3 py-2 font-semibold whitespace-nowrap">
-                    For
-                  </th>
-                  <th className="rm-col-center px-3 py-2 font-semibold whitespace-nowrap">
-                    {isThai ? "เลือก" : "Action"}
-                  </th>
+                  <th className="rm-col-left">Production order</th>
+                  <th className="rm-col-center">Machine</th>
+                  <th className="rm-col-left">Batch no.</th>
+                  <th className="rm-col-left">Location</th>
+                  <th className="rm-col-right">{isThai ? "ตามแผน (แผ่น)" : "Planned"}</th>
+                  <th className="rm-col-right">{isThai ? "จ่ายแล้ว / รอจ่าย" : "Issued / Rem."}</th>
+                  <th className="rm-col-right">{isThai ? "คงเหลือในสต๊อก" : "In Stock"}</th>
+                  <th className="rm-col-left">For</th>
+                  <th className="rm-col-center">{isThai ? "เลือก" : "Action"}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]">
@@ -1904,22 +1886,22 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                         key={`${order.id}-${item.id}`}
                         className="hover:bg-[#f8fbfd] dark:hover:bg-[#152542] transition-colors"
                       >
-                        <td className="rm-col-left px-3 py-2 font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        <td className="rm-col-left font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
                           {order.orderNo}
                         </td>
-                        <td className="rm-col-center px-3 py-2 font-mono font-bold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                        <td className="rm-col-center font-mono font-bold text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
                           {order.machineId || "-"}
                         </td>
-                        <td className="rm-col-left px-3 py-2 font-mono font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        <td className="rm-col-left font-mono font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
                           {item.batchHu || item.batch}
                         </td>
-                        <td className="rm-col-left px-3 py-2 font-mono text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                        <td className="rm-col-left font-mono text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
                           {stockLocation}
                         </td>
-                        <td className="rm-col-right px-3 py-2 font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                        <td className="rm-col-right font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
                           {plannedQty > 0 ? plannedQty.toLocaleString() : "-"}
                         </td>
-                        <td className="rm-col-right px-3 py-2 font-mono whitespace-nowrap">
+                        <td className="rm-col-right font-mono whitespace-nowrap">
                           {plannedQty > 0 ? (
                             <div className="inline-flex items-center gap-1.5">
                               {issuedPlanQty > 0 ? (
@@ -1945,7 +1927,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                           )}
                         </td>
                         <td
-                          className={`rm-col-right px-3 py-2 font-mono font-bold whitespace-nowrap ${
+                          className={`rm-col-right font-mono font-bold whitespace-nowrap ${
                             canPick
                               ? "text-emerald-700 dark:text-emerald-400"
                               : "text-rose-600 dark:text-rose-400"
@@ -1953,10 +1935,10 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                         >
                           {stockAvailableQty.toLocaleString()}
                         </td>
-                        <td className="rm-col-left px-3 py-2 text-[#556b82] dark:text-slate-300 max-w-[220px] truncate">
+                        <td className="rm-col-left text-[#556b82] dark:text-slate-300 max-w-[220px] truncate">
                           {item.customerFor || "-"}
                         </td>
-                        <td className="rm-col-center px-3 py-2 whitespace-nowrap">
+                        <td className="rm-col-center whitespace-nowrap">
                           <button
                             type="button"
                             disabled={!canPick}
@@ -1991,15 +1973,15 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
           SECTION 3: Issue History Table (ประวัติการจ่ายออก)
          ===================================================================== */}
       <div className={`${FIORI_PANEL} overflow-hidden`}>
-        <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Clock size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
-              <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
+        <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="flex items-center gap-1.5">
+              <Clock size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 {isThai ? "ประวัติการจ่ายออก (ตัดสต๊อกแล้ว)" : "Issue History"}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[12px] text-[#556b82] dark:text-slate-300">
+            <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-[#556b82] dark:text-slate-300 tabular-nums">
               <span>
                 {isThai ? "รายการ:" : "Records:"}{" "}
                 <strong className="font-mono text-[#1d2d3e] dark:text-slate-100">
@@ -2025,9 +2007,9 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
             </div>
           </div>
 
-          <div className="relative w-full sm:w-[280px]">
+          <div className="relative w-full sm:w-[240px]">
             <Search
-              size={14}
+              size={12}
               className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
@@ -2049,38 +2031,18 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
 
         <div className="overflow-x-auto">
           <table className="rm-stock-table w-full text-xs border-collapse">
-            <thead className="bg-[#f5f6f7] dark:bg-[#0d1b33] text-[#32363a] dark:text-slate-200 border-b border-[#d9e0e5] dark:border-[#1e3a5f]">
+            <thead>
               <tr>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "วัน-เวลา" : "Timestamp"}
-                </th>
-                <th className="rm-col-center px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "ประเภท" : "Type"}
-                </th>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  Batch / BAHCH HU
-                </th>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  Location
-                </th>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "เครื่องจักร / Order" : "Machine / Order"}
-                </th>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "ขนาด (หนา×กว้าง×ยาว)" : "Spec (T×W×L)"}
-                </th>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  Grade
-                </th>
-                <th className="rm-col-right px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "จำนวนจ่ายออก (แผ่น)" : "Issued Qty"}
-                </th>
-                <th className="rm-col-right px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}
-                </th>
-                <th className="rm-col-left px-3 py-2.5 font-semibold whitespace-nowrap">
-                  {isThai ? "ผู้บันทึก" : "Operator"}
-                </th>
+                <th className="rm-col-left">{isThai ? "วัน-เวลา" : "Timestamp"}</th>
+                <th className="rm-col-center">{isThai ? "ประเภท" : "Type"}</th>
+                <th className="rm-col-left">Batch / BAHCH HU</th>
+                <th className="rm-col-left">Location</th>
+                <th className="rm-col-left">{isThai ? "เครื่องจักร / Order" : "Machine / Order"}</th>
+                <th className="rm-col-left">{isThai ? "ขนาด (หนา×กว้าง×ยาว)" : "Spec (T×W×L)"}</th>
+                <th className="rm-col-left">Grade</th>
+                <th className="rm-col-right">{isThai ? "จำนวนจ่ายออก (แผ่น)" : "Issued Qty"}</th>
+                <th className="rm-col-right">{isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}</th>
+                <th className="rm-col-left">{isThai ? "ผู้บันทึก" : "Operator"}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#eef2f5] dark:divide-[#1e3a5f]">
@@ -2088,7 +2050,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                 <tr>
                   <td
                     colSpan={10}
-                    className="rm-col-center px-4 py-8 text-[#556b82] dark:text-slate-400"
+                    className="rm-col-center py-6 text-[#556b82] dark:text-slate-400"
                   >
                     {isThai
                       ? "ยังไม่มีประวัติการจ่ายออกเหล็กแผ่น RM"
@@ -2103,12 +2065,12 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                       key={tx.id}
                       className="hover:bg-[#f8fbfd] dark:hover:bg-[#152542] transition-colors"
                     >
-                      <td className="rm-col-left px-3 py-2 font-mono text-[#556b82] dark:text-slate-300 whitespace-nowrap">
+                      <td className="rm-col-left font-mono text-[#556b82] dark:text-slate-300 whitespace-nowrap">
                         {tx.timestamp}
                       </td>
-                      <td className="rm-col-center px-3 py-2 whitespace-nowrap">
+                      <td className="rm-col-center whitespace-nowrap">
                         <span
-                          className={`px-2 py-0.5 rounded-[4px] text-[11px] font-bold ${
+                          className={`px-1.5 py-0.5 rounded-[4px] text-[10.5px] font-bold ${
                             isBundle
                               ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300"
                               : "bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300"
@@ -2117,7 +2079,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                           {isBundle ? "Bundle" : "Batch"}
                         </span>
                       </td>
-                      <td className="rm-col-left px-3 py-2 font-mono font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                      <td className="rm-col-left font-mono font-bold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
                         {isBundle && tx.batchHu ? tx.batchHu : tx.batch}
                         {isBundle && tx.batchHu && tx.batch && tx.batch !== tx.batchHu && (
                           <div className="text-[10px] font-normal text-[#556b82] dark:text-slate-400">
@@ -2125,30 +2087,30 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                           </div>
                         )}
                       </td>
-                      <td className="rm-col-left px-3 py-2 font-mono text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
+                      <td className="rm-col-left font-mono text-[#075985] dark:text-[#38bdf8] whitespace-nowrap">
                         {tx.fromLocation || "-"}
                       </td>
-                      <td className="rm-col-left px-3 py-2 font-mono text-[#1d2d3e] dark:text-slate-200 whitespace-nowrap">
+                      <td className="rm-col-left font-mono text-[#1d2d3e] dark:text-slate-200 whitespace-nowrap">
                         {tx.machineId || tx.orderNo
                           ? `${tx.machineId || "-"} ${tx.orderNo ? `/ ${tx.orderNo}` : ""}`
                           : tx.toLocation || "-"}
                       </td>
-                      <td className="rm-col-left px-3 py-2 font-mono text-[#556b82] dark:text-slate-300 whitespace-nowrap">
+                      <td className="rm-col-left font-mono text-[#556b82] dark:text-slate-300 whitespace-nowrap">
                         {tx.thickness || "-"} × {tx.width || "-"} × {tx.length || "-"}
                       </td>
-                      <td className="rm-col-left px-3 py-2 text-[#1d2d3e] dark:text-slate-200 whitespace-nowrap">
+                      <td className="rm-col-left text-[#1d2d3e] dark:text-slate-200 whitespace-nowrap">
                         {tx.grade || "-"}
                       </td>
-                      <td className="rm-col-right px-3 py-2 font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap">
+                      <td className="rm-col-right font-mono font-bold text-amber-700 dark:text-amber-300 whitespace-nowrap tabular-nums">
                         -{(Number(tx.inboundQty) || 0).toLocaleString()}
                       </td>
-                      <td className="rm-col-right px-3 py-2 font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap">
+                      <td className="rm-col-right font-mono font-semibold text-[#1d2d3e] dark:text-slate-100 whitespace-nowrap tabular-nums">
                         {(Number(tx.weightKg) || 0).toLocaleString(undefined, {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 3,
                         })}
                       </td>
-                      <td className="rm-col-left px-3 py-2 text-[#556b82] dark:text-slate-300 whitespace-nowrap">
+                      <td className="rm-col-left text-[#556b82] dark:text-slate-300 whitespace-nowrap">
                         {tx.operator || "-"}
                       </td>
                     </tr>
@@ -2161,8 +2123,8 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
 
         {/* Pagination Footer */}
         {filteredIssueHistory.length > 0 && (
-          <div className="px-4 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#556b82] dark:text-slate-300">
-            <div className="flex items-center gap-2">
+          <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#556b82] dark:text-slate-300">
+            <div className="flex items-center gap-2 font-semibold">
               <span>{isThai ? "แสดงต่อหน้า:" : "Rows:"}</span>
               <select
                 value={historyPageSize}
@@ -2179,12 +2141,7 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
                 ))}
               </select>
             </div>
-            <div className="flex items-center gap-2">
-              <span>
-                {isThai
-                  ? `หน้า ${safeHistoryPage} / ${totalHistoryPages}`
-                  : `Page ${safeHistoryPage} / ${totalHistoryPages}`}
-              </span>
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 disabled={safeHistoryPage <= 1}
@@ -2193,6 +2150,11 @@ export const RmIssueTab: React.FC<RmIssueTabProps> = ({
               >
                 {isThai ? "ก่อนหน้า" : "Prev"}
               </button>
+              <span className="inline-flex h-[26px] items-center px-2.5 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono text-[11px] font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
+                {isThai
+                  ? `หน้า ${safeHistoryPage} / ${totalHistoryPages}`
+                  : `Page ${safeHistoryPage} / ${totalHistoryPages}`}
+              </span>
               <button
                 type="button"
                 disabled={safeHistoryPage >= totalHistoryPages}

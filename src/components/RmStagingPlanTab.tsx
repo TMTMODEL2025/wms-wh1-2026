@@ -58,21 +58,21 @@ export interface ParsedRmPlanRow {
 const FIORI_PANEL =
   "bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 const FIORI_LABEL =
-  "flex items-center gap-1.5 text-[12px] font-semibold text-[#32363a] dark:text-slate-200 leading-tight";
+  "flex items-center gap-1 text-[11px] font-semibold text-[#32363a] dark:text-slate-200 leading-tight";
 const FIORI_BTN_BASE =
-  "inline-flex min-h-[34px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[6px] !text-[13px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
 const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 const FIORI_BTN_SUCCESS = `${FIORI_BTN_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:hover:bg-emerald-700`;
 const FIORI_BTN_DANGER_GHOST = `${FIORI_BTN_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444]`;
 const FIORI_BTN_COMPACT_BASE =
-  "inline-flex min-h-[30px] items-center justify-center gap-[5px] rounded-[4px] border px-[10px] py-[4px] !text-[12px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_COMPACT_PRIMARY = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
 const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 const FIORI_SEARCH_INPUT =
-  "w-full h-[32px] pl-8 pr-3 rounded-[4px] !text-[12px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors";
+  "w-full h-[30px] pl-7 pr-2.5 rounded-[4px] !text-[11.5px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors";
 const FIORI_SELECT_COMPACT =
-  "h-[30px] px-2.5 rounded-[4px] !text-[12px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] cursor-pointer";
+  "h-[26px] px-2 rounded-[4px] !text-[11px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] cursor-pointer";
 
 /**
  * Quote-aware TSV / CSV grid parser so multi-line Excel headers like "Production\norder"
@@ -786,21 +786,21 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
   };
 
   return (
-    <div className="space-y-3.5">
+    <div className="space-y-2.5">
       {/* Step 1 Header & Production Plan Upload Action Bar */}
       <div className={`${FIORI_PANEL} overflow-hidden`}>
-        <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d1b33] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#087eaf] dark:text-[#38bdf8] shrink-0">
-              <ClipboardList size={16} />
+        <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d1b33] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#087eaf] dark:text-[#38bdf8] shrink-0">
+              <ClipboardList size={14} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
+              <h2 className="text-[13px] font-bold text-[#1d2d3e] dark:text-slate-100 m-0 leading-tight">
                 {isThai
                   ? "เตรียมเบิก • แผนผลิตเหล็กแผ่น RM"
                   : "Staging • RM Steel Sheet Production Plan"}
               </h2>
-              <p className="text-[12px] text-[#556b82] dark:text-slate-400 m-0 mt-0.5">
+              <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0 mt-0.5">
                 {isThai
                   ? "ขั้นตอนที่ 1: อัปโหลดแผนผลิตจากไฟล์ Excel หรือวางตารางแผนผลิตเพื่อสร้างรายการเตรียมเบิก"
                   : "Step 1: Upload production plan from Excel or paste table data"}
@@ -808,13 +808,13 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsUploadModalOpen(true)}
               className={FIORI_BTN_PRIMARY}
             >
-              <Upload size={15} />
+              <Upload size={13} />
               <span>{isThai ? "อัปโหลดแผนผลิต" : "Upload Plan"}</span>
             </button>
 
@@ -824,44 +824,44 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                 onClick={handleClearAllPlans}
                 className={FIORI_BTN_DANGER_GHOST}
               >
-                <Trash2 size={14} />
+                <Trash2 size={12} />
                 <span>{isThai ? "ล้างแผนทั้งหมด" : "Clear Plan"}</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Summary Strip */}
-        <div className="px-4 py-2.5 bg-[#f8fafc] dark:bg-[#0c1930]/60 border-b border-[#e5eaee] dark:border-[#1e3a5f] grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono tabular-nums">
-          <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#e5eaee] dark:border-[#1e3a5f]">
+        {/* Unified Compact KPI Strip */}
+        <div className="bg-white dark:bg-[#0d1b33]/70 border-b border-[#e5eaee] dark:border-[#1e3a5f] grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#e5eaee] dark:divide-[#1e3a5f] font-mono tabular-nums">
+          <div className="px-3.5 py-2">
             <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400 font-sans">
               {isThai ? "ใบสั่งผลิต (Production Order)" : "Production Orders"}
             </div>
-            <div className="text-[16px] font-bold text-[#075985] dark:text-[#38bdf8] mt-0.5">
+            <div className="text-[16px] sm:text-[17px] font-bold text-[#075985] dark:text-[#38bdf8] leading-tight mt-0.5">
               {summaryStats.totalOrders.toLocaleString()}
             </div>
           </div>
-          <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#e5eaee] dark:border-[#1e3a5f]">
+          <div className="px-3.5 py-2">
             <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400 font-sans">
               {isThai ? "รายการเบิกทั้งหมด (Batch)" : "Total Plan Rows"}
             </div>
-            <div className="text-[16px] font-bold text-[#1d2d3e] dark:text-slate-100 mt-0.5">
+            <div className="text-[16px] sm:text-[17px] font-bold text-[#1d2d3e] dark:text-slate-100 leading-tight mt-0.5">
               {summaryStats.totalItems.toLocaleString()}
             </div>
           </div>
-          <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#e5eaee] dark:border-[#1e3a5f]">
+          <div className="px-3.5 py-2">
             <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400 font-sans">
               {isThai ? "จำนวนแผ่นรวม" : "Total Sheets"}
             </div>
-            <div className="text-[16px] font-bold text-[#b45309] dark:text-amber-300 mt-0.5">
+            <div className="text-[16px] sm:text-[17px] font-bold text-[#b45309] dark:text-amber-300 leading-tight mt-0.5">
               {summaryStats.totalQty.toLocaleString()}
             </div>
           </div>
-          <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#e5eaee] dark:border-[#1e3a5f]">
+          <div className="px-3.5 py-2">
             <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400 font-sans">
               {isThai ? "น้ำหนักรวม (KG)" : "Total Weight (KG)"}
             </div>
-            <div className="text-[16px] font-bold text-[#107e3e] dark:text-emerald-400 mt-0.5">
+            <div className="text-[16px] sm:text-[17px] font-bold text-[#107e3e] dark:text-emerald-400 leading-tight mt-0.5">
               {summaryStats.totalWeightKg.toLocaleString(undefined, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -872,8 +872,8 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
 
         {/* Filter & Search Bar */}
         {flattenedPlanRows.length > 0 && (
-          <div className="px-4 py-2.5 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
+          <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -945,9 +945,9 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
               ))}
             </div>
 
-            <div className="relative w-full lg:w-72 shrink-0">
+            <div className="relative w-full lg:w-64 shrink-0">
               <Search
-                size={14}
+                size={12}
                 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
               />
               <input
@@ -1212,10 +1212,10 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                         <button
                           type="button"
                           onClick={() => handleDeletePlanItem(order, item.id, item.batch)}
-                          className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[4px] text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                          className="inline-flex h-[24px] w-[24px] items-center justify-center rounded-[4px] text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
                           title={isThai ? "ลบรายการนี้" : "Delete row"}
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={13} />
                         </button>
                       </td>
                     </tr>
@@ -1223,7 +1223,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                   })}
                   {totalItems === 0 && (
                     <tr>
-                      <td colSpan={17} className="rm-col-center py-8 text-[13px] text-slate-400">
+                      <td colSpan={17} className="rm-col-center py-6 text-[12px] text-slate-400">
                         {isThai ? "ไม่พบรายการตามเงื่อนไขที่ค้นหา" : "No matching plan rows"}
                       </td>
                     </tr>
@@ -1233,8 +1233,8 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
             </div>
 
             {/* Pagination Footer */}
-            <div className="px-4 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2.5 text-[12px]">
-              <div className="flex flex-wrap items-center gap-2.5 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
+            <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div className="flex flex-wrap items-center gap-2 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
                 <span>
                   {totalItems > 0
                     ? isThai
@@ -1275,7 +1275,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                 >
                   {isThai ? "ก่อนหน้า" : "Prev"}
                 </button>
-                <span className="inline-flex h-[30px] items-center px-3 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
+                <span className="inline-flex h-[26px] items-center px-2.5 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono text-[11px] font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
                   {isThai
                     ? `หน้า ${currentPage} / ${totalPages}`
                     : `Page ${currentPage} / ${totalPages}`}
@@ -1299,10 +1299,10 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-6xl bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[8px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
-            <div className="px-4 py-3 bg-[#075985] dark:bg-[#0b2a4a] text-white flex items-center justify-between gap-2 shrink-0 border-b border-[#087eaf]/40">
-              <div className="flex items-center gap-2.5">
-                <FileSpreadsheet size={17} />
-                <h3 className="text-[15px] font-bold m-0">
+            <div className="px-3.5 py-2.5 bg-[#075985] dark:bg-[#0b2a4a] text-white flex items-center justify-between gap-2 shrink-0 border-b border-[#087eaf]/40">
+              <div className="flex items-center gap-2">
+                <FileSpreadsheet size={15} />
+                <h3 className="text-[13.5px] font-bold m-0">
                   {isThai
                     ? "อัปโหลดแผนผลิต (เตรียมเบิกเหล็กแผ่น RM)"
                     : "Upload Production Plan (RM Staging)"}
@@ -1311,18 +1311,18 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsUploadModalOpen(false)}
-                className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-[4px] bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 title={isThai ? "ปิด" : "Close"}
               >
-                <X size={16} />
+                <X size={14} />
               </button>
             </div>
 
             {/* Modal Body */}
-            <div className="p-4 space-y-3.5 overflow-y-auto flex-1">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
+            <div className="p-3.5 space-y-2.5 overflow-y-auto flex-1">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
                 {/* Upload Mode Toggle */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   <button
                     type="button"
                     onClick={() => setUploadMode("replace")}
@@ -1351,7 +1351,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -1364,7 +1364,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                     onClick={() => fileInputRef.current?.click()}
                     className={FIORI_BTN_SECONDARY}
                   >
-                    <FileSpreadsheet size={15} />
+                    <FileSpreadsheet size={13} />
                     <span>
                       {selectedFileName
                         ? selectedFileName
@@ -1382,14 +1382,14 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                       }}
                       className={FIORI_BTN_DANGER_GHOST}
                     >
-                      <X size={14} />
+                      <X size={12} />
                       <span>{isThai ? "ล้างช่องวาง" : "Clear Input"}</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label className={FIORI_LABEL}>
                   <span>
                     {isThai
@@ -1404,7 +1404,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                   placeholder={
                     "Status\tProduction order\tMachine\tRaw Material\tBatch no.\tหนา\tกว้าง\tยาว\tจำนวน\tน้ำหนัก\tGrade\tชั้นคุณภาพ\tSales Order\tItem\tFor"
                   }
-                  className="w-full p-3 rounded-[4px] text-[12px] font-mono border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#041029] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
+                  className="w-full p-2.5 rounded-[4px] text-[11.5px] font-mono border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#041029] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
                 />
               </div>
 
@@ -1500,7 +1500,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-4 py-3 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/80 flex flex-wrap items-center justify-end gap-2 shrink-0">
+            <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/80 flex flex-wrap items-center justify-end gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsUploadModalOpen(false)}
@@ -1514,7 +1514,7 @@ export const RmStagingPlanTab: React.FC<RmStagingPlanTabProps> = ({
                 onClick={handleConfirmUploadPlan}
                 className={FIORI_BTN_SUCCESS}
               >
-                <CheckCircle2 size={15} />
+                <CheckCircle2 size={13} />
                 <span>
                   {isSavingPlan
                     ? isThai

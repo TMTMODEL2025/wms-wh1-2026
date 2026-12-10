@@ -2627,7 +2627,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                 <button
                   type="button"
                   onClick={handleOpenAddSlotModal}
-                  className="h-[28px] px-1 rounded-[4px] border border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933] text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0"
+                  className="h-[26px] px-1 rounded-[4px] border border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933] !text-[10.5px] font-semibold leading-none inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0"
                   title={isThai ? "เพิ่มกองเหล็กอิสระในอาคาร 03" : "Add steel stack slot freely"}
                 >
                   <Plus size={11} className="shrink-0" />
@@ -2649,7 +2649,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                       return next;
                     });
                   }}
-                  className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+                  className={`h-[26px] px-1 rounded-[4px] border !text-[10.5px] font-semibold leading-none inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
                     moveMode
                       ? "border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985]"
                       : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf]"
@@ -2676,7 +2676,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                     });
                     setSelectedForDelete([]);
                   }}
-                  className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
+                  className={`h-[26px] px-1 rounded-[4px] border !text-[10.5px] font-semibold leading-none inline-flex items-center justify-center gap-1 transition-colors cursor-pointer min-w-0 ${
                     deleteSelectMode
                       ? "border-[#bb0000] bg-[#bb0000] text-white hover:bg-[#991b1b]"
                       : "border-[#fca5a5] dark:border-[#7f1d1d] bg-white dark:bg-[#0d1b33] text-[#bb0000] dark:text-[#fca5a5] hover:bg-[#fee2e2] hover:border-[#ef4444]"
@@ -2695,7 +2695,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowLimitPlane((v) => !v)}
-                className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors min-w-0 ${
+                className={`h-[26px] px-1 rounded-[4px] border !text-[10.5px] font-semibold leading-none inline-flex items-center justify-center gap-1 cursor-pointer transition-colors min-w-0 ${
                   showLimitPlane
                     ? "border-[#bb0000] bg-[#bb0000] text-white hover:bg-[#991b1b]"
                     : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf]"
@@ -2710,7 +2710,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowBuildingShell((v) => !v)}
-                className={`h-[28px] px-1 rounded-[4px] border text-[11px] font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors min-w-0 ${
+                className={`h-[26px] px-1 rounded-[4px] border !text-[10.5px] font-semibold leading-none inline-flex items-center justify-center gap-1 cursor-pointer transition-colors min-w-0 ${
                   showBuildingShell
                     ? "border-[#087eaf] bg-[#edf7fb] dark:bg-[#152b4f] text-[#075985] dark:text-[#38bdf8]"
                     : "border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#556b82] dark:text-slate-300 hover:bg-[#edf7fb] hover:border-[#087eaf]"
@@ -2735,7 +2735,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isThai ? "ค้นหา FAC03/3-01 / Batch" : "Find FAC03/3-01 / Batch"}
-                  className="h-[28px] w-full pl-6 pr-2 rounded-[4px] bg-white dark:bg-[#041029] border border-[#b9c9d2] dark:border-[#1e3a5f] text-[11px] font-mono text-[#1d2d3e] dark:text-slate-100 placeholder-[#7a8b9e] focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
+                  className="h-[26px] w-full pl-6 pr-2 rounded-[4px] bg-white dark:bg-[#041029] border border-[#b9c9d2] dark:border-[#1e3a5f] !text-[11px] font-mono text-[#1d2d3e] dark:text-slate-100 placeholder-[#7a8b9e] focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
                 />
               </form>
             </div>
@@ -2774,27 +2774,27 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       {selectedSlot && (
         <div className="absolute top-3 right-3 z-20 w-[min(360px,calc(100%-24px))] max-h-[calc(100%-108px)] flex flex-col rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] shadow-[0_4px_14px_rgba(15,23,42,0.12)] overflow-hidden">
           <div
-            className={`px-3.5 py-2.5 flex items-center justify-between gap-2 border-b ${
+            className={`px-3 py-2 flex items-center justify-between gap-2 border-b ${
               selectedSlot.isOverLimit
                 ? "bg-[#fef2f2] dark:bg-red-950/60 border-[#fecaca] dark:border-red-900"
                 : "bg-[#f5f7f9] dark:bg-[#0b1528] border-[#e5eaee] dark:border-[#1e3a5f]"
             }`}
           >
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <MapPin
-                  size={15}
+                  size={14}
                   className={
                     selectedSlot.isOverLimit
                       ? "text-[#bb0000] shrink-0"
                       : "text-[#087eaf] dark:text-[#38bdf8] shrink-0"
                   }
                 />
-                <span className="font-mono text-[15px] font-bold text-[#1d2d3e] dark:text-white truncate">
+                <span className="font-mono text-[13.5px] font-bold text-[#1d2d3e] dark:text-white truncate">
                   {selectedSlot.code}
                 </span>
               </div>
-              <p className="text-[11px] text-[#556b82] dark:text-slate-300 m-0 mt-0.5">
+              <p className="text-[10.5px] text-[#556b82] dark:text-slate-300 m-0 mt-0.5">
                 {isThai
                   ? `อาคาร 03 ประตู ${selectedSlot.gate} · กอง ${selectedSlot.stackLabel}`
                   : `Building 03 Gate ${selectedSlot.gate} · Stack ${selectedSlot.stackLabel}`}
@@ -2803,22 +2803,22 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
             <button
               type="button"
               onClick={() => setSelectedSlotCode(null)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer shrink-0 transition-colors"
+              className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer shrink-0 transition-colors"
               aria-label={isThai ? "ปิดรายละเอียดกอง" : "Close stack details"}
             >
-              <X size={14} />
+              <X size={13} />
             </button>
           </div>
 
           {/* Millimeter Height Gauge Bar */}
-          <div className="px-3.5 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] space-y-2">
+          <div className="px-3 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] space-y-1.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[11px] font-semibold text-[#556b82] dark:text-slate-300 flex items-center gap-1">
-                <Ruler size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                <Ruler size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <span>{isThai ? "ความสูงกองปัจจุบัน" : "Current Stack Height"}</span>
               </span>
               <span
-                className={`font-mono text-[16px] font-bold tabular-nums ${
+                className={`font-mono text-[15px] font-bold tabular-nums ${
                   selectedSlot.isOverLimit
                     ? "text-[#bb0000] dark:text-red-400"
                     : selectedSlot.isNearLimit
@@ -2834,7 +2834,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               </span>
             </div>
 
-            <div className="h-2.5 w-full rounded-[3px] bg-[#e5eaee] dark:bg-slate-800 overflow-hidden relative">
+            <div className="h-2 w-full rounded-[3px] bg-[#e5eaee] dark:bg-slate-800 overflow-hidden relative">
               <div
                 className={`h-full transition-all duration-200 ${
                   selectedSlot.isOverLimit
@@ -2852,13 +2852,13 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               />
             </div>
 
-            <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
+            <div className="flex items-center justify-between text-[10.5px] font-mono tabular-nums">
               <span className="text-[#556b82] dark:text-slate-400">
                 0 {isThai ? "มม." : "mm"}
               </span>
               {selectedSlot.isOverLimit ? (
                 <span className="inline-flex items-center gap-1 font-bold text-[#bb0000] dark:text-red-400">
-                  <AlertTriangle size={12} />
+                  <AlertTriangle size={11} />
                   <span>
                     {isThai
                       ? `เกินเกณฑ์ +${(selectedSlot.totalHeightMm - RM_STACK_HEIGHT_LIMIT_MM).toLocaleString(undefined, { maximumFractionDigits: 2 })} มม.`
@@ -2872,28 +2872,28 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-2 pt-1 text-center font-mono tabular-nums">
-              <div className="rounded-[4px] bg-[#f5f7f9] dark:bg-[#0a1529] border border-[#e5eaee] dark:border-[#1e3a5f] py-1.5 px-2">
+            <div className="rounded-[4px] bg-[#f5f7f9] dark:bg-[#0a1529] border border-[#e5eaee] dark:border-[#1e3a5f] grid grid-cols-3 divide-x divide-[#e5eaee] dark:divide-[#1e3a5f] text-center font-mono tabular-nums overflow-hidden">
+              <div className="py-1.5 px-2">
                 <div className="text-[10px] text-[#556b82] dark:text-slate-400 font-sans font-semibold">
                   {isThai ? "รายการ" : "Items"}
                 </div>
-                <div className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
+                <div className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-white">
                   {selectedSlot.items.length}
                 </div>
               </div>
-              <div className="rounded-[4px] bg-[#f5f7f9] dark:bg-[#0a1529] border border-[#e5eaee] dark:border-[#1e3a5f] py-1.5 px-2">
+              <div className="py-1.5 px-2">
                 <div className="text-[10px] text-[#556b82] dark:text-slate-400 font-sans font-semibold">
                   {isThai ? "แผ่นรวม" : "Sheets"}
                 </div>
-                <div className="text-[13px] font-bold text-[#075985] dark:text-[#38bdf8]">
+                <div className="text-[12.5px] font-bold text-[#075985] dark:text-[#38bdf8]">
                   {selectedSlot.totalQty.toLocaleString()}
                 </div>
               </div>
-              <div className="rounded-[4px] bg-[#f5f7f9] dark:bg-[#0a1529] border border-[#e5eaee] dark:border-[#1e3a5f] py-1.5 px-2">
+              <div className="py-1.5 px-2">
                 <div className="text-[10px] text-[#556b82] dark:text-slate-400 font-sans font-semibold">
                   KG
                 </div>
-                <div className="text-[13px] font-bold text-[#107e3e] dark:text-emerald-400">
+                <div className="text-[12.5px] font-bold text-[#107e3e] dark:text-emerald-400">
                   {selectedSlot.totalWeightKg.toLocaleString(undefined, {
                     maximumFractionDigits: 1,
                   })}
@@ -2947,8 +2947,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
 
           {/* Quick Relocate Stock Into This Slot (SAP Fiori Footer Bar) */}
           {onRelocateToSlot && activeRelocatableStock.length > 0 && (
-            <div className="px-3.5 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] space-y-1.5">
-              <div className="text-[11px] font-semibold text-[#32363a] dark:text-slate-300">
+            <div className="px-3 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] space-y-1.5">
+              <div className="text-[10.5px] font-semibold text-[#32363a] dark:text-slate-300">
                 {isThai
                   ? `จัดวาง/ย้ายเหล็กแผ่นลงกอง ${selectedSlot.code}`
                   : `Move stock into ${selectedSlot.code}`}
@@ -2957,7 +2957,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                 <select
                   value={relocateRecordId}
                   onChange={(e) => setRelocateRecordId(e.target.value)}
-                  className="flex-1 min-w-0 h-[32px] px-2 rounded-[4px] text-[12px] font-mono border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] focus:outline-none"
+                  className="flex-1 min-w-0 h-[28px] px-2 rounded-[4px] !text-[11px] font-mono border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] focus:outline-none"
                 >
                   <option value="">
                     {isThai ? "-- เลือก Batch / HU --" : "-- Select Batch / HU --"}
@@ -2976,7 +2976,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                   type="button"
                   disabled={!relocateRecordId || isRelocating}
                   onClick={handleAssignStockToSelectedSlot}
-                  className="h-[32px] px-3 rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white text-[12px] font-semibold hover:bg-[#075985] hover:border-[#075985] disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="h-[28px] px-2.5 rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white !text-[11px] font-semibold leading-none hover:bg-[#075985] hover:border-[#075985] disabled:opacity-45 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   {isRelocating
                     ? isThai
@@ -2993,7 +2993,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
           {/* Footer Actions: Reset moved coordinate & Delete empty stack */}
           {((onUpdateSlotCoord && selectedSlot.hasCustomCoord) ||
             (onRemoveEmptySlots && selectedSlot.items.length === 0)) && (
-            <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] flex items-center justify-end gap-2">
+            <div className="px-3 py-1.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] flex items-center justify-end gap-1.5">
               {onUpdateSlotCoord && selectedSlot.hasCustomCoord && (
                 <button
                   type="button"
@@ -3006,9 +3006,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                       setIsUpdatingCoord(false);
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] text-[12px] font-semibold hover:bg-[#edf7fb] hover:border-[#087eaf] disabled:opacity-45 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] !text-[11px] font-semibold leading-none hover:bg-[#edf7fb] hover:border-[#087eaf] disabled:opacity-45 cursor-pointer transition-colors"
                 >
-                  <RotateCcw size={12} />
+                  <RotateCcw size={11} />
                   <span>{isThai ? "คืนตำแหน่งเดิม" : "Reset Pos"}</span>
                 </button>
               )}
@@ -3017,9 +3017,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                   type="button"
                   disabled={isRemovingSlot}
                   onClick={handleRemoveSelectedEmptySlot}
-                  className="inline-flex items-center gap-1.5 h-[30px] px-2.5 rounded-[4px] border border-[#fca5a5] dark:border-[#7f1d1d] bg-white dark:bg-[#0d1b33] text-[#bb0000] dark:text-[#fca5a5] text-[12px] font-semibold hover:bg-[#fee2e2] hover:border-[#ef4444] disabled:opacity-45 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 h-[26px] px-2 rounded-[4px] border border-[#fca5a5] dark:border-[#7f1d1d] bg-white dark:bg-[#0d1b33] text-[#bb0000] dark:text-[#fca5a5] !text-[11px] font-semibold leading-none hover:bg-[#fee2e2] hover:border-[#ef4444] disabled:opacity-45 cursor-pointer transition-colors"
                 >
-                  <Trash2 size={12} />
+                  <Trash2 size={11} />
                   <span>
                     {isRemovingSlot
                       ? isThai
@@ -3041,10 +3041,10 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         <div
           className={`absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] ${
             sidebarCollapsed ? "" : "md:max-w-[calc(100%-336px)]"
-          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#087eaf] dark:border-[#38bdf8] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(8,126,175,0.18)] flex flex-wrap items-center justify-between gap-2`}
+          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#087eaf] dark:border-[#38bdf8] px-3 py-2 shadow-[0_6px_18px_rgba(8,126,175,0.18)] flex flex-wrap items-center justify-between gap-2`}
         >
-          <div className="flex items-center gap-2 text-[12px] font-semibold text-[#075985] dark:text-[#38bdf8]">
-            <Move size={15} className="shrink-0" />
+          <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#075985] dark:text-[#38bdf8]">
+            <Move size={14} className="shrink-0" />
             <span>
               {isThai
                 ? "โหมดลากย้ายตำแหน่งกอง: คลิกค้างที่กองใดก็ได้บนผัง 3D แล้วลากไปวางยังจุดที่ต้องการ (เช่น กลางประตู)"
@@ -3064,16 +3064,16 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                     setIsUpdatingCoord(false);
                   }
                 }}
-                className="inline-flex items-center gap-1 h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[11px] font-semibold text-[#556b82] dark:text-slate-300 hover:bg-[#f5f7f9] cursor-pointer"
+                className="inline-flex items-center gap-1 h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] !text-[11px] font-semibold leading-none text-[#556b82] dark:text-slate-300 hover:bg-[#f5f7f9] cursor-pointer"
               >
-                <RotateCcw size={12} />
+                <RotateCcw size={11} />
                 <span>{isThai ? "คืนตำแหน่งเดิมทั้งหมด" : "Reset All"}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setMoveMode(false)}
-              className="h-[30px] px-3 rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white text-[11px] font-semibold hover:bg-[#075985] cursor-pointer transition-colors"
+              className="h-[26px] px-2.5 rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white !text-[11px] font-semibold leading-none hover:bg-[#075985] cursor-pointer transition-colors"
             >
               {isThai ? "เสร็จสิ้น" : "Done"}
             </button>
@@ -3086,11 +3086,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
         <div
           className={`absolute right-3 bottom-3 z-30 w-[min(680px,calc(100%-24px))] ${
             sidebarCollapsed ? "" : "md:max-w-[calc(100%-336px)]"
-          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#fca5a5] dark:border-[#7f1d1d] px-3.5 py-2.5 shadow-[0_6px_18px_rgba(187,0,0,0.16)] flex flex-wrap items-center justify-between gap-2`}
+          } rounded-[6px] bg-white dark:bg-[#111e38] border border-[#fca5a5] dark:border-[#7f1d1d] px-3 py-2 shadow-[0_6px_18px_rgba(187,0,0,0.16)] flex flex-wrap items-center justify-between gap-2`}
         >
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#bb0000] dark:text-red-400">
-              <Trash2 size={14} />
+            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-bold text-[#bb0000] dark:text-red-400">
+              <Trash2 size={13} />
               <span>
                 {selectedForDelete.length === 0
                   ? isThai
@@ -3108,10 +3108,10 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                 onClick={() =>
                   setSelectedForDelete((prev) => prev.filter((c) => c !== code))
                 }
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[4px] bg-[#fef2f2] dark:bg-red-950/60 border border-[#fca5a5] dark:border-red-800 font-mono text-[11px] font-bold text-[#bb0000] dark:text-red-300 cursor-pointer hover:bg-[#fee2e2]"
+                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[4px] bg-[#fef2f2] dark:bg-red-950/60 border border-[#fca5a5] dark:border-red-800 font-mono text-[10.5px] font-bold text-[#bb0000] dark:text-red-300 cursor-pointer hover:bg-[#fee2e2]"
               >
                 <span>{code}</span>
-                <X size={11} />
+                <X size={10} />
               </button>
             ))}
           </div>
@@ -3121,7 +3121,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedForDelete([])}
-                className="h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[11px] font-semibold text-[#556b82] dark:text-slate-300 hover:bg-[#f5f7f9] cursor-pointer"
+                className="h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] !text-[11px] font-semibold leading-none text-[#556b82] dark:text-slate-300 hover:bg-[#f5f7f9] cursor-pointer"
               >
                 {isThai ? "ล้างที่เลือก" : "Clear"}
               </button>
@@ -3132,7 +3132,7 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                 setDeleteSelectMode(false);
                 setSelectedForDelete([]);
               }}
-              className="h-[30px] px-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[11px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] cursor-pointer"
+              className="h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] !text-[11px] font-semibold leading-none text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] cursor-pointer"
             >
               {isThai ? "ยกเลิก" : "Cancel"}
             </button>
@@ -3140,9 +3140,9 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               type="button"
               disabled={selectedForDelete.length === 0 || isRemovingSlot}
               onClick={handleBulkRemoveSelectedSlots}
-              className="inline-flex items-center gap-1 h-[30px] px-3 rounded-[4px] border border-[#bb0000] bg-[#bb0000] text-white text-[11px] font-semibold hover:bg-[#991b1b] disabled:opacity-45 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 h-[26px] px-2.5 rounded-[4px] border border-[#bb0000] bg-[#bb0000] text-white !text-[11px] font-semibold leading-none hover:bg-[#991b1b] disabled:opacity-45 cursor-pointer transition-colors"
             >
-              <Trash2 size={12} />
+              <Trash2 size={11} />
               <span>
                 {isRemovingSlot
                   ? isThai
@@ -3160,42 +3160,42 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
       {/* Add Stack Dialog — Free Non-Sequential Input (SAP Fiori Enterprise Dialog) */}
       {isAddSlotOpen && onAddEmptySlots && (
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-30 w-[min(450px,calc(100%-24px))] rounded-[6px] bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] shadow-[0_8px_24px_rgba(15,23,42,0.18)] overflow-hidden">
-          <div className="px-4 py-3 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Plus size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
-              <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-white">
+          <div className="px-3.5 py-2 bg-[#f5f7f9] dark:bg-[#0b1528] border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <Plus size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[13px] font-bold text-[#1d2d3e] dark:text-white">
                 {isThai ? "เพิ่มกองเหล็กอิสระ (อาคาร 03)" : "Add Steel Stack(s) Freely (FAC03)"}
               </span>
             </div>
             <button
               type="button"
               onClick={() => setIsAddSlotOpen(false)}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer transition-colors"
+              className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer transition-colors"
               aria-label={isThai ? "ปิดหน้าต่าง" : "Close dialog"}
             >
-              <X size={14} />
+              <X size={13} />
             </button>
           </div>
 
-          <form onSubmit={handleConfirmAddEmptySlots} className="p-4 space-y-3.5">
+          <form onSubmit={handleConfirmAddEmptySlots} className="p-3 space-y-2.5">
             {/* Gate selector */}
-            <div className="space-y-1.5">
-              <label className="block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+            <div className="space-y-1">
+              <label className="block text-[11px] font-semibold text-[#32363a] dark:text-slate-200">
                 {isThai ? "เลือกประตูหลักของกองที่เพิ่ม" : "Select Building 03 Gate"}
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 {GATE_META.map((g) => (
                   <button
                     key={g.gate}
                     type="button"
                     onClick={() => handleSelectAddSlotGate(g.gate)}
-                    className={`py-2 px-2 rounded-[4px] border text-center transition-colors cursor-pointer ${
+                    className={`py-1.5 px-2 rounded-[4px] border text-center transition-colors cursor-pointer ${
                       addSlotGate === g.gate
                         ? "bg-[#087eaf] border-[#087eaf] text-white"
                         : "bg-white dark:bg-[#0d1b33] border-[#b9c9d2] dark:border-[#1e3a5f] text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf]"
                     }`}
                   >
-                    <div className="font-mono text-[12px] font-bold">{g.code}</div>
+                    <div className="font-mono text-[11.5px] font-bold">{g.code}</div>
                     <div
                       className={`text-[10px] mt-0.5 ${
                         addSlotGate === g.gate
@@ -3213,8 +3213,8 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
             </div>
 
             {/* Free Non-Sequential Stack Code / Number Input */}
-            <div className="space-y-1.5">
-              <label className="block text-[12px] font-semibold text-[#32363a] dark:text-slate-200">
+            <div className="space-y-1">
+              <label className="block text-[11px] font-semibold text-[#32363a] dark:text-slate-200">
                 {isThai
                   ? "ระบุเลขกองหรือรหัสกองที่ต้องการเพิ่ม (ไม่ต้องเรียงลำดับ)"
                   : "Enter stack number(s) or code(s) in any order"}
@@ -3228,10 +3228,10 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                     ? "เช่น 15, 22, 04, A1 หรือ FAC03/2-30"
                     : "e.g. 15, 22, 04, A1 or FAC03/2-30"
                 }
-                className="w-full h-[36px] px-3 rounded-[4px] font-mono text-[13px] font-bold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[#1d2d3e] dark:text-white placeholder-[#7a8b9e] focus:outline-none focus:border-[#087eaf]"
+                className="w-full h-[30px] px-2.5 rounded-[4px] font-mono !text-[11.5px] font-bold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] text-[#1d2d3e] dark:text-white placeholder-[#7a8b9e] focus:outline-none focus:border-[#087eaf]"
                 autoFocus
               />
-              <p className="text-[11px] text-[#556b82] dark:text-slate-400 m-0">
+              <p className="text-[10.5px] text-[#556b82] dark:text-slate-400 m-0">
                 {isThai
                   ? "คั่นด้วยลูกน้ำ (,) หรือเว้นวรรคเพื่อเพิ่มพร้อมกันหลายกองได้อิสระ"
                   : "Separate multiple entries with commas or spaces."}
@@ -3239,21 +3239,21 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
             </div>
 
             {/* Quick-Click Helper Chips: Deleted Standard Slots + Next Free Slots */}
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               {deletedDefaultsByGate[addSlotGate].length > 0 && (
                 <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                  <div className="text-[10.5px] font-semibold text-[#556b82] dark:text-slate-400">
                     {isThai
                       ? `กู้คืนกองมาตรฐานของ FAC03/${addSlotGate} ที่ลบไว้:`
                       : `Restore deleted FAC03/${addSlotGate} slots:`}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {deletedDefaultsByGate[addSlotGate].map((lbl) => (
                       <button
                         key={lbl}
                         type="button"
                         onClick={() => handleAppendQuickLabel(lbl)}
-                        className="h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] font-mono text-[11px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer transition-colors"
+                        className="h-[24px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] font-mono !text-[10.5px] font-semibold leading-none text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer transition-colors"
                       >
                         + {lbl}
                       </button>
@@ -3264,16 +3264,16 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
 
               {suggestedFreeLabelsByGate[addSlotGate].length > 0 && (
                 <div className="space-y-1">
-                  <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                  <div className="text-[10.5px] font-semibold text-[#556b82] dark:text-slate-400">
                     {isThai ? "เพิ่มด่วน (คลิกเลือกหรือพิมพ์เลขเอง):" : "Quick add suggestions:"}
                   </div>
-                  <div className="flex flex-wrap gap-1.5">
+                  <div className="flex flex-wrap gap-1">
                     {suggestedFreeLabelsByGate[addSlotGate].map((lbl) => (
                       <button
                         key={lbl}
                         type="button"
                         onClick={() => handleAppendQuickLabel(lbl)}
-                        className="h-[26px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] font-mono text-[11px] font-semibold text-[#32363a] dark:text-slate-200 hover:bg-[#edf7fb] hover:border-[#087eaf] hover:text-[#075985] cursor-pointer transition-colors"
+                        className="h-[24px] px-2 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0b1528] font-mono !text-[10.5px] font-semibold leading-none text-[#32363a] dark:text-slate-200 hover:bg-[#edf7fb] hover:border-[#087eaf] hover:text-[#075985] cursor-pointer transition-colors"
                       >
                         + {lbl}
                       </button>
@@ -3284,12 +3284,12 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
             </div>
 
             {/* Live Preview of Created Stack Codes */}
-            <div className="rounded-[4px] bg-[#f5f7f9] dark:bg-[#0a1529] border border-[#e5eaee] dark:border-[#1e3a5f] p-2.5 space-y-1.5">
-              <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+            <div className="rounded-[4px] bg-[#f5f7f9] dark:bg-[#0a1529] border border-[#e5eaee] dark:border-[#1e3a5f] p-2 space-y-1">
+              <div className="text-[10.5px] font-semibold text-[#556b82] dark:text-slate-400">
                 {isThai ? "รหัสกองที่จะถูกสร้าง:" : "Stacks to create:"}
               </div>
               {pendingNewSlotCodes.length === 0 ? (
-                <div className="text-[11px] text-[#556b82] dark:text-slate-400">
+                <div className="text-[10.5px] text-[#556b82] dark:text-slate-400">
                   {duplicateSlotCodes.length > 0
                     ? isThai
                       ? `รหัสมีอยู่แล้วในผัง: ${duplicateSlotCodes.join(", ")}`
@@ -3299,11 +3299,11 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
                     : "Type stack code(s) or pick a quick chip above"}
                 </div>
               ) : (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-1">
                   {pendingNewSlotCodes.map((code) => (
                     <span
                       key={code}
-                      className="inline-flex items-center px-2 py-0.5 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d2744] border border-[#b9c9d2] dark:border-[#1e4976] font-mono text-[11px] font-bold text-[#075985] dark:text-[#38bdf8]"
+                      className="inline-flex items-center px-1.5 py-0.5 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d2744] border border-[#b9c9d2] dark:border-[#1e4976] font-mono text-[10.5px] font-bold text-[#075985] dark:text-[#38bdf8]"
                     >
                       {code}
                     </span>
@@ -3319,20 +3319,20 @@ export const RmWarehouse3DView: React.FC<RmWarehouse3DViewProps> = ({
               )}
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f]">
+            <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-[#e5eaee] dark:border-[#1e3a5f]">
               <button
                 type="button"
                 onClick={() => setIsAddSlotOpen(false)}
-                className="h-[34px] px-3.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[12px] font-semibold text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer transition-colors"
+                className="h-[30px] px-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] !text-[11.5px] font-semibold leading-none text-[#075985] dark:text-[#38bdf8] hover:bg-[#edf7fb] hover:border-[#087eaf] cursor-pointer transition-colors"
               >
                 {isThai ? "ยกเลิก" : "Cancel"}
               </button>
               <button
                 type="submit"
                 disabled={isSavingSlot || pendingNewSlotCodes.length === 0}
-                className="inline-flex items-center gap-1.5 h-[34px] px-4 rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white text-[12px] font-semibold hover:bg-[#075985] hover:border-[#075985] disabled:opacity-45 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1 h-[30px] px-3 rounded-[4px] border border-[#087eaf] bg-[#087eaf] text-white !text-[11.5px] font-semibold leading-none hover:bg-[#075985] hover:border-[#075985] disabled:opacity-45 cursor-pointer transition-colors"
               >
-                <Plus size={14} />
+                <Plus size={12} />
                 <span>
                   {isSavingSlot
                     ? isThai

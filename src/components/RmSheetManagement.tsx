@@ -97,9 +97,9 @@ const STICKY_RM_LOCATION_KEY = "tmt_wms_rm_sticky_location_v1";
 const FIORI_PANEL =
   "bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[6px] shadow-[0_1px_2px_rgba(15,23,42,0.04)]";
 const FIORI_LABEL =
-  "flex items-center gap-1.5 text-[12px] font-semibold text-[#32363a] dark:text-slate-200 leading-tight";
+  "flex items-center gap-1 text-[11px] font-semibold text-[#32363a] dark:text-slate-200 leading-tight";
 const FIORI_BTN_BASE =
-  "inline-flex min-h-[34px] items-center justify-center gap-[6px] rounded-[4px] border px-[14px] py-[6px] !text-[13px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 !text-[11.5px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_PRIMARY = `${FIORI_BTN_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985] dark:border-[#087eaf] dark:bg-[#087eaf] dark:text-white dark:hover:bg-[#075985] dark:hover:border-[#075985]`;
 const FIORI_BTN_SECONDARY = `${FIORI_BTN_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 const FIORI_BTN_SUCCESS = `${FIORI_BTN_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933] dark:border-emerald-600 dark:bg-emerald-600 dark:text-white dark:hover:bg-emerald-700 dark:hover:border-emerald-700`;
@@ -108,21 +108,21 @@ const FIORI_BTN_CRITICAL = `${FIORI_BTN_BASE} border-[#b45309] bg-[#b45309] text
 const FIORI_BTN_DANGER_GHOST = `${FIORI_BTN_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444]`;
 const FIORI_BTN_CRITICAL_GHOST = `${FIORI_BTN_BASE} border-[#fcd34d] bg-white text-[#b45309] hover:bg-[#fef3c7] hover:border-[#f59e0b] dark:border-amber-700/70 dark:bg-[#0d1b33] dark:text-amber-300 dark:hover:bg-amber-950/60 dark:hover:border-amber-500`;
 const FIORI_BTN_ICON_BASE =
-  "inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[4px] border !text-[12px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[4px] border !text-[11px] font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_ICON_SECONDARY = `${FIORI_BTN_ICON_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 const FIORI_BTN_ICON_DANGER = `${FIORI_BTN_ICON_BASE} border-[#fca5a5] bg-white text-[#b91c1c] hover:bg-[#fee2e2] hover:border-[#ef4444] dark:border-[#7f1d1d] dark:bg-[#0d1b33] dark:text-[#fca5a5] dark:hover:bg-[#3b121b] dark:hover:border-[#ef4444]`;
 const FIORI_BTN_COMPACT_BASE =
-  "inline-flex min-h-[30px] items-center justify-center gap-1.5 rounded-[4px] border px-2.5 py-1 !text-[12px] font-semibold leading-tight whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
+  "inline-flex h-[26px] items-center justify-center gap-1 rounded-[4px] border px-2 !text-[11px] font-semibold leading-none whitespace-nowrap shrink-0 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45";
 const FIORI_BTN_COMPACT_PRIMARY = `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#087eaf] text-white hover:bg-[#075985] hover:border-[#075985]`;
 const FIORI_BTN_COMPACT_SUCCESS = `${FIORI_BTN_COMPACT_BASE} border-[#107e3e] bg-[#107e3e] text-white hover:bg-[#0d6933] hover:border-[#0d6933]`;
 const FIORI_BTN_COMPACT_BUNDLE = `${FIORI_BTN_COMPACT_BASE} border-[#4338ca] bg-[#4338ca] text-white hover:bg-[#3730a3] hover:border-[#3730a3]`;
 const FIORI_BTN_COMPACT_SECONDARY = `${FIORI_BTN_COMPACT_BASE} border-[#b9c9d2] bg-white text-[#075985] hover:bg-[#edf7fb] hover:border-[#087eaf] dark:border-[#1e3a5f] dark:bg-[#0d1b33] dark:text-[#38bdf8] dark:hover:bg-[#152b4f] dark:hover:border-[#38bdf8]`;
 const FIORI_CONTROL_INPUT =
-  "h-[36px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[13px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+  "h-[30px] rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[11.5px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
 const FIORI_SEARCH_INPUT =
-  "w-full h-[34px] pl-8 pr-3 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[13px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
+  "w-full h-[30px] pl-7 pr-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#041029] !text-[11.5px] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none transition-colors";
 const FIORI_SELECT_COMPACT =
-  "h-[30px] px-2.5 rounded-[4px] !text-[12px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none cursor-pointer";
+  "h-[26px] px-2 rounded-[4px] !text-[11px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0d1b33] text-[#1d2d3e] dark:text-slate-100 focus:border-[#087eaf] dark:focus:border-[#38bdf8] focus:outline-none cursor-pointer";
 
 // ============================================================================
 // Formula Helpers for RM Steel Sheet (shared core math imported from rmDataService):
@@ -2949,37 +2949,37 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
     <div
       className={
         activeMode === "layout_3d"
-          ? "flex-1 min-h-0 flex flex-col gap-3 overflow-hidden"
-          : "space-y-3.5"
+          ? "rm-fiori-page flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden"
+          : "rm-fiori-page space-y-2.5"
       }
     >
       {/* SAP Fiori Object Page Header Bar */}
-      <div className={`${FIORI_PANEL} px-4 py-3 shrink-0`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d1b33] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#087eaf] dark:text-[#38bdf8] shrink-0">
-              <Layers size={18} />
+      <div className={`${FIORI_PANEL} px-3.5 py-2 shrink-0`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-[4px] bg-[#edf7fb] dark:bg-[#0d1b33] border border-[#b9c9d2] dark:border-[#1e3a5f] flex items-center justify-center text-[#087eaf] dark:text-[#38bdf8] shrink-0">
+              <Layers size={15} />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-[16px] font-bold tracking-tight text-[#1d2d3e] dark:text-white m-0 leading-snug">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <h1 className="text-[14px] font-bold tracking-tight text-[#1d2d3e] dark:text-white m-0 leading-snug">
                   {isThai ? "เหล็กแผ่น RM" : "RM Steel Sheet"}
                 </h1>
-                <span className="text-[#b9c9d2] dark:text-[#334e74] select-none">/</span>
-                <span className="text-[14px] font-semibold text-[#087eaf] dark:text-[#38bdf8]">
+                <span className="text-[#b9c9d2] dark:text-[#334e74] select-none text-[12px]">/</span>
+                <span className="text-[12.5px] font-semibold text-[#087eaf] dark:text-[#38bdf8]">
                   {isThai ? activeTabMeta.labelTh : activeTabMeta.labelEn}
                 </span>
               </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsSapModalOpen(true)}
               className={FIORI_BTN_PRIMARY}
             >
-              <Database size={15} />
+              <Database size={13} />
               <span className="tabular-nums">
                 {isThai
                   ? `อัปโหลด SAP (${rmSapItems.length.toLocaleString()})`
@@ -2994,9 +2994,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               title={isThai ? "เปิด/ปิดเสียงแจ้งเตือน" : "Toggle Sound"}
             >
               {soundEnabled ? (
-                <Volume2 size={15} className="text-[#107e3e] dark:text-emerald-400" />
+                <Volume2 size={13} className="text-[#107e3e] dark:text-emerald-400" />
               ) : (
-                <VolumeX size={15} className="text-slate-400" />
+                <VolumeX size={13} className="text-slate-400" />
               )}
               <span>{soundEnabled ? "ON" : "OFF"}</span>
             </button>
@@ -3008,11 +3008,11 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
           TAB 1: + รับเข้า
          ===================================================================== */}
       {activeMode === "inbound" && (
-        <div className="space-y-3.5">
-          <div className={`${FIORI_PANEL} p-4 space-y-3.5`}>
+        <div className="space-y-2.5">
+          <div className={`${FIORI_PANEL} p-3 space-y-2.5`}>
             {/* Inbound Category & Sub-Mode Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
-              <div className="grid grid-cols-2 sm:flex items-center gap-2">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-2.5 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
+              <div className="grid grid-cols-2 sm:flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setInboundCategory("internal")}
@@ -3020,7 +3020,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     inboundCategory === "internal" ? FIORI_BTN_SUCCESS : FIORI_BTN_SECONDARY
                   }
                 >
-                  <Factory size={15} />
+                  <Factory size={13} />
                   <span>{isThai ? "รับภายใน" : "Internal"}</span>
                 </button>
 
@@ -3031,13 +3031,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     inboundCategory === "external" ? FIORI_BTN_PRIMARY : FIORI_BTN_SECONDARY
                   }
                 >
-                  <Building2 size={15} />
+                  <Building2 size={13} />
                   <span>{isThai ? "รับภายนอก" : "External"}</span>
                 </button>
               </div>
 
               {inboundCategory === "internal" && (
-                <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                <div className="grid grid-cols-2 sm:flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
@@ -3049,7 +3049,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       internalSubMode === "batch" ? FIORI_BTN_SUCCESS : FIORI_BTN_SECONDARY
                     }
                   >
-                    <Barcode size={15} />
+                    <Barcode size={13} />
                     <span>{isThai ? "รับภายใน Batch" : "Internal Batch"}</span>
                   </button>
 
@@ -3064,7 +3064,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       internalSubMode === "bundle" ? FIORI_BTN_BUNDLE : FIORI_BTN_SECONDARY
                     }
                   >
-                    <ScanLine size={15} />
+                    <ScanLine size={13} />
                     <span>{isThai ? "รับภายใน Bundle" : "Internal Bundle"}</span>
                   </button>
                 </div>
@@ -3073,9 +3073,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
             {/* Machine Selector: CL03, CL04, CL05, CL06 + เพิ่มเครื่องจักรได้ */}
             {inboundCategory === "internal" && (
-              <div className="space-y-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[12px] font-semibold text-[#556b82] dark:text-slate-300 mr-1 shrink-0">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-[#556b82] dark:text-slate-300 mr-1 shrink-0">
                     {isThai ? "เครื่องจักร:" : "Machine:"}
                   </span>
 
@@ -3222,14 +3222,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             )}
 
             {/* Location, Barcode, Quantity & Weight Form */}
-            <form onSubmit={(e) => handleInboundSubmit(e)} className="space-y-3">
+            <form onSubmit={(e) => handleInboundSubmit(e)} className="space-y-2.5">
               {inboundCategory === "internal" && internalSubMode === "batch" ? (
                 /* SAP Fiori Balanced Form Row for "รับภายใน Batch" */
-                <div className="grid grid-cols-2 sm:grid-cols-12 xl:grid-cols-[minmax(195px,1.25fr)_minmax(250px,1.65fr)_minmax(100px,0.75fr)_minmax(120px,0.85fr)_auto] gap-3 items-end">
+                <div className="grid grid-cols-2 sm:grid-cols-12 xl:grid-cols-[minmax(185px,1.2fr)_minmax(235px,1.6fr)_minmax(94px,0.75fr)_minmax(110px,0.85fr)_auto] gap-2.5 items-end">
                   {/* Location + สแกน */}
-                  <div className="col-span-2 sm:col-span-5 xl:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-2 sm:col-span-5 xl:col-span-1 space-y-1 min-w-0">
                     <label className={FIORI_LABEL}>
-                      <MapPin size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                      <MapPin size={12} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
                       <span>Location</span>
                     </label>
 
@@ -3250,7 +3250,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             }
                           }}
                           placeholder="Location"
-                          className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
+                          className={`${FIORI_CONTROL_INPUT} w-full pl-2.5 pr-6 font-mono font-semibold`}
                         />
                         {inboundLocation && (
                           <button
@@ -3259,9 +3259,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               setInboundLocation("");
                               locationInputRef.current?.focus();
                             }}
-                            className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            className="absolute right-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                           >
-                            <X size={13} />
+                            <X size={12} />
                           </button>
                         )}
                       </div>
@@ -3274,18 +3274,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             cameraScanTarget === "location" ? !v : true
                           );
                         }}
-                        className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3`}
+                        className={FIORI_BTN_SECONDARY}
                       >
-                        <Camera size={14} />
+                        <Camera size={12} />
                         <span>{isThai ? "สแกน" : "Scan"}</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Material No. + สแกน Material No. */}
-                  <div className="col-span-2 sm:col-span-7 xl:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-2 sm:col-span-7 xl:col-span-1 space-y-1 min-w-0">
                     <label className={FIORI_LABEL}>
-                      <Barcode size={14} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
+                      <Barcode size={12} className="text-[#107e3e] dark:text-emerald-400 shrink-0" />
                       <span>Material No.</span>
                     </label>
 
@@ -3301,7 +3301,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             setSelectedMaterialBatch("");
                           }}
                           placeholder="Material No."
-                          className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
+                          className={`${FIORI_CONTROL_INPUT} w-full pl-2.5 pr-6 font-mono font-semibold`}
                         />
                         <datalist id="rm-sap-material-list">
                           {knownSapMaterialNos.map((matNo) => (
@@ -3316,9 +3316,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               setSelectedMaterialBatch("");
                               focusBarcodeInput();
                             }}
-                            className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            className="absolute right-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                           >
-                            <X size={13} />
+                            <X size={12} />
                           </button>
                         )}
                       </div>
@@ -3331,16 +3331,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             cameraScanTarget === "barcode" ? !v : true
                           );
                         }}
-                        className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3 whitespace-nowrap`}
+                        className={FIORI_BTN_SECONDARY}
                       >
-                        <Camera size={14} />
+                        <Camera size={12} />
                         <span>{isThai ? "สแกน Material No." : "Scan Material No."}</span>
                       </button>
                     </div>
                   </div>
 
                   {/* จำนวน (แผ่น) */}
-                  <div className="col-span-1 sm:col-span-4 xl:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-1 sm:col-span-4 xl:col-span-1 space-y-1 min-w-0">
                     <label className={`${FIORI_LABEL} truncate`}>
                       <span>{isThai ? "จำนวน (แผ่น)" : "Quantity"}</span>
                     </label>
@@ -3352,12 +3352,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       value={inboundQtyInput}
                       onChange={(e) => setInboundQtyInput(e.target.value)}
                       placeholder="1"
-                      className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right`}
+                      className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold tabular-nums text-right`}
                     />
                   </div>
 
                   {/* น้ำหนัก (KG) */}
-                  <div className="col-span-1 sm:col-span-5 xl:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-1 sm:col-span-5 xl:col-span-1 space-y-1 min-w-0">
                     <label className={`${FIORI_LABEL} truncate`}>
                       <span>{isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}</span>
                     </label>
@@ -3372,7 +3372,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             })
                           : "0.00"
                       }
-                      className="w-full h-[36px] px-3 rounded-[4px] !text-[13px] font-mono font-bold tabular-nums text-right border border-[#b7dfc6] dark:border-emerald-700/60 bg-[#f1faf4] dark:bg-emerald-950/30 text-[#107e3e] dark:text-emerald-300 cursor-not-allowed"
+                      className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold tabular-nums text-right border border-[#b7dfc6] dark:border-emerald-700/60 bg-[#f1faf4] dark:bg-emerald-950/30 text-[#107e3e] dark:text-emerald-300 cursor-not-allowed"
                     />
                   </div>
 
@@ -3380,16 +3380,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   <div className="col-span-2 sm:col-span-3 xl:col-span-1">
                     <button
                       type="submit"
-                      className={`${FIORI_BTN_SUCCESS} w-full xl:w-auto !min-h-[36px] !px-5`}
+                      className={`${FIORI_BTN_SUCCESS} w-full xl:w-auto px-3.5`}
                     >
-                      <CheckCircle2 size={15} />
+                      <CheckCircle2 size={13} />
                       <span>{isThai ? "บันทึก" : "Save"}</span>
                     </button>
                   </div>
                 </div>
               ) : inboundCategory === "external" ? (
                 /* SAP Fiori Form Row for "รับภายนอก": Location, Batch, จำนวน (แผ่น), น้ำหนัก (KG), Vendor + บันทึก */
-                <div className="grid grid-cols-2 sm:grid-cols-12 lg:grid-cols-[minmax(150px,1.1fr)_minmax(200px,1.4fr)_minmax(84px,0.65fr)_minmax(96px,0.75fr)_minmax(140px,1.05fr)_auto] gap-3 items-end">
+                <div className="grid grid-cols-2 sm:grid-cols-12 lg:grid-cols-[minmax(145px,1.1fr)_minmax(195px,1.4fr)_minmax(80px,0.65fr)_minmax(92px,0.75fr)_minmax(135px,1.05fr)_auto] gap-2.5 items-end">
                   {/* Location + สแกน */}
                   <div className="col-span-2 sm:col-span-5 lg:col-span-1 space-y-1.5 min-w-0">
                     <label className={FIORI_LABEL}>
@@ -3438,18 +3438,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             cameraScanTarget === "location" ? !v : true
                           );
                         }}
-                        className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-2.5`}
+                        className={FIORI_BTN_SECONDARY}
                       >
-                        <Camera size={14} />
+                        <Camera size={12} />
                         <span>{isThai ? "สแกน" : "Scan"}</span>
                       </button>
                     </div>
                   </div>
 
                   {/* Batch + สแกน Batch */}
-                  <div className="col-span-2 sm:col-span-7 lg:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-2 sm:col-span-7 lg:col-span-1 space-y-1 min-w-0">
                     <label className={FIORI_LABEL}>
-                      <Barcode size={14} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                      <Barcode size={12} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
                       <span>Batch</span>
                     </label>
 
@@ -3461,7 +3461,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           value={inboundBarcodeInput}
                           onChange={(e) => setInboundBarcodeInput(e.target.value.toUpperCase())}
                           placeholder="Batch"
-                          className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
+                          className={`${FIORI_CONTROL_INPUT} w-full pl-2.5 pr-6 font-mono font-semibold`}
                         />
                         {inboundBarcodeInput && (
                           <button
@@ -3470,9 +3470,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               setInboundBarcodeInput("");
                               focusBarcodeInput();
                             }}
-                            className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                            className="absolute right-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                           >
-                            <X size={13} />
+                            <X size={12} />
                           </button>
                         )}
                       </div>
@@ -3485,16 +3485,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             cameraScanTarget === "barcode" ? !v : true
                           );
                         }}
-                        className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-2.5`}
+                        className={FIORI_BTN_SECONDARY}
                       >
-                        <Camera size={14} />
+                        <Camera size={12} />
                         <span>{isThai ? "สแกน Batch" : "Scan Batch"}</span>
                       </button>
                     </div>
                   </div>
 
                   {/* จำนวนรับเพิ่ม (แผ่น) */}
-                  <div className="col-span-1 sm:col-span-3 lg:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-1 sm:col-span-3 lg:col-span-1 space-y-1 min-w-0">
                     <label className={`${FIORI_LABEL} truncate`}>
                       <span>{isThai ? "จำนวน (แผ่น)" : "Quantity"}</span>
                     </label>
@@ -3505,12 +3505,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       value={externalQtyInput}
                       onChange={(e) => setExternalQtyInput(e.target.value)}
                       placeholder={isThai ? "+1" : "+1"}
-                      className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right`}
+                      className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold tabular-nums text-right`}
                     />
                   </div>
 
                   {/* น้ำหนักรับเพิ่ม (KG) */}
-                  <div className="col-span-1 sm:col-span-3 lg:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-1 sm:col-span-3 lg:col-span-1 space-y-1 min-w-0">
                     <label className={`${FIORI_LABEL} truncate`}>
                       <span>{isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}</span>
                     </label>
@@ -3538,14 +3538,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             })}`
                           : "+0.00";
                       })()}
-                      className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right`}
+                      className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold tabular-nums text-right`}
                     />
                   </div>
 
                   {/* Vendor */}
-                  <div className="col-span-2 sm:col-span-4 lg:col-span-1 space-y-1.5 min-w-0">
+                  <div className="col-span-2 sm:col-span-4 lg:col-span-1 space-y-1 min-w-0">
                     <label className={FIORI_LABEL}>
-                      <Building2 size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                      <Building2 size={12} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
                       <span>Vendor</span>
                     </label>
                     <div className="relative flex items-center">
@@ -3555,15 +3555,15 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         value={externalVendorInput}
                         onChange={(e) => setExternalVendorInput(e.target.value)}
                         placeholder={isThai ? "ระบุชื่อ Vendor / ผู้ผลิต..." : "Enter Vendor..."}
-                        className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-medium`}
+                        className={`${FIORI_CONTROL_INPUT} w-full pl-2.5 pr-6 font-medium`}
                       />
                       {externalVendorInput && (
                         <button
                           type="button"
                           onClick={() => setExternalVendorInput("")}
-                          className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                          className="absolute right-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                         >
-                          <X size={13} />
+                          <X size={12} />
                         </button>
                       )}
                     </div>
@@ -3578,9 +3578,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   <div className="col-span-2 sm:col-span-2 lg:col-span-1">
                     <button
                       type="submit"
-                      className={`${FIORI_BTN_PRIMARY} w-full lg:w-auto !min-h-[36px] !px-5`}
+                      className={`${FIORI_BTN_PRIMARY} w-full lg:w-auto px-3.5`}
                     >
-                      <CheckCircle2 size={15} />
+                      <CheckCircle2 size={13} />
                       <span>{isThai ? "บันทึก" : "Save"}</span>
                     </button>
                   </div>
@@ -3588,11 +3588,11 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               ) : (
                 /* SAP Fiori Single-Row Form for "รับภายใน Bundle": Location → BAHCH HU → จำนวน (แผ่น) → น้ำหนัก (KG) + บันทึก */
                 <div className="space-y-1.5">
-                  <div className="grid grid-cols-2 sm:grid-cols-12 lg:grid-cols-[minmax(175px,1.2fr)_minmax(225px,1.6fr)_minmax(100px,0.75fr)_minmax(115px,0.85fr)_auto] gap-3 items-end">
+                  <div className="grid grid-cols-2 sm:grid-cols-12 lg:grid-cols-[minmax(170px,1.2fr)_minmax(215px,1.6fr)_minmax(94px,0.75fr)_minmax(110px,0.85fr)_auto] gap-2.5 items-end">
                     {/* 1. Location + สแกน */}
-                    <div className="col-span-2 sm:col-span-5 lg:col-span-1 space-y-1.5 min-w-0">
+                    <div className="col-span-2 sm:col-span-5 lg:col-span-1 space-y-1 min-w-0">
                       <label className={FIORI_LABEL}>
-                        <MapPin size={13} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
+                        <MapPin size={12} className="text-[#087eaf] dark:text-[#38bdf8] shrink-0" />
                         <span>Location</span>
                       </label>
 
@@ -3613,7 +3613,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               }
                             }}
                             placeholder="Location"
-                            className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
+                            className={`${FIORI_CONTROL_INPUT} w-full pl-2.5 pr-6 font-mono font-semibold`}
                           />
                           {inboundLocation && (
                             <button
@@ -3622,9 +3622,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                                 setInboundLocation("");
                                 locationInputRef.current?.focus();
                               }}
-                              className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                              className="absolute right-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                             >
-                              <X size={13} />
+                              <X size={12} />
                             </button>
                           )}
                         </div>
@@ -3637,18 +3637,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               cameraScanTarget === "location" ? !v : true
                             );
                           }}
-                          className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3 shrink-0 whitespace-nowrap`}
+                          className={FIORI_BTN_SECONDARY}
                         >
-                          <Camera size={14} />
+                          <Camera size={12} />
                           <span>{isThai ? "สแกน" : "Scan"}</span>
                         </button>
                       </div>
                     </div>
 
                     {/* 2. BAHCH HU + สแกน HU */}
-                    <div className="col-span-2 sm:col-span-7 lg:col-span-1 space-y-1.5 min-w-0">
+                    <div className="col-span-2 sm:col-span-7 lg:col-span-1 space-y-1 min-w-0">
                       <label className={FIORI_LABEL}>
-                        <Barcode size={14} className="text-[#4338ca] dark:text-indigo-400 shrink-0" />
+                        <Barcode size={12} className="text-[#4338ca] dark:text-indigo-400 shrink-0" />
                         <span>BAHCH HU</span>
                       </label>
 
@@ -3660,7 +3660,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                             value={inboundBarcodeInput}
                             onChange={(e) => setInboundBarcodeInput(e.target.value.toUpperCase())}
                             placeholder="BAHCH HU"
-                            className={`${FIORI_CONTROL_INPUT} w-full pl-3 pr-7 font-mono font-semibold`}
+                            className={`${FIORI_CONTROL_INPUT} w-full pl-2.5 pr-6 font-mono font-semibold`}
                           />
                           {inboundBarcodeInput && (
                             <button
@@ -3669,9 +3669,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                                 setInboundBarcodeInput("");
                                 focusBarcodeInput();
                               }}
-                              className="absolute right-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                              className="absolute right-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                             >
-                              <X size={13} />
+                              <X size={12} />
                             </button>
                           )}
                         </div>
@@ -3684,16 +3684,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               cameraScanTarget === "barcode" ? !v : true
                             );
                           }}
-                          className={`${FIORI_BTN_SECONDARY} !min-h-[36px] !px-3 shrink-0 whitespace-nowrap`}
+                          className={FIORI_BTN_SECONDARY}
                         >
-                          <Camera size={14} />
+                          <Camera size={12} />
                           <span>{isThai ? "สแกน HU" : "Scan HU"}</span>
                         </button>
                       </div>
                     </div>
 
                     {/* 3. จำนวน (แผ่น) */}
-                    <div className="col-span-1 sm:col-span-4 lg:col-span-1 space-y-1.5 min-w-0">
+                    <div className="col-span-1 sm:col-span-4 lg:col-span-1 space-y-1 min-w-0">
                       <label className={`${FIORI_LABEL} truncate`}>
                         <span>
                           {isThai ? "จำนวน (แผ่น)" : "Quantity"}{" "}
@@ -3713,7 +3713,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           if (bundleQtyError) setBundleQtyError("");
                         }}
                         placeholder={isThai ? "ระบุจำนวน *" : "Enter qty *"}
-                        className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold tabular-nums text-right ${
+                        className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold tabular-nums text-right ${
                           bundleQtyError
                             ? "!border-[#bb0000] !ring-1 !ring-[#bb0000]/25 dark:!border-rose-500"
                             : ""
@@ -3722,7 +3722,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     </div>
 
                     {/* 4. น้ำหนัก (KG) */}
-                    <div className="col-span-1 sm:col-span-5 lg:col-span-1 space-y-1.5 min-w-0">
+                    <div className="col-span-1 sm:col-span-5 lg:col-span-1 space-y-1 min-w-0">
                       <label className={`${FIORI_LABEL} truncate`}>
                         <span>{isThai ? "น้ำหนัก (KG)" : "Weight (KG)"}</span>
                       </label>
@@ -3737,7 +3737,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               })
                             : "0.00"
                         }
-                        className="w-full h-[36px] px-3 rounded-[4px] !text-[13px] font-mono font-bold tabular-nums text-right border border-[#b7dfc6] dark:border-emerald-700/60 bg-[#f1faf4] dark:bg-emerald-950/30 text-[#107e3e] dark:text-emerald-300 cursor-not-allowed"
+                        className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold tabular-nums text-right border border-[#b7dfc6] dark:border-emerald-700/60 bg-[#f1faf4] dark:bg-emerald-950/30 text-[#107e3e] dark:text-emerald-300 cursor-not-allowed"
                       />
                     </div>
 
@@ -3745,9 +3745,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     <div className="col-span-2 sm:col-span-3 lg:col-span-1">
                       <button
                         type="submit"
-                        className={`${FIORI_BTN_BUNDLE} w-full lg:w-auto !min-h-[36px] !px-5 whitespace-nowrap`}
+                        className={`${FIORI_BTN_BUNDLE} w-full lg:w-auto px-3.5 whitespace-nowrap`}
                       >
-                        <CheckCircle2 size={15} />
+                        <CheckCircle2 size={13} />
                         <span>{isThai ? "บันทึก" : "Save"}</span>
                       </button>
                     </div>
@@ -3907,9 +3907,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               </span>
                             </div>
                           )}
-                          <div className="grid grid-cols-3 gap-2.5 text-center font-mono tabular-nums">
-                            <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f]">
-                              <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
+                          <div className="rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] grid grid-cols-3 divide-x divide-[#e5eaee] dark:divide-[#1e3a5f] text-center font-mono tabular-nums overflow-hidden">
+                            <div className="px-2.5 py-1.5">
+                              <div className="text-[10.5px] font-sans font-semibold text-[#556b82] dark:text-slate-400">
                                 {inboundLocation.trim()
                                   ? isThai
                                     ? `เดิม (${inboundLocation.trim().toUpperCase()})`
@@ -3918,13 +3918,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                                   ? "สต๊อกเดิม (กองนี้)"
                                   : "In Stack"}
                               </div>
-                              <div className="text-[14px] font-bold text-[#075985] dark:text-[#38bdf8] mt-0.5">
+                              <div className="text-[14px] font-bold text-[#075985] dark:text-[#38bdf8] leading-tight mt-0.5">
                                 {activeInboundSpec.existingQty.toLocaleString()}{" "}
-                                <span className="text-[11px] font-normal">
+                                <span className="text-[10.5px] font-sans font-normal">
                                   {isThai ? "แผ่น" : "pcs"}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-[#556b82] dark:text-slate-400 truncate">
+                              <div className="text-[10.5px] text-[#556b82] dark:text-slate-400 truncate">
                                 {activeInboundSpec.existingWeightKg.toLocaleString(undefined, {
                                   minimumFractionDigits: 2,
                                   maximumFractionDigits: 2,
@@ -3933,17 +3933,17 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               </div>
                             </div>
 
-                            <div className="px-3 py-2 rounded-[4px] bg-[#f1faf4] dark:bg-emerald-950/25 border border-[#b7dfc6] dark:border-emerald-800/60">
-                              <div className="text-[11px] font-semibold text-[#107e3e] dark:text-emerald-400">
+                            <div className="px-2.5 py-1.5 bg-[#f1faf4]/70 dark:bg-emerald-950/20">
+                              <div className="text-[10.5px] font-sans font-semibold text-[#107e3e] dark:text-emerald-400">
                                 {isThai ? "+ รับเข้ากองนี้" : "+ Add"}
                               </div>
-                              <div className="text-[14px] font-bold text-[#107e3e] dark:text-emerald-300 mt-0.5">
+                              <div className="text-[14px] font-bold text-[#107e3e] dark:text-emerald-300 leading-tight mt-0.5">
                                 +{addQ.toLocaleString()}{" "}
-                                <span className="text-[11px] font-normal">
+                                <span className="text-[10.5px] font-sans font-normal">
                                   {isThai ? "แผ่น" : "pcs"}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-[#107e3e]/80 dark:text-emerald-400/80 truncate">
+                              <div className="text-[10.5px] text-[#107e3e]/80 dark:text-emerald-400/80 truncate">
                                 +
                                 {addW.toLocaleString(undefined, {
                                   minimumFractionDigits: 2,
@@ -3953,17 +3953,17 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                               </div>
                             </div>
 
-                            <div className="px-3 py-2 rounded-[4px] bg-[#fef7ec] dark:bg-amber-950/25 border border-[#f5cfa0] dark:border-amber-700/60">
-                              <div className="text-[11px] font-semibold text-[#b45309] dark:text-amber-300">
+                            <div className="px-2.5 py-1.5 bg-[#fef7ec]/70 dark:bg-amber-950/20">
+                              <div className="text-[10.5px] font-sans font-semibold text-[#b45309] dark:text-amber-300">
                                 {isThai ? "ยอดกองนี้หลังบันทึก" : "Stack Total"}
                               </div>
-                              <div className="text-[14px] font-bold text-[#b45309] dark:text-amber-300 mt-0.5">
+                              <div className="text-[14px] font-bold text-[#b45309] dark:text-amber-300 leading-tight mt-0.5">
                                 {sumQ.toLocaleString()}{" "}
-                                <span className="text-[11px] font-normal">
+                                <span className="text-[10.5px] font-sans font-normal">
                                   {isThai ? "แผ่น" : "pcs"}
                                 </span>
                               </div>
-                              <div className="text-[11px] text-[#b45309]/80 dark:text-amber-300/80 truncate">
+                              <div className="text-[10.5px] text-[#b45309]/80 dark:text-amber-300/80 truncate">
                                 {sumW.toLocaleString(undefined, {
                                   minimumFractionDigits: 2,
                                   maximumFractionDigits: 2,
@@ -3992,64 +3992,62 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     const sumQ = Number((activeInboundSpec.existingQty + addedQty).toFixed(2));
                     const sumW = Number((activeInboundSpec.existingWeightKg + addedWeightKg).toFixed(3));
                     return (
-                      <div className="p-2.5 rounded-[4px] border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f5f8fa] dark:bg-[#0b172c]">
-                        <div className="grid grid-cols-3 gap-2.5 text-center font-mono tabular-nums">
-                          <div className="px-3 py-2 rounded-[4px] bg-white dark:bg-[#0c1930] border border-[#d9e0e5] dark:border-[#1e3a5f]">
-                            <div className="text-[11px] font-semibold text-[#556b82] dark:text-slate-400">
-                              {isThai ? "สต๊อกเดิม" : "In Stock"}
-                            </div>
-                            <div className="text-[14px] font-bold text-[#075985] dark:text-[#38bdf8] mt-0.5">
-                              {activeInboundSpec.existingQty.toLocaleString()}{" "}
-                              <span className="text-[11px] font-normal">
-                                {isThai ? "แผ่น" : "pcs"}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-[#556b82] dark:text-slate-400 truncate">
-                              {activeInboundSpec.existingWeightKg.toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 3,
-                              })}{" "}
-                              KG
-                            </div>
+                      <div className="rounded-[4px] border border-[#d9e0e5] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] grid grid-cols-3 divide-x divide-[#e5eaee] dark:divide-[#1e3a5f] text-center font-mono tabular-nums overflow-hidden">
+                        <div className="px-2.5 py-1.5">
+                          <div className="text-[10.5px] font-sans font-semibold text-[#556b82] dark:text-slate-400">
+                            {isThai ? "สต๊อกเดิม" : "In Stock"}
                           </div>
-
-                          <div className="px-3 py-2 rounded-[4px] bg-[#f1faf4] dark:bg-emerald-950/25 border border-[#b7dfc6] dark:border-emerald-800/60">
-                            <div className="text-[11px] font-semibold text-[#107e3e] dark:text-emerald-400">
-                              {isThai ? "+ รับเพิ่ม" : "+ Add"}
-                            </div>
-                            <div className="text-[14px] font-bold text-[#107e3e] dark:text-emerald-300 mt-0.5">
-                              +{addedQty.toLocaleString()}{" "}
-                              <span className="text-[11px] font-normal">
-                                {isThai ? "แผ่น" : "pcs"}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-[#107e3e]/80 dark:text-emerald-400/80 truncate">
-                              +
-                              {addedWeightKg.toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 3,
-                              })}{" "}
-                              KG
-                            </div>
+                          <div className="text-[14px] font-bold text-[#075985] dark:text-[#38bdf8] leading-tight mt-0.5">
+                            {activeInboundSpec.existingQty.toLocaleString()}{" "}
+                            <span className="text-[10.5px] font-sans font-normal">
+                              {isThai ? "แผ่น" : "pcs"}
+                            </span>
                           </div>
+                          <div className="text-[10.5px] text-[#556b82] dark:text-slate-400 truncate">
+                            {activeInboundSpec.existingWeightKg.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 3,
+                            })}{" "}
+                            KG
+                          </div>
+                        </div>
 
-                          <div className="px-3 py-2 rounded-[4px] bg-[#fef7ec] dark:bg-amber-950/25 border border-[#f5cfa0] dark:border-amber-700/60">
-                            <div className="text-[11px] font-semibold text-[#b45309] dark:text-amber-300">
-                              {isThai ? "รวมในสต๊อกใหม่" : "New Total"}
-                            </div>
-                            <div className="text-[14px] font-bold text-[#b45309] dark:text-amber-300 mt-0.5">
-                              {sumQ.toLocaleString()}{" "}
-                              <span className="text-[11px] font-normal">
-                                {isThai ? "แผ่น" : "pcs"}
-                              </span>
-                            </div>
-                            <div className="text-[11px] text-[#b45309]/80 dark:text-amber-300/80 truncate">
-                              {sumW.toLocaleString(undefined, {
-                                minimumFractionDigits: 2,
-                                maximumFractionDigits: 3,
-                              })}{" "}
-                              KG
-                            </div>
+                        <div className="px-2.5 py-1.5 bg-[#f1faf4]/70 dark:bg-emerald-950/20">
+                          <div className="text-[10.5px] font-sans font-semibold text-[#107e3e] dark:text-emerald-400">
+                            {isThai ? "+ รับเพิ่ม" : "+ Add"}
+                          </div>
+                          <div className="text-[14px] font-bold text-[#107e3e] dark:text-emerald-300 leading-tight mt-0.5">
+                            +{addedQty.toLocaleString()}{" "}
+                            <span className="text-[10.5px] font-sans font-normal">
+                              {isThai ? "แผ่น" : "pcs"}
+                            </span>
+                          </div>
+                          <div className="text-[10.5px] text-[#107e3e]/80 dark:text-emerald-400/80 truncate">
+                            +
+                            {addedWeightKg.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 3,
+                            })}{" "}
+                            KG
+                          </div>
+                        </div>
+
+                        <div className="px-2.5 py-1.5 bg-[#fef7ec]/70 dark:bg-amber-950/20">
+                          <div className="text-[10.5px] font-sans font-semibold text-[#b45309] dark:text-amber-300">
+                            {isThai ? "รวมในสต๊อกใหม่" : "New Total"}
+                          </div>
+                          <div className="text-[14px] font-bold text-[#b45309] dark:text-amber-300 leading-tight mt-0.5">
+                            {sumQ.toLocaleString()}{" "}
+                            <span className="text-[10.5px] font-sans font-normal">
+                              {isThai ? "แผ่น" : "pcs"}
+                            </span>
+                          </div>
+                          <div className="text-[10.5px] text-[#b45309]/80 dark:text-amber-300/80 truncate">
+                            {sumW.toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                              maximumFractionDigits: 3,
+                            })}{" "}
+                            KG
                           </div>
                         </div>
                       </div>
@@ -4100,16 +4098,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
               return (
                 <div className={`${FIORI_PANEL} overflow-hidden`}>
-                  <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                    <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
+                  <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-[#f7f9fb] dark:bg-[#0d1b33]">
+                    <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
                       {isThai
                         ? `รับภายใน Batch (${totalItems.toLocaleString()})`
                         : `Internal Batch (${totalItems.toLocaleString()})`}
                     </span>
 
-                    <div className="relative w-full sm:w-64">
+                    <div className="relative w-full sm:w-60">
                       <Search
-                        size={14}
+                        size={12}
                         className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
                       />
                       <input
@@ -4297,8 +4295,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   </div>
 
                   {/* SAP Fiori Pagination Footer */}
-                  <div className="px-4 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2.5 text-[12px]">
-                    <div className="flex flex-wrap items-center gap-2.5 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
+                  <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
                       <span>
                         {totalItems > 0
                           ? isThai
@@ -4337,7 +4335,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         {isThai ? "ก่อนหน้า" : "Prev"}
                       </button>
 
-                      <span className="inline-flex h-[30px] items-center px-3 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
+                      <span className="inline-flex h-[26px] items-center px-2.5 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono text-[11px] font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
                         {isThai
                           ? `หน้า ${currentPage} / ${totalPages}`
                           : `Page ${currentPage} / ${totalPages}`}
@@ -4359,16 +4357,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
           {inboundCategory === "internal" && internalSubMode === "bundle" && (
             <div className={`${FIORI_PANEL} overflow-hidden`}>
-              <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
+              <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-[#f7f9fb] dark:bg-[#0d1b33]">
+                <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
                   {isThai
                     ? `รับภายใน Bundle (${filteredInternalBundleRecords.length.toLocaleString()})`
                     : `Internal Bundle (${filteredInternalBundleRecords.length.toLocaleString()})`}
                 </span>
 
-                <div className="relative w-full sm:w-64">
+                <div className="relative w-full sm:w-60">
                   <Search
-                    size={14}
+                    size={12}
                     className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
                   />
                   <input
@@ -4452,16 +4450,16 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
 
           {inboundCategory === "external" && (
             <div className={`${FIORI_PANEL} overflow-hidden`}>
-              <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-                <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
+              <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-[#f7f9fb] dark:bg-[#0d1b33]">
+                <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
                   {isThai
                     ? `รับภายนอก (${filteredExternalRecords.length.toLocaleString()})`
                     : `External (${filteredExternalRecords.length.toLocaleString()})`}
                 </span>
 
-                <div className="relative w-full sm:w-64">
+                <div className="relative w-full sm:w-60">
                   <Search
-                    size={14}
+                    size={12}
                     className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
                   />
                   <input
@@ -4676,10 +4674,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
          ===================================================================== */}
       {activeMode === "relocate_layout" && (
         <div className={`${FIORI_PANEL} overflow-hidden`}>
-          <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ArrowRightLeft size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
-              <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
+          <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <ArrowRightLeft size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
                 {isThai ? "ย้าย Layout" : "Relocate Layout"}
               </span>
             </div>
@@ -4688,15 +4686,15 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               onClick={() => setActiveMode("layout_3d")}
               className={FIORI_BTN_SECONDARY}
             >
-              <Box size={15} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <Box size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
               <span>{isThai ? "เปิด Layout 3D (อาคาร 03)" : "Open 3D Layout (FAC03)"}</span>
             </button>
           </div>
 
-          <div className="p-4 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-            <div className="space-y-1.5">
+          <div className="p-3 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
+            <div className="space-y-1">
               <label className={FIORI_LABEL}>
-                <MapPin size={13} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                <MapPin size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <span>{isThai ? "Location ปลายทาง (อาคาร 03)" : "Target Location (FAC03)"}</span>
               </label>
               <input
@@ -4704,13 +4702,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 value={relocateTargetLoc}
                 onChange={(e) => setRelocateTargetLoc(e.target.value.toUpperCase())}
                 placeholder={isThai ? "เช่น FAC03/3-01" : "e.g. FAC03/3-01"}
-                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold`}
+                className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold`}
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className={FIORI_LABEL}>
-                <Barcode size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
+                <Barcode size={12} className="text-[#087eaf] dark:text-[#38bdf8]" />
                 <span>Batch / BAHCH HU</span>
               </label>
               <input
@@ -4721,7 +4719,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   setRelocateSourceRecordId("");
                 }}
                 placeholder="Batch / BAHCH HU"
-                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold`}
+                className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold`}
               />
             </div>
 
@@ -4765,9 +4763,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   "success"
                 );
               }}
-              className={`${FIORI_BTN_PRIMARY} w-full md:w-auto !min-h-[36px] !px-5`}
+              className={`${FIORI_BTN_PRIMARY} w-full md:w-auto px-3.5`}
             >
-              <CheckCircle2 size={15} />
+              <CheckCircle2 size={13} />
               <span>{isThai ? "บันทึกการย้าย" : "Save"}</span>
             </button>
           </div>
@@ -5000,10 +4998,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
       {activeMode === "stock_balance" && (
         <div className={`${FIORI_PANEL} overflow-hidden`}>
           {/* SAP Fiori 2-Row Filter & Action Bar */}
-          <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] space-y-3">
+          <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] space-y-2 bg-[#f7f9fb] dark:bg-[#0d1b33]">
             {/* Row 1: Toggle สต๊อก Batch / สต๊อก Bundle + ปุ่มอัปโหลด Bundle SAP */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setStockTableType("batch")}
@@ -5011,7 +5009,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     stockTableType === "batch" ? FIORI_BTN_SUCCESS : FIORI_BTN_SECONDARY
                   }
                 >
-                  <Barcode size={15} />
+                  <Barcode size={13} />
                   <span className="tabular-nums">
                     {isThai
                       ? `สต๊อก Batch (${batchStockComparison.length.toLocaleString()})`
@@ -5026,7 +5024,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     stockTableType === "bundle" ? FIORI_BTN_BUNDLE : FIORI_BTN_SECONDARY
                   }
                 >
-                  <ScanLine size={15} />
+                  <ScanLine size={13} />
                   <span className="tabular-nums">
                     {isThai
                       ? `สต๊อก Bundle (${bundleStockComparison.length.toLocaleString()})`
@@ -5036,7 +5034,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               </div>
 
               {/* Right Action Buttons: Refresh Stock Data + Bundle SAP Upload */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleRefreshStockData}
@@ -5049,7 +5047,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   }
                 >
                   <RefreshCw
-                    size={15}
+                    size={13}
                     className={isRefreshingStock ? "animate-spin" : ""}
                   />
                   <span>
@@ -5069,7 +5067,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     onClick={() => openSapUploadModal("Bundle")}
                     className={FIORI_BTN_BUNDLE}
                   >
-                    <FileSpreadsheet size={15} />
+                    <FileSpreadsheet size={13} />
                     <span className="tabular-nums">
                       {isThai
                         ? `อัปโหลดสต๊อก SAP (Bundle)${
@@ -5089,10 +5087,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             </div>
 
             {/* Row 2: Product Group Filter (for Batch) + Comparison Status Filter + Search */}
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pt-2.5 border-t border-[#eef2f5] dark:border-[#1e3a5f]/70">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 pt-2 border-t border-[#eef2f5] dark:border-[#1e3a5f]/70">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {stockTableType === "batch" && (
-                  <div className="flex items-center gap-1.5 flex-wrap pr-2.5 border-r border-[#d9e0e5] dark:border-[#1e3a5f]">
+                  <div className="flex items-center gap-1 flex-wrap pr-2 border-r border-[#d9e0e5] dark:border-[#1e3a5f]">
                     <button
                       type="button"
                       onClick={() => setStockBatchCategoryFilter("ALL")}
@@ -5129,7 +5127,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 )}
 
                 {/* Comparison Status Filter */}
-                <div className="flex items-center gap-1.5 flex-wrap">
+                <div className="flex items-center gap-1 flex-wrap">
                   {(
                     [
                       {
@@ -5172,9 +5170,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 </div>
               </div>
 
-              <div className="relative w-full lg:w-64 shrink-0">
+              <div className="relative w-full lg:w-60 shrink-0">
                 <Search
-                  size={14}
+                  size={12}
                   className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400"
                 />
                 <input
@@ -5413,8 +5411,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   </div>
 
                   {/* SAP Fiori Pagination Footer */}
-                  <div className="px-4 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2.5 text-[12px]">
-                    <div className="flex flex-wrap items-center gap-2.5 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
+                  <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
                       <span>
                         {totalItems > 0
                           ? isThai
@@ -5453,7 +5451,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         {isThai ? "ก่อนหน้า" : "Prev"}
                       </button>
 
-                      <span className="inline-flex h-[30px] items-center px-3 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
+                      <span className="inline-flex h-[26px] items-center px-2.5 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono text-[11px] font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
                         {isThai
                           ? `หน้า ${currentPage} / ${totalPages}`
                           : `Page ${currentPage} / ${totalPages}`}
@@ -5669,8 +5667,8 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                   </div>
 
                   {/* SAP Fiori Pagination Footer */}
-                  <div className="px-4 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2.5 text-[12px]">
-                    <div className="flex flex-wrap items-center gap-2.5 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
+                  <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="flex flex-wrap items-center gap-2 text-[#556b82] dark:text-slate-300 font-semibold tabular-nums">
                       <span>
                         {totalItems > 0
                           ? isThai
@@ -5709,7 +5707,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         {isThai ? "ก่อนหน้า" : "Prev"}
                       </button>
 
-                      <span className="inline-flex h-[30px] items-center px-3 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
+                      <span className="inline-flex h-[26px] items-center px-2.5 rounded-[4px] bg-white dark:bg-[#0d1b33] border border-[#d9e0e5] dark:border-[#1e3a5f] font-mono text-[11px] font-semibold tabular-nums text-[#1d2d3e] dark:text-slate-200">
                         {isThai
                           ? `หน้า ${currentPage} / ${totalPages}`
                           : `Page ${currentPage} / ${totalPages}`}
@@ -5736,17 +5734,17 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
          ===================================================================== */}
       {activeMode === "return_warehouse" && (
         <div className={`${FIORI_PANEL} overflow-hidden`}>
-          <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center gap-2">
-            <RotateCcw size={16} className="text-[#b45309] dark:text-amber-400" />
-            <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100">
+          <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex items-center gap-1.5">
+            <RotateCcw size={14} className="text-[#b45309] dark:text-amber-400" />
+            <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100">
               {isThai ? "คืนคลัง" : "Return to Warehouse"}
             </span>
           </div>
 
-          <div className="p-4 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-            <div className="space-y-1.5">
+          <div className="p-3 grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2.5 items-end">
+            <div className="space-y-1">
               <label className={FIORI_LABEL}>
-                <MapPin size={13} className="text-[#b45309] dark:text-amber-400" />
+                <MapPin size={12} className="text-[#b45309] dark:text-amber-400" />
                 <span>Location</span>
               </label>
               <input
@@ -5754,13 +5752,13 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 value={returnLocationInput}
                 onChange={(e) => setReturnLocationInput(e.target.value.toUpperCase())}
                 placeholder="Location"
-                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold`}
+                className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold`}
               />
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <label className={FIORI_LABEL}>
-                <Barcode size={14} className="text-[#b45309] dark:text-amber-400" />
+                <Barcode size={12} className="text-[#b45309] dark:text-amber-400" />
                 <span>Batch / BAHCH HU</span>
               </label>
               <input
@@ -5768,7 +5766,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 value={returnScanInput}
                 onChange={(e) => setReturnScanInput(e.target.value.toUpperCase())}
                 placeholder="Batch / BAHCH HU"
-                className={`${FIORI_CONTROL_INPUT} w-full px-3 font-mono font-semibold`}
+                className={`${FIORI_CONTROL_INPUT} w-full px-2.5 font-mono font-semibold`}
               />
             </div>
 
@@ -5788,9 +5786,9 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 });
                 setReturnScanInput("");
               }}
-              className={`${FIORI_BTN_CRITICAL} w-full md:w-auto !min-h-[36px] !px-5`}
+              className={`${FIORI_BTN_CRITICAL} w-full md:w-auto px-3.5`}
             >
-              <CheckCircle2 size={15} />
+              <CheckCircle2 size={13} />
               <span>{isThai ? "บันทึกคืนคลัง" : "Save"}</span>
             </button>
           </div>
@@ -5802,10 +5800,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
          ===================================================================== */}
       {activeMode === "daily_report" && (
         <div className={`${FIORI_PANEL} overflow-hidden`}>
-          <div className="px-4 py-3 border-b border-[#e5eaee] dark:border-[#1e3a5f] flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <BarChart3 size={16} className="text-[#087eaf] dark:text-[#38bdf8]" />
-              <span className="text-[14px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
+          <div className="px-3.5 py-2 border-b border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f7f9fb] dark:bg-[#0d1b33] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <BarChart3 size={14} className="text-[#087eaf] dark:text-[#38bdf8]" />
+              <span className="text-[12.5px] font-bold text-[#1d2d3e] dark:text-slate-100 tabular-nums">
                 {isThai
                   ? `รายงานความเคลื่อนไหว (${rmTransactions.length.toLocaleString()})`
                   : `Daily Report (${rmTransactions.length.toLocaleString()})`}
@@ -5867,10 +5865,10 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
         <div className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-5xl bg-white dark:bg-[#111e38] border border-[#d9e0e5] dark:border-[#1e3a5f] rounded-[8px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             {/* SAP Fiori Dialog Header */}
-            <div className="px-4 py-3 bg-[#075985] dark:bg-[#0b2a4a] text-white flex items-center justify-between gap-2 shrink-0 border-b border-[#087eaf]/40">
-              <div className="flex items-center gap-2.5">
-                <Database size={17} />
-                <h3 className="text-[15px] font-bold m-0">
+            <div className="px-3.5 py-2.5 bg-[#075985] dark:bg-[#0b2a4a] text-white flex items-center justify-between gap-2 shrink-0 border-b border-[#087eaf]/40">
+              <div className="flex items-center gap-2">
+                <Database size={15} />
+                <h3 className="text-[13.5px] font-bold m-0">
                   {isThai
                     ? `อัปโหลดสต๊อก SAP (${sapUploadCategory})`
                     : `Upload SAP Stock (${sapUploadCategory})`}
@@ -5879,18 +5877,18 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSapModalOpen(false)}
-                className="inline-flex h-[32px] w-[32px] items-center justify-center rounded-[4px] bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+                className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[4px] bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 title={isThai ? "ปิด" : "Close"}
               >
-                <X size={16} />
+                <X size={14} />
               </button>
             </div>
 
             {/* SAP Fiori Dialog Body */}
-            <div className="p-4 space-y-3.5 overflow-y-auto flex-1">
-              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5 pb-3 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
+            <div className="p-3.5 space-y-2.5 overflow-y-auto flex-1">
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 pb-2.5 border-b border-[#e5eaee] dark:border-[#1e3a5f]">
                 {/* เลือกผลิตภัณฑ์ SAP ที่ต้องการอัปโหลด: Batch, VM, AB, STL, ฝาก หรือ Bundle */}
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1">
                   {RM_SAP_BATCH_CATEGORIES.map((cat) => (
                     <button
                       key={cat}
@@ -5905,7 +5903,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                           : FIORI_BTN_COMPACT_SECONDARY
                       }
                     >
-                      <Barcode size={13} />
+                      <Barcode size={12} />
                       <span>
                         {isThai ? `SAP (${cat})` : `SAP (${cat})`}
                       </span>
@@ -5924,12 +5922,12 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                         : FIORI_BTN_COMPACT_SECONDARY
                     }
                   >
-                    <ScanLine size={13} />
+                    <ScanLine size={12} />
                     <span>{isThai ? "สต๊อก Bundle" : "Bundle Stock"}</span>
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   <input
                     ref={sapFileInputRef}
                     type="file"
@@ -5942,7 +5940,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                     onClick={() => sapFileInputRef.current?.click()}
                     className={FIORI_BTN_SECONDARY}
                   >
-                    <FileSpreadsheet size={15} />
+                    <FileSpreadsheet size={13} />
                     <span>{isThai ? "เลือกไฟล์" : "Choose File"}</span>
                   </button>
                   {sapCountByCategory[sapUploadCategory] > 0 && (
@@ -5962,7 +5960,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       }}
                       className={FIORI_BTN_CRITICAL_GHOST}
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={12} />
                       <span>
                         {isThai ? `ล้าง (${sapUploadCategory})` : `Clear (${sapUploadCategory})`}
                       </span>
@@ -5977,14 +5975,14 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       }}
                       className={FIORI_BTN_DANGER_GHOST}
                     >
-                      <Trash2 size={14} />
+                      <Trash2 size={12} />
                       <span>{isThai ? "ล้างทั้งหมด" : "Clear All"}</span>
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <label className={FIORI_LABEL}>
                   <span>
                     {isThai
@@ -6001,7 +5999,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                       ? "Storage Location\tMaterial No.\tDiscription\tBatch\tหนา Certificated.\tกว้าง\tยาว\tGrade\tUnrestricted\tผู้ผลิต\tSales Document\tItem\tText สภาพสินค้า"
                       : "Location\tBatch\tBAHCH HU\tจำนวนรับเข้า\tน้ำหนักรับเข้า\tMaterial Description"
                   }
-                  className="w-full p-3 rounded-[4px] text-[12px] font-mono border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#041029] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
+                  className="w-full p-2.5 rounded-[4px] text-[11.5px] font-mono border border-[#b9c9d2] dark:border-[#1e3a5f] bg-[#f8fafc] dark:bg-[#041029] text-[#1d2d3e] dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#087eaf] dark:focus:border-[#38bdf8] transition-colors"
                 />
               </div>
 
@@ -6149,7 +6147,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
             </div>
 
             {/* SAP Fiori Dialog Footer */}
-            <div className="px-4 py-3 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/80 flex items-center justify-end gap-2 shrink-0">
+            <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] bg-[#f5f7f9] dark:bg-[#0c1930]/80 flex items-center justify-end gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setIsSapModalOpen(false)}
@@ -6163,7 +6161,7 @@ export const RmSheetManagement: React.FC<RmSheetManagementProps> = ({
                 onClick={handleConfirmSapImport}
                 className={FIORI_BTN_PRIMARY}
               >
-                <CheckCircle2 size={15} />
+                <CheckCircle2 size={13} />
                 <span>{isThai ? "บันทึกข้อมูล SAP" : "Save"}</span>
               </button>
             </div>

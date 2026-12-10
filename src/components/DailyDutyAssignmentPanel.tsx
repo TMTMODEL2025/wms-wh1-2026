@@ -29,21 +29,41 @@ import { isMhDepartment } from "../data/officerData";
 import { compareEmployeesByPosition } from "../utils/positionOrder";
 import { isElectricTractorVehicle, isTrailerVehicle } from "../utils/vehicleHelpers";
 import { ForkliftTractorOperationReportModal } from "./ForkliftTractorOperationReportModal";
+import { ManpowerPlanningEfficiencyReport } from "./ManpowerPlanningEfficiencyReport";
 import {
   MH_TEAMS,
   MH_SHIFTS,
   MH_WORK_AREAS,
   MH_END_TIMES_BY_SHIFT,
   MhDailyDutyRecord,
+  MhMaintenanceRecord,
+  MhPreStartInspectionRecord,
   buildMhDailyDutyDocId,
   loadCachedMhDailyDuties,
   subscribeToMhDailyDuties,
   fetchMhDailyDutiesOnce,
+  fetchMhMaintenanceOnce,
+  fetchMhPreStartInspectionsOnce,
   saveMhDailyDutyToCloud,
   saveMhDailyDutiesBatchToCloud,
   deleteMhDailyDutyFromCloud,
   formatForkliftNowTimestamp,
 } from "../services/forkliftDataService";
+import {
+  DailyAttendanceDoc,
+  EmployeeDailyAttendanceEntry,
+  fetchDailyAttendance,
+  loadCachedDailyAttendance,
+} from "../services/dailyAttendanceService";
+import {
+  DayKey,
+  DailyShiftValue,
+  WeeklyShiftScheduleDoc,
+  fetchWeeklyShiftSchedule,
+  getWeekStartYmd,
+  loadCachedWeeklyShiftSchedule,
+  parseLocalYmd,
+} from "../services/weeklyShiftScheduleService";
 import {
   appendWmsActivityLog,
   fetchWmsVehiclesOnce,
@@ -66,6 +86,10 @@ interface RosterTableRow {
   isAssigned: boolean;
   dutyId: string;
   shift: string;
+  scheduledShift?: DailyShiftValue;
+  scheduledShiftSource?: "weekly_schedule" | "employee_profile";
+  isShiftOutOfSync?: boolean;
+  isManualShiftOverride?: boolean;
   vehicleNumber: string;
   workArea: string;
   team: string;
@@ -125,6 +149,19 @@ function normalizeEndTimeForShift(shiftVal: string, currentEndTime?: string): st
   const allowed = getEndTimesForShift(shiftVal);
   const clean = String(currentEndTime || "").trim();
   return allowed.includes(clean) ? clean : allowed[0];
+}
+
+const JS_DAY_TO_DAY_KEY: readonly DayKey[] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+function getDayKeyForDateYmd(dateYmd: string): DayKey {
+  const parsed = parseLocalYmd(dateYmd);
+  return JS_DAY_TO_DAY_KEY[parsed.getDay()] || "mon";
+}
+
+function mapScheduledShiftToThai(val?: DailyShiftValue): string | null {
+  if (val === "day") return "กะเช้า";
+  if (val === "night") return "กะดึก";
+  return null;
 }
 
 const CUSTOM_ADDED_WORK_AREAS_STORAGE_KEY = "tmt_wms_mh_custom_added_work_areas_v2";
@@ -247,6 +284,53 @@ export function DailyDutyAssignmentPanel({
     null
   );
 
+  // Supplemental data for Daily Planning Efficiency Report & Weekly Shift Schedule (cached & quota-friendly)
+  const [attendanceDoc, setAttendanceDoc] = useState<DailyAttendanceDoc | null>(() =>
+    loadCachedDailyAttendance(defaultDate || getTodayYmd())
+  );
+  const [weeklySchedule, setWeeklySchedule] = useState<WeeklyShiftScheduleDoc | null>(() =>
+    loadCachedWeeklyShiftSchedule(getWeekStartYmd(defaultDate || getTodayYmd()))
+  );
+  const [manualShiftOverrides, setManualShiftOverrides] = useState<Record<string, string>>({});
+  const [maintenanceRecords, setMaintenanceRecords] = useState<MhMaintenanceRecord[]>([]);
+  const [preStartForDate, setPreStartForDate] = useState<MhPreStartInspectionRecord[]>([]);
+  const [isLoadingReportData, setIsLoadingReportData] = useState<boolean>(false);
+
+  const selectedWeekStart = useMemo(() => getWeekStartYmd(selectedDate), [selectedDate]);
+  const selectedDayKey = useMemo(() => getDayKeyForDateYmd(selectedDate), [selectedDate]);
+
+  // Load daily attendance + weekly shift schedule + pre-start checks for selectedDate and active maintenance records (cached)
+  useEffect(() => {
+    let active = true;
+    const cachedAtt = loadCachedDailyAttendance(selectedDate);
+    const cachedWeek = loadCachedWeeklyShiftSchedule(selectedWeekStart);
+    setAttendanceDoc(cachedAtt);
+    setWeeklySchedule(cachedWeek);
+    setIsLoadingReportData(true);
+
+    void Promise.all([
+      fetchDailyAttendance(selectedDate).catch(() => cachedAtt),
+      fetchWeeklyShiftSchedule(selectedWeekStart).catch(() => cachedWeek),
+      fetchMhPreStartInspectionsOnce({
+        startDate: selectedDate,
+        endDate: selectedDate,
+        forceRefresh: false,
+      }).catch(() => [] as MhPreStartInspectionRecord[]),
+      fetchMhMaintenanceOnce(false).catch(() => [] as MhMaintenanceRecord[]),
+    ]).then(([att, weekSched, preStarts, maints]) => {
+      if (!active) return;
+      setAttendanceDoc(att);
+      setWeeklySchedule(weekSched);
+      setPreStartForDate(preStarts);
+      setMaintenanceRecords(maints);
+      setIsLoadingReportData(false);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedDate, selectedWeekStart]);
+
   useEffect(() => {
     if (!feedback) return;
     const t = window.setTimeout(() => setFeedback(null), 4000);
@@ -317,6 +401,61 @@ export function DailyDutyAssignmentPanel({
     [effectiveVehicles]
   );
 
+  // Quick lookup for unavailable vehicles (maintenance / out of service / open WO / grounded pre-start)
+  const unavailableVehicleReasonMap = useMemo(() => {
+    const map = new Map<string, string>();
+    const openWoSet = new Set<string>();
+    maintenanceRecords.forEach((rec) => {
+      if (
+        rec.status === "Completed" ||
+        rec.progressStatus === "Completed" ||
+        rec.workflowStage === "Completed"
+      ) {
+        return;
+      }
+      const code = String(rec.vehicleId || rec.vehicleNumber || "").trim().toUpperCase();
+      if (code) openWoSet.add(code);
+    });
+
+    const groundedSet = new Set<string>();
+    preStartForDate.forEach((rec) => {
+      if (rec.overallResult.includes("Grounded")) {
+        const code = String(rec.vehicleId || "").trim().toUpperCase();
+        if (code) groundedSet.add(code);
+      }
+    });
+
+    activeVehicles.forEach((v) => {
+      const code = String(v.vehicleId || v.number || "").trim().toUpperCase();
+      if (!code) return;
+      if (v.operationalStatus === "Out of Service") {
+        map.set(code, "งดใช้งาน");
+      } else if (v.operationalStatus === "Maintenance" || v.status === "Maintenance") {
+        map.set(code, "ซ่อมบำรุง");
+      } else if (groundedSet.has(code)) {
+        map.set(code, "ไม่ผ่านตรวจเช็ค");
+      } else if (openWoSet.has(code)) {
+        map.set(code, "แจ้งซ่อมค้าง");
+      }
+    });
+    return map;
+  }, [activeVehicles, maintenanceRecords, preStartForDate]);
+
+  // Quick lookup for employee attendance status on selectedDate
+  const attendanceEntryByKey = useMemo(() => {
+    const map = new Map<string, EmployeeDailyAttendanceEntry>();
+    const entries = attendanceDoc?.entries;
+    if (!entries) return map;
+    activeEmployees.forEach((emp) => {
+      const idKey = String(emp.employeeId || emp.id || "").trim();
+      const entry = entries[idKey] || entries[emp.id];
+      if (!entry) return;
+      if (idKey) map.set(idKey.toLowerCase(), entry);
+      if (emp.employeeName) map.set(emp.employeeName.trim().toLowerCase(), entry);
+    });
+    return map;
+  }, [attendanceDoc, activeEmployees]);
+
   // Pull Vehicle Description group headers from trailers (หางลาก TTL-) matching VehicleManagement grouping
   const trailerDescriptionGroups = useMemo(() => {
     const groupMap = new Map<string, string>();
@@ -370,7 +509,36 @@ export function DailyDutyAssignmentPanel({
     [allDuties, selectedDate, nonMhFleetEmployeeSet]
   );
 
+  // Resolve each employee's scheduled shift for selectedDate from งานบริหารและกำลังพล -> จัดตารางกะทำงาน
+  const resolveScheduledShiftForEmployee = (
+    emp?: Pick<Employee, "id" | "employeeId" | "workShift"> | null,
+    fallbackEmployeeId?: string
+  ): { value: DailyShiftValue; source: "weekly_schedule" | "employee_profile" } | undefined => {
+    const entries = weeklySchedule?.entries;
+    const candidateKeys = [emp?.employeeId, emp?.id, fallbackEmployeeId]
+      .map((k) => String(k || "").trim())
+      .filter(Boolean);
+
+    if (entries) {
+      for (const key of candidateKeys) {
+        const schedEntry = entries[key];
+        if (schedEntry?.days?.[selectedDayKey]) {
+          return { value: schedEntry.days[selectedDayKey], source: "weekly_schedule" };
+        }
+        if (schedEntry?.shift === "day" || schedEntry?.shift === "night") {
+          return { value: schedEntry.shift, source: "weekly_schedule" };
+        }
+      }
+    }
+
+    if (emp?.workShift === "day" || emp?.workShift === "night") {
+      return { value: emp.workShift, source: "employee_profile" };
+    }
+    return undefined;
+  };
+
   // Build unified roster rows combining all Material Handling - Fleet employees + any saved duty for selectedDate
+  // Shift ("กะทำงาน") is pulled directly from งานบริหารและกำลังพล -> จัดตารางกะทำงาน
   const allRosterRows = useMemo<RosterTableRow[]>(() => {
     const rows: RosterTableRow[] = [];
     const seenNameKeys = new Set<string>();
@@ -388,17 +556,43 @@ export function DailyDutyAssignmentPanel({
           (emp.employeeId && d.employeeId === emp.employeeId)
       );
 
-      const shiftVal = matchedDuty?.shift || MH_SHIFTS[0];
+      const rowKey = emp.employeeId || cleanName;
+      const overrideKey = `${selectedDate}::${rowKey}`;
+      const manualOverrideShift = manualShiftOverrides[overrideKey];
+      const scheduledInfo = resolveScheduledShiftForEmployee(emp);
+      const scheduledShiftTh = mapScheduledShiftToThai(scheduledInfo?.value);
+
+      // Pull shift from จัดตารางกะทำงาน by default; allow explicit manual override in this session
+      const shiftVal =
+        manualOverrideShift ||
+        scheduledShiftTh ||
+        matchedDuty?.shift ||
+        MH_SHIFTS[0];
+
+      const isShiftOutOfSync = Boolean(
+        matchedDuty &&
+          !manualOverrideShift &&
+          scheduledShiftTh &&
+          matchedDuty.shift !== scheduledShiftTh
+      );
+      const isManualShiftOverride = Boolean(
+        manualOverrideShift && scheduledShiftTh && manualOverrideShift !== scheduledShiftTh
+      );
+
       const dutyId =
         matchedDuty?.id || buildMhDailyDutyDocId(selectedDate, emp.employeeId || cleanName);
 
       rows.push({
-        rowKey: emp.employeeId || cleanName,
+        rowKey,
         employeeId: emp.employeeId,
         employeeName: cleanName,
         isAssigned: Boolean(matchedDuty),
         dutyId,
         shift: shiftVal,
+        scheduledShift: scheduledInfo?.value,
+        scheduledShiftSource: scheduledInfo?.source,
+        isShiftOutOfSync,
+        isManualShiftOverride,
         vehicleNumber: matchedDuty?.vehicleNumber || defaultVehicle,
         workArea: matchedDuty?.workArea || defaultArea,
         team: matchedDuty?.team || MH_TEAMS[0],
@@ -415,14 +609,28 @@ export function DailyDutyAssignmentPanel({
       if (seenNameKeys.has(nameKey)) return;
       seenNameKeys.add(nameKey);
 
-      const shiftVal = d.shift || MH_SHIFTS[0];
+      const rowKey = d.id;
+      const overrideKey = `${selectedDate}::${rowKey}`;
+      const manualOverrideShift = manualShiftOverrides[overrideKey];
+      const scheduledInfo = resolveScheduledShiftForEmployee(null, d.employeeId);
+      const scheduledShiftTh = mapScheduledShiftToThai(scheduledInfo?.value);
+      const shiftVal = manualOverrideShift || scheduledShiftTh || d.shift || MH_SHIFTS[0];
+
       rows.push({
-        rowKey: d.id,
+        rowKey,
         employeeId: d.employeeId,
         employeeName: cleanName,
         isAssigned: true,
         dutyId: d.id,
         shift: shiftVal,
+        scheduledShift: scheduledInfo?.value,
+        scheduledShiftSource: scheduledInfo?.source,
+        isShiftOutOfSync: Boolean(
+          !manualOverrideShift && scheduledShiftTh && d.shift !== scheduledShiftTh
+        ),
+        isManualShiftOverride: Boolean(
+          manualOverrideShift && scheduledShiftTh && manualOverrideShift !== scheduledShiftTh
+        ),
         vehicleNumber: d.vehicleNumber || defaultVehicle,
         workArea: d.workArea || defaultArea,
         team: d.team || MH_TEAMS[0],
@@ -433,7 +641,47 @@ export function DailyDutyAssignmentPanel({
     });
 
     return rows;
-  }, [activeEmployees, dutiesForDate, activeVehicles, selectedDate, workAreaOptions]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    activeEmployees,
+    dutiesForDate,
+    activeVehicles,
+    selectedDate,
+    workAreaOptions,
+    weeklySchedule,
+    selectedDayKey,
+    manualShiftOverrides,
+  ]);
+
+  // Effective duties for selectedDate with shift synced from จัดตารางกะทำงาน (used by KPI counters & reports)
+  const effectiveDutiesForDate = useMemo<MhDailyDutyRecord[]>(() => {
+    return allRosterRows
+      .filter((r) => r.isAssigned && r.existingRecord)
+      .map((r) => ({
+        ...r.existingRecord!,
+        shift: r.shift,
+        endTime: r.endTime,
+      }));
+  }, [allRosterRows]);
+
+  const outOfSyncShiftRows = useMemo(
+    () => allRosterRows.filter((r) => r.isAssigned && r.isShiftOutOfSync),
+    [allRosterRows]
+  );
+
+  const scheduledShiftSummary = useMemo(() => {
+    let day = 0;
+    let night = 0;
+    let off = 0;
+    let fromWeeklyCount = 0;
+    allRosterRows.forEach((r) => {
+      if (r.scheduledShiftSource === "weekly_schedule") fromWeeklyCount += 1;
+      if (r.scheduledShift === "day") day += 1;
+      else if (r.scheduledShift === "night") night += 1;
+      else if (r.scheduledShift === "off") off += 1;
+    });
+    return { day, night, off, fromWeeklyCount };
+  }, [allRosterRows]);
 
   const totalEmployeeCount = allRosterRows.length;
   const assignedCount = useMemo(
@@ -441,6 +689,10 @@ export function DailyDutyAssignmentPanel({
     [allRosterRows]
   );
   const unassignedCount = Math.max(0, totalEmployeeCount - assignedCount);
+  const unassignedAssignableCount = useMemo(
+    () => allRosterRows.filter((r) => !r.isAssigned && r.scheduledShift !== "off").length,
+    [allRosterRows]
+  );
 
   const assignedPercent = useMemo(() => {
     if (totalEmployeeCount === 0) return 0;
@@ -481,19 +733,19 @@ export function DailyDutyAssignmentPanel({
   // Summary counters for selectedDate
   const teamCounts = useMemo(() => {
     const counts: Record<string, number> = { "ทีม A": 0, "ทีม B": 0, "ทีม C": 0 };
-    dutiesForDate.forEach((d) => {
+    effectiveDutiesForDate.forEach((d) => {
       counts[d.team] = (counts[d.team] || 0) + 1;
     });
     return counts;
-  }, [dutiesForDate]);
+  }, [effectiveDutiesForDate]);
 
   const shiftCounts = useMemo(() => {
     const counts: Record<string, number> = { กะเช้า: 0, กะดึก: 0 };
-    dutiesForDate.forEach((d) => {
+    effectiveDutiesForDate.forEach((d) => {
       counts[d.shift] = (counts[d.shift] || 0) + 1;
     });
     return counts;
-  }, [dutiesForDate]);
+  }, [effectiveDutiesForDate]);
 
   const filteredRosterRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -694,8 +946,22 @@ export function DailyDutyAssignmentPanel({
   };
 
   const handleAssignAllUnassigned = async () => {
-    const unassignedRows = allRosterRows.filter((r) => !r.isAssigned);
-    if (unassignedRows.length === 0) return;
+    const unassignedRows = allRosterRows.filter(
+      (r) => !r.isAssigned && r.scheduledShift !== "off"
+    );
+    const skippedOffCount = allRosterRows.filter(
+      (r) => !r.isAssigned && r.scheduledShift === "off"
+    ).length;
+
+    if (unassignedRows.length === 0) {
+      if (skippedOffCount > 0) {
+        setFeedback({
+          type: "success",
+          text: `พนักงานที่เหลือ ${skippedOffCount} คน เป็นวันหยุดตามตารางกะทำงาน`,
+        });
+      }
+      return;
+    }
 
     setIsSaving(true);
     try {
@@ -722,7 +988,44 @@ export function DailyDutyAssignmentPanel({
       await saveMhDailyDutiesBatchToCloud(newRecords);
       setFeedback({
         type: "success",
-        text: `มอบหมายงานให้พนักงานที่เหลือ ${newRecords.length} คน เรียบร้อยแล้ว`,
+        text:
+          skippedOffCount > 0
+            ? `มอบหมายงานตามตารางกะให้พนักงาน ${newRecords.length} คน เรียบร้อยแล้ว (ข้ามวันหยุดตามตารางกะ ${skippedOffCount} คน)`
+            : `มอบหมายงานตามตารางกะให้พนักงานที่เหลือ ${newRecords.length} คน เรียบร้อยแล้ว`,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleSyncAssignedShiftsFromSchedule = async () => {
+    if (outOfSyncShiftRows.length === 0) return;
+    setIsSaving(true);
+    try {
+      const { timestamp } = formatForkliftNowTimestamp();
+      const supervisorLabel = getActiveRecorderDisplay("Supervisor").label;
+      const updatedRecords: MhDailyDutyRecord[] = outOfSyncShiftRows.map((row) => ({
+        id: row.dutyId,
+        workingDate: selectedDate,
+        employeeId: row.employeeId,
+        employeeName: row.employeeName,
+        shift: row.shift,
+        vehicleNumber: row.vehicleNumber,
+        workArea: row.workArea,
+        team: row.team,
+        endTime: row.endTime,
+        notes: row.notes.trim() || undefined,
+        supervisorName: supervisorLabel,
+        createdAt: row.existingRecord?.createdAt || timestamp,
+        updatedAt: timestamp,
+      }));
+
+      const updatedIds = new Set(updatedRecords.map((r) => r.id));
+      setAllDuties((prev) => [...updatedRecords, ...prev.filter((d) => !updatedIds.has(d.id))]);
+      await saveMhDailyDutiesBatchToCloud(updatedRecords);
+      setFeedback({
+        type: "success",
+        text: `บันทึกกะทำงานตามหน้าจัดตารางกะทำงานลงระบบครบ ${updatedRecords.length} คน เรียบร้อยแล้ว`,
       });
     } finally {
       setIsSaving(false);
@@ -746,10 +1049,26 @@ export function DailyDutyAssignmentPanel({
       );
 
       const newRecords: MhDailyDutyRecord[] = [];
+      let skippedOffCount = 0;
+
       previousCopySource.rows.forEach((src) => {
-        if (existingNames.has(src.employeeName.trim().toLowerCase())) {
+        const cleanNameKey = src.employeeName.trim().toLowerCase();
+        if (existingNames.has(cleanNameKey)) {
           return;
         }
+        const matchedEmp = activeEmployees.find(
+          (e) =>
+            (src.employeeId && e.employeeId === src.employeeId) ||
+            e.employeeName.trim().toLowerCase() === cleanNameKey
+        );
+        const scheduledInfo = resolveScheduledShiftForEmployee(matchedEmp, src.employeeId);
+        if (scheduledInfo?.value === "off") {
+          skippedOffCount += 1;
+          return;
+        }
+        const resolvedShift = mapScheduledShiftToThai(scheduledInfo?.value) || src.shift;
+        const resolvedEndTime = normalizeEndTimeForShift(resolvedShift, src.endTime);
+
         const newId = buildMhDailyDutyDocId(
           selectedDate,
           src.employeeId || src.employeeName
@@ -761,9 +1080,9 @@ export function DailyDutyAssignmentPanel({
           employeeName: src.employeeName,
           workArea: src.workArea,
           vehicleNumber: src.vehicleNumber,
-          shift: src.shift,
+          shift: resolvedShift,
           team: src.team,
-          endTime: src.endTime || (src.shift === "กะดึก" ? "05:00" : "17:00"),
+          endTime: resolvedEndTime,
           notes: src.notes,
           createdAt: timestamp,
           updatedAt: timestamp,
@@ -773,7 +1092,10 @@ export function DailyDutyAssignmentPanel({
       if (newRecords.length === 0) {
         setFeedback({
           type: "success",
-          text: `พนักงานทุกคนจากวันที่ ${previousCopySource.date} ถูกมอบหมายงานในวันที่ ${selectedDate} ครบแล้ว`,
+          text:
+            skippedOffCount > 0
+              ? `ไม่มีรายการเพิ่มเติมสำหรับคัดลอก (วันหยุดตามตารางกะ ${skippedOffCount} คน)`
+              : `พนักงานทุกคนจากวันที่ ${previousCopySource.date} ถูกมอบหมายงานในวันที่ ${selectedDate} ครบแล้ว`,
         });
         return;
       }
@@ -782,7 +1104,10 @@ export function DailyDutyAssignmentPanel({
       await saveMhDailyDutiesBatchToCloud(newRecords);
       setFeedback({
         type: "success",
-        text: `คัดลอกตารางมอบหมายงานจากวันที่ ${previousCopySource.date} จำนวน ${newRecords.length} คน มาวันที่ ${selectedDate} เรียบร้อยแล้ว`,
+        text:
+          skippedOffCount > 0
+            ? `คัดลอกรถและพื้นที่จากวันที่ ${previousCopySource.date} จำนวน ${newRecords.length} คน พร้อมดึงกะทำงานจากจัดตารางกะทำงานแล้ว (ข้ามวันหยุด ${skippedOffCount} คน)`
+            : `คัดลอกรถและพื้นที่จากวันที่ ${previousCopySource.date} จำนวน ${newRecords.length} คน พร้อมดึงกะทำงานจากจัดตารางกะทำงานเรียบร้อยแล้ว`,
       });
     } finally {
       setIsSaving(false);
@@ -799,20 +1124,39 @@ export function DailyDutyAssignmentPanel({
   const handleRefreshCloud = async () => {
     setIsRefreshing(true);
     try {
-      const [latestDuties, latestVehicles] = await Promise.all([
+      const [
+        latestDuties,
+        latestVehicles,
+        latestAttendance,
+        latestWeekSchedule,
+        latestPreStarts,
+        latestMaints,
+      ] = await Promise.all([
         fetchMhDailyDutiesOnce({
           ...dutyWindowOptions,
           forceRefresh: true,
         }),
         fetchWmsVehiclesOnce(true),
+        fetchDailyAttendance(selectedDate).catch(() => attendanceDoc),
+        fetchWeeklyShiftSchedule(selectedWeekStart).catch(() => weeklySchedule),
+        fetchMhPreStartInspectionsOnce({
+          startDate: selectedDate,
+          endDate: selectedDate,
+          forceRefresh: true,
+        }).catch(() => preStartForDate),
+        fetchMhMaintenanceOnce(true).catch(() => maintenanceRecords),
       ]);
       setAllDuties(latestDuties);
       if (latestVehicles.length > 0) {
         setFallbackVehicles(latestVehicles);
       }
+      setAttendanceDoc(latestAttendance);
+      setWeeklySchedule(latestWeekSchedule);
+      setPreStartForDate(latestPreStarts);
+      setMaintenanceRecords(latestMaints);
       setFeedback({
         type: "success",
-        text: `ซิงค์ข้อมูลมอบหมายงานและตัวเลือกรถ/พื้นที่ล่าสุดแล้ว (${latestVehicles.length} คัน)`,
+        text: `ซิงค์ข้อมูลมอบหมายงาน ตารางกะทำงาน รายงานความพร้อม และตัวเลือกรถ/พื้นที่ล่าสุดแล้ว (${latestVehicles.length} คัน)`,
       });
     } finally {
       setIsRefreshing(false);
@@ -1173,6 +1517,34 @@ export function DailyDutyAssignmentPanel({
       </section>
 
       {/* =====================================================================
+          SECTION 2B: DAILY MANPOWER & FLEET PLANNING EFFICIENCY REPORT
+      ===================================================================== */}
+      <ManpowerPlanningEfficiencyReport
+        selectedDate={selectedDate}
+        activeEmployees={activeEmployees}
+        allVehicles={effectiveVehicles}
+        drivableVehicles={activeVehicles}
+        dutiesForDate={effectiveDutiesForDate}
+        workAreaOptions={workAreaOptions}
+        attendanceDoc={attendanceDoc}
+        activeMaintenanceRecords={maintenanceRecords}
+        preStartInspectionsForDate={preStartForDate}
+        isLoadingSupplemental={isLoadingReportData}
+        onFilterUnassigned={() => {
+          setFilterTeam("All");
+          setFilterShift("All");
+          setSearchQuery("");
+          setFilterStatus("unassigned");
+        }}
+        onFocusSearch={(query) => {
+          setFilterTeam("All");
+          setFilterShift("All");
+          setFilterStatus("all");
+          setSearchQuery(query);
+        }}
+      />
+
+      {/* =====================================================================
           SECTION 3: FULL ROSTER & DAILY DUTY ASSIGNMENT TABLE
       ===================================================================== */}
       <section className={FIORI_PANEL}>
@@ -1193,17 +1565,41 @@ export function DailyDutyAssignmentPanel({
             <span className="text-[11.5px] font-medium text-[#556b82] dark:text-slate-400 tabular-nums">
               แสดง {filteredRosterRows.length} / {totalEmployeeCount} คน
             </span>
+            {scheduledShiftSummary.fromWeeklyCount > 0 && (
+              <>
+                <span className="text-[11.5px] text-slate-400 dark:text-slate-500" aria-hidden="true">
+                  ·
+                </span>
+                <span className="text-[11px] font-medium text-[#075985] tabular-nums dark:text-[#38bdf8]">
+                  ดึงกะจากจัดตารางกะทำงาน (เช้า {scheduledShiftSummary.day} · ดึก {scheduledShiftSummary.night}
+                  {scheduledShiftSummary.off > 0 ? ` · หยุด ${scheduledShiftSummary.off}` : ""})
+                </span>
+              </>
+            )}
 
-            {unassignedCount > 0 && (
+            {outOfSyncShiftRows.length > 0 && (
+              <button
+                type="button"
+                onClick={handleSyncAssignedShiftsFromSchedule}
+                disabled={isSaving}
+                className={FIORI_BTN_COMPACT_SECONDARY}
+                title="บันทึกกะทำงานที่ดึงมาจากหน้าจัดตารางกะทำงานลงฐานข้อมูลมอบหมายงานทันที"
+              >
+                <RefreshCw size={11.5} className="shrink-0" />
+                <span>บันทึกกะตามตารางกะ ({outOfSyncShiftRows.length} คน)</span>
+              </button>
+            )}
+
+            {unassignedAssignableCount > 0 && (
               <button
                 type="button"
                 onClick={handleAssignAllUnassigned}
                 disabled={isSaving}
                 className={`ml-1 ${FIORI_BTN_COMPACT_PRIMARY}`}
-                title="กดเพื่อบันทึกมอบหมายงานตามค่าเริ่มต้นให้พนักงานที่ยังไม่ได้จัดทีมทั้งหมดทันที"
+                title="กดเพื่อบันทึกมอบหมายงานตามตารางกะทำงานให้พนักงานที่ยังไม่ได้จัดทีมทั้งหมดทันที"
               >
                 <Check size={12} className="shrink-0" />
-                <span>มอบหมายทั้งหมด ({unassignedCount} คน)</span>
+                <span>มอบหมายทั้งหมด ({unassignedAssignableCount} คน)</span>
               </button>
             )}
           </div>
@@ -1430,79 +1826,214 @@ export function DailyDutyAssignmentPanel({
 
                         {/* พนักงาน */}
                         <td className="px-3 py-2">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                                row.isAssigned
-                                  ? "border-emerald-300 bg-emerald-50 text-[#107e3e] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
-                                  : "border-amber-300 bg-amber-50 text-[#c35500] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
-                              }`}
-                              title={row.isAssigned ? "มอบหมายงานแล้ว" : "ยังไม่ได้จัดทีม"}
-                            >
-                              <User size={11} />
-                            </span>
-                            <span className="text-[12.5px] font-semibold text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
-                              {row.employeeName}
-                            </span>
-                          </div>
+                          {(() => {
+                            const attEntry =
+                              (row.employeeId
+                                ? attendanceEntryByKey.get(row.employeeId.trim().toLowerCase())
+                                : undefined) ||
+                              attendanceEntryByKey.get(row.employeeName.trim().toLowerCase());
+                            const isAway =
+                              attEntry &&
+                              (attEntry.status === "leave" ||
+                                attEntry.status === "absent" ||
+                                attEntry.status === "off");
+                            const awayText = isAway
+                              ? attEntry.status === "leave"
+                                ? attEntry.leaveType
+                                  ? `ลา (${attEntry.leaveType})`
+                                  : "ลา"
+                                : attEntry.status === "absent"
+                                ? "ขาดงาน"
+                                : attEntry.offType || "วันหยุด"
+                              : null;
+
+                            return (
+                              <div className="flex items-center gap-2">
+                                <span
+                                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                    isAway
+                                      ? "border-rose-300 bg-rose-50 text-[#bb0000] dark:border-rose-500/40 dark:bg-rose-500/15 dark:text-rose-300"
+                                      : row.isAssigned
+                                      ? "border-emerald-300 bg-emerald-50 text-[#107e3e] dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300"
+                                      : "border-amber-300 bg-amber-50 text-[#c35500] dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                                  }`}
+                                  title={
+                                    awayText
+                                      ? `สถานะวันนี้: ${awayText}`
+                                      : row.isAssigned
+                                      ? "มอบหมายงานแล้ว"
+                                      : "ยังไม่ได้จัดทีม"
+                                  }
+                                >
+                                  <User size={11} />
+                                </span>
+                                <div className="min-w-0">
+                                  <span className="block text-[12.5px] font-semibold text-[#1d2d3e] whitespace-nowrap dark:text-slate-100">
+                                    {row.employeeName}
+                                  </span>
+                                  {awayText && (
+                                    <span className="block text-[10.5px] font-semibold text-[#bb0000] whitespace-nowrap dark:text-rose-400">
+                                      {awayText}
+                                      {row.isAssigned ? " · มีชื่อในแผน" : ""}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })()}
                         </td>
 
-                        {/* 1. กะทำงาน */}
+                        {/* 1. กะทำงาน (ดึงจาก งานบริหารและกำลังพล -> จัดตารางกะทำงาน) */}
                         <td className="px-3 py-2">
-                          <div className="inline-flex items-center gap-1">
-                            {MH_SHIFTS.map((sOpt) => {
-                              const isMorning = sOpt === "กะเช้า";
-                              const active = row.isAssigned && row.shift === sOpt;
-                              return (
-                                <button
-                                  key={`${row.rowKey}-${sOpt}`}
-                                  type="button"
-                                  onClick={() =>
-                                    handleUpsertRosterRow(row, {
-                                      shift: sOpt,
-                                      endTime: normalizeEndTimeForShift(sOpt, row.endTime),
-                                    })
-                                  }
-                                  className={active ? FIORI_BTN_COMPACT_PRIMARY : FIORI_BTN_COMPACT_SECONDARY}
-                                >
-                                  {isMorning ? <Sun size={12} className="shrink-0" /> : <Moon size={12} className="shrink-0" />}
-                                  <span>{sOpt}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
+                          {(() => {
+                            const scheduledTh = mapScheduledShiftToThai(row.scheduledShift);
+                            const overrideKey = `${selectedDate}::${row.rowKey}`;
+                            return (
+                              <div className="flex flex-col gap-0.5">
+                                <div className="inline-flex items-center gap-1">
+                                  {MH_SHIFTS.map((sOpt) => {
+                                    const isMorning = sOpt === "กะเช้า";
+                                    const active = row.isAssigned && row.shift === sOpt;
+                                    const isScheduledPreview =
+                                      !row.isAssigned && scheduledTh === sOpt;
+                                    return (
+                                      <button
+                                        key={`${row.rowKey}-${sOpt}`}
+                                        type="button"
+                                        onClick={() => {
+                                          setManualShiftOverrides((prev) => ({
+                                            ...prev,
+                                            [overrideKey]: sOpt,
+                                          }));
+                                          void handleUpsertRosterRow(row, {
+                                            shift: sOpt,
+                                            endTime: normalizeEndTimeForShift(sOpt, row.endTime),
+                                          });
+                                        }}
+                                        className={
+                                          active
+                                            ? FIORI_BTN_COMPACT_PRIMARY
+                                            : isScheduledPreview
+                                            ? `${FIORI_BTN_COMPACT_BASE} border-[#087eaf] bg-[#edf7fb] text-[#075985] hover:bg-[#dceff8] dark:border-[#38bdf8] dark:bg-[#152b4f] dark:text-[#38bdf8] dark:hover:bg-[#1c3966]`
+                                            : FIORI_BTN_COMPACT_SECONDARY
+                                        }
+                                        title={
+                                          isScheduledPreview
+                                            ? `กะตามหน้าจัดตารางกะทำงาน (${sOpt}) · คลิกเพื่อมอบหมายงาน`
+                                            : `เปลี่ยนเป็น${sOpt}`
+                                        }
+                                      >
+                                        {isMorning ? (
+                                          <Sun size={12} className="shrink-0" />
+                                        ) : (
+                                          <Moon size={12} className="shrink-0" />
+                                        )}
+                                        <span>{sOpt}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                {row.scheduledShift === "off" ? (
+                                  <span className="text-[10px] font-semibold text-[#b45309] whitespace-nowrap dark:text-amber-400">
+                                    ตารางกะ: วันหยุด
+                                  </span>
+                                ) : row.isManualShiftOverride && scheduledTh ? (
+                                  <div className="flex items-center gap-1.5 text-[10px] text-[#b45309] whitespace-nowrap dark:text-amber-400">
+                                    <span>ปรับเอง (ตารางกะ: {scheduledTh})</span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setManualShiftOverrides((prev) => {
+                                          const next = { ...prev };
+                                          delete next[overrideKey];
+                                          return next;
+                                        });
+                                        void handleUpsertRosterRow(row, {
+                                          shift: scheduledTh,
+                                          endTime: normalizeEndTimeForShift(
+                                            scheduledTh,
+                                            row.endTime
+                                          ),
+                                        });
+                                      }}
+                                      className="font-semibold text-[#087eaf] underline underline-offset-2 hover:text-[#075985] cursor-pointer dark:text-[#38bdf8]"
+                                    >
+                                      คืนค่า
+                                    </button>
+                                  </div>
+                                ) : row.scheduledShiftSource === "weekly_schedule" &&
+                                  scheduledTh ? (
+                                  <span className="text-[10px] font-medium text-[#5b738b] whitespace-nowrap dark:text-slate-400">
+                                    จากจัดตารางกะทำงาน
+                                  </span>
+                                ) : row.scheduledShiftSource === "employee_profile" &&
+                                  scheduledTh ? (
+                                  <span className="text-[10px] font-medium text-[#788fa6] whitespace-nowrap dark:text-slate-500">
+                                    จากกะหลักพนักงาน
+                                  </span>
+                                ) : null}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* 2. รถที่ขึ้นขับ */}
                         <td className="px-3 py-2">
-                          <select
-                            value={row.vehicleNumber}
-                            onChange={(e) =>
-                              handleUpsertRosterRow(row, { vehicleNumber: e.target.value })
-                            }
-                            aria-label={`รถที่ขึ้นขับของ ${row.employeeName}`}
-                            className={`${FIORI_CELL_SELECT} font-mono !font-semibold ${
-                              row.isAssigned
-                                ? "border-[#8ec5de] text-[#075985] dark:border-[#2a5485] dark:text-[#38bdf8]"
-                                : "text-[#556b82] dark:text-slate-300"
-                            }`}
-                          >
-                            <option value="-">-- ไม่ระบุรถ --</option>
-                            {row.vehicleNumber &&
-                              row.vehicleNumber !== "-" &&
-                              !activeVehicles.some(
-                                (v) => v.vehicleId === row.vehicleNumber
-                              ) && (
-                                <option value={row.vehicleNumber}>
-                                  {row.vehicleNumber}
-                                </option>
-                              )}
-                            {activeVehicles.map((v) => (
-                              <option key={v.id} value={v.vehicleId}>
-                                {v.vehicleId}
-                              </option>
-                            ))}
-                          </select>
+                          {(() => {
+                            const selectedVehCode = String(row.vehicleNumber || "")
+                              .trim()
+                              .toUpperCase();
+                            const selectedVehIssue =
+                              row.isAssigned && selectedVehCode && selectedVehCode !== "-"
+                                ? unavailableVehicleReasonMap.get(selectedVehCode)
+                                : undefined;
+
+                            return (
+                              <div>
+                                <select
+                                  value={row.vehicleNumber}
+                                  onChange={(e) =>
+                                    handleUpsertRosterRow(row, { vehicleNumber: e.target.value })
+                                  }
+                                  aria-label={`รถที่ขึ้นขับของ ${row.employeeName}`}
+                                  className={`${FIORI_CELL_SELECT} font-mono !font-semibold ${
+                                    selectedVehIssue
+                                      ? "border-[#ef4444] text-[#bb0000] dark:border-rose-500 dark:text-rose-300"
+                                      : row.isAssigned
+                                      ? "border-[#8ec5de] text-[#075985] dark:border-[#2a5485] dark:text-[#38bdf8]"
+                                      : "text-[#556b82] dark:text-slate-300"
+                                  }`}
+                                >
+                                  <option value="-">-- ไม่ระบุรถ --</option>
+                                  {row.vehicleNumber &&
+                                    row.vehicleNumber !== "-" &&
+                                    !activeVehicles.some(
+                                      (v) => v.vehicleId === row.vehicleNumber
+                                    ) && (
+                                      <option value={row.vehicleNumber}>
+                                        {row.vehicleNumber}
+                                      </option>
+                                    )}
+                                  {activeVehicles.map((v) => {
+                                    const issue = unavailableVehicleReasonMap.get(
+                                      String(v.vehicleId || v.number || "").trim().toUpperCase()
+                                    );
+                                    return (
+                                      <option key={v.id} value={v.vehicleId}>
+                                        {issue ? `${v.vehicleId} (${issue})` : v.vehicleId}
+                                      </option>
+                                    );
+                                  })}
+                                </select>
+                                {selectedVehIssue && (
+                                  <span className="mt-0.5 block text-[10px] font-semibold text-[#bb0000] whitespace-nowrap dark:text-rose-400">
+                                    รถไม่พร้อม: {selectedVehIssue}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
 
                         {/* 3. พื้นที่รับผิดชอบ */}
@@ -1911,7 +2442,7 @@ export function DailyDutyAssignmentPanel({
         onClose={() => setIsOperationReportOpen(false)}
         selectedDate={selectedDate}
         initialShift={filterShift === "กะดึก" ? "กะดึก" : "กะเช้า"}
-        dutiesForDate={dutiesForDate}
+        dutiesForDate={effectiveDutiesForDate}
         allEmployees={activeEmployees}
         vehicles={vehicles}
         onUpdateDutyNote={(dutyId, notes) => {
