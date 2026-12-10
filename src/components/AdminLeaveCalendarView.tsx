@@ -298,6 +298,7 @@ export function AdminLeaveCalendarView({
       const weekStart = getWeekStartYmd(dateYmd);
       const weekDoc = schedulesByWeek[weekStart];
       const dayKey = getDayKeyForYmd(dateYmd);
+      const isSunday = dayKey === "sun";
       const dayList: CalendarDayEvent[] = [];
 
       activeEmployees.forEach((emp) => {
@@ -344,8 +345,9 @@ export function AdminLeaveCalendarView({
           return;
         }
 
-        // If employee has no attendance record yet (or not marked working), check weekly shift schedule for "off"
-        if (!attEntry && includeScheduledOff) {
+        // On Sundays, only display records coming from Daily Attendance (e.g., Sunday OT attendance).
+        // Never display default schedule-derived "off" days on Sundays.
+        if (!attEntry && includeScheduledOff && !isSunday) {
           const schedShift = weekDoc?.entries?.[emp.employeeId]?.days?.[dayKey];
           if (schedShift === "off") {
             dayList.push({
@@ -914,7 +916,10 @@ export function AdminLeaveCalendarView({
             ))}
           </select>
 
-          <label className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-1 text-[11.5px] font-medium text-[#4a5568] dark:text-slate-300">
+          <label
+            title="แสดงวันหยุดจากตารางกะทำงาน (จันทร์–เสาร์; วันอาทิตย์แสดงเฉพาะข้อมูลจากการเช็คชื่อประจำวัน)"
+            className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap px-1 text-[11.5px] font-medium text-[#4a5568] dark:text-slate-300"
+          >
             <input
               type="checkbox"
               checked={includeScheduledOff}
@@ -1178,6 +1183,8 @@ export function AdminLeaveCalendarView({
               <div className="px-4 py-10 text-center text-[12px] text-[#6a6d70] dark:text-slate-400">
                 {isLoadingMonth
                   ? "กำลังโหลดข้อมูลการลาและวันหยุด..."
+                  : getDayKeyForYmd(selectedDateYmd) === "sun"
+                  ? "วันอาทิตย์นี้ไม่มีรายการจากการเช็คชื่อประจำวัน (ไม่แสดงวันหยุดปกติจากตารางกะ)"
                   : "ไม่มีรายการลา หยุด หรือขาดงานในวันที่เลือก (ตามเงื่อนไขที่กรอง)"}
               </div>
             ) : (
