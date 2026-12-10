@@ -15,6 +15,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 import {
   addDaysToYmd,
   formatLocalYmd,
@@ -224,15 +225,7 @@ export function loadCachedDailyAttendance(dateYmd: string): DailyAttendanceDoc |
 }
 
 function saveCachedDailyAttendance(record: DailyAttendanceDoc): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      `${STORAGE_KEY_PREFIX}${record.dateYmd}`,
-      JSON.stringify(record)
-    );
-  } catch {
-    // ignore storage errors
-  }
+  scheduleLocalStorageJsonWrite(`${STORAGE_KEY_PREFIX}${record.dateYmd}`, () => record);
 }
 
 export function subscribeDailyAttendance(
@@ -394,12 +387,7 @@ export function loadCachedCustomLeaveTypes(): string[] {
 }
 
 function saveCachedCustomLeaveTypes(types: string[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(CUSTOM_LEAVE_TYPES_STORAGE_KEY, JSON.stringify(types));
-  } catch {
-    // ignore storage errors
-  }
+  scheduleLocalStorageJsonWrite(CUSTOM_LEAVE_TYPES_STORAGE_KEY, () => types);
 }
 
 export function subscribeCustomLeaveTypes(

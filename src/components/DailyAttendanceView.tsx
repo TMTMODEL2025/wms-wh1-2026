@@ -231,8 +231,50 @@ export function DailyAttendanceView({
     }, 3200);
   }, []);
 
+  // Debounced cloud-save refs to coalesce rapid attendance clicks into a single Firestore write
+  const pendingSaveRef = useRef<{
+    doc: DailyAttendanceDoc;
+    activities: string[];
+  } | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushPendingSave = useCallback(async () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    if (!pending) return;
+    pendingSaveRef.current = null;
+
+    try {
+      await saveDailyAttendance(pending.doc);
+      if (pending.activities.length > 0) {
+        const summary =
+          pending.activities.length === 1
+            ? pending.activities[0]
+            : `อัปเดตเช็คชื่อ ${pending.activities.length} รายการ (${pending.doc.dateYmd})`;
+        onLogTransaction?.(summary, `ATT-${pending.doc.dateYmd}`, "Recorded");
+      }
+    } catch {
+      flashFeedback("บันทึกในเครื่องแล้ว (รอเชื่อมต่อระบบคลาวด์)");
+    }
+  }, [onLogTransaction, flashFeedback]);
+
+  // Flush any pending debounced write on unmount
+  useEffect(() => {
+    return () => {
+      void flushPendingSave();
+    };
+  }, [flushPendingSave]);
+
   // Subscribe to selected date's daily attendance document
   useEffect(() => {
+    // Flush edits for the previous date before switching
+    if (pendingSaveRef.current && pendingSaveRef.current.doc.dateYmd !== selectedDate) {
+      void flushPendingSave();
+    }
+
     const cached = loadCachedDailyAttendance(selectedDate);
     setAttendanceDoc(cached);
     setNoteDrafts({});
@@ -242,6 +284,10 @@ export function DailyAttendanceView({
       selectedDate,
       (cloudDoc) => {
         setIsLoadingDate(false);
+        // Avoid clobbering locally queued debounced clicks for this same date
+        if (pendingSaveRef.current?.doc.dateYmd === selectedDate) {
+          return;
+        }
         setAttendanceDoc(cloudDoc);
       },
       () => {
@@ -250,7 +296,7 @@ export function DailyAttendanceView({
     );
 
     return () => unsubscribe();
-  }, [selectedDate]);
+  }, [selectedDate, flushPendingSave]);
 
   // Fetch matching weekly shift schedule (once per week change) to show scheduled shifts
   const selectedWeekStart = useMemo(() => getWeekStartYmd(selectedDate), [selectedDate]);
@@ -404,9 +450,9 @@ export function DailyAttendanceView({
     return Array.from(set).sort((a, b) => a.localeCompare(b, "th"));
   }, [visibleBaseEmployees]);
 
-  // Persist helper
+  // Persist helper (updates UI immediately and coalesces Firestore writes over 1.2s)
   const persistEntries = useCallback(
-    async (
+    (
       nextEntries: Record<string, EmployeeDailyAttendanceEntry>,
       logActivity?: string
     ) => {
@@ -419,16 +465,28 @@ export function DailyAttendanceView({
         updatedBy: recorder,
       };
       setAttendanceDoc(nextDoc);
-      try {
-        await saveDailyAttendance(nextDoc);
-        if (logActivity) {
-          onLogTransaction?.(logActivity, `ATT-${selectedDate}`, "Recorded");
-        }
-      } catch {
-        flashFeedback("บันทึกในเครื่องแล้ว (รอเชื่อมต่อระบบคลาวด์)");
+
+      const prevActivities =
+        pendingSaveRef.current?.doc.dateYmd === selectedDate
+          ? pendingSaveRef.current.activities
+          : [];
+      const nextActivities = logActivity
+        ? [...prevActivities, logActivity]
+        : prevActivities;
+
+      pendingSaveRef.current = {
+        doc: nextDoc,
+        activities: nextActivities,
+      };
+
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
       }
+      saveTimerRef.current = setTimeout(() => {
+        void flushPendingSave();
+      }, 1200);
     },
-    [selectedDate, onLogTransaction, flashFeedback]
+    [selectedDate, flushPendingSave]
   );
 
   // Helper to open leave type picker pre-populated with current leave notice type

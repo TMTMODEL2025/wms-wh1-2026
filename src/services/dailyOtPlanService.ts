@@ -15,6 +15,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 import { addDaysToYmd, PrimaryShift } from "./weeklyShiftScheduleService";
 import { getSafeDateYmd, isValidYmd } from "./dailyAttendanceService";
 
@@ -252,15 +253,7 @@ export function loadCachedDailyOtPlan(dateYmd: string): DailyOtPlanDoc | null {
 }
 
 function saveCachedDailyOtPlan(record: DailyOtPlanDoc): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      `${STORAGE_KEY_PREFIX}${record.dateYmd}`,
-      JSON.stringify(record)
-    );
-  } catch {
-    // ignore storage errors
-  }
+  scheduleLocalStorageJsonWrite(`${STORAGE_KEY_PREFIX}${record.dateYmd}`, () => record);
 }
 
 export function subscribeDailyOtPlan(
@@ -443,12 +436,7 @@ export function loadCachedOtTaskPresets(): OtTaskPresetsDoc {
 }
 
 function saveCachedOtTaskPresets(presets: OtTaskPresetsDoc): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(OT_TASK_PRESETS_STORAGE_KEY, JSON.stringify(presets));
-  } catch {
-    // ignore storage errors
-  }
+  scheduleLocalStorageJsonWrite(OT_TASK_PRESETS_STORAGE_KEY, () => presets);
 }
 
 export function subscribeOtTaskPresets(

@@ -373,12 +373,12 @@ const activeCoilFirestoreListeners = new Map<string, () => void>();
 const coilRealtimeModeSubscribers = new Set<(enabled: boolean) => void>();
 
 let coilCloudRealtimeEnabled: boolean = (() => {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   try {
     const saved = window.localStorage.getItem(COIL_CLOUD_REALTIME_STORAGE_KEY);
-    return saved === null ? true : saved !== "false";
+    return saved === "true";
   } catch {
-    return true;
+    return false;
   }
 })();
 

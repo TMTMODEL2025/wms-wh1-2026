@@ -412,7 +412,6 @@ function loadSpaceDataFromInventory(
 
     if (masterLayoutModified) {
       masterLayout = getStoredMasterBasketLayout();
-      saveSlitSpaceConfigToCloud({ masterLayout }).catch(console.error);
     }
 
     // Preserve manual statuses (like maintenance) passed in statusOverrides
@@ -1004,17 +1003,13 @@ export const SpaceManagementView: React.FC<SpaceManagementViewProps> = ({
     allStorageAreasSummary.totalMaxCapacityTons,
   ]);
 
-  // Keep real-time summary metrics (พื้นที่จัดเก็บทั้งหมด, พื้นที่ใช้ไป, พื้นที่คงเหลือ, จำนวนตะกร้า, จำนวนแถบ) synced in Cloud Firestore
+  // Keep lastSyncedSummaryRef updated locally without triggering automatic Firestore writes on every view
   useEffect(() => {
     if (!isSpaceConfigLoaded) return;
-    const summarySnapshot = {
+    lastSyncedSummaryRef.current = JSON.stringify({
       ...allStorageAreasSummary,
       buildings: buildingTabSummaries,
-    };
-    const serialized = JSON.stringify(summarySnapshot);
-    if (lastSyncedSummaryRef.current === serialized) return;
-    lastSyncedSummaryRef.current = serialized;
-    saveSlitSpaceConfigToCloud({ summarySnapshot }).catch(console.error);
+    });
   }, [isSpaceConfigLoaded, allStorageAreasSummary, buildingTabSummaries]);
 
   const hasInventoryStock = useMemo(() => {

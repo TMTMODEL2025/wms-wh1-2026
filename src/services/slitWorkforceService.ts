@@ -9,9 +9,13 @@ import {
   setDoc,
   deleteDoc,
   onSnapshot,
+  query,
+  orderBy,
+  limit,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
 import { normalizeDepartmentName } from "../data/officerData";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 
 export const SLIT_WORKFORCE_COLLECTION = "slit_workforce_assignments";
 export const STORAGE_KEY_SLIT_WORKFORCE = "tmt_wms_slit_workforce_assignments_v1";
@@ -201,12 +205,7 @@ export function loadCachedSlitWorkforceAssignments(): SlitWorkforceAssignment[] 
 }
 
 function saveCachedSlitWorkforceAssignments(items: SlitWorkforceAssignment[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY_SLIT_WORKFORCE, JSON.stringify(items));
-  } catch {
-    // ignore storage quota errors
-  }
+  scheduleLocalStorageJsonWrite(STORAGE_KEY_SLIT_WORKFORCE, () => items.slice(0, 400));
 }
 
 function sortAssignmentsDesc(items: SlitWorkforceAssignment[]): SlitWorkforceAssignment[] {
@@ -226,10 +225,14 @@ export function subscribeSlitWorkforceAssignments(
   onUpdate: (items: SlitWorkforceAssignment[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const colRef = collection(db, SLIT_WORKFORCE_COLLECTION);
+  const assignmentsQuery = query(
+    collection(db, SLIT_WORKFORCE_COLLECTION),
+    orderBy("workingDate", "desc"),
+    limit(400)
+  );
 
   return onSnapshot(
-    colRef,
+    assignmentsQuery,
     (snapshot) => {
       const cloudItems: SlitWorkforceAssignment[] = snapshot.docs.map((d) => {
         const raw = d.data() as SlitWorkforceAssignment;

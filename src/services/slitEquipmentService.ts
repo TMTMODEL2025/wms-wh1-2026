@@ -10,8 +10,12 @@ import {
   deleteDoc,
   onSnapshot,
   writeBatch,
+  query,
+  orderBy,
+  limit,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 import type {
   EquipmentItem,
   EquipmentStatus,
@@ -151,12 +155,7 @@ export function loadCachedEquipmentList(): EquipmentItem[] {
 }
 
 function saveCachedEquipmentList(items: EquipmentItem[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY_EQUIPMENT_LIST, JSON.stringify(items));
-  } catch {
-    // ignore storage quota errors
-  }
+  scheduleLocalStorageJsonWrite(STORAGE_KEY_EQUIPMENT_LIST, () => items);
 }
 
 export function loadCachedInspectionLogs(): InspectionLog[] {
@@ -172,12 +171,7 @@ export function loadCachedInspectionLogs(): InspectionLog[] {
 }
 
 function saveCachedInspectionLogs(logs: InspectionLog[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(STORAGE_KEY_INSPECTION_LOGS, JSON.stringify(logs));
-  } catch {
-    // ignore storage quota errors
-  }
+  scheduleLocalStorageJsonWrite(STORAGE_KEY_INSPECTION_LOGS, () => logs.slice(0, 300));
 }
 
 function sortEquipmentDesc(items: EquipmentItem[]): EquipmentItem[] {
@@ -247,10 +241,10 @@ export function subscribeSlitEquipmentItems(
   onUpdate: (items: EquipmentItem[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const colRef = collection(db, SLIT_EQUIPMENT_ITEMS_COLLECTION);
+  const itemsQuery = query(collection(db, SLIT_EQUIPMENT_ITEMS_COLLECTION), limit(500));
 
   return onSnapshot(
-    colRef,
+    itemsQuery,
     (snapshot) => {
       const cloudItems: EquipmentItem[] = snapshot.docs.map((d) => {
         const raw = d.data() as EquipmentItem;
@@ -301,10 +295,14 @@ export function subscribeSlitEquipmentLogs(
   onUpdate: (logs: InspectionLog[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const colRef = collection(db, SLIT_EQUIPMENT_LOGS_COLLECTION);
+  const logsQuery = query(
+    collection(db, SLIT_EQUIPMENT_LOGS_COLLECTION),
+    orderBy("timestamp", "desc"),
+    limit(300)
+  );
 
   return onSnapshot(
-    colRef,
+    logsQuery,
     (snapshot) => {
       const cloudLogs: InspectionLog[] = snapshot.docs.map((d) => {
         const raw = d.data() as InspectionLog;

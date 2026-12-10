@@ -175,12 +175,12 @@ const activeFirestoreListeners = new Map<string, () => void>();
 const realtimeModeSubscribers = new Set<(enabled: boolean) => void>();
 
 let cloudRealtimeEnabled: boolean = (() => {
-  if (typeof window === "undefined") return true;
+  if (typeof window === "undefined") return false;
   try {
     const saved = window.localStorage.getItem(CLOUD_REALTIME_STORAGE_KEY);
-    return saved === null ? true : saved !== "false";
+    return saved === "true";
   } catch {
-    return true;
+    return false;
   }
 })();
 
@@ -472,10 +472,10 @@ function pollSlitStateNow(): void {
 }
 
 function ensureSharedRealtimeStream(): void {
-  if (typeof window === "undefined" || !backendApiAvailable) return;
+  if (typeof window === "undefined" || !backendApiAvailable || !cloudRealtimeEnabled) return;
 
   fetchInitialSlitStateOnce().then((initialData) => {
-    if (!backendApiAvailable || !initialData) return;
+    if (!backendApiAvailable || !initialData || !cloudRealtimeEnabled) return;
 
     if (!sharedPollInterval) {
       sharedPollInterval = setInterval(pollSlitStateNow, 3000);

@@ -16,12 +16,6 @@ import firebaseConfig from "../../firebase-applet-config.json";
 setLogLevel("silent");
 
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
-export const appCoil =
-  getApps().find((a) => a.name === "tmt-coil-app") ||
-  initializeApp(firebaseConfig, "tmt-coil-app");
-export const appForklift =
-  getApps().find((a) => a.name === "tmt-forklift-app") ||
-  initializeApp(firebaseConfig, "tmt-forklift-app");
 
 function initDb(): Firestore {
   try {
@@ -51,65 +45,12 @@ function initDb(): Firestore {
   }
 }
 
-function initCoilDb(): Firestore {
-  try {
-    return initializeFirestore(
-      appCoil,
-      {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-        experimentalAutoDetectLongPolling: true,
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
-  } catch {
-    try {
-      return initializeFirestore(
-        appCoil,
-        {
-          localCache: persistentLocalCache(),
-          experimentalAutoDetectLongPolling: true,
-        },
-        firebaseConfig.firestoreDatabaseId
-      );
-    } catch {
-      return getFirestore(appCoil, firebaseConfig.firestoreDatabaseId);
-    }
-  }
-}
-
-function initForkliftDb(): Firestore {
-  try {
-    return initializeFirestore(
-      appForklift,
-      {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-        experimentalAutoDetectLongPolling: true,
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
-  } catch {
-    try {
-      return initializeFirestore(
-        appForklift,
-        {
-          localCache: persistentLocalCache(),
-          experimentalAutoDetectLongPolling: true,
-        },
-        firebaseConfig.firestoreDatabaseId
-      );
-    } catch {
-      return getFirestore(appForklift, firebaseConfig.firestoreDatabaseId);
-    }
-  }
-}
-
 export const db = initDb();
-export const dbCoil = initCoilDb();
-export const dbForklift = initForkliftDb();
+// Share a single Firebase App, Firestore instance, persistent IndexedDB cache, and WebChannel across all modules
+export const appCoil = app;
+export const appForklift = app;
+export const dbCoil = db;
+export const dbForklift = db;
 export const auth = getAuth(app);
 
 export enum OperationType {

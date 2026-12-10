@@ -14,9 +14,11 @@ import {
   getDocs,
   writeBatch,
   query,
+  orderBy,
   limit,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 import firebaseConfig from "../../firebase-applet-config.json";
 import {
   Employee,
@@ -479,55 +481,80 @@ export async function fetchWmsEmployeeByIdFromCloud(
   return await fetchWmsEmployeeByIdViaRest(docId);
 }
 
-export function subscribeToWmsEmployees(
-  onUpdate: (employees: Employee[]) => void,
-  onStatus?: (status: WmsEmployeeSyncStatus) => void
-): () => void {
-  let isDisposed = false;
-  let receivedServerData = false;
+const employeeSubscribers = new Set<(employees: Employee[]) => void>();
+const employeeStatusSubscribers = new Set<(status: WmsEmployeeSyncStatus) => void>();
+let sharedEmployeesUnsub: (() => void) | null = null;
+let sharedEmployeesFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+let sharedEmployeesReceivedServer = false;
+let latestSharedEmployees: Employee[] | null = null;
+let latestSharedEmployeeStatus: WmsEmployeeSyncStatus = {
+  isLoading: true,
+  hasSyncedFromServer: false,
+  error: null,
+};
 
-  const cached = loadStoredEmployees();
-  if (cached.length > 0) {
-    onUpdate([...cached].sort(compareEmployeesByPosition));
-  }
-  onStatus?.({
+function broadcastEmployees(list: Employee[]): void {
+  latestSharedEmployees = list;
+  employeeSubscribers.forEach((cb) => {
+    try {
+      cb(list);
+    } catch {
+      // ignore subscriber errors
+    }
+  });
+}
+
+function broadcastEmployeeStatus(status: WmsEmployeeSyncStatus): void {
+  latestSharedEmployeeStatus = status;
+  employeeStatusSubscribers.forEach((cb) => {
+    try {
+      cb(status);
+    } catch {
+      // ignore subscriber errors
+    }
+  });
+}
+
+function startSharedEmployeesListener(): void {
+  if (sharedEmployeesUnsub) return;
+
+  sharedEmployeesReceivedServer = false;
+  broadcastEmployeeStatus({
     isLoading: true,
     hasSyncedFromServer: false,
     error: null,
   });
 
-  // Safety watchdog: if Firestore WebChannel/IndexedDB stalls > 4s, fetch directly via SDK/REST
-  const fallbackTimer = setTimeout(() => {
-    if (isDisposed || receivedServerData) return;
+  // Safety watchdog: only fire REST fallback if Firestore WebChannel stalls > 10s
+  sharedEmployeesFallbackTimer = setTimeout(() => {
+    if (!sharedEmployeesUnsub || sharedEmployeesReceivedServer) return;
     void fetchWmsEmployeesOnce()
       .then((list) => {
-        if (isDisposed || receivedServerData) return;
-        receivedServerData = true;
+        if (!sharedEmployeesUnsub || sharedEmployeesReceivedServer) return;
+        sharedEmployeesReceivedServer = true;
         if (list.length > 0) {
-          onUpdate(list);
+          broadcastEmployees(list);
         }
-        onStatus?.({
+        broadcastEmployeeStatus({
           isLoading: false,
           hasSyncedFromServer: true,
           error: null,
         });
       })
       .catch((err) => {
-        if (isDisposed || receivedServerData) return;
-        onStatus?.({
+        if (!sharedEmployeesUnsub || sharedEmployeesReceivedServer) return;
+        broadcastEmployeeStatus({
           isLoading: false,
           hasSyncedFromServer: false,
           error: err instanceof Error ? err.message : "ไม่สามารถเชื่อมต่อฐานข้อมูลพนักงานได้",
         });
       });
-  }, 4000);
+  }, 10000);
 
   const colRef = collection(db, WMS_EMPLOYEES_COLLECTION);
-  const unsub = onSnapshot(
+  sharedEmployeesUnsub = onSnapshot(
     colRef,
     (snapshot) => {
-      if (isDisposed) return;
-
       const legacyDeptUpdates: Array<{ docId: string; department: string }> = [];
       const cloudList: Employee[] = snapshot.docs.map((d) => {
         const raw = d.data() as Partial<Employee>;
@@ -557,8 +584,11 @@ export function subscribeToWmsEmployees(
       }
 
       if (!snapshot.metadata.fromCache || cloudList.length > 0) {
-        receivedServerData = true;
-        clearTimeout(fallbackTimer);
+        sharedEmployeesReceivedServer = true;
+        if (sharedEmployeesFallbackTimer) {
+          clearTimeout(sharedEmployeesFallbackTimer);
+          sharedEmployeesFallbackTimer = null;
+        }
       }
 
       if (cloudList.length === 0 && !hasSyncedLocalEmployeesToCloud) {
@@ -566,8 +596,8 @@ export function subscribeToWmsEmployees(
         const localNow = loadStoredEmployees();
         if (localNow.length > 0) {
           void syncEmployeeRosterDiffToCloud([], localNow);
-          onUpdate(localNow);
-          onStatus?.({
+          broadcastEmployees(localNow);
+          broadcastEmployeeStatus({
             isLoading: false,
             hasSyncedFromServer: true,
             error: null,
@@ -579,24 +609,25 @@ export function subscribeToWmsEmployees(
       hasSyncedLocalEmployeesToCloud = true;
       cloudList.sort(compareEmployeesByPosition);
       saveStoredEmployees(cloudList);
-      onUpdate(cloudList);
-      onStatus?.({
+      broadcastEmployees(cloudList);
+      broadcastEmployeeStatus({
         isLoading: false,
         hasSyncedFromServer: !snapshot.metadata.fromCache || cloudList.length > 0,
         error: null,
       });
     },
     (error) => {
-      if (isDisposed) return;
-      clearTimeout(fallbackTimer);
+      if (sharedEmployeesFallbackTimer) {
+        clearTimeout(sharedEmployeesFallbackTimer);
+        sharedEmployeesFallbackTimer = null;
+      }
       console.warn("subscribeToWmsEmployees snapshot error, attempting REST fallback:", error);
       void fetchAllWmsEmployeesViaRest().then((restList) => {
-        if (isDisposed) return;
         if (restList) {
-          receivedServerData = true;
+          sharedEmployeesReceivedServer = true;
           saveStoredEmployees(restList);
-          onUpdate(restList);
-          onStatus?.({
+          broadcastEmployees(restList);
+          broadcastEmployeeStatus({
             isLoading: false,
             hasSyncedFromServer: true,
             error: null,
@@ -605,7 +636,7 @@ export function subscribeToWmsEmployees(
         }
         const msg =
           error instanceof Error ? error.message : "ไม่สามารถโหลดรายชื่อพนักงานจากฐานข้อมูลกลางได้";
-        onStatus?.({
+        broadcastEmployeeStatus({
           isLoading: false,
           hasSyncedFromServer: false,
           error: msg,
@@ -613,11 +644,39 @@ export function subscribeToWmsEmployees(
       });
     }
   );
+}
+
+export function subscribeToWmsEmployees(
+  onUpdate: (employees: Employee[]) => void,
+  onStatus?: (status: WmsEmployeeSyncStatus) => void
+): () => void {
+  employeeSubscribers.add(onUpdate);
+  if (onStatus) employeeStatusSubscribers.add(onStatus);
+
+  if (latestSharedEmployees && latestSharedEmployees.length > 0) {
+    onUpdate(latestSharedEmployees);
+    onStatus?.(latestSharedEmployeeStatus);
+  } else {
+    const cached = loadStoredEmployees();
+    if (cached.length > 0) {
+      onUpdate([...cached].sort(compareEmployeesByPosition));
+    }
+    onStatus?.(latestSharedEmployeeStatus);
+  }
+
+  startSharedEmployeesListener();
 
   return () => {
-    isDisposed = true;
-    clearTimeout(fallbackTimer);
-    unsub();
+    employeeSubscribers.delete(onUpdate);
+    if (onStatus) employeeStatusSubscribers.delete(onStatus);
+    if (employeeSubscribers.size === 0 && sharedEmployeesUnsub) {
+      if (sharedEmployeesFallbackTimer) {
+        clearTimeout(sharedEmployeesFallbackTimer);
+        sharedEmployeesFallbackTimer = null;
+      }
+      sharedEmployeesUnsub();
+      sharedEmployeesUnsub = null;
+    }
   };
 }
 
@@ -1011,42 +1070,45 @@ export async function syncVehicleFleetDiffToCloud(
   }
 }
 
-export function subscribeToWmsVehicles(
-  onUpdate: (vehicles: Vehicle[]) => void
-): () => void {
-  let isDisposed = false;
-  let receivedServerData = false;
+let sharedVehiclesUnsub: (() => void) | null = null;
+let sharedVehiclesFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+let sharedVehiclesReceivedServer = false;
+let latestSharedVehicles: Vehicle[] | null = null;
 
-  const localCb = (list: Vehicle[]) => {
-    if (!isDisposed) onUpdate(list);
-  };
-  wmsVehicleSubscribers.add(localCb);
+function broadcastVehicles(list: Vehicle[]): void {
+  latestSharedVehicles = list;
+  wmsVehicleSubscribers.forEach((cb) => {
+    try {
+      cb(list);
+    } catch {
+      // ignore subscriber errors
+    }
+  });
+}
 
-  const cached = loadStoredVehicles().map((raw) => normalizeVehicleRecord(raw, raw.id));
-  if (cached.length > 0) {
-    onUpdate(cached);
-  }
+function startSharedVehiclesListener(): void {
+  if (sharedVehiclesUnsub) return;
 
-  // Safety watchdog: if Firestore WebChannel stalls > 3.5s, hydrate directly via HTTPS REST
-  const fallbackTimer = setTimeout(() => {
-    if (isDisposed || receivedServerData) return;
+  sharedVehiclesReceivedServer = false;
+
+  // Safety watchdog: only fire REST fallback if Firestore WebChannel stalls > 10s
+  sharedVehiclesFallbackTimer = setTimeout(() => {
+    if (!sharedVehiclesUnsub || sharedVehiclesReceivedServer) return;
     void fetchAllWmsVehiclesViaRest().then((restList) => {
-      if (isDisposed || receivedServerData || !restList) return;
-      receivedServerData = true;
+      if (!sharedVehiclesUnsub || sharedVehiclesReceivedServer || !restList) return;
+      sharedVehiclesReceivedServer = true;
       hasSyncedLocalVehiclesToCloud = true;
       if (restList.length > 0) {
         saveStoredVehicles(restList);
-        onUpdate(restList);
+        broadcastVehicles(restList);
       }
     });
-  }, 3500);
+  }, 10000);
 
   const colRef = collection(db, WMS_VEHICLES_COLLECTION);
-  const unsub = onSnapshot(
+  sharedVehiclesUnsub = onSnapshot(
     colRef,
     (snapshot) => {
-      if (isDisposed) return;
-
       const legacyVehicleDeptUpdates: Array<{ docId: string; department: string }> = [];
       const cloudList: Vehicle[] = snapshot.docs.map((d) => {
         const raw = d.data() as Partial<Vehicle>;
@@ -1075,8 +1137,11 @@ export function subscribeToWmsVehicles(
       }
 
       if (!snapshot.metadata.fromCache || cloudList.length > 0) {
-        receivedServerData = true;
-        clearTimeout(fallbackTimer);
+        sharedVehiclesReceivedServer = true;
+        if (sharedVehiclesFallbackTimer) {
+          clearTimeout(sharedVehiclesFallbackTimer);
+          sharedVehiclesFallbackTimer = null;
+        }
       }
 
       if (cloudList.length === 0 && !hasSyncedLocalVehiclesToCloud) {
@@ -1084,7 +1149,7 @@ export function subscribeToWmsVehicles(
         const localNow = loadStoredVehicles();
         if (localNow.length > 0) {
           void syncVehicleFleetDiffToCloud([], localNow);
-          onUpdate(localNow);
+          broadcastVehicles(localNow);
           return;
         }
       }
@@ -1094,30 +1159,53 @@ export function subscribeToWmsVehicles(
         a.vehicleId.localeCompare(b.vehicleId, undefined, { numeric: true })
       );
       saveStoredVehicles(cloudList);
-      onUpdate(cloudList);
+      broadcastVehicles(cloudList);
     },
     (error) => {
-      if (isDisposed) return;
-      clearTimeout(fallbackTimer);
+      if (sharedVehiclesFallbackTimer) {
+        clearTimeout(sharedVehiclesFallbackTimer);
+        sharedVehiclesFallbackTimer = null;
+      }
       void fetchAllWmsVehiclesViaRest().then((restList) => {
-        if (isDisposed) return;
         if (restList && restList.length > 0) {
-          receivedServerData = true;
+          sharedVehiclesReceivedServer = true;
           hasSyncedLocalVehiclesToCloud = true;
           saveStoredVehicles(restList);
-          onUpdate(restList);
+          broadcastVehicles(restList);
           return;
         }
         handleFirestoreError(error, OperationType.LIST, WMS_VEHICLES_COLLECTION);
       });
     }
   );
+}
+
+export function subscribeToWmsVehicles(
+  onUpdate: (vehicles: Vehicle[]) => void
+): () => void {
+  wmsVehicleSubscribers.add(onUpdate);
+
+  if (latestSharedVehicles && latestSharedVehicles.length > 0) {
+    onUpdate(latestSharedVehicles);
+  } else {
+    const cached = loadStoredVehicles().map((raw) => normalizeVehicleRecord(raw, raw.id));
+    if (cached.length > 0) {
+      onUpdate(cached);
+    }
+  }
+
+  startSharedVehiclesListener();
 
   return () => {
-    isDisposed = true;
-    clearTimeout(fallbackTimer);
-    wmsVehicleSubscribers.delete(localCb);
-    unsub();
+    wmsVehicleSubscribers.delete(onUpdate);
+    if (wmsVehicleSubscribers.size === 0 && sharedVehiclesUnsub) {
+      if (sharedVehiclesFallbackTimer) {
+        clearTimeout(sharedVehiclesFallbackTimer);
+        sharedVehiclesFallbackTimer = null;
+      }
+      sharedVehiclesUnsub();
+      sharedVehiclesUnsub = null;
+    }
   };
 }
 
@@ -1182,9 +1270,13 @@ export function subscribeToWmsVehicleAssignments(
     onUpdate(cached);
   }
 
-  const colRef = collection(db, WMS_VEHICLE_ASSIGNMENTS_COLLECTION);
+  const assignmentsQuery = query(
+    collection(db, WMS_VEHICLE_ASSIGNMENTS_COLLECTION),
+    orderBy("workingDate", "desc"),
+    limit(400)
+  );
   const unsub = onSnapshot(
-    colRef,
+    assignmentsQuery,
     (snapshot) => {
       const legacyAssignmentDeptUpdates: Array<{ docId: string; department: string }> = [];
       const cloudList: VehicleAssignment[] = snapshot.docs.map((d) => {
@@ -1252,15 +1344,7 @@ export function loadCachedWmsActivityLogs(): WmsActivityLogRecord[] {
 }
 
 function saveCachedWmsActivityLogs(logs: WmsActivityLogRecord[]): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      STORAGE_KEY_ACTIVITY_LOGS,
-      JSON.stringify(logs.slice(0, MAX_CACHED_LOGS))
-    );
-  } catch {
-    // ignore storage errors
-  }
+  scheduleLocalStorageJsonWrite(STORAGE_KEY_ACTIVITY_LOGS, () => logs.slice(0, MAX_CACHED_LOGS));
 }
 
 const localLogSubscribers = new Set<(logs: WmsActivityLogRecord[]) => void>();
@@ -1363,40 +1447,85 @@ function inferSectionFromModule(moduleName: string): WmsSectionId {
   return "overview";
 }
 
+const ACTIVITY_LOGS_CACHE_TTL_MS = 5 * 60 * 1000;
+let activityLogsLastFetchedAt = 0;
+let activityLogsMemoryCache: WmsActivityLogRecord[] | null = null;
+let activityLogsInFlight: Promise<WmsActivityLogRecord[]> | null = null;
+
+/**
+ * Fetches recent activity logs on-demand with a 5-minute in-memory TTL cache.
+ * Avoids permanent onSnapshot broadcast fan-out across every connected user.
+ */
+export async function fetchWmsActivityLogsOnce(
+  forceRefresh = false
+): Promise<WmsActivityLogRecord[]> {
+  const now = Date.now();
+  if (
+    !forceRefresh &&
+    activityLogsMemoryCache &&
+    now - activityLogsLastFetchedAt < ACTIVITY_LOGS_CACHE_TTL_MS
+  ) {
+    return activityLogsMemoryCache;
+  }
+
+  if (activityLogsInFlight) {
+    return activityLogsInFlight;
+  }
+
+  activityLogsInFlight = (async () => {
+    try {
+      const q = query(
+        collection(db, WMS_ACTIVITY_LOGS_COLLECTION),
+        orderBy("timestamp", "desc"),
+        limit(80)
+      );
+      const snap = await getDocs(q);
+      const cloudLogs: WmsActivityLogRecord[] = snap.docs.map((d) => ({
+        ...(d.data() as WmsActivityLogRecord),
+        id: d.id,
+      }));
+      cloudLogs.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+      activityLogsMemoryCache = cloudLogs;
+      activityLogsLastFetchedAt = Date.now();
+      if (cloudLogs.length > 0) {
+        saveCachedWmsActivityLogs(cloudLogs);
+        notifyLocalActivityLogSubscribers(cloudLogs);
+      }
+      return cloudLogs;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, WMS_ACTIVITY_LOGS_COLLECTION);
+      return activityLogsMemoryCache || loadCachedWmsActivityLogs();
+    } finally {
+      activityLogsInFlight = null;
+    }
+  })();
+
+  return activityLogsInFlight;
+}
+
 export function subscribeToWmsActivityLogs(
   onUpdate: (logs: WmsActivityLogRecord[]) => void
 ): () => void {
-  const initialCached = loadCachedWmsActivityLogs();
+  let isDisposed = false;
+  const initialCached = activityLogsMemoryCache || loadCachedWmsActivityLogs();
   if (initialCached.length > 0) {
     onUpdate(initialCached);
   }
 
   const localSub = (logs: WmsActivityLogRecord[]) => {
-    onUpdate(logs);
+    activityLogsMemoryCache = logs;
+    if (!isDisposed) onUpdate(logs);
   };
   localLogSubscribers.add(localSub);
 
-  const q = query(collection(db, WMS_ACTIVITY_LOGS_COLLECTION), limit(MAX_CACHED_LOGS));
-  const unsubFirestore = onSnapshot(
-    q,
-    (snapshot) => {
-      const cloudLogs: WmsActivityLogRecord[] = snapshot.docs.map((d) => ({
-        ...(d.data() as WmsActivityLogRecord),
-        id: d.id,
-      }));
-      cloudLogs.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
-      if (cloudLogs.length > 0) {
-        saveCachedWmsActivityLogs(cloudLogs);
-        onUpdate(cloudLogs);
-      }
-    },
-    (error) => {
-      handleFirestoreError(error, OperationType.LIST, WMS_ACTIVITY_LOGS_COLLECTION);
+  void fetchWmsActivityLogsOnce().then((logs) => {
+    if (!isDisposed && logs.length > 0) {
+      onUpdate(logs);
     }
-  );
+  });
 
   return () => {
+    isDisposed = true;
     localLogSubscribers.delete(localSub);
-    unsubFirestore();
   };
 }

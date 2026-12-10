@@ -4,6 +4,7 @@
  */
 
 import { Driver, Employee, EmployeeRole, Vehicle, VehicleAssignment } from "../types/officer";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 
 export const EMPLOYEE_ROLES: EmployeeRole[] = [
   "Manager",
@@ -106,25 +107,17 @@ export function loadStoredEmployees(): Employee[] {
 }
 
 export function saveStoredEmployees(employees: Employee[]): void {
-  try {
+  scheduleLocalStorageJsonWrite(STORAGE_KEY_EMPLOYEES, () =>
     // Strip heavy base64 photoUrl payloads before writing to localStorage (~2MB+ -> ~45KB)
     // so localStorage never hits QuotaExceededError or blocks login session persistence.
-    const lightweight: Employee[] = employees.map((emp) => {
+    employees.map((emp) => {
       if (emp.photoUrl && emp.photoUrl.startsWith("data:")) {
         const { photoUrl: _omitPhoto, ...rest } = emp;
         return rest;
       }
       return emp;
-    });
-    localStorage.setItem(STORAGE_KEY_EMPLOYEES, JSON.stringify(lightweight));
-  } catch (err) {
-    console.warn("Could not persist employees to localStorage", err);
-    try {
-      localStorage.removeItem(STORAGE_KEY_EMPLOYEES);
-    } catch {
-      // ignore cleanup errors
-    }
-  }
+    })
+  );
 }
 
 /**
@@ -165,11 +158,7 @@ export function loadStoredVehicles(): Vehicle[] {
 }
 
 export function saveStoredVehicles(vehicles: Vehicle[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_VEHICLES, JSON.stringify(vehicles));
-  } catch (err) {
-    console.warn("Could not persist vehicles to localStorage", err);
-  }
+  scheduleLocalStorageJsonWrite(STORAGE_KEY_VEHICLES, () => vehicles);
 }
 
 export function loadStoredAssignments(): VehicleAssignment[] {
@@ -192,9 +181,5 @@ export function loadStoredAssignments(): VehicleAssignment[] {
 }
 
 export function saveStoredAssignments(assignments: VehicleAssignment[]): void {
-  try {
-    localStorage.setItem(STORAGE_KEY_ASSIGNMENTS, JSON.stringify(assignments));
-  } catch (err) {
-    console.warn("Could not persist assignments to localStorage", err);
-  }
+  scheduleLocalStorageJsonWrite(STORAGE_KEY_ASSIGNMENTS, () => assignments.slice(0, 400));
 }

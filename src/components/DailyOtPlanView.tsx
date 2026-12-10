@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import {
   Calendar,
@@ -227,8 +227,50 @@ export function DailyOtPlanView({
     }, 3400);
   }, []);
 
+  // Debounced cloud-save refs to coalesce rapid OT plan toggles into a single Firestore write
+  const pendingSaveRef = useRef<{
+    doc: DailyOtPlanDoc;
+    activities: string[];
+  } | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flushPendingSave = useCallback(async () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const pending = pendingSaveRef.current;
+    if (!pending) return;
+    pendingSaveRef.current = null;
+
+    try {
+      await saveDailyOtPlan(pending.doc);
+      if (pending.activities.length > 0) {
+        const summary =
+          pending.activities.length === 1
+            ? pending.activities[0]
+            : `อัปเดตแผน OT ${pending.activities.length} รายการ (${pending.doc.dateYmd})`;
+        onLogTransaction?.(summary, `OT-${pending.doc.dateYmd}`, "Planned");
+      }
+    } catch {
+      flashFeedback("บันทึกในเครื่องแล้ว (รอเชื่อมต่อระบบคลาวด์)");
+    }
+  }, [onLogTransaction, flashFeedback]);
+
+  // Flush any pending debounced write on unmount
+  useEffect(() => {
+    return () => {
+      void flushPendingSave();
+    };
+  }, [flushPendingSave]);
+
   // Subscribe to selected date's OT Plan document
   useEffect(() => {
+    // Flush edits for the previous date before switching
+    if (pendingSaveRef.current && pendingSaveRef.current.doc.dateYmd !== selectedDate) {
+      void flushPendingSave();
+    }
+
     const cached = loadCachedDailyOtPlan(selectedDate);
     setOtPlanDoc(cached);
     setNoteDrafts({});
@@ -238,6 +280,10 @@ export function DailyOtPlanView({
       selectedDate,
       (cloudDoc) => {
         setIsLoadingDate(false);
+        // Avoid clobbering locally queued debounced edits for this same date
+        if (pendingSaveRef.current?.doc.dateYmd === selectedDate) {
+          return;
+        }
         setOtPlanDoc(cloudDoc);
       },
       () => {
@@ -246,7 +292,7 @@ export function DailyOtPlanView({
     );
 
     return () => unsubscribe();
-  }, [selectedDate]);
+  }, [selectedDate, flushPendingSave]);
 
   // Fetch weekly shift schedule (once per week change) for automatic shift & default OT hours
   const selectedWeekStart = useMemo(() => getWeekStartYmd(selectedDate), [selectedDate]);
@@ -352,9 +398,9 @@ export function DailyOtPlanView({
     return Array.from(set).sort((a, b) => a.localeCompare(b, "th"));
   }, [visibleBaseEmployees]);
 
-  // Persist helper
+  // Persist helper (updates UI immediately and coalesces Firestore writes over 1.2s)
   const persistEntries = useCallback(
-    async (
+    (
       nextEntries: Record<string, EmployeeDailyOtPlanEntry>,
       logActivity?: string
     ) => {
@@ -367,16 +413,28 @@ export function DailyOtPlanView({
         updatedBy: recorder,
       };
       setOtPlanDoc(nextDoc);
-      try {
-        await saveDailyOtPlan(nextDoc);
-        if (logActivity) {
-          onLogTransaction?.(logActivity, `OT-${selectedDate}`, "Planned");
-        }
-      } catch {
-        flashFeedback("บันทึกในเครื่องแล้ว (รอเชื่อมต่อระบบคลาวด์)");
+
+      const prevActivities =
+        pendingSaveRef.current?.doc.dateYmd === selectedDate
+          ? pendingSaveRef.current.activities
+          : [];
+      const nextActivities = logActivity
+        ? [...prevActivities, logActivity]
+        : prevActivities;
+
+      pendingSaveRef.current = {
+        doc: nextDoc,
+        activities: nextActivities,
+      };
+
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
       }
+      saveTimerRef.current = setTimeout(() => {
+        void flushPendingSave();
+      }, 1200);
     },
-    [selectedDate, onLogTransaction, flashFeedback]
+    [selectedDate, flushPendingSave]
   );
 
   // Toggle OT ON/OFF for a single employee (auto-applying shift default 17:30-20:30 or 05:30-08:30)

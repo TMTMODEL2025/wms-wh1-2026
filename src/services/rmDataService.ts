@@ -11,6 +11,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 import { getActiveRecorderDisplay } from "./authWorkforceService";
 import { formatNowTimestamp } from "./coilDataService";
 
@@ -481,12 +482,7 @@ function readLocalCache<T>(key: string, fallback: T): T {
 }
 
 function writeLocalCache<T>(key: string, data: T): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(key, JSON.stringify(data));
-  } catch {
-    // ignore storage quota errors
-  }
+  scheduleLocalStorageJsonWrite(key, () => data);
 }
 
 function readChannelCache<T>(channel: RmCacheChannel, storageKey: string, fallback: T): T {
