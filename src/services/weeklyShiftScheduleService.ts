@@ -15,6 +15,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db, handleFirestoreError, OperationType } from "./firebase";
+import { scheduleLocalStorageJsonWrite } from "../utils/asyncStorageCache";
 
 export const WMS_WEEKLY_SHIFT_COLLECTION = "wms_weekly_shift_schedules";
 const STORAGE_KEY_PREFIX = "tmt_wms_weekly_shift_schedule_v1_";
@@ -249,15 +250,10 @@ export function loadCachedWeeklyShiftSchedule(
 }
 
 function saveCachedWeeklyShiftSchedule(schedule: WeeklyShiftScheduleDoc): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      `${STORAGE_KEY_PREFIX}${schedule.weekStartYmd}`,
-      JSON.stringify(schedule)
-    );
-  } catch {
-    // ignore storage errors
-  }
+  scheduleLocalStorageJsonWrite(
+    `${STORAGE_KEY_PREFIX}${schedule.weekStartYmd}`,
+    () => schedule
+  );
 }
 
 export function subscribeWeeklyShiftSchedule(
@@ -266,31 +262,49 @@ export function subscribeWeeklyShiftSchedule(
   onError?: (error: unknown) => void
 ): () => void {
   const safeWeekId = getWeekStartYmd(weekStartYmd);
-  const docRef = doc(db, WMS_WEEKLY_SHIFT_COLLECTION, safeWeekId);
+  try {
+    const docRef = doc(db, WMS_WEEKLY_SHIFT_COLLECTION, safeWeekId);
 
-  return onSnapshot(
-    docRef,
-    (snapshot) => {
-      if (!snapshot.exists()) {
-        onUpdate(null);
-        return;
+    return onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          onUpdate(null);
+          return;
+        }
+        const normalized = normalizeWeeklyShiftScheduleDoc(
+          safeWeekId,
+          snapshot.data() as Partial<WeeklyShiftScheduleDoc>
+        );
+        saveCachedWeeklyShiftSchedule(normalized);
+        onUpdate(normalized);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(
+            error,
+            OperationType.GET,
+            `${WMS_WEEKLY_SHIFT_COLLECTION}/${safeWeekId}`
+          );
+        } catch (handledErr) {
+          console.error("WeeklyShiftSchedule subscription error:", handledErr);
+        }
+        onError?.(error);
       }
-      const normalized = normalizeWeeklyShiftScheduleDoc(
-        safeWeekId,
-        snapshot.data() as Partial<WeeklyShiftScheduleDoc>
-      );
-      saveCachedWeeklyShiftSchedule(normalized);
-      onUpdate(normalized);
-    },
-    (error) => {
+    );
+  } catch (error) {
+    try {
       handleFirestoreError(
         error,
         OperationType.GET,
         `${WMS_WEEKLY_SHIFT_COLLECTION}/${safeWeekId}`
       );
-      onError?.(error);
+    } catch (handledErr) {
+      console.error("WeeklyShiftSchedule subscription setup failed:", handledErr);
     }
-  );
+    onError?.(error);
+    return () => {};
+  }
 }
 
 export async function fetchWeeklyShiftSchedule(

@@ -3,27 +3,34 @@ import { getAuth } from "firebase/auth";
 import {
   getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
-  persistentMultipleTabManager,
+  persistentSingleTabManager,
   setLogLevel,
   doc,
   getDocFromServer,
   Firestore,
 } from "firebase/firestore";
 import firebaseConfig from "../../firebase-applet-config.json";
+import { pruneStaleLocalStorageCaches } from "../utils/asyncStorageCache";
 
 // Suppress noisy internal @firebase/firestore WebChannel probe errors while keeping app-level error handling intact
 setLogLevel("silent");
+
+// Clean orphaned firestore_targets_* / stale date caches from localStorage before Firestore boots
+pruneStaleLocalStorageCaches({ removeOrphanFirestoreKeys: true });
 
 export const app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
 
 function initDb(): Firestore {
   try {
+    // Use IndexedDB-only single-tab cache (forceOwnership: true) so Firestore NEVER writes
+    // firestore_targets_* into the 5 MB window.localStorage (which caused QuotaExceededError -> ID: b815).
     return initializeFirestore(
       app,
       {
         localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
+          tabManager: persistentSingleTabManager({ forceOwnership: true }),
         }),
         experimentalAutoDetectLongPolling: true,
       },
@@ -34,7 +41,7 @@ function initDb(): Firestore {
       return initializeFirestore(
         app,
         {
-          localCache: persistentLocalCache(),
+          localCache: memoryLocalCache(),
           experimentalAutoDetectLongPolling: true,
         },
         firebaseConfig.firestoreDatabaseId
@@ -83,8 +90,19 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   const errMsg = error instanceof Error ? error.message : String(error);
   const errCode = (error as { code?: string })?.code || "";
 
-  // Ignore transient network/offline/timeout/quota states so app continues operating smoothly with cache fallback
+  // Recover cleanly from browser storage quota or transient Firestore client state issues
   const lowerMsg = errMsg.toLowerCase();
+  if (
+    lowerMsg.includes("quotaexceedederror") ||
+    errMsg.includes("INTERNAL ASSERTION FAILED") ||
+    errCode === "failed-precondition"
+  ) {
+    pruneStaleLocalStorageCaches({ removeOrphanFirestoreKeys: true, aggressive: true });
+    console.warn("Firestore local cache/storage state recovered:", errMsg);
+    return;
+  }
+
+  // Ignore transient network/offline/timeout/quota states so app continues operating smoothly with cache fallback
   if (
     errCode === "unavailable" ||
     errCode === "resource-exhausted" ||

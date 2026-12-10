@@ -234,31 +234,49 @@ export function subscribeDailyAttendance(
   onError?: (error: unknown) => void
 ): () => void {
   const safeDate = getSafeDateYmd(dateYmd);
-  const docRef = doc(db, WMS_DAILY_ATTENDANCE_COLLECTION, safeDate);
+  try {
+    const docRef = doc(db, WMS_DAILY_ATTENDANCE_COLLECTION, safeDate);
 
-  return onSnapshot(
-    docRef,
-    (snapshot) => {
-      if (!snapshot.exists()) {
-        onUpdate(null);
-        return;
+    return onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          onUpdate(null);
+          return;
+        }
+        const normalized = normalizeDailyAttendanceDoc(
+          safeDate,
+          snapshot.data() as Partial<DailyAttendanceDoc>
+        );
+        saveCachedDailyAttendance(normalized);
+        onUpdate(normalized);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(
+            error,
+            OperationType.GET,
+            `${WMS_DAILY_ATTENDANCE_COLLECTION}/${safeDate}`
+          );
+        } catch (handledErr) {
+          console.error("DailyAttendance subscription error:", handledErr);
+        }
+        onError?.(error);
       }
-      const normalized = normalizeDailyAttendanceDoc(
-        safeDate,
-        snapshot.data() as Partial<DailyAttendanceDoc>
-      );
-      saveCachedDailyAttendance(normalized);
-      onUpdate(normalized);
-    },
-    (error) => {
+    );
+  } catch (error) {
+    try {
       handleFirestoreError(
         error,
         OperationType.GET,
         `${WMS_DAILY_ATTENDANCE_COLLECTION}/${safeDate}`
       );
-      onError?.(error);
+    } catch (handledErr) {
+      console.error("DailyAttendance subscription setup failed:", handledErr);
     }
-  );
+    onError?.(error);
+    return () => {};
+  }
 }
 
 export async function fetchDailyAttendance(
@@ -394,29 +412,47 @@ export function subscribeCustomLeaveTypes(
   onUpdate: (customLeaveTypes: string[]) => void,
   onError?: (error: unknown) => void
 ): () => void {
-  const docRef = doc(db, WMS_ATTENDANCE_SETTINGS_COLLECTION, LEAVE_TYPES_CONFIG_DOC_ID);
+  try {
+    const docRef = doc(db, WMS_ATTENDANCE_SETTINGS_COLLECTION, LEAVE_TYPES_CONFIG_DOC_ID);
 
-  return onSnapshot(
-    docRef,
-    (snapshot) => {
-      if (!snapshot.exists()) {
-        onUpdate([]);
-        return;
+    return onSnapshot(
+      docRef,
+      (snapshot) => {
+        if (!snapshot.exists()) {
+          onUpdate([]);
+          return;
+        }
+        const data = snapshot.data() as Partial<AttendanceLeaveTypeConfigDoc>;
+        const sanitized = sanitizeCustomLeaveTypes(data?.customLeaveTypes);
+        saveCachedCustomLeaveTypes(sanitized);
+        onUpdate(sanitized);
+      },
+      (error) => {
+        try {
+          handleFirestoreError(
+            error,
+            OperationType.GET,
+            `${WMS_ATTENDANCE_SETTINGS_COLLECTION}/${LEAVE_TYPES_CONFIG_DOC_ID}`
+          );
+        } catch (handledErr) {
+          console.error("CustomLeaveTypes subscription error:", handledErr);
+        }
+        onError?.(error);
       }
-      const data = snapshot.data() as Partial<AttendanceLeaveTypeConfigDoc>;
-      const sanitized = sanitizeCustomLeaveTypes(data?.customLeaveTypes);
-      saveCachedCustomLeaveTypes(sanitized);
-      onUpdate(sanitized);
-    },
-    (error) => {
+    );
+  } catch (error) {
+    try {
       handleFirestoreError(
         error,
         OperationType.GET,
         `${WMS_ATTENDANCE_SETTINGS_COLLECTION}/${LEAVE_TYPES_CONFIG_DOC_ID}`
       );
-      onError?.(error);
+    } catch (handledErr) {
+      console.error("CustomLeaveTypes subscription setup failed:", handledErr);
     }
-  );
+    onError?.(error);
+    return () => {};
+  }
 }
 
 export async function saveCustomLeaveTypes(

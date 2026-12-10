@@ -27,6 +27,7 @@ import { DailyOtPlanView } from "./DailyOtPlanView";
 import { AdminDailyReportView } from "./AdminDailyReportView";
 import { AdminLeaveCalendarView } from "./AdminLeaveCalendarView";
 import { AdminWarningLettersView } from "./AdminWarningLettersView";
+import { AppErrorBoundary } from "./AppErrorBoundary";
 
 export type AdminWorkforceTab =
   | "workforce"
@@ -194,52 +195,54 @@ export function AdminWorkforcePortal({
         </div>
       </div>
 
-      {activeTab === "shift_schedule" ? (
-        <WorkforceShiftScheduleView
-          employees={employees}
-          onUpdateEmployees={onUpdateEmployees}
-          onLogTransaction={onLogTransaction}
-        />
-      ) : activeTab === "daily_attendance" ? (
-        <DailyAttendanceView
-          employees={employees}
-          onLogTransaction={onLogTransaction}
-        />
-      ) : activeTab === "ot_plan" ? (
-        <DailyOtPlanView
-          employees={employees}
-          onLogTransaction={onLogTransaction}
-        />
-      ) : activeTab === "daily_report" ? (
-        <AdminDailyReportView
-          employees={employees}
-          onNavigateTab={setActiveTab}
-          onLogTransaction={onLogTransaction}
-        />
-      ) : activeTab === "leave_calendar" ? (
-        <AdminLeaveCalendarView
-          employees={employees}
-          onNavigateTab={setActiveTab}
-        />
-      ) : activeTab === "warning_letters" ? (
-        <AdminWarningLettersView
-          employees={employees}
-          onLogTransaction={onLogTransaction}
-        />
-      ) : (
-        <EmployeeManagement
-          employees={employees}
-          vehicles={vehicles}
-          assignments={assignments}
-          onUpdateEmployees={onUpdateEmployees}
-          onUpdateAssignments={onUpdateAssignments}
-          onNavigateToAssignment={onNavigateToAssignment}
-          onNavigateToVehicles={onNavigateToVehicles}
-          onLogTransaction={onLogTransaction}
-          hideSubTabs
-          hideAssignedVehicleColumn
-        />
-      )}
+      <AppErrorBoundary key={activeTab} compact>
+        {activeTab === "shift_schedule" ? (
+          <WorkforceShiftScheduleView
+            employees={employees}
+            onUpdateEmployees={onUpdateEmployees}
+            onLogTransaction={onLogTransaction}
+          />
+        ) : activeTab === "daily_attendance" ? (
+          <DailyAttendanceView
+            employees={employees}
+            onLogTransaction={onLogTransaction}
+          />
+        ) : activeTab === "ot_plan" ? (
+          <DailyOtPlanView
+            employees={employees}
+            onLogTransaction={onLogTransaction}
+          />
+        ) : activeTab === "daily_report" ? (
+          <AdminDailyReportView
+            employees={employees}
+            onNavigateTab={setActiveTab}
+            onLogTransaction={onLogTransaction}
+          />
+        ) : activeTab === "leave_calendar" ? (
+          <AdminLeaveCalendarView
+            employees={employees}
+            onNavigateTab={setActiveTab}
+          />
+        ) : activeTab === "warning_letters" ? (
+          <AdminWarningLettersView
+            employees={employees}
+            onLogTransaction={onLogTransaction}
+          />
+        ) : (
+          <EmployeeManagement
+            employees={employees}
+            vehicles={vehicles}
+            assignments={assignments}
+            onUpdateEmployees={onUpdateEmployees}
+            onUpdateAssignments={onUpdateAssignments}
+            onNavigateToAssignment={onNavigateToAssignment}
+            onNavigateToVehicles={onNavigateToVehicles}
+            onLogTransaction={onLogTransaction}
+            hideSubTabs
+            hideAssignedVehicleColumn
+          />
+        )}
+      </AppErrorBoundary>
     </div>
   );
 }
