@@ -408,6 +408,44 @@ service cloud.firestore {
         && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
     }
 
+    function isValidWmsWarningLetter(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 && isValidId(data.id)
+        && data.warningNo is string && data.warningNo.size() > 0 && data.warningNo.size() <= 64
+        && data.employeeId is string && data.employeeId.size() > 0 && data.employeeId.size() <= 64
+        && data.employeeName is string && data.employeeName.size() > 0 && data.employeeName.size() <= 128
+        && data.department is string && data.department.size() <= 128
+        && data.warningLevel in ['verbal', 'written_1', 'written_2', 'final', 'suspension']
+        && data.category is string && data.category.size() > 0 && data.category.size() <= 128
+        && data.subject is string && data.subject.size() > 0 && data.subject.size() <= 200
+        && data.incidentDate is string && data.incidentDate.size() == 10 && data.incidentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.issueDate is string && data.issueDate.size() == 10 && data.issueDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.validityDays is number && data.validityDays >= 1 && data.validityDays <= 3650
+        && data.expiryDate is string && data.expiryDate.size() == 10 && data.expiryDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.issuedBy is string && data.issuedBy.size() > 0 && data.issuedBy.size() <= 128
+        && data.status in ['active', 'revoked']
+        && data.hasPdf is bool
+        && data.createdAt is string && data.createdAt.size() <= 64
+        && data.updatedAt is string && data.updatedAt.size() <= 64
+        && (!('jobPosition' in data) || (data.jobPosition is string && data.jobPosition.size() <= 128))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('pdfFileName' in data) || (data.pdfFileName is string && data.pdfFileName.size() <= 255))
+        && (!('pdfFileSize' in data) || (data.pdfFileSize is number && data.pdfFileSize >= 0 && data.pdfFileSize <= 10485760))
+        && (!('pdfChunkCount' in data) || (data.pdfChunkCount is number && data.pdfChunkCount >= 0 && data.pdfChunkCount <= 24))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000))
+        && (!('updatedBy' in data) || (data.updatedBy is string && data.updatedBy.size() <= 128));
+    }
+
+    function isValidWmsWarningLetterFileChunk(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 && isValidId(data.id)
+        && data.warningId is string && data.warningId.size() > 0 && data.warningId.size() <= 128 && isValidId(data.warningId)
+        && data.chunkIndex is number && data.chunkIndex >= 0 && data.chunkIndex < 24
+        && data.totalChunks is number && data.totalChunks >= 1 && data.totalChunks <= 24
+        && data.fileName is string && data.fileName.size() > 0 && data.fileName.size() <= 255
+        && data.mimeType in ['application/pdf']
+        && data.data is string && data.data.size() > 0 && data.data.size() <= 480000
+        && data.updatedAt is string && data.updatedAt.size() <= 64;
+    }
+
     function isValidMhFgQuickOption(data) {
       return data.id is string && data.id.size() > 0 && data.id.size() <= 128
         && data.optionType in ['product', 'origin', 'destination', 'transfer_type']
@@ -801,6 +839,18 @@ service cloud.firestore {
       allow read: if true;
       allow create, update: if isValidId(configId) && isValidWmsOtPlanSettings(request.resource.data);
       allow delete: if isValidId(configId);
+    }
+
+    match /wms_warning_letters/{warningId} {
+      allow read: if true;
+      allow create, update: if isValidId(warningId) && isValidWmsWarningLetter(request.resource.data);
+      allow delete: if isValidId(warningId);
+    }
+
+    match /wms_warning_letter_files/{chunkId} {
+      allow read: if true;
+      allow create, update: if isValidId(chunkId) && isValidWmsWarningLetterFileChunk(request.resource.data);
+      allow delete: if isValidId(chunkId);
     }
 
     match /test/{docId} {

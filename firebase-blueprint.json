@@ -1041,6 +1041,72 @@
         "updatedBy": { "type": "string", "maxLength": 128 }
       },
       "required": ["id", "savedTasks", "lastTaskByEmployee", "updatedAt"]
+    },
+    "WmsWarningLetter": {
+      "title": "WMS Employee Warning Letter Record",
+      "description": "Employee disciplinary warning letter metadata including warning level, offense category, incident/issue/expiry dates, validity period (days), status, and linked chunked PDF attachment metadata",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "warningNo": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "department": { "type": "string", "maxLength": 128 },
+        "jobPosition": { "type": "string", "maxLength": 128 },
+        "warningLevel": { "type": "string", "enum": ["verbal", "written_1", "written_2", "final", "suspension"] },
+        "category": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "incidentDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "issueDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "validityDays": { "type": "number" },
+        "expiryDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "issuedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "hasPdf": { "type": "boolean" },
+        "pdfFileName": { "type": "string", "maxLength": 255 },
+        "pdfFileSize": { "type": "number" },
+        "pdfChunkCount": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "id",
+        "warningNo",
+        "employeeId",
+        "employeeName",
+        "department",
+        "warningLevel",
+        "category",
+        "subject",
+        "incidentDate",
+        "issueDate",
+        "validityDays",
+        "expiryDate",
+        "issuedBy",
+        "status",
+        "hasPdf",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WmsWarningLetterFileChunk": {
+      "title": "WMS Warning Letter PDF File Chunk",
+      "description": "On-demand base64 PDF file chunk stored separately from warning letter metadata to keep list queries compact and stay well within Firestore 1MB document limits",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "warningId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chunkIndex": { "type": "number" },
+        "totalChunks": { "type": "number" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 255 },
+        "mimeType": { "type": "string", "enum": ["application/pdf"] },
+        "data": { "type": "string", "minLength": 1, "maxLength": 480000 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "warningId", "chunkIndex", "totalChunks", "fileName", "mimeType", "data", "updatedAt"]
     }
   },
   "firestore": {
@@ -1227,6 +1293,14 @@
     "/wms_ot_plan_settings/{configId}": {
       "schema": "WmsOtPlanTaskPresets",
       "description": "Centralized reusable OT task topics and per-employee latest OT task memory for Plan OT"
+    },
+    "/wms_warning_letters/{warningId}": {
+      "schema": "WmsWarningLetter",
+      "description": "Centralized employee warning letter metadata, history, and validity tracking for Admin & Workforce"
+    },
+    "/wms_warning_letter_files/{chunkId}": {
+      "schema": "WmsWarningLetterFileChunk",
+      "description": "On-demand chunked PDF attachments linked to employee warning letters"
     }
   }
 }

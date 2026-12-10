@@ -48,6 +48,7 @@ import {
   CalendarDays,
   Gauge,
   BatteryCharging,
+  FileWarning,
 } from "lucide-react";
 import type { AdminWorkforceTab } from "./components/AdminWorkforcePortal";
 import { LoginGateModal } from "./components/LoginGateModal";
@@ -3141,6 +3142,13 @@ function WmsApp({
                                         labelEn: "Leave & Off Calendar",
                                         icon: CalendarDays,
                                         color: "#0284c7",
+                                      },
+                                      {
+                                        id: "warning_letters" as AdminWorkforceTab,
+                                        labelTh: "ข้อมูลใบเตือน",
+                                        labelEn: "Warning Letters",
+                                        icon: FileWarning,
+                                        color: "#ef4444",
                                       },
                                     ].map((sub) => {
                                       const SubIcon = sub.icon;

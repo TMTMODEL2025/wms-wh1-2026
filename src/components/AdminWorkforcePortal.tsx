@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Clock,
   FileBarChart2,
+  FileWarning,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { DailyAttendanceView } from "./DailyAttendanceView";
 import { DailyOtPlanView } from "./DailyOtPlanView";
 import { AdminDailyReportView } from "./AdminDailyReportView";
 import { AdminLeaveCalendarView } from "./AdminLeaveCalendarView";
+import { AdminWarningLettersView } from "./AdminWarningLettersView";
 
 export type AdminWorkforceTab =
   | "workforce"
@@ -32,7 +34,8 @@ export type AdminWorkforceTab =
   | "daily_attendance"
   | "ot_plan"
   | "daily_report"
-  | "leave_calendar";
+  | "leave_calendar"
+  | "warning_letters";
 
 interface AdminWorkforcePortalProps {
   employees: Employee[];
@@ -168,6 +171,21 @@ export function AdminWorkforcePortal({
             <CalendarDays size={13} />
             <span>ปฎิทิน</span>
           </button>
+
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "warning_letters"}
+            onClick={() => setActiveTab("warning_letters")}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap px-3 !text-[12px] font-semibold !leading-none transition-colors cursor-pointer ${
+              activeTab === "warning_letters"
+                ? "bg-[#087eaf] text-white"
+                : "bg-white text-[#1d2d3e] hover:bg-[#edf7fb] dark:bg-[#0c1930] dark:text-slate-200 dark:hover:bg-[#152b4f]"
+            }`}
+          >
+            <FileWarning size={13} />
+            <span>ข้อมูลใบเตือน</span>
+          </button>
         </div>
 
         <div className="hidden items-center gap-1.5 text-[11.5px] text-[#5b6770] xl:flex dark:text-slate-400">
@@ -202,6 +220,11 @@ export function AdminWorkforcePortal({
         <AdminLeaveCalendarView
           employees={employees}
           onNavigateTab={setActiveTab}
+        />
+      ) : activeTab === "warning_letters" ? (
+        <AdminWarningLettersView
+          employees={employees}
+          onLogTransaction={onLogTransaction}
         />
       ) : (
         <EmployeeManagement
