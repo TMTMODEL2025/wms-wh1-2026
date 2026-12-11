@@ -37,6 +37,7 @@ import {
   clampBaseSlotsPerRow,
   getGroupCoilCounts,
   getMaxCoilsPerRow,
+  hasAssignedWarehouseLocation,
   parseCoilLocationTo3D,
 } from "./coilWarehouseLayout";
 import {
@@ -142,36 +143,42 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
     }
   };
 
-  // Live coil counts across all 4 building groups
-  const groupCounts = useMemo(
-    () => getGroupCoilCounts(activeCoils),
+  // Only display coils that have been scanned into a genuine warehouse Location
+  const locatedCoils = useMemo(
+    () => activeCoils.filter((c) => hasAssignedWarehouseLocation(c.location)),
     [activeCoils]
   );
 
-  // Compute current building group 3D pyramid layout from live stock
+  // Live coil counts across all building groups
+  const groupCounts = useMemo(
+    () => getGroupCoilCounts(locatedCoils),
+    [locatedCoils]
+  );
+
+  // Compute current building group 3D pyramid layout from live located stock
   const layout = useMemo(
     () =>
       buildBuildingWarehouseLayout(
         selectedGroupId,
-        activeCoils,
+        locatedCoils,
         coilSapMap,
         effectiveBaseSlotsPerRow
       ),
-    [selectedGroupId, activeCoils, coilSapMap, effectiveBaseSlotsPerRow]
+    [selectedGroupId, locatedCoils, coilSapMap, effectiveBaseSlotsPerRow]
   );
 
-  // Quick live search suggestions across all buildings
+  // Quick live search suggestions across all located coils in buildings
   const searchSuggestions = useMemo(() => {
     const q = searchQuery.trim().toUpperCase();
     if (q.length < 2) return [];
-    return activeCoils
+    return locatedCoils
       .filter(
         (c) =>
           String(c.batch || "").toUpperCase().includes(q) ||
           String(c.coilNo || "").toUpperCase().includes(q)
       )
       .slice(0, 6);
-  }, [activeCoils, searchQuery]);
+  }, [locatedCoils, searchQuery]);
 
   // Resolve currently selected slot from latest live layout
   const selectedSlot: WarehouseSlot3D | null = useMemo(() => {
@@ -357,31 +364,50 @@ export const CoilWarehouse3DView: React.FC<CoilWarehouse3DViewProps> = ({
       return;
     }
 
-    // Exact match first, then partial match
-    const exact = activeCoils.find(
+    // Exact match first, then partial match (prefer coils with scanned Location)
+    const exactLocated = locatedCoils.find(
       (c) =>
         String(c.batch || "").toUpperCase() === q ||
         String(c.coilNo || "").toUpperCase() === q
     );
-    const partial =
-      exact ||
-      activeCoils.find(
+    const partialLocated =
+      exactLocated ||
+      locatedCoils.find(
         (c) =>
           String(c.batch || "").toUpperCase().includes(q) ||
           String(c.coilNo || "").toUpperCase().includes(q)
       );
 
-    if (!partial) {
+    if (partialLocated) {
+      focusCoilRecord(partialLocated);
+      return;
+    }
+
+    // Check if the batch exists in uploaded SAP stock without a scanned Location yet
+    const unscannedMatch = activeCoils.find(
+      (c) =>
+        String(c.batch || "").toUpperCase() === q ||
+        String(c.coilNo || "").toUpperCase() === q ||
+        String(c.batch || "").toUpperCase().includes(q) ||
+        String(c.coilNo || "").toUpperCase().includes(q)
+    );
+
+    if (unscannedMatch) {
       setSearchFeedback({
         type: "not_found",
         message: isThai
-          ? `ไม่พบรหัส "${q}" ในสต๊อกคลังเหล็กม้วนปัจจุบัน`
-          : `Batch "${q}" not found in active coil stock`,
+          ? `พบ Batch "${unscannedMatch.batch}" ในสต๊อก SAP แต่ยังไม่ได้สแกนรับเข้า Layout (Location)`
+          : `Batch "${unscannedMatch.batch}" is in SAP stock but has no scanned Location yet`,
       });
       return;
     }
 
-    focusCoilRecord(partial);
+    setSearchFeedback({
+      type: "not_found",
+      message: isThai
+        ? `ไม่พบรหัส "${q}" ในสต๊อกคลังเหล็กม้วนปัจจุบัน`
+        : `Batch "${q}" not found in active coil stock`,
+    });
   };
 
   const utilizationPct =

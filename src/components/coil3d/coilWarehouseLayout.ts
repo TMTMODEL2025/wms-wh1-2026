@@ -184,6 +184,39 @@ const KNOWN_BUILDING_TO_GROUP: Record<string, BuildingGroupId> = {
   "21": "21",
 };
 
+/**
+ * Returns true ONLY if the coil has a genuine shop-floor scanned warehouse Layout
+ * (e.g. "E7/1/1/1", "H9/2", "05/3/1/2", "21/1"). Unscanned SAP stock records with
+ * "-", empty string, or SAP storage codes ("2E07", "2E09", "SAP-STOCK") return false
+ * so they are never placed onto the 3D warehouse floor or counted in E7-E8 occupancy.
+ */
+export function hasAssignedWarehouseLocation(rawLocation?: string): boolean {
+  const cleaned = String(rawLocation || "")
+    .trim()
+    .toUpperCase();
+  if (
+    !cleaned ||
+    cleaned === "-" ||
+    cleaned === "SAP-STOCK" ||
+    cleaned === "2E07" ||
+    cleaned === "2E09" ||
+    /^2000+/.test(cleaned)
+  ) {
+    return false;
+  }
+  if (/[\u0E00-\u0E7F]/.test(cleaned)) return false;
+
+  const parts = cleaned.split(/[\/\-_\s]+/).filter(Boolean);
+  const first = parts[0] || "";
+  if (KNOWN_BUILDING_TO_GROUP[first]) {
+    return true;
+  }
+  return (
+    /^(E7|E8|H7|H8|H9|H10|CL1|CL2|SM)/.test(cleaned) ||
+    /^(0?5|21)[\/\-_\s]/.test(cleaned)
+  );
+}
+
 export function parseCoilLocationTo3D(rawLocation?: string): ParsedCoilLocation {
   const cleaned = String(rawLocation || "")
     .trim()
@@ -570,7 +603,7 @@ export function getRowLevelOccupancy(
   const totalRowCapacity = getMaxCoilsPerRow(baseCapacity);
 
   const rowCoils = activeCoils
-    .filter((c) => c.status !== "issued")
+    .filter((c) => c.status !== "issued" && hasAssignedWarehouseLocation(c.location))
     .filter((c) => {
       const p = parseCoilLocationTo3D(c.location);
       return p.door === door && p.row === row;
@@ -904,6 +937,7 @@ export function getGroupCoilCounts(
   };
 
   for (const coil of activeCoils) {
+    if (!hasAssignedWarehouseLocation(coil.location)) continue;
     const parsed = parseCoilLocationTo3D(coil.location);
     result[parsed.groupId].count += 1;
     result[parsed.groupId].weightTons += Number(coil.weightKg || 0) / 1000;
@@ -924,11 +958,12 @@ export function buildBuildingWarehouseLayout(
       ? clampBaseSlotsPerRow(customBaseSlotsPerRow)
       : baseGroup.baseSlotsPerRow;
 
-  // Filter coils belonging to this building group
+  // Filter coils belonging to this building group (ONLY coils with an assigned warehouse Location)
   const groupCoils: Array<{ coil: CoilStockRecord; parsed: ParsedCoilLocation }> = [];
   let maxRowFound = baseGroup.defaultRowsPerDoor;
 
   for (const coil of activeCoils) {
+    if (!hasAssignedWarehouseLocation(coil.location)) continue;
     const parsed = parseCoilLocationTo3D(coil.location);
     if (parsed.groupId === baseGroup.id) {
       groupCoils.push({ coil, parsed });

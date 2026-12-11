@@ -63,6 +63,7 @@ import {
   clampBaseSlotsPerRow,
   getMaxCoilsPerRow,
   getRowLevelOccupancy,
+  hasAssignedWarehouseLocation,
   parseCoilLocationTo3D,
   validateCoilPlacementLocation,
 } from "./coil3d/coilWarehouseLayout";
@@ -1590,10 +1591,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     warehouseBaseSlotsPerRow,
   ]);
 
-  // Quick occupancy counts per Door and per Row (for Step 2 & Step 3 badges)
+  // Quick occupancy counts per Door and per Row (for Step 2 & Step 3 badges; only coils with assigned Location)
   const inboundDoorCoilCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const c of activeStockCoils) {
+      if (!hasAssignedWarehouseLocation(c.location)) continue;
       const p = parseCoilLocationTo3D(c.location);
       counts[p.door] = (counts[p.door] || 0) + 1;
     }
@@ -1605,6 +1607,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     const targetDoor = inboundBuilding.trim().toUpperCase();
     const counts: Record<number, number> = {};
     for (const c of activeStockCoils) {
+      if (!hasAssignedWarehouseLocation(c.location)) continue;
       const p = parseCoilLocationTo3D(c.location);
       if (p.door === targetDoor) {
         counts[p.row] = (counts[p.row] || 0) + 1;
