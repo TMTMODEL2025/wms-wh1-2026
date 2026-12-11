@@ -119,6 +119,17 @@ export interface CoilStagingItem {
   deliveredAt?: string;
   deliveredBy?: string;
   deliveredVehicle?: string;
+  // Extended fields for 16-column Excel Production Plan paste
+  aiming?: string;
+  coilQty?: number;
+  plannedTotalWeightKg?: number;
+  manufacturer?: string;
+  autoSkin?: string;
+  customer?: string;
+  customerWeightKg?: number;
+  remark?: string;
+  whStatus?: string;
+  isPlanLockedBatch?: boolean;
 }
 
 export interface CoilStagingOrder {
@@ -133,6 +144,7 @@ export interface CoilStagingOrder {
   isTemporary?: boolean;
   matchedOrderNo?: string;
   operatorDismissed?: boolean;
+  excludedBatches?: string[];
   updatedAt: string;
 }
 
@@ -489,6 +501,182 @@ function prependCoilTxMemoryCache(txs: CoilTransactionRecord[]): void {
   setCoilCache(COIL_TRANSACTIONS_COLLECTION, Array.from(byId.values()).slice(0, 300));
 }
 
+// ============================================================================
+// Local Staging Override Store (Quota-Resilient Cache for Pick List Orders)
+// ============================================================================
+const COIL_LOCAL_STAGING_OVERRIDES_KEY = "tmt_wms_coil_local_staging_overrides_v1";
+const COIL_LOCAL_STAGING_DELETED_KEY = "tmt_wms_coil_local_staging_deleted_v1";
+const MAX_LOCAL_STAGING_OVERRIDES = 200;
+
+function readLocalCoilStagingOverrides(): Record<string, CoilStagingOrder> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(COIL_LOCAL_STAGING_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, CoilStagingOrder>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalCoilStagingOverrides(map: Record<string, CoilStagingOrder>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const entries = Object.entries(map);
+    if (entries.length === 0) {
+      window.localStorage.removeItem(COIL_LOCAL_STAGING_OVERRIDES_KEY);
+      return;
+    }
+    const trimmed =
+      entries.length > MAX_LOCAL_STAGING_OVERRIDES
+        ? Object.fromEntries(
+            entries
+              .sort((a, b) =>
+                String(b[1].updatedAt || "").localeCompare(String(a[1].updatedAt || ""))
+              )
+              .slice(0, MAX_LOCAL_STAGING_OVERRIDES)
+          )
+        : map;
+    window.localStorage.setItem(COIL_LOCAL_STAGING_OVERRIDES_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function readLocalDeletedStagingOrderNos(): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const raw = window.localStorage.getItem(COIL_LOCAL_STAGING_DELETED_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? new Set(parsed.map((s) => String(s).toUpperCase())) : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
+function writeLocalDeletedStagingOrderNos(set: Set<string>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const arr = Array.from(set).slice(-200);
+    if (arr.length === 0) {
+      window.localStorage.removeItem(COIL_LOCAL_STAGING_DELETED_KEY);
+    } else {
+      window.localStorage.setItem(COIL_LOCAL_STAGING_DELETED_KEY, JSON.stringify(arr));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function upsertLocalCoilStagingOverrides(orders: CoilStagingOrder[]): void {
+  if (!orders || orders.length === 0) return;
+  const current = readLocalCoilStagingOverrides();
+  const deleted = readLocalDeletedStagingOrderNos();
+  let deletedChanged = false;
+  for (const ord of orders) {
+    const key = String(ord.orderNo || "").trim().toUpperCase();
+    if (!key) continue;
+    current[key] = ord;
+    if (deleted.delete(key)) deletedChanged = true;
+  }
+  writeLocalCoilStagingOverrides(current);
+  if (deletedChanged) writeLocalDeletedStagingOrderNos(deleted);
+}
+
+function removeLocalCoilStagingOverrides(orderNos: string[]): void {
+  if (!orderNos || orderNos.length === 0) return;
+  const current = readLocalCoilStagingOverrides();
+  let changed = false;
+  for (const ordNo of orderNos) {
+    const key = String(ordNo || "").trim().toUpperCase();
+    if (key && key in current) {
+      delete current[key];
+      changed = true;
+    }
+  }
+  if (changed) writeLocalCoilStagingOverrides(current);
+}
+
+function markLocalCoilStagingDeleted(orderNo: string): void {
+  const key = String(orderNo || "").trim().toUpperCase();
+  if (!key) return;
+  removeLocalCoilStagingOverrides([key]);
+  const deleted = readLocalDeletedStagingOrderNos();
+  deleted.add(key);
+  writeLocalDeletedStagingOrderNos(deleted);
+}
+
+function clearLocalCoilStagingOverrides(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(COIL_LOCAL_STAGING_OVERRIDES_KEY);
+    window.localStorage.removeItem(COIL_LOCAL_STAGING_DELETED_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function mergeLocalCoilStagingOverrides(baseOrders: CoilStagingOrder[]): CoilStagingOrder[] {
+  const overrides = readLocalCoilStagingOverrides();
+  const deleted = readLocalDeletedStagingOrderNos();
+  if (Object.keys(overrides).length === 0 && deleted.size === 0) return baseOrders;
+
+  const byOrderNo = new Map<string, CoilStagingOrder>();
+  for (const ord of baseOrders) {
+    const key = String(ord.orderNo || "").trim().toUpperCase();
+    if (!key || deleted.has(key)) continue;
+    byOrderNo.set(key, ord);
+  }
+
+  for (const [key, localOrd] of Object.entries(overrides)) {
+    if (deleted.has(key)) continue;
+    const cloudOrd = byOrderNo.get(key);
+    if (!cloudOrd) {
+      byOrderNo.set(key, localOrd);
+      continue;
+    }
+    if (
+      String(localOrd.updatedAt || "") >= String(cloudOrd.updatedAt || "")
+    ) {
+      byOrderNo.set(key, localOrd);
+    }
+  }
+
+  return Array.from(byOrderNo.values());
+}
+
+function upsertCoilStagingMemoryCache(orders: CoilStagingOrder[]): void {
+  if (!orders || orders.length === 0) return;
+  const existing = getAnyCoilCache<CoilStagingOrder[]>(COIL_STAGING_COLLECTION);
+  if (!existing) return;
+  const byOrderNo = new Map<string, CoilStagingOrder>();
+  for (const ord of existing) {
+    const key = String(ord.orderNo || "").trim().toUpperCase();
+    if (key) byOrderNo.set(key, ord);
+  }
+  for (const ord of orders) {
+    const key = String(ord.orderNo || "").trim().toUpperCase();
+    if (key) byOrderNo.set(key, ord);
+  }
+  setCoilCache(COIL_STAGING_COLLECTION, Array.from(byOrderNo.values()));
+}
+
+function removeCoilStagingMemoryCache(orderNo: string): void {
+  const key = String(orderNo || "").trim().toUpperCase();
+  if (!key) return;
+  const existing = getAnyCoilCache<CoilStagingOrder[]>(COIL_STAGING_COLLECTION);
+  if (!existing) return;
+  setCoilCache(
+    COIL_STAGING_COLLECTION,
+    existing.filter((o) => String(o.orderNo || "").trim().toUpperCase() !== key)
+  );
+}
+
 async function runCoilFirestoreWriteWithGuard(
   writeFn: () => Promise<void>,
   opType: OperationType,
@@ -762,6 +950,29 @@ function sanitizeCoilStagingPayload(order: CoilStagingOrder): CoilStagingOrder {
     deliveredVehicle: itm.deliveredVehicle
       ? String(itm.deliveredVehicle).trim().slice(0, 64)
       : undefined,
+    aiming: itm.aiming ? String(itm.aiming).trim().slice(0, 32) : undefined,
+    coilQty:
+      typeof itm.coilQty === "number" && Number.isFinite(itm.coilQty) && itm.coilQty > 0
+        ? Math.round(itm.coilQty)
+        : undefined,
+    plannedTotalWeightKg:
+      typeof itm.plannedTotalWeightKg === "number" &&
+      Number.isFinite(itm.plannedTotalWeightKg) &&
+      itm.plannedTotalWeightKg > 0
+        ? itm.plannedTotalWeightKg
+        : undefined,
+    manufacturer: itm.manufacturer ? String(itm.manufacturer).trim().slice(0, 64) : undefined,
+    autoSkin: itm.autoSkin ? String(itm.autoSkin).trim().slice(0, 64) : undefined,
+    customer: itm.customer ? String(itm.customer).trim().slice(0, 128) : undefined,
+    customerWeightKg:
+      typeof itm.customerWeightKg === "number" &&
+      Number.isFinite(itm.customerWeightKg) &&
+      itm.customerWeightKg > 0
+        ? itm.customerWeightKg
+        : undefined,
+    remark: itm.remark ? String(itm.remark).trim().slice(0, 256) : undefined,
+    whStatus: itm.whStatus ? String(itm.whStatus).trim().toUpperCase().slice(0, 32) : undefined,
+    isPlanLockedBatch: itm.isPlanLockedBatch ? true : undefined,
   }));
 
   const allIssued = cleanItems.length > 0 && cleanItems.every((i) => i.status === "issued");
@@ -773,6 +984,16 @@ function sanitizeCoilStagingPayload(order: CoilStagingOrder): CoilStagingOrder {
       : order.status === "in_progress" || someActive
       ? "in_progress"
       : "pending";
+
+  const cleanExcludedBatches = Array.isArray(order.excludedBatches)
+    ? Array.from(
+        new Set(
+          order.excludedBatches
+            .map((b) => String(b || "").trim().toUpperCase().slice(0, 64))
+            .filter(Boolean)
+        )
+      )
+    : [];
 
   return stripUndefinedDeep({
     id: docId,
@@ -786,6 +1007,7 @@ function sanitizeCoilStagingPayload(order: CoilStagingOrder): CoilStagingOrder {
     isTemporary: Boolean(order.isTemporary || cleanOrderNo.startsWith("TEMP-")),
     matchedOrderNo: order.matchedOrderNo ? String(order.matchedOrderNo).trim().slice(0, 64) : undefined,
     operatorDismissed: Boolean(order.operatorDismissed),
+    excludedBatches: cleanExcludedBatches.length > 0 ? cleanExcludedBatches : undefined,
     updatedAt: new Date().toISOString(),
   });
 }
@@ -1001,7 +1223,8 @@ export function subscribeToCoilStaging(
 
   const sortAndEmit = (raw: CoilStagingOrder[]) => {
     if (isDisposed) return;
-    const sorted = [...raw].sort((a, b) => {
+    const mergedRaw = mergeLocalCoilStagingOverrides(raw);
+    const sorted = [...mergedRaw].sort((a, b) => {
       const timeA = `${a.createdDate || ""} ${a.createdAt || ""}`;
       const timeB = `${b.createdDate || ""} ${b.createdAt || ""}`;
       return timeB.localeCompare(timeA);
@@ -1030,6 +1253,11 @@ export function subscribeToCoilStaging(
       })
       .catch((error) => {
         if (isDisposed) return;
+        const fallback = getAnyCoilCache<CoilStagingOrder[]>(COIL_STAGING_COLLECTION) || [];
+        const mergedFallback = mergeLocalCoilStagingOverrides(fallback);
+        if (mergedFallback.length > 0) {
+          sortAndEmit(mergedFallback);
+        }
         onError?.(error);
         handleFirestoreError(error, OperationType.GET, COIL_STAGING_COLLECTION);
       });
@@ -1268,14 +1496,17 @@ export async function saveCoilStagingOrderToCloud(
   const cleanOrder = sanitizeCoilStagingPayload(order);
   const { timestamp } = formatNowTimestamp();
 
-  await runCoilFirestoreWriteWithGuard(
+  upsertLocalCoilStagingOverrides([cleanOrder]);
+  upsertCoilStagingMemoryCache([cleanOrder]);
+
+  const committed = await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
       batch.set(doc(dbCoil, COIL_STAGING_COLLECTION, cleanOrder.id), cleanOrder, { merge: true });
 
       if (syncStockStatus) {
         for (const item of cleanOrder.items) {
-          if (item.status === "staged") {
+          if (item.status === "staged" && item.batch && item.batch !== "-") {
             const stockDocId = sanitizeDocId(`COIL-${item.batch}`);
             const stockUpdate: Record<string, unknown> = {
               id: stockDocId,
@@ -1321,6 +1552,10 @@ export async function saveCoilStagingOrderToCloud(
     OperationType.WRITE,
     `${COIL_STAGING_COLLECTION}/${cleanOrder.id}`
   );
+
+  if (committed) {
+    removeLocalCoilStagingOverrides([cleanOrder.orderNo]);
+  }
 
   return cleanOrder;
 }
@@ -1410,7 +1645,11 @@ export async function batchSaveCoilStagingOrdersToCloud(
 ): Promise<CoilStagingOrder[]> {
   if (!orders || orders.length === 0) return [];
   const cleaned = orders.map((o) => sanitizeCoilStagingPayload(o));
-  await runCoilFirestoreWriteWithGuard(
+
+  upsertLocalCoilStagingOverrides(cleaned);
+  upsertCoilStagingMemoryCache(cleaned);
+
+  const committed = await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
       for (const ord of cleaned) {
@@ -1421,6 +1660,11 @@ export async function batchSaveCoilStagingOrdersToCloud(
     OperationType.WRITE,
     COIL_STAGING_COLLECTION
   );
+
+  if (committed) {
+    removeLocalCoilStagingOverrides(cleaned.map((o) => o.orderNo));
+  }
+
   return cleaned;
 }
 
@@ -1428,13 +1672,16 @@ export async function deleteCoilStagingOrderFromCloud(
   order: CoilStagingOrder
 ): Promise<void> {
   const docId = sanitizeDocId(order.id || `CSTG-${order.orderNo}`);
+  markLocalCoilStagingDeleted(order.orderNo);
+  removeCoilStagingMemoryCache(order.orderNo);
+
   await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
       batch.delete(doc(dbCoil, COIL_STAGING_COLLECTION, docId));
 
       for (const item of order.items || []) {
-        if (item.status === "staged") {
+        if (item.status === "staged" && item.batch && item.batch !== "-") {
           const stockDocId = sanitizeDocId(`COIL-${item.batch}`);
           const resetUpdate: Record<string, unknown> = {
             id: stockDocId,
@@ -1812,6 +2059,7 @@ export async function clearAllCoilDataFromCloud(options?: {
   // Reset any stale cooldown and local caches so user-initiated reset always executes cleanly
   coilQuotaExhaustedUntil = 0;
   clearLocalCoilStockOverrides();
+  clearLocalCoilStagingOverrides();
   invalidateCoilMemoryCache();
 
   const stockRes = await deleteCoilCollectionInChunks(COIL_STOCK_COLLECTION);

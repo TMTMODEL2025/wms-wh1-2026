@@ -148,6 +148,7 @@ const COIL_MACHINE_CATEGORIES: Array<{
 
 interface ParsedCoilPickListItem {
   orderNo?: string;
+  machineId?: string;
   bomItem: string;
   material: string;
   materialDescription: string;
@@ -155,15 +156,197 @@ interface ParsedCoilPickListItem {
   unit: string;
   storageLocation: string;
   batch: string;
+  // 16-column Excel Production Plan fields
+  certThickness?: string;
+  aiming?: string;
+  width?: string;
+  coilQty?: number;
+  manufacturer?: string;
+  autoSkin?: string;
+  grade?: string;
+  customer?: string;
+  customerWeightKg?: number;
+  remark?: string;
+  whStatus?: string;
+  isExcelPlan?: boolean;
+}
+
+function cleanExcelCell(val: unknown): string {
+  return String(val ?? "")
+    .replace(/\u00A0/g, " ")
+    .replace(/^["']|["']$/g, "")
+    .trim();
+}
+
+function parseExcelNumber(val: unknown): number {
+  const cleaned = cleanExcelCell(val).replace(/,/g, "");
+  if (!cleaned) return 0;
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) ? n : 0;
 }
 
 function parseRawCoilPickListText(text: string): ParsedCoilPickListItem[] {
   if (!text || !text.trim()) return [];
-  const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
+  const rawLines = text
+    .split(/\r?\n/)
+    .filter((l) => l.replace(/\u00A0/g, " ").trim().length > 0);
+  if (rawLines.length === 0) return [];
+
+  // 1. Detect 16-column Excel Production Plan pattern:
+  //    ใบสั่งผลิต | เครื่องจักร | Material Code | Batch no. | หนา Cert. | Aiming | กว้าง | จำนวน | น้ำหนัก | ผู้ผลิต | Auto skin | Grade | Customer | น้ำหนัก | หมายเหตุ | WH
+  let isExcelPlanFormat = false;
+  let planColMap = {
+    order: 0,
+    machine: 1,
+    material: 2,
+    batch: 3,
+    certThick: 4,
+    aiming: 5,
+    width: 6,
+    qty: 7,
+    weight: 8,
+    mfg: 9,
+    autoSkin: 10,
+    grade: 11,
+    customer: 12,
+    customerWeight: 13,
+    remark: 14,
+    wh: 15,
+  };
+
+  for (const line of rawLines.slice(0, 5)) {
+    const cols = line.split("\t").map(cleanExcelCell);
+    const lowerLine = line.replace(/\u00A0/g, " ").toLowerCase();
+    const hasPlanHeader =
+      (lowerLine.includes("ใบสั่งผลิต") &&
+        (lowerLine.includes("เครื่องจักร") ||
+          lowerLine.includes("material code") ||
+          lowerLine.includes("aiming") ||
+          lowerLine.includes("หนา cert"))) ||
+      (lowerLine.includes("material code") &&
+        lowerLine.includes("aiming") &&
+        lowerLine.includes("auto skin"));
+
+    if (hasPlanHeader && cols.length >= 8) {
+      isExcelPlanFormat = true;
+      let firstWeightIdx = -1;
+      let secondWeightIdx = -1;
+      cols.forEach((col, idx) => {
+        const h = col.toLowerCase().replace(/\s+/g, " ").trim();
+        if (h.includes("ใบสั่งผลิต") || h === "order" || h === "order no") planColMap.order = idx;
+        else if (h.includes("เครื่องจักร") || h === "machine" || h === "mc") planColMap.machine = idx;
+        else if (h.includes("material code") || h === "material") planColMap.material = idx;
+        else if (h.includes("batch")) planColMap.batch = idx;
+        else if (h.includes("หนา") || h.includes("cert")) planColMap.certThick = idx;
+        else if (h.includes("aiming") || h.includes("เป้าหมาย")) planColMap.aiming = idx;
+        else if (h.includes("กว้าง") || h === "width") planColMap.width = idx;
+        else if (h.includes("จำนวน") || h === "qty") planColMap.qty = idx;
+        else if (h.includes("น้ำหนัก") || h === "weight") {
+          if (firstWeightIdx === -1) firstWeightIdx = idx;
+          else if (secondWeightIdx === -1) secondWeightIdx = idx;
+        } else if (h.includes("ผู้ผลิต") || h === "mill" || h === "maker") planColMap.mfg = idx;
+        else if (h.includes("auto skin") || h.includes("skin")) planColMap.autoSkin = idx;
+        else if (h === "grade" || h.includes("เกรด")) planColMap.grade = idx;
+        else if (h.includes("customer") || h.includes("ลูกค้า")) planColMap.customer = idx;
+        else if (h.includes("หมายเหตุ") || h.includes("remark")) planColMap.remark = idx;
+        else if (h === "wh" || h.includes("คลัง")) planColMap.wh = idx;
+      });
+      if (firstWeightIdx !== -1) planColMap.weight = firstWeightIdx;
+      if (secondWeightIdx !== -1) planColMap.customerWeight = secondWeightIdx;
+      break;
+    }
+
+    // Headerless detection: Col 0 = Order No (6-12 digits), Col 1 = Machine code (CL03, CL04, SM01...), >= 9 tab cols
+    if (
+      cols.length >= 9 &&
+      /^\d{6,12}$/.test(cols[0]) &&
+      /^[A-Z]{2,4}\d{1,2}$/i.test(cols[1])
+    ) {
+      isExcelPlanFormat = true;
+      break;
+    }
+  }
+
+  if (isExcelPlanFormat) {
+    const planItems: ParsedCoilPickListItem[] = [];
+    for (const line of rawLines) {
+      const cols = line.split("\t").map(cleanExcelCell);
+      if (cols.length < 4) continue;
+      const lowerLine = line.replace(/\u00A0/g, " ").toLowerCase();
+      if (
+        lowerLine.includes("ใบสั่งผลิต") ||
+        (lowerLine.includes("material code") && lowerLine.includes("batch"))
+      ) {
+        continue;
+      }
+
+      const orderNo = (cols[planColMap.order] || "").toUpperCase();
+      const machineId = (cols[planColMap.machine] || "").toUpperCase();
+      const material = (cols[planColMap.material] || "").toUpperCase();
+      const batch = (cols[planColMap.batch] || "").toUpperCase();
+
+      // Skip blank / summary rows without orderNo and material
+      if (!orderNo && !material) continue;
+      if (orderNo && !/^[A-Z0-9\-]{4,20}$/.test(orderNo)) continue;
+
+      const certThickness = cols[planColMap.certThick] || "-";
+      const aiming = cols[planColMap.aiming] || "";
+      const rawWidth = cols[planColMap.width] || "-";
+      const cleanWidth = rawWidth !== "-" ? rawWidth.replace(/,/g, "") : "-";
+      const parsedQty = Math.round(parseExcelNumber(cols[planColMap.qty]));
+      const coilQty = parsedQty > 0 ? parsedQty : 1;
+      const requirementQty = parseExcelNumber(cols[planColMap.weight]);
+      const manufacturer = (cols[planColMap.mfg] || "").toUpperCase();
+      const autoSkin = (cols[planColMap.autoSkin] || "").toUpperCase();
+      const grade = (cols[planColMap.grade] || "-").toUpperCase();
+      const customer = cols[planColMap.customer] || "";
+      const customerWeightKg = parseExcelNumber(cols[planColMap.customerWeight]);
+      const remark = cols[planColMap.remark] || "";
+      const whStatus = (cols[planColMap.wh] || "").toUpperCase();
+
+      const specParts: string[] = [];
+      if (grade && grade !== "-") specParts.push(grade);
+      if (certThickness && certThickness !== "-") {
+        const aimPart = aiming && aiming !== certThickness ? ` (Aim ${aiming})` : "";
+        specParts.push(`${certThickness}${aimPart} x ${cleanWidth} mm`);
+      } else if (cleanWidth && cleanWidth !== "-") {
+        specParts.push(`W ${cleanWidth} mm`);
+      }
+      if (manufacturer) specParts.push(manufacturer);
+      if (autoSkin) specParts.push(autoSkin);
+
+      planItems.push({
+        orderNo: orderNo || undefined,
+        machineId: machineId || undefined,
+        bomItem: String((planItems.length + 1) * 10).padStart(4, "0"),
+        material: material || "-",
+        materialDescription: specParts.join(" · ") || material || "-",
+        requirementQty,
+        unit: "KG",
+        storageLocation: whStatus || "1101",
+        batch,
+        certThickness,
+        aiming,
+        width: cleanWidth,
+        coilQty,
+        manufacturer,
+        autoSkin,
+        grade,
+        customer,
+        customerWeightKg,
+        remark,
+        whStatus,
+        isExcelPlan: true,
+      });
+    }
+    return planItems;
+  }
+
+  // 2. Fallback: Legacy SAP Pick List parser (Order | Item | Material | Description | Req Qty | Unit | Batch | SLoc)
   const items: ParsedCoilPickListItem[] = [];
   const seenOrderBatch = new Set<string>();
 
-  for (const line of lines) {
+  for (const line of rawLines) {
     const lower = line.toLowerCase();
     if (
       lower.includes("sales document") ||
@@ -177,9 +360,9 @@ function parseRawCoilPickListText(text: string): ParsedCoilPickListItem[] {
       continue;
     }
 
-    let cols = line.split("\t").map((c) => c.trim());
+    let cols = line.split("\t").map(cleanExcelCell);
     if (cols.length < 2) {
-      cols = line.trim().split(/[\s,;]+/).map((c) => c.trim());
+      cols = line.trim().split(/[\s,;]+/).map(cleanExcelCell);
     }
     if (cols.length === 0) continue;
 
@@ -188,17 +371,17 @@ function parseRawCoilPickListText(text: string): ParsedCoilPickListItem[] {
     let startOffset = 0;
     if (
       cols.length >= 6 &&
-      /^\d{7,12}$/.test(cols[0].replace(/^["']|["']$/g, "").trim()) &&
-      /^\d{2,4}$/.test(cols[1].replace(/^["']|["']$/g, "").trim())
+      /^\d{7,12}$/.test(cols[0]) &&
+      /^\d{2,4}$/.test(cols[1])
     ) {
-      rowOrderNo = cols[0].replace(/^["']|["']$/g, "").trim();
+      rowOrderNo = cols[0];
       startOffset = 1;
     }
 
     // 1. Find 10-character alphanumeric Batch code
     let B = -1;
     for (let i = startOffset; i < cols.length; i++) {
-      const token = cols[i].replace(/^["']|["']$/g, "").trim();
+      const token = cols[i];
       if (/^[A-Za-z0-9]{10}$/.test(token) && !/^\d{10}$/.test(token)) {
         B = i;
         break;
@@ -206,7 +389,7 @@ function parseRawCoilPickListText(text: string): ParsedCoilPickListItem[] {
     }
     if (B === -1) {
       for (let i = startOffset; i < cols.length; i++) {
-        const token = cols[i].replace(/^["']|["']$/g, "").trim();
+        const token = cols[i];
         if (/^[A-Za-z0-9]{10}$/.test(token)) {
           B = i;
           break;
@@ -216,7 +399,7 @@ function parseRawCoilPickListText(text: string): ParsedCoilPickListItem[] {
 
     if (B === -1) continue;
 
-    const batch = cols[B].replace(/^["']|["']$/g, "").trim().toUpperCase();
+    const batch = cols[B].toUpperCase();
     const dedupeKey = `${rowOrderNo || "DEFAULT"}_${batch}`;
     if (!batch || seenOrderBatch.has(dedupeKey)) continue;
     seenOrderBatch.add(dedupeKey);
@@ -277,6 +460,298 @@ function parseRawCoilPickListText(text: string): ParsedCoilPickListItem[] {
   }
 
   return items;
+}
+
+// ============================================================================
+// Stock-to-Production-Plan Batch Matching Engine
+// Matches available Stock coils to Excel Production Plan rows using:
+// Material Code, หนา Cert., Aiming, กว้าง, ผู้ผลิต, Auto skin, Grade
+// (Rows that already specify Batch no. in the plan are locked to that Batch)
+// ============================================================================
+interface PlanBatchMatchCriteria {
+  material?: string;
+  certThickness?: string;
+  aiming?: string;
+  width?: string;
+  manufacturer?: string;
+  autoSkin?: string;
+  grade?: string;
+  plannedPerCoilWeightKg?: number;
+}
+
+interface StockBatchCandidate {
+  coil: CoilStockRecord;
+  score: number;
+  exactMaterial: boolean;
+  exactAiming: boolean;
+  aimDiff: number | null;
+  hasWarehouseLocation: boolean;
+  autoSkinStatus: "exact" | "compatible" | "none";
+}
+
+function parseCoilSpecNumber(val: unknown): number | null {
+  if (val === null || val === undefined) return null;
+  const cleaned = String(val)
+    .replace(/\u00A0/g, " ")
+    .replace(/,/g, "")
+    .replace(/mm$/i, "")
+    .trim();
+  if (!cleaned || cleaned === "-") return null;
+  const n = parseFloat(cleaned);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+function extractCoilMaterialFamily(materialCode?: string): string {
+  const clean = String(materialCode || "")
+    .trim()
+    .toUpperCase();
+  if (!clean || clean === "-") return "";
+  if (clean.startsWith("1HC")) return "1HC";
+  if (clean.startsWith("4STL") || clean.startsWith("STL")) return "4STL";
+  if (clean.startsWith("1CR")) return "1CR";
+  if (clean.startsWith("1GI")) return "1GI";
+  if (clean.startsWith("1GA")) return "1GA";
+  if (clean.startsWith("1EG")) return "1EG";
+  if (clean.startsWith("1HR")) return "1HR";
+  const m = clean.match(/^(\d?[A-Z]{2,4})/);
+  return m ? m[1] : clean.slice(0, 4);
+}
+
+function matchesCoilGradeSpec(planGrade?: string, stockGrade?: string): {
+  matched: boolean;
+  exact: boolean;
+} {
+  const p = String(planGrade || "")
+    .trim()
+    .toUpperCase();
+  if (!p || p === "-") return { matched: true, exact: false };
+  const s = String(stockGrade || "")
+    .trim()
+    .toUpperCase();
+  if (!s || s === "-") return { matched: false, exact: false };
+
+  const pCompact = p.replace(/[\s\-_]/g, "");
+  const sCompact = s.replace(/[\s\-_]/g, "");
+  if (p === s || pCompact === sCompact) return { matched: true, exact: true };
+
+  const sTokens = s
+    .split(/[\/,;]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (sTokens.some((t) => t === p || t.replace(/[\s\-_]/g, "") === pCompact)) {
+    return { matched: true, exact: false };
+  }
+  if (sCompact.includes(pCompact) || pCompact.includes(sCompact)) {
+    return { matched: true, exact: false };
+  }
+  return { matched: false, exact: false };
+}
+
+function findMatchingStockCoilsForPlanRow(
+  criteria: PlanBatchMatchCriteria,
+  stockPool: CoilStockRecord[],
+  options?: { relaxed?: boolean }
+): StockBatchCandidate[] {
+  const relaxed = Boolean(options?.relaxed);
+  const planMat = String(criteria.material || "")
+    .trim()
+    .toUpperCase();
+  const planFamily = extractCoilMaterialFamily(planMat);
+  const planCert = parseCoilSpecNumber(criteria.certThickness);
+  const planAim = parseCoilSpecNumber(criteria.aiming);
+  const planWidth = parseCoilSpecNumber(criteria.width);
+  const planMfg = String(criteria.manufacturer || "")
+    .trim()
+    .toUpperCase();
+  const planSkin = String(criteria.autoSkin || "")
+    .trim()
+    .toUpperCase();
+  const planGrade = String(criteria.grade || "")
+    .trim()
+    .toUpperCase();
+  const targetWeight =
+    criteria.plannedPerCoilWeightKg && criteria.plannedPerCoilWeightKg > 0
+      ? criteria.plannedPerCoilWeightKg
+      : null;
+
+  const candidates: StockBatchCandidate[] = [];
+
+  for (const coil of stockPool) {
+    if (coil.status !== "available") continue;
+    const batchCode = String(coil.batch || "").trim().toUpperCase();
+    if (!batchCode || batchCode === "-") continue;
+
+    let score = 0;
+
+    // 1. Material Code (Exact match or same steel family e.g. 1HC / 4STL)
+    const stockMat = String(coil.materialNo || "")
+      .trim()
+      .toUpperCase();
+    const stockFamily = extractCoilMaterialFamily(stockMat);
+    let exactMaterial = false;
+    if (planMat && planMat !== "-") {
+      if (stockMat && stockMat === planMat) {
+        exactMaterial = true;
+        score += 45;
+      } else if (stockFamily && planFamily && stockFamily === planFamily) {
+        score += 18;
+      } else if (!stockMat) {
+        score += 0;
+      } else if (!relaxed) {
+        continue;
+      } else {
+        score -= 25;
+      }
+    }
+
+    // 2. หนา Cert. (Cert Thickness)
+    const stockCert =
+      parseCoilSpecNumber(coil.certThickness) ?? parseCoilSpecNumber(coil.targetThickness);
+    if (planCert !== null) {
+      if (stockCert === null) {
+        if (!relaxed) continue;
+      } else {
+        const certDiff = Math.abs(stockCert - planCert);
+        const maxCertTol = relaxed ? 0.5 : 0.15;
+        if (certDiff > maxCertTol) continue;
+        if (certDiff <= 0.01) score += 32;
+        else if (certDiff <= 0.05) score += 24;
+        else score += 12;
+      }
+    }
+
+    // 3. Aiming (Target Thickness)
+    const stockTarget =
+      parseCoilSpecNumber(coil.targetThickness) ?? parseCoilSpecNumber(coil.certThickness);
+    let aimDiff: number | null = null;
+    let exactAiming = false;
+    if (planAim !== null && stockTarget !== null) {
+      aimDiff = Number(Math.abs(stockTarget - planAim).toFixed(3));
+      const strictAimTol = planAim >= 10 ? 0.35 : planAim >= 4 ? 0.25 : 0.15;
+      const maxAimTol = relaxed ? 1.0 : strictAimTol;
+      if (aimDiff > maxAimTol) continue;
+      if (aimDiff <= 0.05) {
+        exactAiming = true;
+        score += 30;
+      } else if (aimDiff <= 0.15) {
+        score += 20;
+      } else {
+        score += 10;
+      }
+    }
+
+    // 4. กว้าง (Width)
+    const stockWidth = parseCoilSpecNumber(coil.width);
+    if (planWidth !== null) {
+      if (stockWidth === null) {
+        if (!relaxed) continue;
+      } else {
+        const widthDiff = Math.abs(stockWidth - planWidth);
+        const maxWidthTol = relaxed ? 30 : 5;
+        if (widthDiff > maxWidthTol) continue;
+        if (widthDiff <= 1) score += 28;
+        else if (widthDiff <= 5) score += 16;
+        else score += 5;
+      }
+    }
+
+    // 5. ผู้ผลิต (Manufacturer)
+    const stockMfg = String(coil.manufacturer || "")
+      .trim()
+      .toUpperCase();
+    if (planMfg && planMfg !== "-") {
+      if (stockMfg && stockMfg !== "-") {
+        if (stockMfg === planMfg) {
+          score += 24;
+        } else if (!relaxed) {
+          continue;
+        } else {
+          score -= 10;
+        }
+      } else if (!relaxed) {
+        continue;
+      }
+    }
+
+    // 6. Auto skin (Skinpass)
+    let autoSkinStatus: "exact" | "compatible" | "none" = "none";
+    if (planSkin && planSkin !== "-") {
+      const skinHaystack = [
+        coil.skinpass || "",
+        coil.conditionText || "",
+        coil.description || "",
+        coil.usageType || "",
+      ]
+        .join(" ")
+        .toUpperCase();
+      const wantsAutoSkin = planSkin.includes("AUTO") || planSkin.includes("SKIN");
+      const hasNonSkin = skinHaystack.includes("NONSK") || skinHaystack.includes("NO SKIN");
+      const hasAutoSkin =
+        skinHaystack.includes("AUTOSK") ||
+        skinHaystack.includes("SKINPASS") ||
+        skinHaystack.includes("SKIN");
+
+      if (wantsAutoSkin) {
+        if (hasNonSkin && !relaxed) continue;
+        if (hasAutoSkin) {
+          autoSkinStatus = "exact";
+          score += 24;
+        } else {
+          autoSkinStatus = "compatible";
+        }
+      } else if (skinHaystack.includes(planSkin)) {
+        autoSkinStatus = "exact";
+        score += 24;
+      } else {
+        autoSkinStatus = "compatible";
+      }
+    }
+
+    // 7. Grade
+    if (planGrade && planGrade !== "-") {
+      const gradeRes = matchesCoilGradeSpec(planGrade, coil.grade);
+      if (!gradeRes.matched) {
+        if (!relaxed) continue;
+        score -= 15;
+      } else {
+        score += gradeRes.exact ? 28 : 20;
+      }
+    }
+
+    // 8. Prefer coils already received into a real warehouse Location
+    const hasWhLoc = hasAssignedWarehouseLocation(coil.location);
+    if (hasWhLoc) score += 26;
+
+    // 9. Mild preference for weight close to planned per-coil weight
+    if (targetWeight && Number(coil.weightKg) > 0) {
+      const wtDiffRatio = Math.abs(Number(coil.weightKg) - targetWeight) / targetWeight;
+      if (wtDiffRatio <= 0.15) score += 8;
+      else if (wtDiffRatio <= 0.3) score += 4;
+    }
+
+    candidates.push({
+      coil,
+      score,
+      exactMaterial,
+      exactAiming,
+      aimDiff,
+      hasWarehouseLocation: hasWhLoc,
+      autoSkinStatus,
+    });
+  }
+
+  return candidates.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    const aAim = a.aimDiff ?? 99;
+    const bAim = b.aimDiff ?? 99;
+    if (aAim !== bAim) return aAim - bAim;
+    if (targetWeight) {
+      const aWtDiff = Math.abs((Number(a.coil.weightKg) || 0) - targetWeight);
+      const bWtDiff = Math.abs((Number(b.coil.weightKg) || 0) - targetWeight);
+      if (aWtDiff !== bWtDiff) return aWtDiff - bWtDiff;
+    }
+    return a.coil.batch.localeCompare(b.coil.batch);
+  });
 }
 
 const COMMON_GRADES = ["SS400", "SPCC", "SGCC", "SAPH440", "SPHC", "STKR400"];
@@ -1401,6 +1876,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     return DEFAULT_BASE_SLOTS_PER_ROW;
   });
   const inboundBatchInputRef = useRef<HTMLInputElement | null>(null);
+  const inFlightInboundBatchesRef = useRef<Set<string>>(new Set());
 
   const handleChangeWarehouseBaseSlots = (nextVal: number) => {
     const clamped = clampBaseSlotsPerRow(nextVal);
@@ -1482,6 +1958,19 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [importMachineId, setImportMachineId] = useState<string>("CL01");
   const [rawTableText, setRawTableText] = useState<string>("");
   const [importError, setImportError] = useState<string>("");
+  // Stock Batch selection per pasted Excel row (for rows where Batch no. is blank)
+  const [importSelectedBatches, setImportSelectedBatches] = useState<Record<number, string[]>>({});
+  const [expandedImportMatchRowIdx, setExpandedImportMatchRowIdx] = useState<number | null>(null);
+  const [importRelaxedMatchRows, setImportRelaxedMatchRows] = useState<Record<number, boolean>>({});
+  const [importPickerSearch, setImportPickerSearch] = useState<string>("");
+  // Stock Batch Picker Modal for saved pending items in Tab 3 (- เตรียมเบิก)
+  const [batchPickerTarget, setBatchPickerTarget] = useState<{
+    orderNo: string;
+    itemId: string;
+  } | null>(null);
+  const [batchPickerSearch, setBatchPickerSearch] = useState<string>("");
+  const [batchPickerRelaxed, setBatchPickerRelaxed] = useState<boolean>(false);
+  const [inlineOrderRelaxedMap, setInlineOrderRelaxedMap] = useState<Record<string, boolean>>({});
 
   // Emergency Pre-Staging Modal State (เบิกฉุกเฉิน (TEMP) - เตรียมเบิกก่อนมี Order)
   const [isEmergencyModalOpen, setIsEmergencyModalOpen] = useState<boolean>(false);
@@ -1910,27 +2399,6 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     const rawCode = rawSubmitted;
     const finalLocation = effectiveInboundLocation;
 
-    // Strictly enforce Level 2+ pyramid base-support rule before saving
-    const placementValidation = validateCoilPlacementLocation(
-      finalLocation,
-      activeStockCoils,
-      [rawCode],
-      warehouseBaseSlotsPerRow
-    );
-    if (!placementValidation.valid) {
-      playBeep("error");
-      showToast(
-        isThai
-          ? placementValidation.reasonTh ||
-              "ไม่สามารถวางชั้นที่ 2 ได้ — ต้องมีฐานชั้นที่ 1 รองรับครบ 2 ลูกก่อน"
-          : placementValidation.reasonEn ||
-              "Cannot place on Level 2 — requires 2 supporting Level 1 base coils",
-        "error"
-      );
-      focusInboundBatchInput();
-      return;
-    }
-
     let resolvedBatch = rawCode;
     let existingRecord = coilStock.find((c) => c.batch.toUpperCase() === rawCode);
     let sapMaster = coilSapMap.get(rawCode);
@@ -1956,6 +2424,70 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       }
     }
 
+    // Strictly block duplicate inbound scanning for coils already received into a warehouse Location (or staged/issued)
+    const isAlreadyReceived = Boolean(
+      inFlightInboundBatchesRef.current.has(resolvedBatch) ||
+        (existingRecord &&
+          (hasAssignedWarehouseLocation(existingRecord.location) ||
+            existingRecord.status === "staged" ||
+            existingRecord.status === "issued"))
+    );
+
+    if (isAlreadyReceived) {
+      playBeep("error");
+      setInboundScanInput("");
+      const existingLoc =
+        existingRecord && hasAssignedWarehouseLocation(existingRecord.location)
+          ? existingRecord.location
+          : "-";
+      const dupMessage =
+        existingRecord?.status === "issued"
+          ? isThai
+            ? `Batch ${resolvedBatch} เคยรับเข้าและจ่ายออกไปแล้ว${
+                existingRecord.issuedMachineId ? ` (เครื่อง ${existingRecord.issuedMachineId})` : ""
+              } ไม่สามารถสแกนรับเข้าซ้ำได้`
+            : `Batch ${resolvedBatch} was already received and issued. Duplicate inbound scan is not allowed.`
+          : existingRecord?.status === "staged"
+          ? isThai
+            ? `Batch ${resolvedBatch} เคยรับเข้าแล้ว (Layout: ${existingLoc} · สถานะเตรียมเบิก) ห้ามสแกนรับเข้าซ้ำ`
+            : `Batch ${resolvedBatch} was already received (Layout: ${existingLoc}, Staged). Duplicate scan blocked.`
+          : isThai
+          ? `Batch ${resolvedBatch} เคยสแกนรับเข้าแล้วที่ Layout ${existingLoc} ห้ามสแกนรับเข้าซ้ำ (หากต้องการเปลี่ยนตำแหน่ง กรุณาใช้เมนู "ย้าย Layout")`
+          : `Batch ${resolvedBatch} is already received at Layout ${existingLoc}. Duplicate scan is not allowed (use "Relocate Layout" to move it).`;
+
+      showToast(dupMessage, "error");
+      await Swal.fire({
+        icon: "warning",
+        title: isThai ? "ห้ามสแกนรับเข้าซ้ำ!" : "Duplicate Inbound Blocked",
+        text: dupMessage,
+        confirmButtonText: isThai ? "รับทราบ" : "OK",
+        confirmButtonColor: "#dc2626",
+      });
+      focusInboundBatchInput();
+      return;
+    }
+
+    // Strictly enforce Level 2+ pyramid base-support rule before saving
+    const placementValidation = validateCoilPlacementLocation(
+      finalLocation,
+      activeStockCoils,
+      [resolvedBatch],
+      warehouseBaseSlotsPerRow
+    );
+    if (!placementValidation.valid) {
+      playBeep("error");
+      showToast(
+        isThai
+          ? placementValidation.reasonTh ||
+              "ไม่สามารถวางชั้นที่ 2 ได้ — ต้องมีฐานชั้นที่ 1 รองรับครบ 2 ลูกก่อน"
+          : placementValidation.reasonEn ||
+              "Cannot place on Level 2 — requires 2 supporting Level 1 base coils",
+        "error"
+      );
+      focusInboundBatchInput();
+      return;
+    }
+
     const hasExistingSap = Boolean(existingRecord?.hasSapData || sapMaster);
     const preservedWeight =
       sapMaster && sapMaster.weightKg > 0
@@ -1969,128 +2501,133 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     setInboundManualLocationOverride(null);
     focusInboundBatchInput();
 
-    const { timestamp, dateYmd } = formatNowTimestamp();
-    const saved = await saveCoilInboundToCloud({
-      id: `COIL-${resolvedBatch}`,
-      batch: resolvedBatch,
-      coilNo:
-        sapMaster?.coilNo && sapMaster.coilNo !== "-"
-          ? sapMaster.coilNo
-          : hasExistingSap && existingRecord?.coilNo
-          ? existingRecord.coilNo
-          : "-",
-      location: finalLocation,
-      status: "available",
-      weightKg: preservedWeight,
-      initialWeightKg:
-        hasExistingSap && existingRecord?.initialWeightKg && existingRecord.initialWeightKg > 0
-          ? existingRecord.initialWeightKg
-          : preservedWeight,
-      certThickness:
-        sapMaster?.certThickness && sapMaster.certThickness !== "-"
-          ? sapMaster.certThickness
-          : hasExistingSap && existingRecord?.certThickness
-          ? formatSapThickness(existingRecord.certThickness)
-          : "-",
-      targetThickness:
-        sapMaster?.targetThickness && sapMaster.targetThickness !== "-"
-          ? sapMaster.targetThickness
-          : hasExistingSap && existingRecord?.targetThickness
-          ? formatSapThickness(existingRecord.targetThickness)
-          : "-",
-      width:
-        sapMaster?.width && sapMaster.width !== "-"
-          ? sapMaster.width
-          : hasExistingSap && existingRecord?.width
-          ? formatSapWidth(existingRecord.width)
-          : "-",
-      grade:
-        sapMaster?.grade && sapMaster.grade !== "-"
-          ? sapMaster.grade
-          : hasExistingSap && existingRecord?.grade
-          ? existingRecord.grade
-          : "-",
-      manufacturer:
-        sapMaster?.manufacturer && sapMaster.manufacturer !== "-"
-          ? sapMaster.manufacturer
-          : hasExistingSap && existingRecord?.manufacturer
-          ? existingRecord.manufacturer
-          : "-",
-      supplier:
-        sapMaster?.manufacturer && sapMaster.manufacturer !== "-"
-          ? sapMaster.manufacturer
-          : hasExistingSap && existingRecord?.supplier
-          ? existingRecord.supplier
-          : "-",
-      machine: inboundSourceType === "internal" ? inboundMachine : "EXTERNAL",
-      inboundType: inboundSourceType,
-      orderNo: existingRecord?.orderNo || "",
-      materialNo: sapMaster?.materialNo || (hasExistingSap ? existingRecord?.materialNo || "" : ""),
-      salesDoc: sapMaster?.salesDoc || (hasExistingSap ? existingRecord?.salesDoc || "" : ""),
-      qualityClass:
-        sapMaster?.qualityClass || (hasExistingSap ? existingRecord?.qualityClass || "-" : "-"),
-      description:
-        sapMaster?.description || (hasExistingSap ? existingRecord?.description || "" : ""),
-      skinpass: sapMaster?.skinpass || (hasExistingSap ? existingRecord?.skinpass || "" : ""),
-      storageLocation:
-        sapMaster?.storageLocation || (hasExistingSap ? existingRecord?.storageLocation || "" : ""),
-      conditionText:
-        sapMaster?.conditionText || (hasExistingSap ? existingRecord?.conditionText || "" : ""),
-      heatNo: sapMaster?.heatNo || (hasExistingSap ? existingRecord?.heatNo || "" : ""),
-      pieceWeightKg:
-        sapMaster?.pieceWeightKg || (hasExistingSap ? existingRecord?.pieceWeightKg || 0 : 0),
-      actualWeightKg:
-        sapMaster?.actualWeightKg || (hasExistingSap ? existingRecord?.actualWeightKg || 0 : 0),
-      usageType:
-        sapMaster?.usageType || (hasExistingSap ? existingRecord?.usageType || "" : ""),
-      hasSapData: hasExistingSap,
-      scanTimestamp: timestamp,
-    });
+    inFlightInboundBatchesRef.current.add(resolvedBatch);
+    try {
+      const { timestamp, dateYmd } = formatNowTimestamp();
+      const saved = await saveCoilInboundToCloud({
+        id: `COIL-${resolvedBatch}`,
+        batch: resolvedBatch,
+        coilNo:
+          sapMaster?.coilNo && sapMaster.coilNo !== "-"
+            ? sapMaster.coilNo
+            : hasExistingSap && existingRecord?.coilNo
+            ? existingRecord.coilNo
+            : "-",
+        location: finalLocation,
+        status: "available",
+        weightKg: preservedWeight,
+        initialWeightKg:
+          hasExistingSap && existingRecord?.initialWeightKg && existingRecord.initialWeightKg > 0
+            ? existingRecord.initialWeightKg
+            : preservedWeight,
+        certThickness:
+          sapMaster?.certThickness && sapMaster.certThickness !== "-"
+            ? sapMaster.certThickness
+            : hasExistingSap && existingRecord?.certThickness
+            ? formatSapThickness(existingRecord.certThickness)
+            : "-",
+        targetThickness:
+          sapMaster?.targetThickness && sapMaster.targetThickness !== "-"
+            ? sapMaster.targetThickness
+            : hasExistingSap && existingRecord?.targetThickness
+            ? formatSapThickness(existingRecord.targetThickness)
+            : "-",
+        width:
+          sapMaster?.width && sapMaster.width !== "-"
+            ? sapMaster.width
+            : hasExistingSap && existingRecord?.width
+            ? formatSapWidth(existingRecord.width)
+            : "-",
+        grade:
+          sapMaster?.grade && sapMaster.grade !== "-"
+            ? sapMaster.grade
+            : hasExistingSap && existingRecord?.grade
+            ? existingRecord.grade
+            : "-",
+        manufacturer:
+          sapMaster?.manufacturer && sapMaster.manufacturer !== "-"
+            ? sapMaster.manufacturer
+            : hasExistingSap && existingRecord?.manufacturer
+            ? existingRecord.manufacturer
+            : "-",
+        supplier:
+          sapMaster?.manufacturer && sapMaster.manufacturer !== "-"
+            ? sapMaster.manufacturer
+            : hasExistingSap && existingRecord?.supplier
+            ? existingRecord.supplier
+            : "-",
+        machine: inboundSourceType === "internal" ? inboundMachine : "EXTERNAL",
+        inboundType: inboundSourceType,
+        orderNo: existingRecord?.orderNo || "",
+        materialNo: sapMaster?.materialNo || (hasExistingSap ? existingRecord?.materialNo || "" : ""),
+        salesDoc: sapMaster?.salesDoc || (hasExistingSap ? existingRecord?.salesDoc || "" : ""),
+        qualityClass:
+          sapMaster?.qualityClass || (hasExistingSap ? existingRecord?.qualityClass || "-" : "-"),
+        description:
+          sapMaster?.description || (hasExistingSap ? existingRecord?.description || "" : ""),
+        skinpass: sapMaster?.skinpass || (hasExistingSap ? existingRecord?.skinpass || "" : ""),
+        storageLocation:
+          sapMaster?.storageLocation || (hasExistingSap ? existingRecord?.storageLocation || "" : ""),
+        conditionText:
+          sapMaster?.conditionText || (hasExistingSap ? existingRecord?.conditionText || "" : ""),
+        heatNo: sapMaster?.heatNo || (hasExistingSap ? existingRecord?.heatNo || "" : ""),
+        pieceWeightKg:
+          sapMaster?.pieceWeightKg || (hasExistingSap ? existingRecord?.pieceWeightKg || 0 : 0),
+        actualWeightKg:
+          sapMaster?.actualWeightKg || (hasExistingSap ? existingRecord?.actualWeightKg || 0 : 0),
+        usageType:
+          sapMaster?.usageType || (hasExistingSap ? existingRecord?.usageType || "" : ""),
+        hasSapData: hasExistingSap,
+        scanTimestamp: timestamp,
+      });
 
-    // Immediately update local React state so Stock, Layout occupancy, and 3D Warehouse reflect the new Layout right away
-    setCoilStock((prev) => {
-      const savedKey = saved.batch.toUpperCase();
-      const filtered = prev.filter((c) => c.batch.toUpperCase() !== savedKey);
-      return [saved, ...filtered];
-    });
-    setCoilTransactions((prev) => [
-      {
-        id: `CTX-INBOUND-${saved.batch}-${Date.now()}`,
-        txType: "inbound",
-        batch: saved.batch,
-        coilNo: saved.coilNo,
-        weightKg: saved.weightKg,
-        fromLocation:
-          saved.inboundType === "internal" ? saved.machine || "SM01" : saved.manufacturer || "SUPPLIER",
-        toLocation: saved.location,
-        machineId: saved.machine,
-        orderNo: saved.orderNo,
-        grade: saved.grade,
-        thickness: saved.certThickness,
-        width: saved.width,
-        manufacturer: saved.manufacturer,
-        operator: "ADMIN",
-        remark: saved.remark || "รับเข้าเหล็กม้วนเข้าคลัง",
-        timestamp: saved.scanTimestamp,
-        dateYmd,
-        updatedAt: saved.updatedAt,
-      },
-      ...prev.slice(0, 299),
-    ]);
+      // Immediately update local React state so Stock, Layout occupancy, and 3D Warehouse reflect the new Layout right away
+      setCoilStock((prev) => {
+        const savedKey = saved.batch.toUpperCase();
+        const filtered = prev.filter((c) => c.batch.toUpperCase() !== savedKey);
+        return [saved, ...filtered];
+      });
+      setCoilTransactions((prev) => [
+        {
+          id: `CTX-INBOUND-${saved.batch}-${Date.now()}`,
+          txType: "inbound",
+          batch: saved.batch,
+          coilNo: saved.coilNo,
+          weightKg: saved.weightKg,
+          fromLocation:
+            saved.inboundType === "internal" ? saved.machine || "SM01" : saved.manufacturer || "SUPPLIER",
+          toLocation: saved.location,
+          machineId: saved.machine,
+          orderNo: saved.orderNo,
+          grade: saved.grade,
+          thickness: saved.certThickness,
+          width: saved.width,
+          manufacturer: saved.manufacturer,
+          operator: "ADMIN",
+          remark: saved.remark || "รับเข้าเหล็กม้วนเข้าคลัง",
+          timestamp: saved.scanTimestamp,
+          dateYmd,
+          updatedAt: saved.updatedAt,
+        },
+        ...prev.slice(0, 299),
+      ]);
 
-    playBeep("success");
-    showToast(
-      isThai
-        ? `รับเข้า Batch ${saved.batch} -> Location ${saved.location} สำเร็จ`
-        : `Inbound Batch ${saved.batch} saved to ${saved.location}`,
-      "success"
-    );
-    onLogTransaction?.(
-      `Inbound Coil ${saved.batch} -> ${saved.location}`,
-      saved.batch,
-      "Completed"
-    );
-    focusInboundBatchInput();
+      playBeep("success");
+      showToast(
+        isThai
+          ? `รับเข้า Batch ${saved.batch} -> Location ${saved.location} สำเร็จ`
+          : `Inbound Batch ${saved.batch} saved to ${saved.location}`,
+        "success"
+      );
+      onLogTransaction?.(
+        `Inbound Coil ${saved.batch} -> ${saved.location}`,
+        saved.batch,
+        "Completed"
+      );
+      focusInboundBatchInput();
+    } finally {
+      inFlightInboundBatchesRef.current.delete(resolvedBatch);
+    }
   };
 
   // ============================================================================
@@ -2128,6 +2665,17 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const parsedPreviewItems = useMemo(() => {
     return parseRawCoilPickListText(rawTableText);
   }, [rawTableText]);
+
+  // Reset selected stock batches when pasted Excel table changes and auto-expand the first row needing Batch selection
+  useEffect(() => {
+    setImportSelectedBatches({});
+    setImportRelaxedMatchRows({});
+    setImportPickerSearch("");
+    const firstUnassignedIdx = parsedPreviewItems.findIndex(
+      (itm) => !itm.batch || !itm.batch.trim() || itm.batch.trim() === "-"
+    );
+    setExpandedImportMatchRowIdx(firstUnassignedIdx >= 0 ? firstUnassignedIdx : null);
+  }, [rawTableText, parsedPreviewItems]);
 
   // Auto-focus scanner inputs when modals open
   useEffect(() => {
@@ -2217,17 +2765,16 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       return;
     }
 
-    const targetItem = activeOrder.items.find(
-      (item) => item.batch.toUpperCase() === cleanCode
-    );
-
-    if (!targetItem) {
+    if (
+      Array.isArray(activeOrder.excludedBatches) &&
+      activeOrder.excludedBatches.some((b) => b.toUpperCase() === cleanCode)
+    ) {
       playBeep("error");
       setOutboundScanStatus({
         type: "error",
         message: isThai
-          ? `ไม่พบรหัส Batch [${cleanCode}] ในใบสั่งเบิก Order ${activeOrder.orderNo} (เครื่อง ${activeOrder.machineId})!`
-          : `Batch [${cleanCode}] is not in Order ${activeOrder.orderNo}!`,
+          ? `ปฏิเสธ: Batch [${cleanCode}] ถูกลบ/คัดออกจากการใช้งานในใบสั่ง Order ${activeOrder.orderNo} แล้ว`
+          : `Rejected: Batch [${cleanCode}] was excluded from Order ${activeOrder.orderNo}`,
         scannedBatch: cleanCode,
       });
       setOutboundBarcodeInput("");
@@ -2235,15 +2782,44 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       return;
     }
 
-    if (targetItem.status === "staged" || targetItem.status === "issued") {
+    const exactMatchItem = activeOrder.items.find(
+      (item) => item.batch && item.batch.toUpperCase() === cleanCode
+    );
+
+    if (exactMatchItem && (exactMatchItem.status === "staged" || exactMatchItem.status === "issued")) {
       playBeep("warning");
       setOutboundScanStatus({
         type: "warning",
         message: isThai
           ? `แจ้งเตือน: รหัส Batch [${cleanCode}] ถูกสแกนเตรียมเบิกไปแล้ว (${
-              targetItem.status === "issued" ? "จ่ายแล้ว" : "เตรียมแล้ว"
+              exactMatchItem.status === "issued" ? "จ่ายแล้ว" : "เตรียมแล้ว"
             })`
-          : `Batch [${cleanCode}] was already scanned (${targetItem.status})`,
+          : `Batch [${cleanCode}] was already scanned (${exactMatchItem.status})`,
+        scannedBatch: cleanCode,
+      });
+      setOutboundBarcodeInput("");
+      setTimeout(() => outboundScannerInputRef.current?.focus(), 60);
+      return;
+    }
+
+    // If not matched by pre-assigned Batch, check if this Order has an open unassigned slot (from Excel plan without Batch no.)
+    const openSlotItem = !exactMatchItem
+      ? activeOrder.items.find(
+          (item) =>
+            item.status === "pending" &&
+            (!item.batch || item.batch.trim() === "" || item.batch.trim() === "-")
+        )
+      : undefined;
+
+    const targetItem = exactMatchItem || openSlotItem;
+
+    if (!targetItem) {
+      playBeep("error");
+      setOutboundScanStatus({
+        type: "error",
+        message: isThai
+          ? `ไม่พบรหัส Batch [${cleanCode}] หรือช่องรอสแกนที่ว่างในใบสั่งเบิก Order ${activeOrder.orderNo} (เครื่อง ${activeOrder.machineId})!`
+          : `Batch [${cleanCode}] is not in Order ${activeOrder.orderNo}!`,
         scannedBatch: cleanCode,
       });
       setOutboundBarcodeInput("");
@@ -2256,16 +2832,22 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     const { timestamp } = formatNowTimestamp();
 
     const updatedItems: CoilStagingItem[] = activeOrder.items.map((itm) =>
-      itm.batch.toUpperCase() === cleanCode
+      itm.id === targetItem.id
         ? {
             ...itm,
+            batch: cleanCode,
             status: "staged",
             stagedAt: timestamp,
             coilNo: itm.coilNo && itm.coilNo !== "-" ? itm.coilNo : enriched.coilNo,
             grade: itm.grade && itm.grade !== "-" ? itm.grade : enriched.grade,
             thickness: itm.thickness && itm.thickness !== "-" ? itm.thickness : enriched.thickness,
             width: itm.width && itm.width !== "-" ? itm.width : enriched.width,
-            weightKg: Number(itm.weightKg) > 0 ? Number(itm.weightKg) : enriched.weightKg,
+            weightKg:
+              enriched.weightKg > 0 && (!itm.batch || itm.batch === "-")
+                ? enriched.weightKg
+                : Number(itm.weightKg) > 0
+                ? Number(itm.weightKg)
+                : enriched.weightKg,
             sourceLocation:
               enriched.sourceLocation !== "-" ? enriched.sourceLocation : itm.sourceLocation || "-",
             description: itm.description || enriched.description,
@@ -2474,7 +3056,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     });
   };
 
-  // Save Imported Pick List Order(s) (+ เพิ่มใบสั่งเบิก) with Automatic Retroactive TEMP Matching
+  // Save Imported Pick List Order(s) (+ เพิ่มใบสั่งเบิก) with Multi-Machine & Excel Plan Support
   const handleSaveImportedPickList = async (e: React.FormEvent) => {
     e.preventDefault();
     setImportError("");
@@ -2487,8 +3069,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     if (!defaultOrderNo && !hasPerRowOrders) {
       setImportError(
         isThai
-          ? "กรุณาระบุหมายเลขใบสั่งเบิก (Order No.) หรือวางข้อมูลตารางที่มีคอลัมน์ Order"
-          : "Please enter Order No. or paste table containing Order column"
+          ? "กรุณาระบุหมายเลขใบสั่งเบิก (Order No.) หรือวางข้อมูลตารางที่มีคอลัมน์ ใบสั่งผลิต / Order"
+          : "Please enter Order No. or paste table containing Production Order column"
       );
       return;
     }
@@ -2496,20 +3078,27 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     if (parsedPreviewItems.length === 0) {
       setImportError(
         isThai
-          ? "ไม่พบข้อมูลรายการ Batch 10 หลักในตารางที่วาง กรุณาตรวจสอบข้อมูลอีกครั้ง"
-          : "No valid 10-digit Batch rows found in the pasted table"
+          ? "ไม่พบข้อมูลรายการแผนผลิต / ใบสั่งเบิกในตารางที่วาง กรุณาตรวจสอบข้อมูลอีกครั้ง"
+          : "No valid production plan or Pick List rows found in the pasted table"
       );
       return;
     }
 
-    const groupedByOrder = new Map<string, ParsedCoilPickListItem[]>();
-    parsedPreviewItems.forEach((item) => {
+    const groupedByOrder = new Map<
+      string,
+      {
+        machineId: string;
+        items: Array<{ parsed: ParsedCoilPickListItem; previewIdx: number }>;
+      }
+    >();
+    parsedPreviewItems.forEach((item, previewIdx) => {
       const ordKey = (item.orderNo?.trim() || defaultOrderNo).toUpperCase();
       if (!ordKey) return;
+      const rowMachine = (item.machineId?.trim() || importMachineId || "CL01").toUpperCase();
       if (!groupedByOrder.has(ordKey)) {
-        groupedByOrder.set(ordKey, []);
+        groupedByOrder.set(ordKey, { machineId: rowMachine, items: [] });
       }
-      groupedByOrder.get(ordKey)!.push(item);
+      groupedByOrder.get(ordKey)!.items.push({ parsed: item, previewIdx });
     });
 
     if (groupedByOrder.size === 0) {
@@ -2517,98 +3106,260 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       return;
     }
 
-    const duplicateOrderNos = Array.from(groupedByOrder.keys()).filter((ordNo) =>
-      stagingOrders.some((o) => o.orderNo.toUpperCase() === ordNo.toUpperCase())
-    );
-    if (duplicateOrderNos.length > 0) {
-      setImportError(
-        isThai
-          ? `หมายเลข Order [${duplicateOrderNos.join(", ")}] มีอยู่ในระบบแล้ว กรุณาใช้หมายเลขอื่น หรือลบใบเดิมก่อน`
-          : `Order [${duplicateOrderNos.join(", ")}] already exists.`
-      );
-      return;
-    }
-
-    // Build lookup of emergency TEMP pre-staged batches for this machine
-    const tempOrderItemsByBatch = new Map<
+    // Build lookup of emergency TEMP pre-staged batches across all machines
+    const tempOrderItemsByMachineBatch = new Map<
       string,
       { tempOrderNo: string; item: CoilStagingItem }
     >();
     stagingOrders
-      .filter((o) => o.isTemporary && o.machineId === importMachineId)
+      .filter((o) => o.isTemporary)
       .forEach((tempOrd) => {
         tempOrd.items.forEach((itm) => {
-          tempOrderItemsByBatch.set(itm.batch.toUpperCase(), {
-            tempOrderNo: tempOrd.orderNo,
-            item: itm,
-          });
+          if (itm.batch) {
+            tempOrderItemsByMachineBatch.set(
+              `${tempOrd.machineId.toUpperCase()}::${itm.batch.toUpperCase()}`,
+              {
+                tempOrderNo: tempOrd.orderNo,
+                item: itm,
+              }
+            );
+          }
         });
       });
 
     let autoMatchedBatchCount = 0;
+    let newOrderCount = 0;
+    let updatedOrderCount = 0;
     const matchedTempOrderNos = new Set<string>();
+    const allImportedBatches = new Set<string>();
     const newOrdersToAdd: CoilStagingOrder[] = [];
     const { dateYmd, timeHms, timestamp } = formatNowTimestamp();
 
-    groupedByOrder.forEach((itemsForOrder, ordNo) => {
-      const stagingItems: CoilStagingItem[] = itemsForOrder.map((parsed, idx) => {
-        const cleanB = parsed.batch.trim().toUpperCase();
-        const preStagedMatch = tempOrderItemsByBatch.get(cleanB);
-        const enriched = enrichBatchFromCoilStockOrSap(cleanB);
+    groupedByOrder.forEach(({ machineId: orderMachineId, items: itemsForOrder }, ordNo) => {
+      const existingOrder = stagingOrders.find(
+        (o) => o.orderNo.toUpperCase() === ordNo.toUpperCase()
+      );
+      const existingStagedOrIssued = existingOrder
+        ? existingOrder.items.filter((i) => i.status === "staged" || i.status === "issued")
+        : [];
+      const existingDoneBatches = new Set(
+        existingStagedOrIssued.map((i) => i.batch.toUpperCase()).filter(Boolean)
+      );
 
-        if (preStagedMatch) {
-          autoMatchedBatchCount++;
-          matchedTempOrderNos.add(preStagedMatch.tempOrderNo);
+      const stagingItems: CoilStagingItem[] = [...existingStagedOrIssued];
+      let slotCounter = existingStagedOrIssued.length;
+
+      itemsForOrder.forEach(({ parsed, previewIdx }, idx) => {
+        const cleanPlanBatch = (parsed.batch || "").trim().toUpperCase();
+        const qty = parsed.coilQty && parsed.coilQty > 0 ? parsed.coilQty : 1;
+        const perCoilWeight =
+          parsed.requirementQty > 0 ? Math.round(parsed.requirementQty / qty) : 0;
+
+        if (cleanPlanBatch && cleanPlanBatch !== "-") {
+          // Plan explicitly specified Batch no. -> ALWAYS use & lock this exact Batch no.
+          allImportedBatches.add(cleanPlanBatch);
+          if (existingDoneBatches.has(cleanPlanBatch)) {
+            const idxExisting = stagingItems.findIndex(
+              (i) => i.batch.toUpperCase() === cleanPlanBatch
+            );
+            if (idxExisting !== -1) {
+              stagingItems[idxExisting] = {
+                ...stagingItems[idxExisting],
+                aiming: parsed.aiming || stagingItems[idxExisting].aiming,
+                manufacturer: parsed.manufacturer || stagingItems[idxExisting].manufacturer,
+                autoSkin: parsed.autoSkin || stagingItems[idxExisting].autoSkin,
+                customer: parsed.customer || stagingItems[idxExisting].customer,
+                customerWeightKg:
+                  parsed.customerWeightKg || stagingItems[idxExisting].customerWeightKg,
+                remark: parsed.remark || stagingItems[idxExisting].remark,
+                whStatus: parsed.whStatus || stagingItems[idxExisting].whStatus,
+                isPlanLockedBatch: true,
+              };
+            }
+            return;
+          }
+
+          const preStagedMatch = tempOrderItemsByMachineBatch.get(
+            `${orderMachineId}::${cleanPlanBatch}`
+          );
+          const enriched = enrichBatchFromCoilStockOrSap(cleanPlanBatch);
+
+          if (preStagedMatch) {
+            autoMatchedBatchCount++;
+            matchedTempOrderNos.add(preStagedMatch.tempOrderNo);
+          }
+
+          const resolvedWeight =
+            Number(parsed.requirementQty) > 0
+              ? Number(parsed.requirementQty)
+              : enriched.weightKg > 0
+              ? enriched.weightKg
+              : preStagedMatch?.item.weightKg || 0;
+
+          slotCounter += 1;
+          stagingItems.push({
+            id: `CSI-${ordNo}-${cleanPlanBatch}-${slotCounter}`,
+            batch: cleanPlanBatch,
+            coilNo: enriched.coilNo,
+            grade: parsed.grade && parsed.grade !== "-" ? parsed.grade : enriched.grade,
+            thickness:
+              parsed.certThickness && parsed.certThickness !== "-"
+                ? parsed.certThickness
+                : enriched.thickness,
+            width: parsed.width && parsed.width !== "-" ? parsed.width : enriched.width,
+            weightKg: resolvedWeight,
+            sourceLocation:
+              preStagedMatch?.item.sourceLocation && preStagedMatch.item.sourceLocation !== "-"
+                ? preStagedMatch.item.sourceLocation
+                : enriched.sourceLocation,
+            status: preStagedMatch
+              ? preStagedMatch.item.status === "issued"
+                ? "issued"
+                : "staged"
+              : "pending",
+            stagedAt: preStagedMatch?.item.stagedAt || (preStagedMatch ? timestamp : undefined),
+            issuedAt: preStagedMatch?.item.issuedAt,
+            description:
+              parsed.materialDescription && parsed.materialDescription !== "-"
+                ? parsed.materialDescription
+                : enriched.description,
+            material:
+              parsed.material && parsed.material !== "-" ? parsed.material : enriched.materialNo,
+            bomItem: parsed.bomItem || String((idx + 1) * 10).padStart(4, "0"),
+            unit: parsed.unit || "KG",
+            storageLocation: parsed.storageLocation || enriched.storageLocation || "1101",
+            tempOrderRef: preStagedMatch ? preStagedMatch.tempOrderNo : undefined,
+            aiming: parsed.aiming || undefined,
+            coilQty: qty,
+            plannedTotalWeightKg: parsed.requirementQty > 0 ? parsed.requirementQty : undefined,
+            manufacturer: parsed.manufacturer || undefined,
+            autoSkin: parsed.autoSkin || undefined,
+            customer: parsed.customer || undefined,
+            customerWeightKg: parsed.customerWeightKg || undefined,
+            remark: parsed.remark || undefined,
+            whStatus: parsed.whStatus || undefined,
+            isPlanLockedBatch: true,
+          });
+        } else {
+          // Batch no. is blank in Excel plan -> use user-selected Batches from Stock first, then open slots for remaining qty
+          const pickedBatches = (importSelectedBatches[previewIdx] || [])
+            .map((b) => b.trim().toUpperCase())
+            .filter((b) => b && b !== "-" && !existingDoneBatches.has(b));
+
+          const remainingSlotsNeeded = Math.max(0, qty - existingStagedOrIssued.length);
+          const pickedUsed = pickedBatches.slice(0, remainingSlotsNeeded);
+
+          pickedUsed.forEach((pickedBatch, pIdx) => {
+            allImportedBatches.add(pickedBatch);
+            const preStagedMatch = tempOrderItemsByMachineBatch.get(
+              `${orderMachineId}::${pickedBatch}`
+            );
+            const enriched = enrichBatchFromCoilStockOrSap(pickedBatch);
+
+            if (preStagedMatch) {
+              autoMatchedBatchCount++;
+              matchedTempOrderNos.add(preStagedMatch.tempOrderNo);
+            }
+
+            slotCounter += 1;
+            const slotLabel =
+              qty > 1 ? `${existingStagedOrIssued.length + pIdx + 1}/${qty}` : "1/1";
+
+            stagingItems.push({
+              id: `CSI-${ordNo}-${pickedBatch}-${slotCounter}`,
+              batch: pickedBatch,
+              coilNo: enriched.coilNo,
+              grade: parsed.grade && parsed.grade !== "-" ? parsed.grade : enriched.grade,
+              thickness:
+                parsed.certThickness && parsed.certThickness !== "-"
+                  ? parsed.certThickness
+                  : enriched.thickness,
+              width: parsed.width && parsed.width !== "-" ? parsed.width : enriched.width,
+              weightKg: enriched.weightKg > 0 ? enriched.weightKg : perCoilWeight,
+              sourceLocation:
+                preStagedMatch?.item.sourceLocation && preStagedMatch.item.sourceLocation !== "-"
+                  ? preStagedMatch.item.sourceLocation
+                  : enriched.sourceLocation,
+              status: preStagedMatch
+                ? preStagedMatch.item.status === "issued"
+                  ? "issued"
+                  : "staged"
+                : "pending",
+              stagedAt: preStagedMatch?.item.stagedAt || (preStagedMatch ? timestamp : undefined),
+              issuedAt: preStagedMatch?.item.issuedAt,
+              description:
+                parsed.materialDescription && parsed.materialDescription !== "-"
+                  ? parsed.materialDescription
+                  : enriched.description,
+              material:
+                parsed.material && parsed.material !== "-" ? parsed.material : enriched.materialNo,
+              bomItem: slotLabel,
+              unit: parsed.unit || "KG",
+              storageLocation: parsed.whStatus || enriched.storageLocation || "1101",
+              tempOrderRef: preStagedMatch ? preStagedMatch.tempOrderNo : undefined,
+              aiming: parsed.aiming || undefined,
+              coilQty: qty,
+              plannedTotalWeightKg: parsed.requirementQty > 0 ? parsed.requirementQty : undefined,
+              manufacturer: parsed.manufacturer || undefined,
+              autoSkin: parsed.autoSkin || undefined,
+              customer: parsed.customer || undefined,
+              customerWeightKg: parsed.customerWeightKg || undefined,
+              remark: parsed.remark || undefined,
+              whStatus: parsed.whStatus || undefined,
+              isPlanLockedBatch: false,
+            });
+          });
+
+          const openSlotsCount = Math.max(0, remainingSlotsNeeded - pickedUsed.length);
+          for (let qIdx = 0; qIdx < openSlotsCount; qIdx++) {
+            slotCounter += 1;
+            const slotNumber = existingStagedOrIssued.length + pickedUsed.length + qIdx + 1;
+            const slotLabel = qty > 1 ? `${slotNumber}/${qty}` : "1/1";
+            stagingItems.push({
+              id: `CSI-${ordNo}-OPEN-${idx + 1}-${slotNumber}`,
+              batch: "",
+              coilNo: "-",
+              grade: parsed.grade || "-",
+              thickness: parsed.certThickness || "-",
+              width: parsed.width || "-",
+              weightKg: perCoilWeight,
+              sourceLocation: "-",
+              status: "pending",
+              description: parsed.materialDescription || parsed.material || "-",
+              material: parsed.material || "-",
+              bomItem: slotLabel,
+              unit: parsed.unit || "KG",
+              storageLocation: parsed.whStatus || parsed.storageLocation || "-",
+              aiming: parsed.aiming || undefined,
+              coilQty: qty,
+              plannedTotalWeightKg: parsed.requirementQty > 0 ? parsed.requirementQty : undefined,
+              manufacturer: parsed.manufacturer || undefined,
+              autoSkin: parsed.autoSkin || undefined,
+              customer: parsed.customer || undefined,
+              customerWeightKg: parsed.customerWeightKg || undefined,
+              remark: parsed.remark || undefined,
+              whStatus: parsed.whStatus || undefined,
+              isPlanLockedBatch: false,
+            });
+          }
         }
-
-        const resolvedWeight =
-          Number(parsed.requirementQty) > 0
-            ? Number(parsed.requirementQty)
-            : enriched.weightKg > 0
-            ? enriched.weightKg
-            : preStagedMatch?.item.weightKg || 0;
-
-        return {
-          id: `CSI-${ordNo}-${cleanB}-${idx + 1}`,
-          batch: cleanB,
-          coilNo: enriched.coilNo,
-          grade: enriched.grade,
-          thickness: enriched.thickness,
-          width: enriched.width,
-          weightKg: resolvedWeight,
-          sourceLocation:
-            preStagedMatch?.item.sourceLocation && preStagedMatch.item.sourceLocation !== "-"
-              ? preStagedMatch.item.sourceLocation
-              : enriched.sourceLocation,
-          status: preStagedMatch
-            ? preStagedMatch.item.status === "issued"
-              ? "issued"
-              : "staged"
-            : "pending",
-          stagedAt: preStagedMatch?.item.stagedAt || (preStagedMatch ? timestamp : undefined),
-          issuedAt: preStagedMatch?.item.issuedAt,
-          description:
-            parsed.materialDescription && parsed.materialDescription !== "-"
-              ? parsed.materialDescription
-              : enriched.description,
-          material:
-            parsed.material && parsed.material !== "-" ? parsed.material : enriched.materialNo,
-          bomItem: parsed.bomItem || String((idx + 1) * 10).padStart(4, "0"),
-          unit: parsed.unit || "KG",
-          storageLocation: parsed.storageLocation || enriched.storageLocation || "1101",
-          tempOrderRef: preStagedMatch ? preStagedMatch.tempOrderNo : undefined,
-        };
       });
 
+      if (existingOrder) updatedOrderCount++;
+      else newOrderCount++;
+
       const allIssued = stagingItems.length > 0 && stagingItems.every((i) => i.status === "issued");
+      const firstRowRemark = itemsForOrder.map((r) => r.parsed.remark).filter(Boolean).join(" / ");
       newOrdersToAdd.push({
-        id: `CSTG-${ordNo}`,
+        id: existingOrder?.id || `CSTG-${ordNo}`,
         orderNo: ordNo,
-        machineId: importMachineId,
-        createdDate: dateYmd,
-        createdAt: timeHms,
+        machineId: orderMachineId,
+        createdDate: existingOrder?.createdDate || dateYmd,
+        createdAt: existingOrder?.createdAt || timeHms,
         status: allIssued ? "completed" : "in_progress",
         items: stagingItems,
+        remark: firstRowRemark || existingOrder?.remark || "",
+        excludedBatches: existingOrder?.excludedBatches,
         updatedAt: new Date().toISOString(),
       });
     });
@@ -2619,9 +3370,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
     if (matchedTempOrderNos.size > 0) {
       const firstNewOrderNo = newOrdersToAdd[0]?.orderNo || defaultOrderNo;
-      const importedBatchesSet = new Set(
-        parsedPreviewItems.map((p) => p.batch.trim().toUpperCase())
-      );
+      const importedBatchesSet = allImportedBatches;
 
       stagingOrders
         .filter((o) => o.isTemporary && matchedTempOrderNos.has(o.orderNo))
@@ -2642,9 +3391,35 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
         });
     }
 
+    const savedOrders = await batchSaveCoilStagingOrdersToCloud(ordersToPersist);
+    for (const delOrd of tempOrdersToDelete) {
+      await deleteCoilStagingOrderFromCloud(delOrd);
+    }
+
+    // Immediately update React state so all imported machines/orders appear right away even in non-realtime or quota-full mode
+    const deletedOrderNoSet = new Set(tempOrdersToDelete.map((d) => d.orderNo.toUpperCase()));
+    setStagingOrders((prev) => {
+      const byOrder = new Map<string, CoilStagingOrder>();
+      prev.forEach((o) => {
+        const k = o.orderNo.toUpperCase();
+        if (!deletedOrderNoSet.has(k)) byOrder.set(k, o);
+      });
+      savedOrders.forEach((o) => {
+        byOrder.set(o.orderNo.toUpperCase(), o);
+      });
+      return Array.from(byOrder.values()).sort((a, b) =>
+        `${b.createdDate || ""} ${b.createdAt || ""}`.localeCompare(
+          `${a.createdDate || ""} ${a.createdAt || ""}`
+        )
+      );
+    });
+
     const firstImportedOrder = newOrdersToAdd[0];
-    setSelectedMachineId(importMachineId);
+    const importedMachines = Array.from(new Set(newOrdersToAdd.map((o) => o.machineId)));
+    const totalCoilsPlanned = newOrdersToAdd.reduce((acc, o) => acc + o.items.length, 0);
+
     if (firstImportedOrder) {
+      setSelectedMachineId(firstImportedOrder.machineId);
       setSelectedOrderNo(firstImportedOrder.orderNo);
       setExpandedOrderNos((prev) =>
         Array.from(new Set([...prev, ...newOrdersToAdd.map((o) => o.orderNo)]))
@@ -2655,30 +3430,29 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     setImportOrderNo("");
     setRawTableText("");
 
-    await batchSaveCoilStagingOrdersToCloud(ordersToPersist);
-    for (const delOrd of tempOrdersToDelete) {
-      await deleteCoilStagingOrderFromCloud(delOrd);
-    }
-
     playBeep("success");
     if (autoMatchedBatchCount > 0) {
       showToast(
         isThai
-          ? `นำเข้า ${newOrdersToAdd.length} Order สำเร็จ และจับคู่ Batch จากใบเบิกฉุกเฉินอัตโนมัติ ${autoMatchedBatchCount} ม้วน -> สถานะ "เตรียมแล้ว"`
+          ? `นำเข้า ${newOrdersToAdd.length} ใบสั่งผลิต (${totalCoilsPlanned} ม้วน) เครื่อง ${importedMachines.join(", ")} และจับคู่ใบเบิกฉุกเฉินอัตโนมัติ ${autoMatchedBatchCount} ม้วน!`
           : `Imported ${newOrdersToAdd.length} Order(s) & auto-matched ${autoMatchedBatchCount} TEMP batches!`,
         "success"
       );
     } else {
       showToast(
         isThai
-          ? `นำเข้าใบสั่งเบิก ${newOrdersToAdd.map((o) => o.orderNo).join(", ")} (${parsedPreviewItems.length} รายการ) สำเร็จ`
-          : `Imported Pick List Order(s) (${parsedPreviewItems.length} items)`,
+          ? `นำเข้าแผนผลิตสำเร็จ: ใหม่ ${newOrderCount} ใบ${
+              updatedOrderCount > 0 ? ` · อัปเดต ${updatedOrderCount} ใบ` : ""
+            } (${totalCoilsPlanned} ม้วน) · เครื่อง ${importedMachines.join(", ")}`
+          : `Imported ${newOrderCount} new${
+              updatedOrderCount > 0 ? `, updated ${updatedOrderCount}` : ""
+            } Order(s) (${totalCoilsPlanned} coils) for ${importedMachines.join(", ")}`,
         "success"
       );
     }
 
     onLogTransaction?.(
-      `Imported Coil Pick List ${newOrdersToAdd.map((o) => o.orderNo).join(", ")} for ${importMachineId}`,
+      `Imported Coil Plan ${newOrdersToAdd.map((o) => o.orderNo).join(", ")} (${importedMachines.join(", ")})`,
       firstImportedOrder?.orderNo || "PICKLIST",
       "Completed"
     );
@@ -2929,6 +3703,9 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     setDeleteModalOrderNo(null);
     if (!targetOrd) return;
 
+    setStagingOrders((prev) =>
+      prev.filter((o) => o.orderNo.toUpperCase() !== targetOrd.orderNo.toUpperCase())
+    );
     await deleteCoilStagingOrderFromCloud(targetOrd);
     playBeep("warning");
     showToast(
@@ -3336,6 +4113,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           pieceWeightKg: rec.pieceWeightKg || sap.pieceWeightKg || rec.weightKg || sap.weightKg || 0,
           actualWeightKg: rec.actualWeightKg || sap.actualWeightKg || 0,
           usageType: rec.usageType || sap.usageType || "",
+          skinpass: rec.skinpass || sap.skinpass || "",
           weightKg: Number(rec.weightKg) > 0 ? rec.weightKg : sap.weightKg || 0,
           hasSapData: true,
         });
@@ -3403,6 +4181,310 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     () => stockBalanceActiveCoils.filter((c) => c.status === "staged"),
     [stockBalanceActiveCoils]
   );
+
+  // ============================================================================
+  // Stock-to-Plan Batch Lookup & Selection Helpers (Import Modal + Tab 3 Table)
+  // ============================================================================
+  const stockBalanceByBatchMap = useMemo(() => {
+    const map = new Map<string, CoilStockRecord>();
+    stockBalanceRecords.forEach((rec) => {
+      const key = String(rec.batch || "").trim().toUpperCase();
+      if (key) map.set(key, rec);
+    });
+    return map;
+  }, [stockBalanceRecords]);
+
+  // Batches already assigned to active (pending/staged) staging orders
+  const reservedBatchesInStagingMap = useMemo(() => {
+    const map = new Map<string, { orderNo: string; itemId: string; status: string }>();
+    stagingOrders.forEach((ord) => {
+      ord.items.forEach((itm) => {
+        const b = String(itm.batch || "").trim().toUpperCase();
+        if (b && b !== "-" && itm.status !== "issued") {
+          map.set(b, { orderNo: ord.orderNo, itemId: itm.id, status: itm.status });
+        }
+      });
+    });
+    return map;
+  }, [stagingOrders]);
+
+  // Batches explicitly specified (locked) in the pasted Excel plan
+  const importPlanLockedBatchesMap = useMemo(() => {
+    const map = new Map<string, { rowIdx: number; orderNo: string }>();
+    parsedPreviewItems.forEach((itm, idx) => {
+      const b = String(itm.batch || "").trim().toUpperCase();
+      if (b && b !== "-") {
+        map.set(b, { rowIdx: idx, orderNo: itm.orderNo || importOrderNo || `#${idx + 1}` });
+      }
+    });
+    return map;
+  }, [parsedPreviewItems, importOrderNo]);
+
+  // Batches currently selected by the user across all rows in the Import Modal
+  const importSelectedBatchOwnerMap = useMemo(() => {
+    const map = new Map<string, { rowIdx: number; orderNo: string }>();
+    Object.entries(importSelectedBatches).forEach(([idxStr, batches]) => {
+      const rowIdx = Number(idxStr);
+      const ordNo = parsedPreviewItems[rowIdx]?.orderNo || importOrderNo || `#${rowIdx + 1}`;
+      (batches || []).forEach((b) => {
+        const clean = String(b || "").trim().toUpperCase();
+        if (clean) map.set(clean, { rowIdx, orderNo: ordNo });
+      });
+    });
+    return map;
+  }, [importSelectedBatches, parsedPreviewItems, importOrderNo]);
+
+  // Pre-compute strict & relaxed matching Stock candidates for every blank-Batch row in the Import Modal
+  const importRowStockCandidatesMap = useMemo(() => {
+    const map = new Map<
+      number,
+      { strict: StockBatchCandidate[]; relaxed: StockBatchCandidate[] }
+    >();
+    parsedPreviewItems.forEach((itm, idx) => {
+      const hasPlanBatch = Boolean(itm.batch && itm.batch.trim() && itm.batch.trim() !== "-");
+      if (hasPlanBatch) return;
+      const qty = itm.coilQty && itm.coilQty > 0 ? itm.coilQty : 1;
+      const criteria: PlanBatchMatchCriteria = {
+        material: itm.material,
+        certThickness: itm.certThickness,
+        aiming: itm.aiming,
+        width: itm.width,
+        manufacturer: itm.manufacturer,
+        autoSkin: itm.autoSkin,
+        grade: itm.grade,
+        plannedPerCoilWeightKg: itm.requirementQty > 0 ? itm.requirementQty / qty : undefined,
+      };
+      map.set(idx, {
+        strict: findMatchingStockCoilsForPlanRow(criteria, stockBalanceAvailableCoils, {
+          relaxed: false,
+        }),
+        relaxed: findMatchingStockCoilsForPlanRow(criteria, stockBalanceAvailableCoils, {
+          relaxed: true,
+        }),
+      });
+    });
+    return map;
+  }, [parsedPreviewItems, stockBalanceAvailableCoils]);
+
+  const handleToggleImportBatchSelection = (
+    rowIdx: number,
+    batchCode: string,
+    maxQty: number
+  ) => {
+    const clean = batchCode.trim().toUpperCase();
+    if (!clean) return;
+    setImportSelectedBatches((prev) => {
+      const current = prev[rowIdx] || [];
+      if (current.includes(clean)) {
+        return { ...prev, [rowIdx]: current.filter((b) => b !== clean) };
+      }
+      if (current.length >= maxQty) {
+        if (maxQty === 1) {
+          return { ...prev, [rowIdx]: [clean] };
+        }
+        showToast(
+          isThai
+            ? `แถวนี้ต้องการจำนวน ${maxQty} ม้วน (เลือกครบแล้ว กรุณายกเลิกม้วนเดิมก่อนเปลี่ยน)`
+            : `This row requires ${maxQty} coil(s). Deselect one before adding another.`,
+          "warning"
+        );
+        return prev;
+      }
+      return { ...prev, [rowIdx]: [...current, clean] };
+    });
+  };
+
+  const handleAutoPickImportBatches = () => {
+    const used = new Set<string>();
+    // Reserve plan-locked Batches & existing active staging Batches first
+    importPlanLockedBatchesMap.forEach((_v, k) => used.add(k));
+    reservedBatchesInStagingMap.forEach((_v, k) => used.add(k));
+
+    const nextSelected: Record<number, string[]> = {};
+    let pickedCount = 0;
+
+    parsedPreviewItems.forEach((itm, idx) => {
+      const hasPlanBatch = Boolean(itm.batch && itm.batch.trim() && itm.batch.trim() !== "-");
+      if (hasPlanBatch) return;
+      const qty = itm.coilQty && itm.coilQty > 0 ? itm.coilQty : 1;
+      const existingPicked = (importSelectedBatches[idx] || []).filter((b) => !used.has(b));
+      existingPicked.forEach((b) => used.add(b));
+      const rowPicks = [...existingPicked];
+
+      const strictCandidates = importRowStockCandidatesMap.get(idx)?.strict || [];
+      for (const cand of strictCandidates) {
+        if (rowPicks.length >= qty) break;
+        const b = cand.coil.batch.trim().toUpperCase();
+        if (!b || used.has(b)) continue;
+        rowPicks.push(b);
+        used.add(b);
+        pickedCount++;
+      }
+      if (rowPicks.length > 0) {
+        nextSelected[idx] = rowPicks;
+      }
+    });
+
+    setImportSelectedBatches(nextSelected);
+    playBeep(pickedCount > 0 ? "success" : "warning");
+    showToast(
+      pickedCount > 0
+        ? isThai
+          ? `เลือก Batch จากสต๊อกตรงตามเงื่อนไขอัตโนมัติ ${pickedCount} ม้วนแล้ว`
+          : `Auto-picked ${pickedCount} matching coil(s) from stock`
+        : isThai
+        ? "ไม่มีม้วนสต๊อกตรงเงื่อนไขเพิ่มเติมให้เลือกอัตโนมัติ"
+        : "No additional matching stock coils available to auto-pick",
+      pickedCount > 0 ? "success" : "info"
+    );
+  };
+
+  // Assign or clear a Stock Batch on a saved pending item in Tab 3 (- เตรียมเบิก)
+  const handleAssignStockBatchToStagingItem = async (
+    orderNo: string,
+    itemId: string,
+    coil: CoilStockRecord | null
+  ) => {
+    const targetOrd = stagingOrders.find(
+      (o) => o.orderNo.toUpperCase() === orderNo.toUpperCase()
+    );
+    if (!targetOrd) return;
+
+    const updatedItems = targetOrd.items.map((itm) => {
+      if (itm.id !== itemId) return itm;
+      if (!coil) {
+        return {
+          ...itm,
+          batch: "",
+          coilNo: "-",
+          sourceLocation: "-",
+        };
+      }
+      const cleanB = coil.batch.trim().toUpperCase();
+      const loc = hasAssignedWarehouseLocation(coil.location) ? coil.location : "-";
+      return {
+        ...itm,
+        batch: cleanB,
+        coilNo: coil.coilNo && coil.coilNo !== "-" ? coil.coilNo : "-",
+        sourceLocation: loc,
+        weightKg: Number(coil.weightKg) > 0 ? Number(coil.weightKg) : itm.weightKg,
+        storageLocation: coil.storageLocation || itm.storageLocation || "1101",
+        isPlanLockedBatch: false,
+      };
+    });
+
+    const updatedOrder: CoilStagingOrder = {
+      ...targetOrd,
+      items: updatedItems,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await saveCoilStagingOrderToCloud(updatedOrder);
+    setStagingOrders((prev) =>
+      prev.map((o) =>
+        o.orderNo.toUpperCase() === updatedOrder.orderNo.toUpperCase() ? updatedOrder : o
+      )
+    );
+    setBatchPickerTarget(null);
+    playBeep("success");
+    showToast(
+      coil
+        ? isThai
+          ? `เลือก Batch ${coil.batch} ให้ใบสั่ง ${orderNo} เรียบร้อยแล้ว`
+          : `Assigned Batch ${coil.batch} to Order ${orderNo}`
+        : isThai
+        ? `ยกเลิก Batch ในใบสั่ง ${orderNo} แล้ว`
+        : `Cleared Batch assignment on Order ${orderNo}`,
+      "success"
+    );
+  };
+
+  // Remove (exclude) an unwanted Batch from the usable Batch list of an Order when its checkbox is checked
+  const handleExcludeBatchFromOrder = async (
+    order: CoilStagingOrder,
+    batchCode: string
+  ) => {
+    const cleanBatch = String(batchCode || "").trim().toUpperCase();
+    if (!cleanBatch) return;
+
+    const assignedItem = order.items.find(
+      (i) => String(i.batch || "").trim().toUpperCase() === cleanBatch
+    );
+    if (
+      assignedItem &&
+      (assignedItem.isPlanLockedBatch ||
+        assignedItem.status === "staged" ||
+        assignedItem.status === "issued")
+    ) {
+      return;
+    }
+
+    const nextExcluded = Array.from(
+      new Set([...(order.excludedBatches || []).map((b) => b.toUpperCase()), cleanBatch])
+    );
+
+    const updatedItems = order.items.map((itm) => {
+      if (String(itm.batch || "").trim().toUpperCase() !== cleanBatch) return itm;
+      const restoredPerCoilWeight =
+        itm.plannedTotalWeightKg && itm.coilQty && itm.coilQty > 0
+          ? Math.round(itm.plannedTotalWeightKg / itm.coilQty)
+          : itm.weightKg;
+      return {
+        ...itm,
+        batch: "",
+        coilNo: "-",
+        sourceLocation: "-",
+        weightKg: restoredPerCoilWeight,
+      };
+    });
+
+    const updatedOrder: CoilStagingOrder = {
+      ...order,
+      items: updatedItems,
+      excludedBatches: nextExcluded,
+      updatedAt: new Date().toISOString(),
+    };
+
+    await saveCoilStagingOrderToCloud(updatedOrder);
+    setStagingOrders((prev) =>
+      prev.map((o) =>
+        o.orderNo.toUpperCase() === updatedOrder.orderNo.toUpperCase() ? updatedOrder : o
+      )
+    );
+    playBeep("warning");
+    showToast(
+      isThai
+        ? `ลบ Batch ${cleanBatch} ออกจากรายการที่ใช้ได้ของใบสั่ง ${order.orderNo} แล้ว`
+        : `Removed Batch ${cleanBatch} from Order ${order.orderNo}`,
+      "info"
+    );
+  };
+
+  // Restore all previously excluded Batches for an Order
+  const handleRestoreExcludedBatchesForOrder = async (order: CoilStagingOrder) => {
+    if (!order.excludedBatches || order.excludedBatches.length === 0) return;
+    const restoredCount = order.excludedBatches.length;
+    const updatedOrder: CoilStagingOrder = {
+      ...order,
+      excludedBatches: [],
+      updatedAt: new Date().toISOString(),
+    };
+
+    await saveCoilStagingOrderToCloud(updatedOrder);
+    setStagingOrders((prev) =>
+      prev.map((o) =>
+        o.orderNo.toUpperCase() === updatedOrder.orderNo.toUpperCase() ? updatedOrder : o
+      )
+    );
+    playBeep("success");
+    showToast(
+      isThai
+        ? `กู้คืน Batch ที่ลบออกแล้ว ${restoredCount} รายการกลับเข้าสู่ใบสั่ง ${order.orderNo}`
+        : `Restored ${restoredCount} removed Batch(es) for Order ${order.orderNo}`,
+      "success"
+    );
+  };
+
   const stockBalanceTotalWeightKg = useMemo(
     () => stockBalanceActiveCoils.reduce((sum, c) => sum + (Number(c.weightKg) || 0), 0),
     [stockBalanceActiveCoils]
@@ -6020,6 +7102,328 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   );
                 })()}
 
+                {/* Inline Batch Filter List Directly Under Order No. (Unchecked by default; checking removes unwanted Batch) */}
+                {(() => {
+                  const ordKey = activeOrder.orderNo.toUpperCase();
+                  const isRelaxed = Boolean(inlineOrderRelaxedMap[ordKey]);
+                  const excludedSet = new Set(
+                    (activeOrder.excludedBatches || []).map((b) => String(b || "").trim().toUpperCase())
+                  );
+                  const hasEditablePending = activeOrder.items.some(
+                    (i) => i.status === "pending" && !i.isPlanLockedBatch
+                  );
+                  const allPlanLocked =
+                    activeOrder.items.length > 0 &&
+                    activeOrder.items.every((i) => Boolean(i.isPlanLockedBatch));
+
+                  // Build matching Stock candidates across distinct specs in this order (excluding filtered-out Batches)
+                  const strictByBatch = new Map<string, StockBatchCandidate>();
+                  const relaxedByBatch = new Map<string, StockBatchCandidate>();
+                  if (hasEditablePending) {
+                    const seenSpecKeys = new Set<string>();
+                    activeOrder.items
+                      .filter((i) => i.status === "pending" && !i.isPlanLockedBatch)
+                      .forEach((itm) => {
+                        const specKey = [
+                          itm.material || "",
+                          itm.thickness || "",
+                          itm.aiming || "",
+                          itm.width || "",
+                          itm.manufacturer || "",
+                          itm.autoSkin || "",
+                          itm.grade || "",
+                        ].join("|");
+                        if (seenSpecKeys.has(specKey)) return;
+                        seenSpecKeys.add(specKey);
+
+                        const criteria: PlanBatchMatchCriteria = {
+                          material: itm.material,
+                          certThickness: itm.thickness,
+                          aiming: itm.aiming,
+                          width: itm.width,
+                          manufacturer: itm.manufacturer,
+                          autoSkin: itm.autoSkin,
+                          grade: itm.grade,
+                          plannedPerCoilWeightKg: itm.weightKg,
+                        };
+                        findMatchingStockCoilsForPlanRow(
+                          criteria,
+                          stockBalanceAvailableCoils,
+                          { relaxed: false }
+                        ).forEach((cand) => {
+                          const bk = cand.coil.batch.trim().toUpperCase();
+                          if (excludedSet.has(bk)) return;
+                          const prev = strictByBatch.get(bk);
+                          if (!prev || cand.score > prev.score) strictByBatch.set(bk, cand);
+                        });
+                        findMatchingStockCoilsForPlanRow(
+                          criteria,
+                          stockBalanceAvailableCoils,
+                          { relaxed: true }
+                        ).forEach((cand) => {
+                          const bk = cand.coil.batch.trim().toUpperCase();
+                          if (excludedSet.has(bk)) return;
+                          const prev = relaxedByBatch.get(bk);
+                          if (!prev || cand.score > prev.score) relaxedByBatch.set(bk, cand);
+                        });
+                      });
+                  }
+
+                  const activeCandidateList = Array.from(
+                    (isRelaxed ? relaxedByBatch : strictByBatch).values()
+                  ).sort((a, b) => b.score - a.score || a.coil.batch.localeCompare(b.coil.batch));
+
+                  type InlineBatchRow = {
+                    batch: string;
+                    weightKg: number;
+                    layout: string;
+                    conditionText: string;
+                    assignedItem?: CoilStagingItem;
+                    reservedOrderNo?: string;
+                  };
+
+                  const rows: InlineBatchRow[] = [];
+                  const seenBatches = new Set<string>();
+
+                  // 1) Show Batches already assigned to this Order (unless excluded & editable)
+                  activeOrder.items.forEach((itm) => {
+                    const b = String(itm.batch || "").trim().toUpperCase();
+                    if (!b || b === "-" || seenBatches.has(b)) return;
+                    if (
+                      excludedSet.has(b) &&
+                      !itm.isPlanLockedBatch &&
+                      itm.status === "pending"
+                    ) {
+                      return;
+                    }
+                    seenBatches.add(b);
+                    const stockRec = stockBalanceByBatchMap.get(b);
+                    const layoutVal =
+                      stockRec && hasAssignedWarehouseLocation(stockRec.location)
+                        ? stockRec.location
+                        : hasAssignedWarehouseLocation(itm.sourceLocation)
+                        ? itm.sourceLocation
+                        : "-";
+                    rows.push({
+                      batch: b,
+                      weightKg:
+                        stockRec && Number(stockRec.weightKg) > 0
+                          ? Number(stockRec.weightKg)
+                          : Number(itm.weightKg || 0),
+                      layout: layoutVal,
+                      conditionText: stockRec?.conditionText || "-",
+                      assignedItem: itm,
+                    });
+                  });
+
+                  // 2) Append remaining matching Stock Batches (already filtered by excludedSet)
+                  activeCandidateList.forEach((cand) => {
+                    const b = cand.coil.batch.trim().toUpperCase();
+                    if (!b || seenBatches.has(b) || excludedSet.has(b)) return;
+                    seenBatches.add(b);
+                    const reserved = reservedBatchesInStagingMap.get(b);
+                    const reservedElsewhere =
+                      reserved && reserved.orderNo.toUpperCase() !== ordKey
+                        ? reserved.orderNo
+                        : undefined;
+                    rows.push({
+                      batch: b,
+                      weightKg: Number(cand.coil.weightKg || 0),
+                      layout: cand.hasWarehouseLocation ? cand.coil.location : "-",
+                      conditionText: cand.coil.conditionText || "-",
+                      reservedOrderNo: reservedElsewhere,
+                    });
+                  });
+
+                  const totalRequiredSlots = activeOrder.items.length;
+                  const strictTotalCount = strictByBatch.size;
+                  const relaxedTotalCount = relaxedByBatch.size;
+                  const excludedCount = excludedSet.size;
+
+                  return (
+                    <div className="rounded-[6px] border border-[#d9e0e5] dark:border-[#1e3a5f] overflow-hidden bg-white dark:bg-[#0d1a33]">
+                      <div className="px-3 py-1.5 bg-blue-50/70 dark:bg-[#102344] border-b border-[#d9e0e5] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-extrabold text-blue-700 dark:text-blue-300">
+                            {allPlanLocked
+                              ? isThai
+                                ? `รายการ Batch ตามแผน (มี ${rows.length} Batch — ล็อกใช้ตามแผน)`
+                                : `Plan-Locked Batch List (${rows.length} Batch)`
+                              : isThai
+                              ? `รายการ Batch ที่ใช้ได้ (มี ${rows.length} Batch)`
+                              : `Usable Stock Batches (${rows.length} Batches)`}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-[3px] text-[10.5px] font-bold bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
+                            {isThai
+                              ? `แผนต้องการ ${totalRequiredSlots} ม้วน`
+                              : `Plan Qty: ${totalRequiredSlots}`}
+                          </span>
+                          {!allPlanLocked && (
+                            <span className="text-[10.5px] text-rose-600 dark:text-rose-300 font-semibold">
+                              {isThai
+                                ? "· ติ๊ก Checkbox เพื่อลบ Batch ที่ไม่ต้องการทิ้ง"
+                                : "· Check box to remove unwanted Batch"}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {excludedCount > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRestoreExcludedBatchesForOrder(activeOrder)}
+                              className="h-[22px] px-2 rounded-[4px] bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-700 dark:text-amber-300 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <RotateCcw size={10} />
+                              <span>
+                                {isThai
+                                  ? `กู้คืนที่ลบออก (${excludedCount})`
+                                  : `Restore Removed (${excludedCount})`}
+                              </span>
+                            </button>
+                          )}
+                          {hasEditablePending && relaxedTotalCount > strictTotalCount && (
+                            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={isRelaxed}
+                                onChange={(e) =>
+                                  setInlineOrderRelaxedMap((prev) => ({
+                                    ...prev,
+                                    [ordKey]: e.target.checked,
+                                  }))
+                                }
+                              />
+                              <span>
+                                {isThai
+                                  ? `ผ่อนเงื่อนไข (${relaxedTotalCount} Batch)`
+                                  : `Relaxed (${relaxedTotalCount})`}
+                              </span>
+                            </label>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="max-h-64 overflow-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr>
+                              <th className="w-12 text-center text-rose-600 dark:text-rose-400">
+                                {isThai ? "ลบ" : "Del"}
+                              </th>
+                              <th>Batch</th>
+                              <th className="text-right">{isThai ? "น้ำหนัก" : "Weight"}</th>
+                              <th>Layout</th>
+                              <th>{isThai ? "Text สภาพสินค้า" : "Condition Text"}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rows.map((row) => {
+                              const isLocked = Boolean(
+                                row.assignedItem?.isPlanLockedBatch ||
+                                  row.assignedItem?.status === "staged" ||
+                                  row.assignedItem?.status === "issued"
+                              );
+                              const canRemove = !isLocked;
+
+                              return (
+                                <tr
+                                  key={`${ordKey}-${row.batch}`}
+                                  onClick={() => {
+                                    if (!canRemove) return;
+                                    handleExcludeBatchFromOrder(activeOrder, row.batch);
+                                  }}
+                                  title={
+                                    canRemove
+                                      ? isThai
+                                        ? "คลิกหรือติ๊ก Checkbox เพื่อลบ Batch นี้ออกจากรายการ"
+                                        : "Click or check box to remove this Batch"
+                                      : undefined
+                                  }
+                                  className={`${
+                                    canRemove
+                                      ? "hover:bg-rose-50/70 dark:hover:bg-rose-950/25 cursor-pointer"
+                                      : "bg-emerald-500/5 dark:bg-emerald-950/15"
+                                  }`}
+                                >
+                                  <td className="text-center">
+                                    <input
+                                      type="checkbox"
+                                      checked={false}
+                                      disabled={!canRemove}
+                                      onChange={() => {}}
+                                      className="w-3.5 h-3.5 accent-rose-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    />
+                                  </td>
+                                  <td className="font-mono whitespace-nowrap">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-extrabold text-blue-600 dark:text-blue-300">
+                                        {row.batch}
+                                      </span>
+                                      {row.assignedItem?.isPlanLockedBatch && (
+                                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[9.5px] font-bold inline-flex items-center gap-0.5">
+                                          <Lock size={9} />
+                                          <span>{isThai ? "ตามแผน" : "Plan"}</span>
+                                        </span>
+                                      )}
+                                      {row.assignedItem?.status === "staged" && (
+                                        <span className="px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-600 dark:text-teal-300 text-[9.5px] font-bold">
+                                          {isThai ? "เตรียมแล้ว" : "Staged"}
+                                        </span>
+                                      )}
+                                      {row.assignedItem?.status === "issued" && (
+                                        <span className="px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-600 dark:text-indigo-300 text-[9.5px] font-bold">
+                                          {isThai ? "จ่ายแล้ว" : "Issued"}
+                                        </span>
+                                      )}
+                                      {row.reservedOrderNo && (
+                                        <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-300 text-[9.5px] font-bold">
+                                          {isThai
+                                            ? `ใช้ใน ${row.reservedOrderNo}`
+                                            : `In ${row.reservedOrderNo}`}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </td>
+                                  <td className="font-mono font-bold text-right whitespace-nowrap">
+                                    {row.weightKg > 0
+                                      ? `${row.weightKg.toLocaleString()} kg`
+                                      : "-"}
+                                  </td>
+                                  <td className="font-mono font-bold whitespace-nowrap">
+                                    {row.layout && row.layout !== "-" ? (
+                                      <span className="text-sky-600 dark:text-sky-400">
+                                        {row.layout}
+                                      </span>
+                                    ) : (
+                                      <span className="text-slate-400 font-normal">-</span>
+                                    )}
+                                  </td>
+                                  <td className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                                    {row.conditionText || "-"}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                            {rows.length === 0 && (
+                              <tr>
+                                <td
+                                  colSpan={5}
+                                  className="text-center py-4 text-[11px] text-slate-400"
+                                >
+                                  {isThai
+                                    ? "ไม่มี Batch คงเหลือในรายการที่ใช้ได้ของใบสั่งนี้"
+                                    : "No usable Batches remaining for this order"}
+                                </td>
+                              </tr>
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  );
+                })()}
+
                 {/* Collapsible Table Body */}
                 {expandedOrderNos.includes(activeOrder.orderNo) &&
                   (() => {
@@ -6043,30 +7447,51 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           <table className="w-full text-xs">
                             <thead>
                               <tr>
-                                <th>Order</th>
-                                <th>Item</th>
-                                <th>Material</th>
-                                <th>Material Description</th>
-                                <th>Requirement Qty</th>
-                                <th>Unit</th>
-                                <th>Batch (10 หลัก)</th>
+                                <th>{isThai ? "ใบสั่งผลิต" : "Order"}</th>
+                                <th>Material Code</th>
+                                <th>Batch no.</th>
+                                <th>{isThai ? "หนา Cert. / Aiming / กว้าง" : "Spec (mm)"}</th>
+                                <th>{isThai ? "จำนวน / น้ำหนัก (kg)" : "Qty / Weight"}</th>
+                                <th>{isThai ? "ผู้ผลิต / Auto skin / Grade" : "Mill / Skin / Grade"}</th>
+                                <th>{isThai ? "Customer / นน.ลูกค้า" : "Customer / Cut Wt"}</th>
                                 <th>Location</th>
-                                <th>SLoc</th>
-                                <th>Status</th>
+                                <th>{isThai ? "หมายเหตุ / WH" : "Remark / WH"}</th>
+                                <th>{isThai ? "สถานะ" : "Status"}</th>
                               </tr>
                             </thead>
                             <tbody>
                               {pagedItems.map((item, idx) => {
-                                const stockMatch = coilStock.find(
-                                  (s) => s.batch.toUpperCase() === item.batch.toUpperCase()
+                                const hasBatch = Boolean(
+                                  item.batch && item.batch.trim() !== "" && item.batch.trim() !== "-"
                                 );
+                                const stockMatch = hasBatch
+                                  ? stockBalanceByBatchMap.get(item.batch.trim().toUpperCase())
+                                  : undefined;
                                 const locText =
                                   stockMatch?.location && stockMatch.location !== "-"
                                     ? stockMatch.location
                                     : item.sourceLocation || "-";
+                                const canPickFromStock =
+                                  item.status === "pending" && !item.isPlanLockedBatch;
+                                const matchingStockCount = canPickFromStock
+                                  ? findMatchingStockCoilsForPlanRow(
+                                      {
+                                        material: item.material,
+                                        certThickness: item.thickness,
+                                        aiming: item.aiming,
+                                        width: item.width,
+                                        manufacturer: item.manufacturer,
+                                        autoSkin: item.autoSkin,
+                                        grade: item.grade,
+                                        plannedPerCoilWeightKg: item.weightKg,
+                                      },
+                                      stockBalanceAvailableCoils,
+                                      { relaxed: false }
+                                    ).length
+                                  : 0;
                                 return (
                                   <tr
-                                    key={`${activeOrder.orderNo}-${item.batch}-${idx}`}
+                                    key={`${activeOrder.orderNo}-${item.id}-${idx}`}
                                     className={
                                       item.status === "staged"
                                         ? "bg-emerald-500/5 dark:bg-emerald-950/20"
@@ -6076,28 +7501,69 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                     }
                                   >
                                     <td className="font-mono font-bold">
-                                      {activeOrder.orderNo}
-                                    </td>
-                                    <td className="font-mono">
-                                      {item.bomItem ||
-                                        String((idx + 1) * 10).padStart(4, "0")}
+                                      <div>{activeOrder.orderNo}</div>
+                                      {item.bomItem && (
+                                        <div className="text-[10px] text-slate-400">#{item.bomItem}</div>
+                                      )}
                                     </td>
                                     <td className="font-mono text-sky-600 dark:text-sky-400">
                                       {item.material || stockMatch?.materialNo || "-"}
                                     </td>
-                                    <td className="max-w-[240px] truncate">
-                                      {item.description ||
-                                        `${item.grade} (${item.thickness}x${item.width})`}
-                                    </td>
-                                    <td className="font-mono font-bold text-right">
-                                      {Number(item.weightKg || 0).toLocaleString()}
-                                    </td>
-                                    <td className="font-mono">{item.unit || "KG"}</td>
                                     <td>
-                                      <div className="flex items-center gap-1.5">
-                                        <span className="code font-mono font-extrabold text-blue-600 dark:text-blue-300">
-                                          {item.batch}
-                                        </span>
+                                      <div className="flex items-center gap-1.5 flex-wrap">
+                                        {hasBatch ? (
+                                          <span className="code font-mono font-extrabold text-blue-600 dark:text-blue-300">
+                                            {item.batch}
+                                          </span>
+                                        ) : (
+                                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[10px] font-bold">
+                                            {isThai ? "ยังไม่ระบุ Batch" : "No Batch"}
+                                          </span>
+                                        )}
+                                        {item.isPlanLockedBatch && hasBatch && (
+                                          <span
+                                            title={
+                                              isThai
+                                                ? "ระบุ Batch ตามแผนการผลิต (ล็อกใช้งาน Batch นี้)"
+                                                : "Locked from Production Plan"
+                                            }
+                                            className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 text-[9.5px] font-bold inline-flex items-center gap-0.5"
+                                          >
+                                            <Lock size={9} />
+                                            <span>{isThai ? "ตามแผน" : "Plan"}</span>
+                                          </span>
+                                        )}
+                                        {canPickFromStock && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setBatchPickerSearch("");
+                                              setBatchPickerRelaxed(matchingStockCount === 0);
+                                              setBatchPickerTarget({
+                                                orderNo: activeOrder.orderNo,
+                                                itemId: item.id,
+                                              });
+                                            }}
+                                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors border ${
+                                              hasBatch
+                                                ? "bg-slate-100 hover:bg-blue-50 dark:bg-[#0c1930] dark:hover:bg-blue-950/50 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-[#1e3a5f]"
+                                                : matchingStockCount > 0
+                                                ? "bg-blue-600 hover:bg-blue-500 text-white border-blue-500"
+                                                : "bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border-amber-500/40"
+                                            }`}
+                                          >
+                                            <Database size={10} />
+                                            <span>
+                                              {hasBatch
+                                                ? isThai
+                                                  ? `เปลี่ยน (${matchingStockCount})`
+                                                  : `Change (${matchingStockCount})`
+                                                : isThai
+                                                ? `เลือก Batch (${matchingStockCount})`
+                                                : `Pick Batch (${matchingStockCount})`}
+                                            </span>
+                                          </button>
+                                        )}
                                         {item.tempOrderRef && (
                                           <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-600 dark:text-amber-300 text-[9.5px] font-bold">
                                             Auto-Matched
@@ -6105,11 +7571,71 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                         )}
                                       </div>
                                     </td>
+                                    <td className="font-mono">
+                                      <div className="font-semibold">
+                                        {item.thickness && item.thickness !== "-" ? item.thickness : "-"}
+                                        {" x "}
+                                        {item.width && item.width !== "-" ? item.width : "-"}
+                                      </div>
+                                      {item.aiming && item.aiming !== "-" && (
+                                        <div className="text-[10px] text-slate-400">
+                                          Aim: {item.aiming}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td className="font-mono text-right">
+                                      <div className="font-bold">
+                                        {Number(item.weightKg || 0).toLocaleString()} {item.unit || "KG"}
+                                      </div>
+                                      {item.coilQty && item.coilQty > 1 && (
+                                        <div className="text-[10px] text-slate-400">
+                                          {isThai
+                                            ? `แผนรวม ${item.coilQty} ลูก (${Number(
+                                                item.plannedTotalWeightKg || 0
+                                              ).toLocaleString()} kg)`
+                                            : `Plan ${item.coilQty} coils`}
+                                        </div>
+                                      )}
+                                    </td>
+                                    <td>
+                                      <div className="font-bold">{item.grade || "-"}</div>
+                                      <div className="text-[10px] text-slate-400 font-mono">
+                                        {[item.manufacturer, item.autoSkin].filter(Boolean).join(" · ") || "-"}
+                                      </div>
+                                    </td>
+                                    <td>
+                                      <div className="max-w-[160px] truncate font-medium">
+                                        {item.customer || "-"}
+                                      </div>
+                                      {item.customerWeightKg && item.customerWeightKg > 0 && (
+                                        <div className="text-[10px] font-mono text-slate-400">
+                                          {item.customerWeightKg.toLocaleString()} kg
+                                        </div>
+                                      )}
+                                    </td>
                                     <td className="font-mono font-bold text-sky-500">
                                       {locText}
                                     </td>
-                                    <td className="font-mono">
-                                      {item.storageLocation || "1101"}
+                                    <td>
+                                      <div className="flex items-center gap-1.5 flex-wrap max-w-[180px]">
+                                        {item.whStatus && (
+                                          <span
+                                            className={`px-1.5 py-0.5 rounded text-[9.5px] font-extrabold font-mono ${
+                                              item.whStatus.toUpperCase() === "OK"
+                                                ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                                : "bg-slate-500/15 text-slate-500 dark:text-slate-300"
+                                            }`}
+                                          >
+                                            WH: {item.whStatus}
+                                          </span>
+                                        )}
+                                        <span
+                                          className="text-[11px] text-slate-600 dark:text-slate-300 truncate max-w-[150px]"
+                                          title={item.remark || item.description}
+                                        >
+                                          {item.remark || "-"}
+                                        </span>
+                                      </div>
                                     </td>
                                     <td>
                                       {item.status === "issued" ? (
@@ -7520,12 +9046,16 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 <div className="max-h-48 overflow-y-auto divide-y divide-slate-200/70 dark:divide-[#1e3a5f]">
                   {activeOrder.items.map((itm, i) => (
                     <div
-                      key={`${itm.batch}-${i}`}
+                      key={`${itm.id}-${i}`}
                       className="px-3 py-2 flex items-center justify-between text-xs"
                     >
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-extrabold text-blue-600 dark:text-blue-300">
-                          {itm.batch}
+                          {itm.batch && itm.batch !== "-"
+                            ? itm.batch
+                            : isThai
+                            ? `รอสแกน (${itm.bomItem || `#${i + 1}`})`
+                            : `Scan (${itm.bomItem || `#${i + 1}`})`}
                         </span>
                         <span className="text-[11px] text-slate-500 truncate max-w-[210px]">
                           {itm.description || `${itm.grade} (${itm.thickness}x${itm.width})`}
@@ -7574,21 +9104,21 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           MODAL 2: OFFICER IMPORT PICK LIST MODAL (+ เพิ่มใบสั่งเบิก)
          ===================================================================== */}
       {isImportModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="w-full max-w-3xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="w-full max-w-6xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
             <div className="px-5 py-3.5 bg-emerald-600 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet size={18} />
                 <div>
                   <h3 className="text-sm font-extrabold m-0">
                     {isThai
-                      ? "เพิ่มใบสั่งเบิกเหล็กม้วน (Import SAP Pick List Table)"
-                      : "Import Coil Pick List Table"}
+                      ? "เพิ่มใบสั่งเบิก / อัปโหลดแผนผลิตจาก Excel และเลือก Batch จากสต๊อก"
+                      : "Import Excel Production Plan & Select Stock Batches"}
                   </h3>
                   <p className="text-[11px] text-emerald-100 m-0">
                     {isThai
-                      ? "คัดลอกตารางจาก SAP / Excel แล้ววางลงในช่องด้านล่าง ระบบจะแยก Order และ Batch 10 หลักให้อัตโนมัติ"
-                      : "Paste SAP / Excel Pick List table below"}
+                      ? "วางตารางแผนผลิต 16 คอลัมน์จาก Excel — แถวที่ระบุ Batch no. จะล็อกใช้ตามแผนทันที ส่วนแถวที่ว่างจะดึง Batch จากหน้า สต๊อก ที่ตรงเงื่อนไขมาให้เลือกใช้งาน"
+                      : "Paste 16-column Excel plan — plan-specified Batches are locked; blank Batches match available Stock"}
                   </p>
                 </div>
               </div>
@@ -7603,14 +9133,14 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
             <form
               onSubmit={handleSaveImportedPickList}
-              className="p-5 space-y-4 max-h-[84vh] overflow-y-auto"
+              className="p-4 sm:p-5 space-y-3.5 max-h-[88vh] overflow-y-auto"
             >
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {isThai
-                      ? "1. เลือกเครื่องจักรเป้าหมาย (Target Machine):"
-                      : "1. Target Machine:"}
+                      ? "1. เครื่องจักรเริ่มต้น (ใช้เฉพาะกรณีในตารางไม่มีคอลัมน์ เครื่องจักร):"
+                      : "1. Fallback Machine (if table has no Machine column):"}
                   </label>
                   <select
                     value={importMachineId}
@@ -7628,8 +9158,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 <div>
                   <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     {isThai
-                      ? "2. เลขที่ใบสั่งเบิก (Order No.) [เว้นว่างได้ถ้าในตารางมีคอลัมน์ Order]:"
-                      : "2. Order No. (Optional if table has Order column):"}
+                      ? "2. เลขที่ใบสั่งผลิตเริ่มต้น (เว้นว่างได้เมื่อมีคอลัมน์ ใบสั่งผลิต):"
+                      : "2. Fallback Order No. (Optional if table has Order column):"}
                   </label>
                   <input
                     type="text"
@@ -7637,8 +9167,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     onChange={(e) => setImportOrderNo(e.target.value.toUpperCase())}
                     placeholder={
                       isThai
-                        ? "เช่น 1020045890 (หรือดึงจากคอลัมน์แรกของตารางอัตโนมัติ)"
-                        : "e.g. 1020045890"
+                        ? "เว้นว่างได้ — ระบบดึงจากคอลัมน์ ใบสั่งผลิต อัตโนมัติ"
+                        : "Auto-detected from table"
                     }
                     className="w-full h-[30px] px-2.5 rounded-[4px] !text-[11.5px] font-mono font-bold border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-slate-900 dark:text-white"
                   />
@@ -7648,19 +9178,19 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               <div>
                 <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
                   {isThai
-                    ? "3. วางข้อมูลตารางใบสั่งเบิกจาก SAP / Excel (Order | Item | Material | Description | Req Qty | Unit | Batch | SLoc):"
-                    : "3. Paste SAP / Excel Pick List Table:"}
+                    ? "3. วางข้อมูลตารางจาก Excel (ใบสั่งผลิต | เครื่องจักร | Material Code | Batch no. | หนา Cert. | Aiming | กว้าง | จำนวน | น้ำหนัก | ผู้ผลิต | Auto skin | Grade | Customer | น้ำหนัก | หมายเหตุ | WH):"
+                    : "3. Paste Excel Production Plan Table (16 columns):"}
                 </label>
                 <textarea
-                  rows={6}
+                  rows={5}
                   value={rawTableText}
                   onChange={(e) => setRawTableText(e.target.value)}
                   placeholder={
                     isThai
-                      ? "วางข้อมูลตารางจาก SAP / Excel ที่นี่...\nตัวอย่าง:\n1020045890\t0010\t111000234\tCOIL GI 0.45x1219\t5,420\tKG\t23A0967518\t1101"
-                      : "Paste table rows here..."
+                      ? "คัดลอกจาก Excel (รวมหัวตารางหรือไม่รวมก็ได้) แล้วกด Ctrl+V วางที่นี่...\nตัวอย่าง:\nใบสั่งผลิต\tเครื่องจักร\tMaterial Code\tBatch no.\tหนา Cert.\tAiming\tกว้าง\tจำนวน\tน้ำหนัก\tผู้ผลิต\tAuto skin\tGrade\tCustomer\tน้ำหนัก\tหมายเหตุ\tWH\n1020176423\tCL03\t4STLCOIL\tLEE0002176\t5\t5\t1,524\t1\t20,775\t\t\t304 NO.1\tลีแอนด์สตีล\t3,589\tสแตนเลสจ้างตัด\t"
+                      : "Copy from Excel and paste (Ctrl+V) here..."
                   }
-                  className="w-full p-3 rounded-xl text-xs font-mono border border-slate-300 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
+                  className="w-full p-2.5 rounded-xl text-xs font-mono border border-slate-300 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0c1930] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
                 />
               </div>
 
@@ -7671,64 +9201,551 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </div>
               )}
 
-              {/* Live Preview Table */}
-              <div className="border border-slate-200 dark:border-[#1e3a5f] rounded-xl overflow-hidden">
-                <div className="px-3.5 py-2 bg-slate-100 dark:bg-[#0c1930] border-b border-slate-200 dark:border-[#1e3a5f] flex items-center justify-between text-xs font-extrabold">
-                  <span>
-                    {isThai
-                      ? `ตัวอย่างรายการที่ตรวจพบ (${parsedPreviewItems.length} รายการ)`
-                      : `Detected Pick List Items (${parsedPreviewItems.length})`}
-                  </span>
-                  <span className="text-emerald-600 dark:text-emerald-400">
-                    Machine: {importMachineId}
-                  </span>
-                </div>
-                <div className="max-h-48 overflow-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr>
-                        <th>Order</th>
-                        <th>Item</th>
-                        <th>Material</th>
-                        <th>Description</th>
-                        <th>Req. Qty</th>
-                        <th>Unit</th>
-                        <th>Batch</th>
-                        <th>SLoc</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {parsedPreviewItems.slice(0, 50).map((itm, idx) => (
-                        <tr key={`${itm.batch}-${idx}`}>
-                          <td className="font-mono font-bold">
-                            {itm.orderNo || importOrderNo || "-"}
-                          </td>
-                          <td className="font-mono">{itm.bomItem}</td>
-                          <td className="font-mono">{itm.material}</td>
-                          <td className="max-w-[200px] truncate">{itm.materialDescription}</td>
-                          <td className="font-mono font-bold text-right">
-                            {Number(itm.requirementQty || 0).toLocaleString()}
-                          </td>
-                          <td className="font-mono">{itm.unit}</td>
-                          <td className="font-mono font-extrabold text-emerald-600 dark:text-emerald-400">
-                            {itm.batch}
-                          </td>
-                          <td className="font-mono">{itm.storageLocation}</td>
-                        </tr>
-                      ))}
-                      {parsedPreviewItems.length === 0 && (
-                        <tr>
-                          <td colSpan={8} className="text-center py-6 text-slate-400">
-                            {isThai
-                              ? "วางข้อมูลตารางด้านบนเพื่อดูตัวอย่างรายการก่อนบันทึก"
-                              : "Paste table data above to preview items"}
-                          </td>
-                        </tr>
+              {/* Live Preview Table + Inline Stock Batch Selector */}
+              {(() => {
+                const detectedMachines = Array.from(
+                  new Set(parsedPreviewItems.map((i) => i.machineId || importMachineId))
+                );
+                const totalCoilsInPreview = parsedPreviewItems.reduce(
+                  (sum, itm) => sum + (itm.coilQty && itm.coilQty > 0 ? itm.coilQty : 1),
+                  0
+                );
+                const lockedCoilsCount = parsedPreviewItems.reduce(
+                  (sum, itm) =>
+                    itm.batch && itm.batch.trim() && itm.batch.trim() !== "-" ? sum + 1 : sum,
+                  0
+                );
+                const openCoilsNeeded = Math.max(0, totalCoilsInPreview - lockedCoilsCount);
+                const totalPickedFromStock = Object.values(importSelectedBatches).reduce(
+                  (sum, list) => sum + (list?.length || 0),
+                  0
+                );
+
+                return (
+                  <div className="border border-slate-200 dark:border-[#1e3a5f] rounded-xl overflow-hidden">
+                    <div className="px-3.5 py-2 bg-slate-100 dark:bg-[#0c1930] border-b border-slate-200 dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-extrabold text-slate-800 dark:text-slate-100">
+                          {isThai
+                            ? `แผนผลิตที่ตรวจพบ (${parsedPreviewItems.length} ใบสั่ง · ${totalCoilsInPreview} ม้วน)`
+                            : `Detected Plan (${parsedPreviewItems.length} rows · ${totalCoilsInPreview} coils)`}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-[10.5px] font-bold">
+                          {isThai ? "เครื่อง:" : "MC:"}{" "}
+                          {detectedMachines.length > 0 ? detectedMachines.join(", ") : importMachineId}
+                        </span>
+                        {parsedPreviewItems.length > 0 && (
+                          <>
+                            <span className="px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10.5px] font-bold">
+                              {isThai ? `ตามแผน: ${lockedCoilsCount}` : `Plan: ${lockedCoilsCount}`}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 text-[10.5px] font-bold">
+                              {isThai
+                                ? `เลือกจากสต๊อก: ${totalPickedFromStock}/${openCoilsNeeded}`
+                                : `Stock Picked: ${totalPickedFromStock}/${openCoilsNeeded}`}
+                            </span>
+                            <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10.5px] font-semibold">
+                              {isThai
+                                ? `สต๊อกพร้อมใช้: ${stockBalanceAvailableCoils.length.toLocaleString()} ม้วน`
+                                : `Avail Stock: ${stockBalanceAvailableCoils.length.toLocaleString()}`}
+                            </span>
+                          </>
+                        )}
+                      </div>
+
+                      {openCoilsNeeded > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={handleAutoPickImportBatches}
+                            className="h-[26px] px-2.5 rounded-[4px] bg-blue-600 hover:bg-blue-500 text-white !text-[11px] font-semibold leading-none inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+                          >
+                            <Sparkles size={11} />
+                            <span>
+                              {isThai ? "เลือก Batch อัตโนมัติ" : "Auto-Pick Batches"}
+                            </span>
+                          </button>
+                          {totalPickedFromStock > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setImportSelectedBatches({})}
+                              className="h-[26px] px-2 rounded-[4px] border border-slate-300 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 !text-[11px] font-semibold leading-none cursor-pointer whitespace-nowrap"
+                            >
+                              {isThai ? "ล้างที่เลือก" : "Clear Picks"}
+                            </button>
+                          )}
+                        </div>
                       )}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                    </div>
+
+                    <div className="max-h-[46vh] overflow-auto">
+                      <table className="w-full text-[11px]">
+                        <thead>
+                          <tr>
+                            <th>{isThai ? "ใบสั่งผลิต" : "Order"}</th>
+                            <th>{isThai ? "เครื่อง" : "MC"}</th>
+                            <th>Material Code</th>
+                            <th className="min-w-[230px]">
+                              {isThai ? "Batch no. (ตามแผน / เลือกจากสต๊อก)" : "Batch no. (Plan / Stock)"}
+                            </th>
+                            <th>{isThai ? "หนา / Aim" : "Thick/Aim"}</th>
+                            <th>{isThai ? "กว้าง" : "Width"}</th>
+                            <th>{isThai ? "จำนวน" : "Qty"}</th>
+                            <th>{isThai ? "น้ำหนัก" : "Weight"}</th>
+                            <th>{isThai ? "ผู้ผลิต / Skin" : "Mill/Skin"}</th>
+                            <th>Grade</th>
+                            <th>Customer</th>
+                            <th>{isThai ? "นน.ลูกค้า" : "Cust Wt"}</th>
+                            <th>{isThai ? "หมายเหตุ" : "Remark"}</th>
+                            <th>WH</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {parsedPreviewItems.slice(0, 100).map((itm, idx) => {
+                            const hasPlanBatch = Boolean(
+                              itm.batch && itm.batch.trim() && itm.batch.trim() !== "-"
+                            );
+                            const planBatchCode = hasPlanBatch ? itm.batch.trim().toUpperCase() : "";
+                            const planStockInfo = planBatchCode
+                              ? stockBalanceByBatchMap.get(planBatchCode)
+                              : undefined;
+                            const qty = itm.coilQty && itm.coilQty > 0 ? itm.coilQty : 1;
+                            const selectedForRow = importSelectedBatches[idx] || [];
+                            const candidateBucket = importRowStockCandidatesMap.get(idx);
+                            const strictCount = candidateBucket?.strict.length || 0;
+                            const relaxedCount = candidateBucket?.relaxed.length || 0;
+                            const isExpanded = !hasPlanBatch && expandedImportMatchRowIdx === idx;
+                            const isRelaxed = Boolean(importRelaxedMatchRows[idx]);
+                            const activeCandidates = isRelaxed
+                              ? candidateBucket?.relaxed || []
+                              : candidateBucket?.strict || [];
+                            const qSearch = importPickerSearch.trim().toUpperCase();
+                            const filteredCandidates = qSearch
+                              ? activeCandidates.filter(
+                                  (c) =>
+                                    c.coil.batch.toUpperCase().includes(qSearch) ||
+                                    (c.coil.location || "").toUpperCase().includes(qSearch) ||
+                                    (c.coil.materialNo || "").toUpperCase().includes(qSearch) ||
+                                    (c.coil.coilNo || "").toUpperCase().includes(qSearch) ||
+                                    (c.coil.manufacturer || "").toUpperCase().includes(qSearch) ||
+                                    (c.coil.grade || "").toUpperCase().includes(qSearch)
+                                )
+                              : activeCandidates;
+
+                            return (
+                              <React.Fragment key={`${itm.orderNo || "ORD"}-${itm.batch || "OPEN"}-${idx}`}>
+                                <tr
+                                  className={
+                                    isExpanded
+                                      ? "bg-blue-50/70 dark:bg-blue-950/30"
+                                      : selectedForRow.length >= qty && !hasPlanBatch
+                                      ? "bg-emerald-500/5 dark:bg-emerald-950/15"
+                                      : ""
+                                  }
+                                >
+                                  <td className="font-mono font-bold whitespace-nowrap">
+                                    {itm.orderNo || importOrderNo || "-"}
+                                  </td>
+                                  <td className="font-mono font-bold text-amber-500 whitespace-nowrap">
+                                    {itm.machineId || importMachineId}
+                                  </td>
+                                  <td className="font-mono whitespace-nowrap">{itm.material}</td>
+                                  <td className="font-mono">
+                                    {hasPlanBatch ? (
+                                      <div className="space-y-0.5">
+                                        <div className="flex items-center gap-1 flex-wrap">
+                                          <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
+                                            {planBatchCode}
+                                          </span>
+                                          <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-bold inline-flex items-center gap-0.5">
+                                            <Lock size={9} />
+                                            <span>{isThai ? "ตามแผน" : "Plan"}</span>
+                                          </span>
+                                        </div>
+                                        {planStockInfo && (
+                                          <div className="text-[9.5px] text-slate-500 dark:text-slate-400">
+                                            Loc:{" "}
+                                            <strong className="text-sky-600 dark:text-sky-400">
+                                              {hasAssignedWarehouseLocation(planStockInfo.location)
+                                                ? planStockInfo.location
+                                                : isThai
+                                                ? "ยังไม่รับเข้าคลัง"
+                                                : "Unlocated"}
+                                            </strong>
+                                            {Number(planStockInfo.weightKg) > 0 &&
+                                              ` · ${Number(planStockInfo.weightKg).toLocaleString()} kg`}
+                                          </div>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <div className="space-y-1">
+                                        {selectedForRow.length > 0 && (
+                                          <div className="flex flex-wrap gap-1">
+                                            {selectedForRow.map((selB) => {
+                                              const selRec = stockBalanceByBatchMap.get(selB);
+                                              return (
+                                                <span
+                                                  key={selB}
+                                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-600/15 border border-blue-500/35 text-blue-700 dark:text-blue-300 text-[10px] font-bold"
+                                                >
+                                                  <span>{selB}</span>
+                                                  {selRec && hasAssignedWarehouseLocation(selRec.location) && (
+                                                    <span className="text-[9px] text-sky-600 dark:text-sky-400">
+                                                      ({selRec.location})
+                                                    </span>
+                                                  )}
+                                                  <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                      handleToggleImportBatchSelection(idx, selB, qty)
+                                                    }
+                                                    className="hover:text-red-500 cursor-pointer"
+                                                    title={isThai ? "ยกเลิก Batch นี้" : "Remove"}
+                                                  >
+                                                    <X size={10} />
+                                                  </button>
+                                                </span>
+                                              );
+                                            })}
+                                          </div>
+                                        )}
+
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setImportPickerSearch("");
+                                            setExpandedImportMatchRowIdx(isExpanded ? null : idx);
+                                          }}
+                                          className={`px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer border transition-colors ${
+                                            selectedForRow.length >= qty
+                                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/40"
+                                              : strictCount > 0
+                                              ? "bg-blue-600 hover:bg-blue-500 text-white border-blue-500"
+                                              : "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40"
+                                          }`}
+                                        >
+                                          <Database size={10} />
+                                          <span>
+                                            {isThai
+                                              ? `เลือก Batch (${selectedForRow.length}/${qty} · พบ ${strictCount})`
+                                              : `Pick (${selectedForRow.length}/${qty} · ${strictCount} found)`}
+                                          </span>
+                                          {isExpanded ? (
+                                            <ChevronUp size={11} />
+                                          ) : (
+                                            <ChevronDown size={11} />
+                                          )}
+                                        </button>
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="font-mono whitespace-nowrap">
+                                    {itm.certThickness || "-"}
+                                    {itm.aiming ? ` / ${itm.aiming}` : ""}
+                                  </td>
+                                  <td className="font-mono whitespace-nowrap">{itm.width || "-"}</td>
+                                  <td className="font-mono font-bold text-center">{qty}</td>
+                                  <td className="font-mono font-bold text-right whitespace-nowrap">
+                                    {Number(itm.requirementQty || 0).toLocaleString()}
+                                  </td>
+                                  <td className="font-mono whitespace-nowrap">
+                                    {[itm.manufacturer, itm.autoSkin].filter(Boolean).join(" / ") || "-"}
+                                  </td>
+                                  <td className="font-bold whitespace-nowrap">{itm.grade || "-"}</td>
+                                  <td className="max-w-[130px] truncate">{itm.customer || "-"}</td>
+                                  <td className="font-mono text-right whitespace-nowrap">
+                                    {itm.customerWeightKg && itm.customerWeightKg > 0
+                                      ? itm.customerWeightKg.toLocaleString()
+                                      : "-"}
+                                  </td>
+                                  <td className="max-w-[140px] truncate">{itm.remark || "-"}</td>
+                                  <td className="font-mono font-bold text-center">
+                                    {itm.whStatus ? (
+                                      <span
+                                        className={`px-1.5 py-0.5 rounded text-[10px] ${
+                                          itm.whStatus === "OK"
+                                            ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400"
+                                            : "bg-slate-500/15 text-slate-400"
+                                        }`}
+                                      >
+                                        {itm.whStatus}
+                                      </span>
+                                    ) : (
+                                      "-"
+                                    )}
+                                  </td>
+                                </tr>
+
+                                {isExpanded && (
+                                  <tr>
+                                    <td
+                                      colSpan={14}
+                                      className="p-2.5 bg-slate-50 dark:bg-[#09152a] border-y border-blue-500/30"
+                                    >
+                                      <div className="space-y-2">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                                            <span className="font-extrabold text-blue-600 dark:text-blue-300">
+                                              {isThai
+                                                ? `สต๊อกที่ตรงเงื่อนไขสำหรับ Order ${itm.orderNo || importOrderNo || `#${idx + 1}`}:`
+                                                : `Matching Stock for Order ${itm.orderNo || importOrderNo || `#${idx + 1}`}:`}
+                                            </span>
+                                            <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                                              Mat: <b>{itm.material || "-"}</b>
+                                            </span>
+                                            <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                                              Cert/Aim: <b>{itm.certThickness || "-"}/{itm.aiming || "-"}</b>
+                                            </span>
+                                            <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                                              {isThai ? "กว้าง:" : "W:"} <b>{itm.width || "-"}</b>
+                                            </span>
+                                            <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                                              {isThai ? "ผู้ผลิต:" : "Mill:"} <b>{itm.manufacturer || "-"}</b>
+                                            </span>
+                                            {itm.autoSkin && (
+                                              <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                                                Skin: <b>{itm.autoSkin}</b>
+                                              </span>
+                                            )}
+                                            <span className="px-1.5 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                                              Grade: <b>{itm.grade || "-"}</b>
+                                            </span>
+                                            <span className="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-700 dark:text-blue-300 font-bold">
+                                              {isThai
+                                                ? `เลือกแล้ว ${selectedForRow.length}/${qty} ม้วน`
+                                                : `Picked ${selectedForRow.length}/${qty}`}
+                                            </span>
+                                          </div>
+
+                                          <div className="flex flex-wrap items-center gap-2">
+                                            <input
+                                              type="text"
+                                              value={importPickerSearch}
+                                              onChange={(e) => setImportPickerSearch(e.target.value)}
+                                              placeholder={
+                                                isThai ? "ค้นหา Batch / Location..." : "Filter Batch / Loc..."
+                                              }
+                                              className="h-[24px] w-44 px-2 rounded border border-slate-300 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38] text-[10.5px] font-mono"
+                                            />
+                                            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                                              <input
+                                                type="checkbox"
+                                                checked={isRelaxed}
+                                                onChange={(e) =>
+                                                  setImportRelaxedMatchRows((prev) => ({
+                                                    ...prev,
+                                                    [idx]: e.target.checked,
+                                                  }))
+                                                }
+                                              />
+                                              <span>
+                                                {isThai
+                                                  ? `ผ่อนเงื่อนไข (${relaxedCount})`
+                                                  : `Relaxed (${relaxedCount})`}
+                                              </span>
+                                            </label>
+                                          </div>
+                                        </div>
+
+                                        {filteredCandidates.length === 0 ? (
+                                          <div className="py-4 px-3 rounded-lg border border-dashed border-slate-300 dark:border-[#1e3a5f] text-center text-[11px] text-slate-500 dark:text-slate-400 space-y-1">
+                                            <div>
+                                              {isThai
+                                                ? "ไม่พบ Batch ในหน้า สต๊อก ที่ตรงตามเงื่อนไขทั้งหมดของใบสั่งนี้"
+                                                : "No matching available Batch found in Stock for these criteria"}
+                                            </div>
+                                            {!isRelaxed && relaxedCount > 0 && (
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  setImportRelaxedMatchRows((prev) => ({
+                                                    ...prev,
+                                                    [idx]: true,
+                                                  }))
+                                                }
+                                                className="px-2.5 py-1 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 font-bold text-[10.5px] cursor-pointer"
+                                              >
+                                                {isThai
+                                                  ? `ดูสต๊อกใกล้เคียง (ผ่อนเงื่อนไขพบ ${relaxedCount} ม้วน)`
+                                                  : `Show relaxed matches (${relaxedCount})`}
+                                              </button>
+                                            )}
+                                          </div>
+                                        ) : (
+                                          <div className="max-h-48 overflow-auto rounded-lg border border-slate-200 dark:border-[#1e3a5f] bg-white dark:bg-[#111e38]">
+                                            <table className="w-full text-[10.5px]">
+                                              <thead>
+                                                <tr className="bg-slate-100/80 dark:bg-[#0d1b33]">
+                                                  <th className="w-10 text-center">{isThai ? "เลือก" : "Pick"}</th>
+                                                  <th>Batch no.</th>
+                                                  <th>Location</th>
+                                                  <th>Material No.</th>
+                                                  <th>{isThai ? "หนา Cert. / เป้าหมาย" : "Cert / Target"}</th>
+                                                  <th>{isThai ? "กว้าง" : "Width"}</th>
+                                                  <th className="text-right">{isThai ? "น้ำหนัก (kg)" : "Weight"}</th>
+                                                  <th>{isThai ? "ผู้ผลิต" : "Mill"}</th>
+                                                  <th>Grade</th>
+                                                  <th>{isThai ? "ความตรง / สถานะ" : "Match / Status"}</th>
+                                                </tr>
+                                              </thead>
+                                              <tbody>
+                                                {filteredCandidates.slice(0, 60).map((cand) => {
+                                                  const cBatch = cand.coil.batch.trim().toUpperCase();
+                                                  const isPickedHere = selectedForRow.includes(cBatch);
+                                                  const lockedByPlan = importPlanLockedBatchesMap.get(cBatch);
+                                                  const pickedByOtherRow = importSelectedBatchOwnerMap.get(cBatch);
+                                                  const reservedInOrder = reservedBatchesInStagingMap.get(cBatch);
+                                                  const isTakenElsewhere = Boolean(
+                                                    lockedByPlan ||
+                                                      (pickedByOtherRow && pickedByOtherRow.rowIdx !== idx) ||
+                                                      reservedInOrder
+                                                  );
+
+                                                  return (
+                                                    <tr
+                                                      key={cBatch}
+                                                      onClick={() => {
+                                                        if (isTakenElsewhere && !isPickedHere) return;
+                                                        handleToggleImportBatchSelection(idx, cBatch, qty);
+                                                      }}
+                                                      className={`${
+                                                        isPickedHere
+                                                          ? "bg-blue-500/15 dark:bg-blue-900/35"
+                                                          : isTakenElsewhere
+                                                          ? "opacity-50 cursor-not-allowed"
+                                                          : "hover:bg-slate-100 dark:hover:bg-[#162849] cursor-pointer"
+                                                      }`}
+                                                    >
+                                                      <td className="text-center">
+                                                        <input
+                                                          type="checkbox"
+                                                          checked={isPickedHere}
+                                                          disabled={isTakenElsewhere && !isPickedHere}
+                                                          onChange={() => {}}
+                                                          className="cursor-pointer"
+                                                        />
+                                                      </td>
+                                                      <td className="font-mono font-extrabold text-blue-600 dark:text-blue-300 whitespace-nowrap">
+                                                        {cBatch}
+                                                      </td>
+                                                      <td className="font-mono font-bold whitespace-nowrap">
+                                                        {cand.hasWarehouseLocation ? (
+                                                          <span className="text-sky-600 dark:text-sky-400">
+                                                            {cand.coil.location}
+                                                          </span>
+                                                        ) : (
+                                                          <span className="text-slate-400 font-normal">
+                                                            {isThai ? "ยังไม่รับเข้า" : "Unlocated"}
+                                                          </span>
+                                                        )}
+                                                      </td>
+                                                      <td className="font-mono whitespace-nowrap">
+                                                        {cand.coil.materialNo || "-"}
+                                                      </td>
+                                                      <td className="font-mono whitespace-nowrap">
+                                                        {cand.coil.certThickness || "-"}
+                                                        {cand.coil.targetThickness &&
+                                                        cand.coil.targetThickness !== "-"
+                                                          ? ` / ${cand.coil.targetThickness}`
+                                                          : ""}
+                                                      </td>
+                                                      <td className="font-mono whitespace-nowrap">
+                                                        {cand.coil.width || "-"}
+                                                      </td>
+                                                      <td className="font-mono font-bold text-right whitespace-nowrap">
+                                                        {Number(cand.coil.weightKg || 0).toLocaleString()}
+                                                      </td>
+                                                      <td className="font-mono whitespace-nowrap">
+                                                        {cand.coil.manufacturer || "-"}
+                                                      </td>
+                                                      <td className="font-bold whitespace-nowrap">
+                                                        {cand.coil.grade || "-"}
+                                                      </td>
+                                                      <td className="whitespace-nowrap">
+                                                        <div className="flex items-center gap-1 flex-wrap">
+                                                          {lockedByPlan && (
+                                                            <span className="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-600 dark:text-rose-300 text-[9.5px] font-bold">
+                                                              {isThai
+                                                                ? `ล็อกตามแผน (${lockedByPlan.orderNo})`
+                                                                : `Plan Locked (${lockedByPlan.orderNo})`}
+                                                            </span>
+                                                          )}
+                                                          {!lockedByPlan &&
+                                                            pickedByOtherRow &&
+                                                            pickedByOtherRow.rowIdx !== idx && (
+                                                              <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9.5px] font-bold">
+                                                                {isThai
+                                                                  ? `เลือกแล้วใน ${pickedByOtherRow.orderNo}`
+                                                                  : `Picked in ${pickedByOtherRow.orderNo}`}
+                                                              </span>
+                                                            )}
+                                                          {!lockedByPlan &&
+                                                            !pickedByOtherRow &&
+                                                            reservedInOrder && (
+                                                              <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-300 text-[9.5px] font-bold">
+                                                                {isThai
+                                                                  ? `จองในใบสั่ง ${reservedInOrder.orderNo}`
+                                                                  : `In Order ${reservedInOrder.orderNo}`}
+                                                              </span>
+                                                            )}
+                                                          {!isTakenElsewhere && (
+                                                            <>
+                                                              {cand.exactMaterial && (
+                                                                <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-[9.5px] font-bold">
+                                                                  Mat ตรง
+                                                                </span>
+                                                              )}
+                                                              {cand.aimDiff !== null && (
+                                                                <span
+                                                                  className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                                                                    cand.exactAiming
+                                                                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                                                      : "bg-sky-500/15 text-sky-600 dark:text-sky-300"
+                                                                  }`}
+                                                                >
+                                                                  {cand.exactAiming
+                                                                    ? "Aim ตรง"
+                                                                    : `Aim ±${cand.aimDiff}`}
+                                                                </span>
+                                                              )}
+                                                              {cand.autoSkinStatus === "exact" && (
+                                                                <span className="px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-600 dark:text-teal-300 text-[9.5px] font-bold">
+                                                                  Skin ตรง
+                                                                </span>
+                                                              )}
+                                                            </>
+                                                          )}
+                                                        </div>
+                                                      </td>
+                                                    </tr>
+                                                  );
+                                                })}
+                                              </tbody>
+                                            </table>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </td>
+                                  </tr>
+                                )}
+                              </React.Fragment>
+                            );
+                          })}
+                          {parsedPreviewItems.length === 0 && (
+                            <tr>
+                              <td colSpan={14} className="text-center py-6 text-slate-400">
+                                {isThai
+                                  ? "วางข้อมูลตารางแผนผลิตจาก Excel ด้านบนเพื่อดูตัวอย่างรายการและเลือก Batch จากสต๊อก"
+                                  : "Paste Excel plan table above to preview items and select Stock Batches"}
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div className="flex items-center justify-end gap-1.5 pt-1">
                 <button
@@ -7745,8 +9762,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   <CheckCircle2 size={13} />
                   <span>
                     {isThai
-                      ? `บันทึกใบสั่งเบิก (${parsedPreviewItems.length} รายการ)`
-                      : `Save Pick List (${parsedPreviewItems.length})`}
+                      ? `บันทึกแผนเตรียมเบิก (${parsedPreviewItems.length} ใบสั่ง)`
+                      : `Save Plan (${parsedPreviewItems.length})`}
                   </span>
                 </button>
               </div>
@@ -8179,6 +10196,303 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           </div>
         </div>
       )}
+
+      {/* =====================================================================
+          MODAL: STOCK BATCH PICKER FOR SAVED PENDING ORDER ITEM (- เตรียมเบิก)
+         ===================================================================== */}
+      {batchPickerTarget &&
+        (() => {
+          const targetOrd = stagingOrders.find(
+            (o) => o.orderNo.toUpperCase() === batchPickerTarget.orderNo.toUpperCase()
+          );
+          const targetItm = targetOrd?.items.find((i) => i.id === batchPickerTarget.itemId);
+          if (!targetOrd || !targetItm) return null;
+
+          const criteria: PlanBatchMatchCriteria = {
+            material: targetItm.material,
+            certThickness: targetItm.thickness,
+            aiming: targetItm.aiming,
+            width: targetItm.width,
+            manufacturer: targetItm.manufacturer,
+            autoSkin: targetItm.autoSkin,
+            grade: targetItm.grade,
+            plannedPerCoilWeightKg: targetItm.weightKg,
+          };
+
+          const strictList = findMatchingStockCoilsForPlanRow(
+            criteria,
+            stockBalanceAvailableCoils,
+            { relaxed: false }
+          );
+          const relaxedList = findMatchingStockCoilsForPlanRow(
+            criteria,
+            stockBalanceAvailableCoils,
+            { relaxed: true }
+          );
+          const baseList = batchPickerRelaxed ? relaxedList : strictList;
+          const q = batchPickerSearch.trim().toUpperCase();
+          const displayList = q
+            ? baseList.filter(
+                (c) =>
+                  c.coil.batch.toUpperCase().includes(q) ||
+                  (c.coil.location || "").toUpperCase().includes(q) ||
+                  (c.coil.materialNo || "").toUpperCase().includes(q) ||
+                  (c.coil.manufacturer || "").toUpperCase().includes(q) ||
+                  (c.coil.grade || "").toUpperCase().includes(q)
+              )
+            : baseList;
+          const currentBatch = String(targetItm.batch || "").trim().toUpperCase();
+
+          return (
+            <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
+              <div className="w-full max-w-4xl bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+                <div className="px-5 py-3.5 bg-blue-600 text-white flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Database size={18} />
+                    <div>
+                      <h3 className="text-sm font-extrabold m-0">
+                        {isThai
+                          ? `เลือก Batch จากหน้า สต๊อก — ใบสั่ง ${targetOrd.orderNo} (${targetOrd.machineId})`
+                          : `Select Stock Batch — Order ${targetOrd.orderNo} (${targetOrd.machineId})`}
+                      </h3>
+                      <p className="text-[11px] text-blue-100 m-0">
+                        {isThai
+                          ? "กรองจาก Material Code, หนา Cert., Aiming, กว้าง, ผู้ผลิต, Auto skin และ Grade"
+                          : "Filtered by Material Code, Cert Thickness, Aiming, Width, Mill, Auto skin & Grade"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setBatchPickerTarget(null)}
+                    className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="p-4 space-y-3 max-h-[82vh] overflow-y-auto">
+                  {/* Criteria Summary Strip */}
+                  <div className="flex flex-wrap items-center gap-1.5 p-2.5 rounded-lg bg-slate-100 dark:bg-[#0c1930] border border-slate-200 dark:border-[#1e3a5f] text-[11px]">
+                    <span className="px-2 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                      Mat: <b>{targetItm.material || "-"}</b>
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                      Cert: <b>{targetItm.thickness || "-"}</b>
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                      Aim: <b>{targetItm.aiming || "-"}</b>
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                      {isThai ? "กว้าง:" : "W:"} <b>{targetItm.width || "-"}</b>
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                      {isThai ? "ผู้ผลิต:" : "Mill:"} <b>{targetItm.manufacturer || "-"}</b>
+                    </span>
+                    {targetItm.autoSkin && (
+                      <span className="px-2 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                        Auto skin: <b>{targetItm.autoSkin}</b>
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded bg-white dark:bg-[#111e38] border border-slate-200 dark:border-[#1e3a5f] font-mono">
+                      Grade: <b>{targetItm.grade || "-"}</b>
+                    </span>
+                  </div>
+
+                  {/* Filter Controls */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                      <Search size={14} className="text-slate-400" />
+                      <input
+                        type="text"
+                        value={batchPickerSearch}
+                        onChange={(e) => setBatchPickerSearch(e.target.value)}
+                        placeholder={
+                          isThai
+                            ? "ค้นหา Batch no. / Location / Material..."
+                            : "Search Batch / Location / Material..."
+                        }
+                        className="flex-1 h-[30px] px-2.5 rounded border border-slate-300 dark:border-[#1e3a5f] bg-slate-50 dark:bg-[#0c1930] text-xs font-mono"
+                      />
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={batchPickerRelaxed}
+                          onChange={(e) => setBatchPickerRelaxed(e.target.checked)}
+                        />
+                        <span>
+                          {isThai
+                            ? `แสดงสต๊อกใกล้เคียง (ผ่อนเงื่อนไข ${relaxedList.length} ม้วน)`
+                            : `Relaxed match (${relaxedList.length})`}
+                        </span>
+                      </label>
+                      {currentBatch && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleAssignStockBatchToStagingItem(
+                              targetOrd.orderNo,
+                              targetItm.id,
+                              null
+                            )
+                          }
+                          className="h-[28px] px-2.5 rounded border border-red-500/40 bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-300 text-[11px] font-bold cursor-pointer"
+                        >
+                          {isThai ? "ล้าง Batch เดิม" : "Clear Batch"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Candidates Table */}
+                  <div className="max-h-[48vh] overflow-auto rounded-xl border border-slate-200 dark:border-[#1e3a5f]">
+                    <table className="w-full text-[11px]">
+                      <thead>
+                        <tr>
+                          <th>Batch no.</th>
+                          <th>Location</th>
+                          <th>Material No.</th>
+                          <th>{isThai ? "หนา Cert. / เป้าหมาย" : "Cert / Target"}</th>
+                          <th>{isThai ? "กว้าง" : "Width"}</th>
+                          <th className="text-right">{isThai ? "น้ำหนัก (kg)" : "Weight"}</th>
+                          <th>{isThai ? "ผู้ผลิต" : "Mill"}</th>
+                          <th>Grade</th>
+                          <th>{isThai ? "สถานะ" : "Status"}</th>
+                          <th className="text-center">{isThai ? "ใช้งาน" : "Action"}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {displayList.slice(0, 80).map((cand) => {
+                          const cBatch = cand.coil.batch.trim().toUpperCase();
+                          const isCurrent = cBatch === currentBatch;
+                          const reserved = reservedBatchesInStagingMap.get(cBatch);
+                          const reservedElsewhere = Boolean(
+                            reserved &&
+                              !(
+                                reserved.orderNo.toUpperCase() === targetOrd.orderNo.toUpperCase() &&
+                                reserved.itemId === targetItm.id
+                              )
+                          );
+
+                          return (
+                            <tr
+                              key={cBatch}
+                              className={
+                                isCurrent
+                                  ? "bg-blue-500/15 dark:bg-blue-900/30"
+                                  : reservedElsewhere
+                                  ? "opacity-55"
+                                  : ""
+                              }
+                            >
+                              <td className="font-mono font-extrabold text-blue-600 dark:text-blue-300 whitespace-nowrap">
+                                {cBatch}
+                              </td>
+                              <td className="font-mono font-bold whitespace-nowrap">
+                                {cand.hasWarehouseLocation ? (
+                                  <span className="text-sky-600 dark:text-sky-400">
+                                    {cand.coil.location}
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 font-normal">
+                                    {isThai ? "ยังไม่รับเข้า" : "Unlocated"}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="font-mono whitespace-nowrap">
+                                {cand.coil.materialNo || "-"}
+                              </td>
+                              <td className="font-mono whitespace-nowrap">
+                                {cand.coil.certThickness || "-"}
+                                {cand.coil.targetThickness && cand.coil.targetThickness !== "-"
+                                  ? ` / ${cand.coil.targetThickness}`
+                                  : ""}
+                              </td>
+                              <td className="font-mono whitespace-nowrap">
+                                {cand.coil.width || "-"}
+                              </td>
+                              <td className="font-mono font-bold text-right whitespace-nowrap">
+                                {Number(cand.coil.weightKg || 0).toLocaleString()}
+                              </td>
+                              <td className="font-mono whitespace-nowrap">
+                                {cand.coil.manufacturer || "-"}
+                              </td>
+                              <td className="font-bold whitespace-nowrap">
+                                {cand.coil.grade || "-"}
+                              </td>
+                              <td className="whitespace-nowrap">
+                                {reservedElsewhere ? (
+                                  <span className="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-600 dark:text-purple-300 text-[9.5px] font-bold">
+                                    {isThai
+                                      ? `ใช้ใน ${reserved!.orderNo}`
+                                      : `Used in ${reserved!.orderNo}`}
+                                  </span>
+                                ) : cand.aimDiff !== null ? (
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold ${
+                                      cand.exactAiming
+                                        ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                                        : "bg-sky-500/15 text-sky-600 dark:text-sky-300"
+                                    }`}
+                                  >
+                                    {cand.exactAiming ? "Aim ตรง" : `Aim ±${cand.aimDiff}`}
+                                  </span>
+                                ) : (
+                                  <span className="text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                                    {isThai ? "พร้อมใช้" : "Available"}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="text-center">
+                                <button
+                                  type="button"
+                                  disabled={reservedElsewhere}
+                                  onClick={() =>
+                                    handleAssignStockBatchToStagingItem(
+                                      targetOrd.orderNo,
+                                      targetItm.id,
+                                      cand.coil
+                                    )
+                                  }
+                                  className={`px-2.5 py-1 rounded text-[10.5px] font-bold transition-colors ${
+                                    isCurrent
+                                      ? "bg-emerald-600 text-white cursor-pointer"
+                                      : reservedElsewhere
+                                      ? "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
+                                      : "bg-blue-600 hover:bg-blue-500 text-white cursor-pointer"
+                                  }`}
+                                >
+                                  {isCurrent
+                                    ? isThai
+                                      ? "ใช้อยู่"
+                                      : "Selected"
+                                    : isThai
+                                    ? "เลือกใช้"
+                                    : "Select"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {displayList.length === 0 && (
+                          <tr>
+                            <td colSpan={10} className="text-center py-6 text-slate-400">
+                              {isThai
+                                ? "ไม่พบ Batch ที่ตรงเงื่อนไขในสต๊อก (ลองติ๊ก 'แสดงสต๊อกใกล้เคียง' ด้านบน)"
+                                : "No matching stock Batch found (try Relaxed match above)"}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* General Camera Barcode Scanner Modal (Inbound / Relocate / Stock Search) */}
       {isCameraOpen && (
