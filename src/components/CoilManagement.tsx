@@ -50,6 +50,7 @@ import {
   Keyboard,
   Truck,
   Send,
+  Filter,
 } from "lucide-react";
 import { CameraBarcodeScanner } from "./CameraBarcodeScanner";
 import { CoilWarehouse3DView } from "./coil3d/CoilWarehouse3DView";
@@ -1973,6 +1974,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [batchPickerSearch, setBatchPickerSearch] = useState<string>("");
   const [batchPickerRelaxed, setBatchPickerRelaxed] = useState<boolean>(false);
   const [inlineOrderRelaxedMap, setInlineOrderRelaxedMap] = useState<Record<string, boolean>>({});
+  const [pickListFloorPickedOnlyGlobal, setPickListFloorPickedOnlyGlobal] = useState<boolean>(false);
+  const [inlineOrderFloorPickedOnlyMap, setInlineOrderFloorPickedOnlyMap] = useState<
+    Record<string, boolean>
+  >({});
   const [pendingDeleteBatchesByOrder, setPendingDeleteBatchesByOrder] = useState<
     Record<string, string[]>
   >({});
@@ -7865,6 +7870,39 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
               {/* Machine-wide Actions (No Order Tabs!) */}
               <div className="flex flex-wrap items-center gap-1.5">
+                {machineFilteredOrders.length > 0 &&
+                  (() => {
+                    const totalMachineFloorPicked = machineFilteredOrders.reduce(
+                      (sum, o) => sum + (o.floorSelectedBatches || []).length,
+                      0
+                    );
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPickListFloorPickedOnlyGlobal((prev) => !prev);
+                          setInlineOrderFloorPickedOnlyMap({});
+                        }}
+                        className={`h-[28px] px-2.5 rounded-[4px] !text-[11px] font-semibold leading-none border flex items-center gap-1.5 cursor-pointer transition-colors whitespace-nowrap ${
+                          pickListFloorPickedOnlyGlobal
+                            ? "bg-indigo-600 hover:bg-indigo-500 border-indigo-600 text-white shadow-xs"
+                            : "border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                        }`}
+                        title={
+                          isThai
+                            ? "กรองแสดงเฉพาะ Batch ที่หน้างานเลือกแล้วทุกใบสั่งของเครื่องนี้"
+                            : "Filter all orders to show only Floor-Picked Batches"
+                        }
+                      >
+                        <Filter size={11} />
+                        <span>
+                          {isThai
+                            ? `กรอง: หน้างานเลือกแล้ว (${totalMachineFloorPicked})`
+                            : `Filter: Floor Picked (${totalMachineFloorPicked})`}
+                        </span>
+                      </button>
+                    );
+                  })()}
                 {machineFilteredOrders.some((o) => o.sentToFloor) && (
                   <button
                     type="button"
@@ -7931,9 +7969,25 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     (b) => removableSet.has(b)
                   );
                   const selectedToDeleteSet = new Set(selectedToDelete);
-                  const isAllRemovableChecked =
-                    removableBatches.length > 0 &&
-                    selectedToDelete.length === removableBatches.length;
+
+                  const floorSelectedSet = new Set(
+                    (ord.floorSelectedBatches || []).map((b) => b.trim().toUpperCase())
+                  );
+                  const floorPickedRowsCount = rows.filter((r) =>
+                    floorSelectedSet.has(r.batch.trim().toUpperCase())
+                  ).length;
+                  const isFloorPickedOnly =
+                    inlineOrderFloorPickedOnlyMap[ordKey] ?? pickListFloorPickedOnlyGlobal;
+                  const displayedRows = isFloorPickedOnly
+                    ? rows.filter((r) => floorSelectedSet.has(r.batch.trim().toUpperCase()))
+                    : rows;
+                  const visibleRemovableBatches = displayedRows
+                    .filter((r) => r.canRemove)
+                    .map((r) => r.batch);
+                  const visibleRemovableSet = new Set(visibleRemovableBatches);
+                  const isAllVisibleRemovableChecked =
+                    visibleRemovableBatches.length > 0 &&
+                    visibleRemovableBatches.every((b) => selectedToDeleteSet.has(b));
 
                   const firstItm = ord.items[0];
                   const floorSelectedCount = (ord.floorSelectedBatches || []).length;
@@ -8066,6 +8120,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                               ? isThai
                                 ? `รายการ Batch ตามแผน (มี ${rows.length} Batch — ล็อกใช้ตามแผน)`
                                 : `Plan-Locked Batch List (${rows.length} Batch)`
+                              : isFloorPickedOnly
+                              ? isThai
+                                ? `รายการ Batch ที่ใช้ได้ (หน้างานเลือกแล้ว ${displayedRows.length}/${rows.length} Batch)`
+                                : `Usable Stock Batches (Floor Picked ${displayedRows.length}/${rows.length})`
                               : isThai
                               ? `รายการ Batch ที่ใช้ได้ (มี ${rows.length} Batch)`
                               : `Usable Stock Batches (${rows.length} Batches)`}
@@ -8092,6 +8150,32 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         </div>
 
                         <div className="flex items-center gap-1.5 flex-wrap">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setInlineOrderFloorPickedOnlyMap((prev) => ({
+                                ...prev,
+                                [ordKey]: !isFloorPickedOnly,
+                              }))
+                            }
+                            className={`h-[24px] px-2 rounded-[4px] border text-[10.5px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                              isFloorPickedOnly
+                                ? "bg-indigo-600 hover:bg-indigo-500 border-indigo-600 text-white shadow-xs"
+                                : "border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300"
+                            }`}
+                            title={
+                              isThai
+                                ? "กรองแสดงเฉพาะ Batch ที่หน้างานเลือกแล้ว"
+                                : "Filter to show only Floor-Picked Batches"
+                            }
+                          >
+                            <Filter size={10} />
+                            <span>
+                              {isThai
+                                ? `หน้างานเลือกแล้ว (${floorPickedRowsCount})`
+                                : `Floor Picked (${floorPickedRowsCount})`}
+                            </span>
+                          </button>
                           {!allPlanLocked && (
                             <>
                               {selectedToDelete.length > 0 && (
@@ -8178,15 +8262,28 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           <thead>
                             <tr>
                               <th className="coil-col-center">
-                                {removableBatches.length > 0 ? (
+                                {visibleRemovableBatches.length > 0 ? (
                                   <input
                                     type="checkbox"
-                                    checked={isAllRemovableChecked}
+                                    checked={isAllVisibleRemovableChecked}
                                     onChange={(e) =>
-                                      setPendingDeleteBatchesByOrder((prev) => ({
-                                        ...prev,
-                                        [ordKey]: e.target.checked ? [...removableBatches] : [],
-                                      }))
+                                      setPendingDeleteBatchesByOrder((prev) => {
+                                        const current = prev[ordKey] || [];
+                                        if (e.target.checked) {
+                                          return {
+                                            ...prev,
+                                            [ordKey]: Array.from(
+                                              new Set([...current, ...visibleRemovableBatches])
+                                            ),
+                                          };
+                                        }
+                                        return {
+                                          ...prev,
+                                          [ordKey]: current.filter(
+                                            (b) => !visibleRemovableSet.has(b)
+                                          ),
+                                        };
+                                      })
                                     }
                                     title={isThai ? "เลือก/ยกเลิกทั้งหมด" : "Select all"}
                                     className="w-3.5 h-3.5 accent-rose-600 cursor-pointer align-middle"
@@ -8206,10 +8303,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             </tr>
                           </thead>
                           <tbody>
-                            {rows.map((row) => {
+                            {displayedRows.map((row) => {
                               const isChecked = selectedToDeleteSet.has(row.batch);
-                              const isPickedByFloor = (ord.floorSelectedBatches || []).includes(
-                                row.batch
+                              const isPickedByFloor = floorSelectedSet.has(
+                                row.batch.trim().toUpperCase()
                               );
                               return (
                                 <tr
@@ -8295,15 +8392,37 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                 </tr>
                               );
                             })}
-                            {rows.length === 0 && (
+                            {displayedRows.length === 0 && (
                               <tr>
                                 <td
                                   colSpan={5}
                                   className="coil-col-center py-4 text-[11px] text-slate-400"
                                 >
-                                  {isThai
-                                    ? "ไม่มี Batch คงเหลือในรายการที่ใช้ได้ของใบสั่งนี้"
-                                    : "No usable Batches remaining for this order"}
+                                  {isFloorPickedOnly && rows.length > 0 ? (
+                                    <div className="inline-flex items-center gap-2">
+                                      <span>
+                                        {isThai
+                                          ? "ยังไม่มี Batch ที่หน้างานเลือกในใบสั่งนี้"
+                                          : "No Floor-Picked Batches for this order yet"}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setInlineOrderFloorPickedOnlyMap((prev) => ({
+                                            ...prev,
+                                            [ordKey]: false,
+                                          }))
+                                        }
+                                        className="px-2 py-0.5 rounded bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-600 dark:text-indigo-300 font-bold cursor-pointer"
+                                      >
+                                        {isThai ? "แสดงทั้งหมด" : "Show All"}
+                                      </button>
+                                    </div>
+                                  ) : isThai ? (
+                                    "ไม่มี Batch คงเหลือในรายการที่ใช้ได้ของใบสั่งนี้"
+                                  ) : (
+                                    "No usable Batches remaining for this order"
+                                  )}
                                 </td>
                               </tr>
                             )}
