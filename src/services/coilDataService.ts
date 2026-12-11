@@ -132,6 +132,14 @@ export interface CoilStagingItem {
   isPlanLockedBatch?: boolean;
 }
 
+export interface CoilFloorCandidateBatch {
+  batch: string;
+  weightKg: number;
+  layout: string;
+  conditionText?: string;
+  isPlanLockedBatch?: boolean;
+}
+
 export interface CoilStagingOrder {
   id: string;
   orderNo: string;
@@ -140,11 +148,16 @@ export interface CoilStagingOrder {
   createdAt: string; // HH:mm:ss
   status: "pending" | "in_progress" | "completed";
   items: CoilStagingItem[];
+  plannedCoilQty?: number;
   remark?: string;
   isTemporary?: boolean;
   matchedOrderNo?: string;
   operatorDismissed?: boolean;
   excludedBatches?: string[];
+  sentToFloor?: boolean;
+  sentToFloorAt?: string;
+  floorCandidateBatches?: CoilFloorCandidateBatch[];
+  floorSelectedBatches?: string[];
   updatedAt: string;
 }
 
@@ -995,6 +1008,45 @@ function sanitizeCoilStagingPayload(order: CoilStagingOrder): CoilStagingOrder {
       )
     : [];
 
+  const cleanFloorCandidates: CoilFloorCandidateBatch[] = [];
+  if (Array.isArray(order.floorCandidateBatches)) {
+    const seenFloorBatches = new Set<string>();
+    order.floorCandidateBatches.forEach((cand) => {
+      const b = String(cand?.batch || "").trim().toUpperCase().slice(0, 64);
+      if (!b || seenFloorBatches.has(b)) return;
+      seenFloorBatches.add(b);
+      cleanFloorCandidates.push({
+        batch: b,
+        weightKg:
+          typeof cand.weightKg === "number" && Number.isFinite(cand.weightKg) && cand.weightKg >= 0
+            ? cand.weightKg
+            : 0,
+        layout: String(cand.layout || "-").trim().slice(0, 64) || "-",
+        conditionText: cand.conditionText
+          ? String(cand.conditionText).trim().slice(0, 256)
+          : undefined,
+        isPlanLockedBatch: cand.isPlanLockedBatch ? true : undefined,
+      });
+    });
+  }
+
+  const cleanFloorSelectedBatches = Array.isArray(order.floorSelectedBatches)
+    ? Array.from(
+        new Set(
+          order.floorSelectedBatches
+            .map((b) => String(b || "").trim().toUpperCase().slice(0, 64))
+            .filter(Boolean)
+        )
+      )
+    : [];
+
+  const resolvedPlannedCoilQty =
+    typeof order.plannedCoilQty === "number" &&
+    Number.isFinite(order.plannedCoilQty) &&
+    order.plannedCoilQty > 0
+      ? Math.round(order.plannedCoilQty)
+      : undefined;
+
   return stripUndefinedDeep({
     id: docId,
     orderNo: cleanOrderNo,
@@ -1003,11 +1055,17 @@ function sanitizeCoilStagingPayload(order: CoilStagingOrder): CoilStagingOrder {
     createdAt: String(order.createdAt || timeHms).slice(0, 64),
     status: resolvedStatus,
     items: cleanItems,
+    plannedCoilQty: resolvedPlannedCoilQty,
     remark: String(order.remark || "").slice(0, 256),
     isTemporary: Boolean(order.isTemporary || cleanOrderNo.startsWith("TEMP-")),
     matchedOrderNo: order.matchedOrderNo ? String(order.matchedOrderNo).trim().slice(0, 64) : undefined,
     operatorDismissed: Boolean(order.operatorDismissed),
     excludedBatches: cleanExcludedBatches.length > 0 ? cleanExcludedBatches : undefined,
+    sentToFloor: order.sentToFloor ? true : undefined,
+    sentToFloorAt: order.sentToFloorAt ? String(order.sentToFloorAt).trim().slice(0, 64) : undefined,
+    floorCandidateBatches: cleanFloorCandidates.length > 0 ? cleanFloorCandidates : undefined,
+    floorSelectedBatches:
+      cleanFloorSelectedBatches.length > 0 ? cleanFloorSelectedBatches : undefined,
     updatedAt: new Date().toISOString(),
   });
 }
