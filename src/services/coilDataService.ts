@@ -1547,6 +1547,46 @@ export async function batchSaveCoilInboundToCloud(
 // Mutations for Tab 3: -เตรียมเบิก (Staging / PickList Preparation)
 // ============================================================================
 
+function resolveSafeCoilStockLocationForSync(batch: string, sourceLocation?: string): {
+  location: string;
+  existsInLocalStock: boolean;
+} {
+  const cleanBatch = String(batch || "").trim().toUpperCase();
+  const cleanSource = String(sourceLocation || "").trim();
+  if (
+    cleanSource &&
+    cleanSource !== "-" &&
+    !cleanSource.includes("รอสแกน") &&
+    !cleanSource.includes("รอระบุ")
+  ) {
+    return { location: cleanSource.toUpperCase().slice(0, 64), existsInLocalStock: true };
+  }
+
+  const localOverrides = readLocalCoilStockOverrides();
+  const overrideRec = cleanBatch ? localOverrides[cleanBatch] : undefined;
+  if (overrideRec) {
+    const loc = String(overrideRec.location || "").trim();
+    return {
+      location: loc ? loc.toUpperCase().slice(0, 64) : "-",
+      existsInLocalStock: true,
+    };
+  }
+
+  const cachedStock = getAnyCoilCache<CoilStockRecord[]>(COIL_STOCK_COLLECTION) || [];
+  const cachedRec = cleanBatch
+    ? cachedStock.find((r) => String(r.batch || "").trim().toUpperCase() === cleanBatch)
+    : undefined;
+  if (cachedRec) {
+    const loc = String(cachedRec.location || "").trim();
+    return {
+      location: loc ? loc.toUpperCase().slice(0, 64) : "-",
+      existsInLocalStock: true,
+    };
+  }
+
+  return { location: "-", existsInLocalStock: false };
+}
+
 export async function saveCoilStagingOrderToCloud(
   order: CoilStagingOrder,
   syncStockStatus = true
@@ -1566,18 +1606,20 @@ export async function saveCoilStagingOrderToCloud(
         for (const item of cleanOrder.items) {
           if (item.status === "staged" && item.batch && item.batch !== "-") {
             const stockDocId = sanitizeDocId(`COIL-${item.batch}`);
+            const { location: safeLocation } = resolveSafeCoilStockLocationForSync(
+              item.batch,
+              item.sourceLocation
+            );
             const stockUpdate: Record<string, unknown> = {
               id: stockDocId,
-              batch: item.batch,
+              batch: item.batch.slice(0, 64),
+              location: safeLocation,
               status: "staged",
               stagedOrderNo: cleanOrder.orderNo,
               stagedMachineId: cleanOrder.machineId,
               stagedAt: item.stagedAt || timestamp,
               updatedAt: new Date().toISOString(),
             };
-            if (item.sourceLocation && item.sourceLocation !== "-" && !item.sourceLocation.includes("รอสแกน")) {
-              stockUpdate.location = item.sourceLocation;
-            }
             batch.set(
               doc(dbCoil, COIL_STOCK_COLLECTION, stockDocId),
               stockUpdate,
@@ -1590,7 +1632,7 @@ export async function saveCoilStagingOrderToCloud(
               batch: item.batch,
               coilNo: item.coilNo,
               weightKg: item.weightKg,
-              fromLocation: item.sourceLocation || "-",
+              fromLocation: safeLocation,
               toLocation: `STAGING (${cleanOrder.machineId})`,
               machineId: cleanOrder.machineId,
               orderNo: cleanOrder.orderNo,
@@ -1740,19 +1782,20 @@ export async function deleteCoilStagingOrderFromCloud(
 
       for (const item of order.items || []) {
         if (item.status === "staged" && item.batch && item.batch !== "-") {
+          const { location: safeLocation, existsInLocalStock } =
+            resolveSafeCoilStockLocationForSync(item.batch, item.sourceLocation);
+          if (!existsInLocalStock) continue;
           const stockDocId = sanitizeDocId(`COIL-${item.batch}`);
           const resetUpdate: Record<string, unknown> = {
             id: stockDocId,
-            batch: item.batch,
+            batch: String(item.batch).trim().toUpperCase().slice(0, 64),
+            location: safeLocation,
             status: "available",
             stagedOrderNo: "",
             stagedMachineId: "",
             stagedAt: "",
             updatedAt: new Date().toISOString(),
           };
-          if (item.sourceLocation && item.sourceLocation !== "-" && !item.sourceLocation.includes("รอสแกน")) {
-            resetUpdate.location = item.sourceLocation;
-          }
           batch.set(
             doc(dbCoil, COIL_STOCK_COLLECTION, stockDocId),
             resetUpdate,

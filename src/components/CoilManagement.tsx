@@ -4699,8 +4699,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       "info"
     );
 
-    // Persist in background (saves to local cache immediately + Firestore when quota allows)
-    void saveCoilStagingOrderToCloud(updatedOrder);
+    // Persist in background (saves to local cache immediately + Firestore coil_staging only)
+    void saveCoilStagingOrderToCloud(updatedOrder, false);
   };
 
   // Restore all previously excluded Batches for an Order (optimistic immediate UI update)
@@ -4728,7 +4728,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       "success"
     );
 
-    void saveCoilStagingOrderToCloud(updatedOrder);
+    void saveCoilStagingOrderToCloud(updatedOrder, false);
   };
 
   // Build updated order payload sending remaining usable Batches to Shop Floor (หน้างาน)
@@ -4801,7 +4801,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       "success"
     );
 
-    void saveCoilStagingOrderToCloud(updatedOrder);
+    void saveCoilStagingOrderToCloud(updatedOrder, false);
     onLogTransaction?.(
       `Sent ${candidateCount} usable Batches of Order ${order.orderNo} to Shop Floor (${order.machineId})`,
       order.orderNo,
@@ -5085,7 +5085,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       "success"
     );
 
-    void saveCoilStagingOrderToCloud(updatedOrder);
+    void saveCoilStagingOrderToCloud(updatedOrder, false);
     onLogTransaction?.(
       `Shop Floor selected ${effectiveSelected.length} Batch(es) for Order ${order.orderNo} (${order.machineId})`,
       order.orderNo,
@@ -7356,10 +7356,17 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             </div>
 
                             <div className="max-h-72 overflow-auto">
-                              <table className="w-full text-xs">
+                              <table className="coil-batch-table min-w-[680px] text-xs">
+                                <colgroup>
+                                  <col className="w-[48px]" />
+                                  <col className="w-[240px]" />
+                                  <col className="w-[135px]" />
+                                  <col className="w-[135px]" />
+                                  <col />
+                                </colgroup>
                                 <thead>
                                   <tr>
-                                    <th className="w-12 text-center">
+                                    <th className="coil-col-center">
                                       {selectableCandidateBatches.length > 0 ? (
                                         <input
                                           type="checkbox"
@@ -7372,18 +7379,20 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                             )
                                           }
                                           title={isThai ? "เลือก/ยกเลิกทั้งหมด" : "Select all"}
-                                          className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer"
+                                          className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer align-middle"
                                         />
                                       ) : (
                                         <span className="text-slate-400">-</span>
                                       )}
                                     </th>
-                                    <th>Batch</th>
-                                    <th className="text-right">
+                                    <th className="coil-col-left">Batch</th>
+                                    <th className="coil-col-right">
                                       {isThai ? "น้ำหนัก" : "Weight"}
                                     </th>
-                                    <th>Layout</th>
-                                    <th>{isThai ? "Text สภาพสินค้า" : "Condition Text"}</th>
+                                    <th className="coil-col-left">Layout</th>
+                                    <th className="coil-col-wrap">
+                                      {isThai ? "Text สภาพสินค้า" : "Condition Text"}
+                                    </th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -7406,7 +7415,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                             : "hover:bg-slate-50 dark:hover:bg-[#132647] cursor-pointer"
                                         }`}
                                       >
-                                        <td className="text-center">
+                                        <td className="coil-col-center">
                                           <input
                                             type="checkbox"
                                             checked={isChecked}
@@ -7416,10 +7425,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                               if (row.isLocked) return;
                                               handleToggleFloorSelectBatch(ord, row.batch);
                                             }}
-                                            className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                            className="w-3.5 h-3.5 accent-emerald-600 cursor-pointer align-middle disabled:opacity-50 disabled:cursor-not-allowed"
                                           />
                                         </td>
-                                        <td className="font-mono whitespace-nowrap">
+                                        <td className="coil-col-left font-mono">
                                           <div className="flex items-center gap-1.5 flex-wrap">
                                             <span
                                               className={`font-extrabold ${
@@ -7454,12 +7463,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                             ) : null}
                                           </div>
                                         </td>
-                                        <td className="font-mono font-bold text-right whitespace-nowrap">
+                                        <td className="coil-col-right font-mono font-bold tabular-nums whitespace-nowrap">
                                           {row.weightKg > 0
                                             ? `${row.weightKg.toLocaleString()} kg`
                                             : "-"}
                                         </td>
-                                        <td className="font-mono font-bold whitespace-nowrap">
+                                        <td className="coil-col-left font-mono font-bold whitespace-nowrap truncate">
                                           {row.layout && row.layout !== "-" ? (
                                             <span className="text-sky-600 dark:text-sky-400">
                                               {row.layout}
@@ -7468,7 +7477,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                             <span className="text-slate-400 font-normal">-</span>
                                           )}
                                         </td>
-                                        <td className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                                        <td className="coil-col-wrap font-mono text-[11px] text-slate-700 dark:text-slate-200">
                                           {row.conditionText || "-"}
                                         </td>
                                       </tr>
@@ -8158,10 +8167,17 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
                       {/* Upper Checkbox Batch Table ONLY (Bottom Batch Table Removed) */}
                       <div className="max-h-64 overflow-auto">
-                        <table className="w-full text-xs">
+                        <table className="coil-batch-table min-w-[680px] text-xs">
+                          <colgroup>
+                            <col className="w-[48px]" />
+                            <col className="w-[240px]" />
+                            <col className="w-[135px]" />
+                            <col className="w-[135px]" />
+                            <col />
+                          </colgroup>
                           <thead>
                             <tr>
-                              <th className="w-12 text-center">
+                              <th className="coil-col-center">
                                 {removableBatches.length > 0 ? (
                                   <input
                                     type="checkbox"
@@ -8173,16 +8189,20 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                       }))
                                     }
                                     title={isThai ? "เลือก/ยกเลิกทั้งหมด" : "Select all"}
-                                    className="w-3.5 h-3.5 accent-rose-600 cursor-pointer"
+                                    className="w-3.5 h-3.5 accent-rose-600 cursor-pointer align-middle"
                                   />
                                 ) : (
                                   <span className="text-slate-400">-</span>
                                 )}
                               </th>
-                              <th>Batch</th>
-                              <th className="text-right">{isThai ? "น้ำหนัก" : "Weight"}</th>
-                              <th>Layout</th>
-                              <th>{isThai ? "Text สภาพสินค้า" : "Condition Text"}</th>
+                              <th className="coil-col-left">Batch</th>
+                              <th className="coil-col-right">
+                                {isThai ? "น้ำหนัก" : "Weight"}
+                              </th>
+                              <th className="coil-col-left">Layout</th>
+                              <th className="coil-col-wrap">
+                                {isThai ? "Text สภาพสินค้า" : "Condition Text"}
+                              </th>
                             </tr>
                           </thead>
                           <tbody>
@@ -8206,7 +8226,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                       : "bg-emerald-500/5 dark:bg-emerald-950/15"
                                   }`}
                                 >
-                                  <td className="text-center">
+                                  <td className="coil-col-center">
                                     <input
                                       type="checkbox"
                                       checked={isChecked}
@@ -8216,10 +8236,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                         if (!row.canRemove) return;
                                         handleTogglePendingDeleteBatch(ordKey, row.batch);
                                       }}
-                                      className="w-3.5 h-3.5 accent-rose-600 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                      className="w-3.5 h-3.5 accent-rose-600 cursor-pointer align-middle disabled:opacity-40 disabled:cursor-not-allowed"
                                     />
                                   </td>
-                                  <td className="font-mono whitespace-nowrap">
+                                  <td className="coil-col-left font-mono">
                                     <div className="flex items-center gap-1.5 flex-wrap">
                                       <span
                                         className={`font-extrabold ${
@@ -8255,12 +8275,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                       )}
                                     </div>
                                   </td>
-                                  <td className="font-mono font-bold text-right whitespace-nowrap">
+                                  <td className="coil-col-right font-mono font-bold tabular-nums whitespace-nowrap">
                                     {row.weightKg > 0
                                       ? `${row.weightKg.toLocaleString()} kg`
                                       : "-"}
                                   </td>
-                                  <td className="font-mono font-bold whitespace-nowrap">
+                                  <td className="coil-col-left font-mono font-bold whitespace-nowrap truncate">
                                     {row.layout && row.layout !== "-" ? (
                                       <span className="text-sky-600 dark:text-sky-400">
                                         {row.layout}
@@ -8269,7 +8289,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                                       <span className="text-slate-400 font-normal">-</span>
                                     )}
                                   </td>
-                                  <td className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                                  <td className="coil-col-wrap font-mono text-[11px] text-slate-700 dark:text-slate-200">
                                     {row.conditionText || "-"}
                                   </td>
                                 </tr>
@@ -8279,7 +8299,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                               <tr>
                                 <td
                                   colSpan={5}
-                                  className="text-center py-4 text-[11px] text-slate-400"
+                                  className="coil-col-center py-4 text-[11px] text-slate-400"
                                 >
                                   {isThai
                                     ? "ไม่มี Batch คงเหลือในรายการที่ใช้ได้ของใบสั่งนี้"

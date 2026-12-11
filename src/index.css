@@ -143,6 +143,52 @@ table.rm-stock-table tbody td.rm-col-right {
   text-align: right !important;
 }
 
+/* Coil Pick List & Shop Floor Batch tables: exact header-to-cell alignment and uniform column widths across stacked orders */
+table.coil-batch-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+table.coil-batch-table thead th,
+table.coil-batch-table tbody td {
+  padding: 7px 12px !important;
+  vertical-align: middle;
+  box-sizing: border-box;
+}
+
+table.coil-batch-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  white-space: nowrap;
+}
+
+table.coil-batch-table thead th.coil-col-left,
+table.coil-batch-table tbody td.coil-col-left {
+  text-align: left !important;
+}
+
+table.coil-batch-table thead th.coil-col-center,
+table.coil-batch-table tbody td.coil-col-center {
+  text-align: center !important;
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+table.coil-batch-table thead th.coil-col-right,
+table.coil-batch-table tbody td.coil-col-right {
+  text-align: right !important;
+  padding-right: 20px !important;
+}
+
+table.coil-batch-table thead th.coil-col-wrap,
+table.coil-batch-table tbody td.coil-col-wrap {
+  text-align: left !important;
+  white-space: normal;
+  word-break: break-word;
+}
+
 /* TMT Weight Ticket Printing Rules */
 @media print {
   body.printing-weight-ticket > *:not(#tmt-weight-ticket-print-portal) {
