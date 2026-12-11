@@ -1542,7 +1542,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [stockBayFilter, setStockBayFilter] = useState<string>("ALL");
   const [stockGradeFilter, setStockGradeFilter] = useState<string>("ALL");
   const [stockStatusFilter, setStockStatusFilter] = useState<"ACTIVE" | "available" | "staged" | "issued" | "ALL">("ACTIVE");
-  const [stockVisibleLimit, setStockVisibleLimit] = useState<number>(200);
+  const STOCK_PAGE_SIZE = 25;
+  const [stockPage, setStockPage] = useState<number>(1);
   const [coilSapMap, setCoilSapMap] = useState<Map<string, CoilSapMasterItem>>(() => new Map());
   const [coilSapChunkCount, setCoilSapChunkCount] = useState<number>(0);
   const [isSapModalOpen, setIsSapModalOpen] = useState<boolean>(false);
@@ -1927,8 +1928,31 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       return;
     }
 
-    const existingRecord = coilStock.find((c) => c.batch.toUpperCase() === rawCode);
-    const sapMaster = coilSapMap.get(rawCode);
+    let resolvedBatch = rawCode;
+    let existingRecord = coilStock.find((c) => c.batch.toUpperCase() === rawCode);
+    let sapMaster = coilSapMap.get(rawCode);
+
+    // Fallback: if operator scanned a Coil No. instead of Batch, resolve to matching SAP/Stock Batch
+    if (!existingRecord && !sapMaster) {
+      const byCoilNoStock = coilStock.find(
+        (c) => c.coilNo && c.coilNo !== "-" && c.coilNo.toUpperCase() === rawCode
+      );
+      if (byCoilNoStock) {
+        existingRecord = byCoilNoStock;
+        resolvedBatch = byCoilNoStock.batch.toUpperCase();
+        sapMaster = coilSapMap.get(resolvedBatch);
+      } else {
+        for (const [bKey, sapItem] of coilSapMap.entries()) {
+          if (sapItem.coilNo && sapItem.coilNo !== "-" && sapItem.coilNo.toUpperCase() === rawCode) {
+            sapMaster = sapItem;
+            resolvedBatch = bKey;
+            existingRecord = coilStock.find((c) => c.batch.toUpperCase() === resolvedBatch);
+            break;
+          }
+        }
+      }
+    }
+
     const hasExistingSap = Boolean(existingRecord?.hasSapData || sapMaster);
     const preservedWeight =
       sapMaster && sapMaster.weightKg > 0
@@ -1942,10 +1966,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     setInboundManualLocationOverride(null);
     focusInboundBatchInput();
 
-    const { timestamp } = formatNowTimestamp();
+    const { timestamp, dateYmd } = formatNowTimestamp();
     const saved = await saveCoilInboundToCloud({
-      id: `COIL-${rawCode}`,
-      batch: rawCode,
+      id: `COIL-${resolvedBatch}`,
+      batch: resolvedBatch,
       coilNo:
         sapMaster?.coilNo && sapMaster.coilNo !== "-"
           ? sapMaster.coilNo
@@ -2019,6 +2043,37 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       hasSapData: hasExistingSap,
       scanTimestamp: timestamp,
     });
+
+    // Immediately update local React state so Stock, Layout occupancy, and 3D Warehouse reflect the new Layout right away
+    setCoilStock((prev) => {
+      const savedKey = saved.batch.toUpperCase();
+      const filtered = prev.filter((c) => c.batch.toUpperCase() !== savedKey);
+      return [saved, ...filtered];
+    });
+    setCoilTransactions((prev) => [
+      {
+        id: `CTX-INBOUND-${saved.batch}-${Date.now()}`,
+        txType: "inbound",
+        batch: saved.batch,
+        coilNo: saved.coilNo,
+        weightKg: saved.weightKg,
+        fromLocation:
+          saved.inboundType === "internal" ? saved.machine || "SM01" : saved.manufacturer || "SUPPLIER",
+        toLocation: saved.location,
+        machineId: saved.machine,
+        orderNo: saved.orderNo,
+        grade: saved.grade,
+        thickness: saved.certThickness,
+        width: saved.width,
+        manufacturer: saved.manufacturer,
+        operator: "ADMIN",
+        remark: saved.remark || "รับเข้าเหล็กม้วนเข้าคลัง",
+        timestamp: saved.scanTimestamp,
+        dateYmd,
+        updatedAt: saved.updatedAt,
+      },
+      ...prev.slice(0, 299),
+    ]);
 
     playBeep("success");
     showToast(
@@ -3080,12 +3135,20 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     setOperatorBarcodeInput("");
     setTimeout(() => operatorScannerInputRef.current?.focus(), 60);
 
-    await issueCoilToMachineInCloud({
+    const updatedIssuedStock = await issueCoilToMachineInCloud({
       stockRecord: effectiveStockRecord,
       machineId: selectedMachineId,
       orderNo: foundInCurrentMachineOrder.orderNo,
       issueWeightKg,
       stagingOrder: foundInCurrentMachineOrder,
+    });
+
+    setCoilStock((prev) => {
+      const issuedKey = updatedIssuedStock.batch.toUpperCase();
+      return [
+        updatedIssuedStock,
+        ...prev.filter((c) => c.batch.toUpperCase() !== issuedKey),
+      ];
     });
 
     onLogTransaction?.(
@@ -3188,10 +3251,19 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       return;
     }
 
-    await relocateCoilsInCloud({
+    const movedRecords = await relocateCoilsInCloud({
       coils: coilsToMove,
       targetLocation: target,
     });
+
+    if (movedRecords.length > 0) {
+      setCoilStock((prev) => {
+        const movedMap = new Map<string, CoilStockRecord>();
+        movedRecords.forEach((rec) => movedMap.set(rec.batch.toUpperCase(), rec));
+        const untouched = prev.filter((c) => !movedMap.has(c.batch.toUpperCase()));
+        return [...movedRecords, ...untouched];
+      });
+    }
 
     setSelectedRelocateBatches([]);
     playBeep("success");
@@ -3305,7 +3377,15 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       });
     });
 
-    return Array.from(byBatch.values());
+    return Array.from(byBatch.values()).sort((a, b) => {
+      const aHasLoc = Boolean(a.location && a.location.trim() && a.location.trim() !== "-");
+      const bHasLoc = Boolean(b.location && b.location.trim() && b.location.trim() !== "-");
+      if (aHasLoc !== bHasLoc) return aHasLoc ? -1 : 1;
+      const aTime = String(a.scanTimestamp || a.updatedAt || "");
+      const bTime = String(b.scanTimestamp || b.updatedAt || "");
+      if (aTime !== bTime) return bTime.localeCompare(aTime);
+      return a.batch.localeCompare(b.batch);
+    });
   }, [coilStock, coilSapMap]);
 
   const stockBalanceActiveCoils = useMemo(
@@ -3343,7 +3423,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   }, [stockBalanceRecords]);
 
   useEffect(() => {
-    setStockVisibleLimit(200);
+    setStockPage(1);
   }, [stockStatusFilter, stockBayFilter, stockGradeFilter, stockSearch]);
 
   const filteredStockRows = useMemo(() => {
@@ -6580,7 +6660,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredStockRows.slice(0, stockVisibleLimit).map((c) => {
+                  {(() => {
+                    const totalStockPages = Math.max(1, Math.ceil(filteredStockRows.length / STOCK_PAGE_SIZE));
+                    const safeStockPage = Math.min(Math.max(1, stockPage), totalStockPages);
+                    const startIdx = (safeStockPage - 1) * STOCK_PAGE_SIZE;
+                    return filteredStockRows.slice(startIdx, startIdx + STOCK_PAGE_SIZE);
+                  })().map((c) => {
                     const formattedThick = formatSapThickness(c.certThickness);
                     const formattedTarget = formatSapThickness(c.targetThickness);
                     const formattedWidth = formatSapWidth(c.width);
@@ -6694,33 +6779,86 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </table>
             </div>
 
-            {filteredStockRows.length > 0 && (
-              <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-[#f9fbfc] dark:bg-[#0d1b33]">
-                <span>
-                  {isThai
-                    ? `แสดง ${Math.min(stockVisibleLimit, filteredStockRows.length).toLocaleString()} จากทั้งหมด ${filteredStockRows.length.toLocaleString()} รายการ`
-                    : `Showing ${Math.min(stockVisibleLimit, filteredStockRows.length).toLocaleString()} of ${filteredStockRows.length.toLocaleString()} items`}
-                </span>
-                {filteredStockRows.length > stockVisibleLimit && (
-                  <div className="flex items-center gap-1.5">
+            {filteredStockRows.length > 0 && (() => {
+              const totalStockPages = Math.max(1, Math.ceil(filteredStockRows.length / STOCK_PAGE_SIZE));
+              const safeStockPage = Math.min(Math.max(1, stockPage), totalStockPages);
+              const startNum = (safeStockPage - 1) * STOCK_PAGE_SIZE + 1;
+              const endNum = Math.min(safeStockPage * STOCK_PAGE_SIZE, filteredStockRows.length);
+
+              const maxPageButtons = 5;
+              let pageStart = Math.max(1, safeStockPage - Math.floor(maxPageButtons / 2));
+              const pageEnd = Math.min(totalStockPages, pageStart + maxPageButtons - 1);
+              pageStart = Math.max(1, pageEnd - maxPageButtons + 1);
+              const pageNumbers: number[] = [];
+              for (let p = pageStart; p <= pageEnd; p++) {
+                pageNumbers.push(p);
+              }
+
+              return (
+                <div className="px-3.5 py-2.5 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-[#f9fbfc] dark:bg-[#0d1b33]">
+                  <span>
+                    {isThai
+                      ? `แสดง ${startNum.toLocaleString()}–${endNum.toLocaleString()} จากทั้งหมด ${filteredStockRows.length.toLocaleString()} รายการ (หน้า ${safeStockPage.toLocaleString()} / ${totalStockPages.toLocaleString()} • 25 รายการ/หน้า)`
+                      : `Showing ${startNum.toLocaleString()}–${endNum.toLocaleString()} of ${filteredStockRows.length.toLocaleString()} items (Page ${safeStockPage.toLocaleString()} / ${totalStockPages.toLocaleString()} • 25/page)`}
+                  </span>
+
+                  <div className="flex items-center gap-1">
                     <button
                       type="button"
-                      onClick={() => setStockVisibleLimit((v) => v + 200)}
-                      className="h-[26px] px-2.5 rounded-[4px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer"
+                      disabled={safeStockPage <= 1}
+                      onClick={() => setStockPage(1)}
+                      title={isThai ? "หน้าแรก" : "First page"}
+                      className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
                     >
-                      {isThai ? "+ แสดงเพิ่มอีก 200 รายการ" : "+ Load 200 More"}
+                      <ChevronsLeft size={13} />
                     </button>
                     <button
                       type="button"
-                      onClick={() => setStockVisibleLimit(filteredStockRows.length)}
-                      className="h-[26px] px-2.5 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] cursor-pointer"
+                      disabled={safeStockPage <= 1}
+                      onClick={() => setStockPage((p) => Math.max(1, p - 1))}
+                      className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
                     >
-                      {isThai ? `แสดงทั้งหมด (${filteredStockRows.length.toLocaleString()})` : "Show All"}
+                      <ChevronLeft size={13} />
+                      <span>{isThai ? "ก่อนหน้า" : "Prev"}</span>
+                    </button>
+
+                    {pageNumbers.map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        onClick={() => setStockPage(p)}
+                        className={`h-[26px] min-w-[26px] px-2 rounded-[4px] font-mono font-bold cursor-pointer ${
+                          p === safeStockPage
+                            ? "bg-cyan-600 text-white"
+                            : "border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646]"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+
+                    <button
+                      type="button"
+                      disabled={safeStockPage >= totalStockPages}
+                      onClick={() => setStockPage((p) => Math.min(totalStockPages, p + 1))}
+                      className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <span>{isThai ? "ถัดไป" : "Next"}</span>
+                      <ChevronRight size={13} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={safeStockPage >= totalStockPages}
+                      onClick={() => setStockPage(totalStockPages)}
+                      title={isThai ? "หน้าสุดท้าย" : "Last page"}
+                      className="h-[26px] px-2 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center cursor-pointer"
+                    >
+                      <ChevronsRight size={13} />
                     </button>
                   </div>
-                )}
-              </div>
-            )}
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

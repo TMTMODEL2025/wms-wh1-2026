@@ -331,6 +331,164 @@ export function invalidateCoilMemoryCache(keyOrPrefix?: string): void {
   }
 }
 
+// ============================================================================
+// Local Stock Override Store (Quota-Resilient Cache for Scanned Layouts)
+// Preserves inbound Layouts, relocations, and issues locally when Firestore
+// write quota is temporarily exhausted or in non-realtime mode.
+// ============================================================================
+const COIL_LOCAL_STOCK_OVERRIDES_KEY = "tmt_wms_coil_local_stock_overrides_v1";
+const MAX_LOCAL_COIL_OVERRIDES = 500;
+
+function readLocalCoilStockOverrides(): Record<string, CoilStockRecord> {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = window.localStorage.getItem(COIL_LOCAL_STOCK_OVERRIDES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, CoilStockRecord>;
+    }
+    return {};
+  } catch {
+    return {};
+  }
+}
+
+function writeLocalCoilStockOverrides(map: Record<string, CoilStockRecord>): void {
+  if (typeof window === "undefined") return;
+  try {
+    const entries = Object.entries(map);
+    if (entries.length === 0) {
+      window.localStorage.removeItem(COIL_LOCAL_STOCK_OVERRIDES_KEY);
+      return;
+    }
+    const trimmed =
+      entries.length > MAX_LOCAL_COIL_OVERRIDES
+        ? Object.fromEntries(
+            entries
+              .sort((a, b) =>
+                String(b[1].updatedAt || b[1].scanTimestamp || "").localeCompare(
+                  String(a[1].updatedAt || a[1].scanTimestamp || "")
+                )
+              )
+              .slice(0, MAX_LOCAL_COIL_OVERRIDES)
+          )
+        : map;
+    window.localStorage.setItem(COIL_LOCAL_STOCK_OVERRIDES_KEY, JSON.stringify(trimmed));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+function upsertLocalCoilStockOverrides(records: CoilStockRecord[]): void {
+  if (!records || records.length === 0) return;
+  const current = readLocalCoilStockOverrides();
+  for (const rec of records) {
+    const key = String(rec.batch || "").trim().toUpperCase();
+    if (key) {
+      current[key] = rec;
+    }
+  }
+  writeLocalCoilStockOverrides(current);
+}
+
+function removeLocalCoilStockOverrides(batches: string[]): void {
+  if (!batches || batches.length === 0) return;
+  const current = readLocalCoilStockOverrides();
+  let changed = false;
+  for (const b of batches) {
+    const key = String(b || "").trim().toUpperCase();
+    if (key && key in current) {
+      delete current[key];
+      changed = true;
+    }
+  }
+  if (changed) {
+    writeLocalCoilStockOverrides(current);
+  }
+}
+
+function clearLocalCoilStockOverrides(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(COIL_LOCAL_STOCK_OVERRIDES_KEY);
+  } catch {
+    // ignore storage error
+  }
+}
+
+function hasAssignedLayout(loc: unknown): boolean {
+  const s = String(loc ?? "").trim().toUpperCase();
+  return Boolean(s && s !== "-");
+}
+
+function mergeLocalCoilStockOverrides(baseRecords: CoilStockRecord[]): CoilStockRecord[] {
+  const overrides = readLocalCoilStockOverrides();
+  const overrideKeys = Object.keys(overrides);
+  if (overrideKeys.length === 0) return baseRecords;
+
+  const byBatch = new Map<string, CoilStockRecord>();
+  for (const rec of baseRecords) {
+    const key = String(rec.batch || "").trim().toUpperCase();
+    if (key) byBatch.set(key, rec);
+  }
+
+  for (const [key, localRec] of Object.entries(overrides)) {
+    const cloudRec = byBatch.get(key);
+    if (!cloudRec) {
+      byBatch.set(key, localRec);
+      continue;
+    }
+    const localUpdated = String(localRec.updatedAt || "");
+    const cloudUpdated = String(cloudRec.updatedAt || "");
+    const localHasLayout = hasAssignedLayout(localRec.location);
+    const cloudHasLayout = hasAssignedLayout(cloudRec.location);
+
+    if (
+      (localUpdated && (!cloudUpdated || localUpdated >= cloudUpdated)) ||
+      (localHasLayout && !cloudHasLayout)
+    ) {
+      byBatch.set(key, {
+        ...cloudRec,
+        ...localRec,
+        location: localHasLayout ? localRec.location : cloudRec.location,
+      });
+    }
+  }
+
+  return Array.from(byBatch.values());
+}
+
+function upsertCoilStockMemoryCache(records: CoilStockRecord[]): void {
+  if (!records || records.length === 0) return;
+  const existing = getAnyCoilCache<CoilStockRecord[]>(COIL_STOCK_COLLECTION);
+  if (!existing) return;
+  const byBatch = new Map<string, CoilStockRecord>();
+  for (const rec of existing) {
+    const key = String(rec.batch || "").trim().toUpperCase();
+    if (key) byBatch.set(key, rec);
+  }
+  for (const rec of records) {
+    const key = String(rec.batch || "").trim().toUpperCase();
+    if (key) byBatch.set(key, rec);
+  }
+  setCoilCache(COIL_STOCK_COLLECTION, Array.from(byBatch.values()));
+}
+
+function prependCoilTxMemoryCache(txs: CoilTransactionRecord[]): void {
+  if (!txs || txs.length === 0) return;
+  const existing = getAnyCoilCache<CoilTransactionRecord[]>(COIL_TRANSACTIONS_COLLECTION);
+  if (!existing) return;
+  const byId = new Map<string, CoilTransactionRecord>();
+  for (const tx of txs) {
+    byId.set(tx.id, tx);
+  }
+  for (const tx of existing) {
+    if (!byId.has(tx.id)) byId.set(tx.id, tx);
+  }
+  setCoilCache(COIL_TRANSACTIONS_COLLECTION, Array.from(byId.values()).slice(0, 300));
+}
+
 async function runCoilFirestoreWriteWithGuard(
   writeFn: () => Promise<void>,
   opType: OperationType,
@@ -650,9 +808,10 @@ export function subscribeToCoilStock(
 
   const sortAndEmit = (raw: CoilStockRecord[]) => {
     if (isDisposed) return;
+    const mergedRaw = mergeLocalCoilStockOverrides(raw);
     const filtered = options?.onlyPositiveStock
-      ? raw.filter((r) => (Number(r.weightKg) || 0) > 0 && r.status !== "issued")
-      : raw;
+      ? mergedRaw.filter((r) => (Number(r.weightKg) || 0) > 0 && r.status !== "issued")
+      : mergedRaw;
     const sorted = [...filtered].sort((a, b) =>
       String(b.scanTimestamp || "").localeCompare(String(a.scanTimestamp || ""))
     );
@@ -688,6 +847,11 @@ export function subscribeToCoilStock(
       })
       .catch((error) => {
         if (isDisposed) return;
+        const fallback = getAnyCoilCache<CoilStockRecord[]>(COIL_STOCK_COLLECTION) || [];
+        const mergedFallback = mergeLocalCoilStockOverrides(fallback);
+        if (mergedFallback.length > 0) {
+          sortAndEmit(mergedFallback);
+        }
         onError?.(error);
         handleFirestoreError(error, OperationType.GET, COIL_STOCK_COLLECTION);
       });
@@ -1015,7 +1179,12 @@ export async function saveCoilInboundToCloud(
     timestamp: stockPayload.scanTimestamp,
   });
 
-  await runCoilFirestoreWriteWithGuard(
+  // Persist locally & warm memory cache immediately so Layout shows even when offline or quota-paused
+  upsertLocalCoilStockOverrides([stockPayload]);
+  upsertCoilStockMemoryCache([stockPayload]);
+  prependCoilTxMemoryCache([txPayload]);
+
+  const committed = await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
       batch.set(doc(dbCoil, COIL_STOCK_COLLECTION, stockPayload.id), stockPayload, { merge: true });
@@ -1025,6 +1194,10 @@ export async function saveCoilInboundToCloud(
     OperationType.WRITE,
     `${COIL_STOCK_COLLECTION}/${stockPayload.id}`
   );
+
+  if (committed) {
+    removeLocalCoilStockOverrides([stockPayload.batch]);
+  }
 
   return stockPayload;
 }
@@ -1039,28 +1212,36 @@ export async function batchSaveCoilInboundToCloud(
       status: "available",
     })
   );
+  const txPayloads = stockPayloads.map((s) =>
+    sanitizeCoilTransactionPayload({
+      txType: "inbound",
+      batch: s.batch,
+      coilNo: s.coilNo,
+      weightKg: s.weightKg,
+      fromLocation: s.manufacturer || "SUPPLIER",
+      toLocation: s.location,
+      machineId: s.machine,
+      orderNo: s.orderNo,
+      grade: s.grade,
+      thickness: s.certThickness,
+      width: s.width,
+      manufacturer: s.manufacturer,
+      remark: "นำเข้าข้อมูลเหล็กม้วนแบบกลุ่ม (Batch Import)",
+      timestamp: s.scanTimestamp,
+    })
+  );
 
-  await runCoilFirestoreWriteWithGuard(
+  upsertLocalCoilStockOverrides(stockPayloads);
+  upsertCoilStockMemoryCache(stockPayloads);
+  prependCoilTxMemoryCache(txPayloads);
+
+  const committed = await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
-      for (const s of stockPayloads) {
+      for (let i = 0; i < stockPayloads.length; i++) {
+        const s = stockPayloads[i];
+        const tx = txPayloads[i];
         batch.set(doc(dbCoil, COIL_STOCK_COLLECTION, s.id), s, { merge: true });
-        const tx = sanitizeCoilTransactionPayload({
-          txType: "inbound",
-          batch: s.batch,
-          coilNo: s.coilNo,
-          weightKg: s.weightKg,
-          fromLocation: s.manufacturer || "SUPPLIER",
-          toLocation: s.location,
-          machineId: s.machine,
-          orderNo: s.orderNo,
-          grade: s.grade,
-          thickness: s.certThickness,
-          width: s.width,
-          manufacturer: s.manufacturer,
-          remark: "นำเข้าข้อมูลเหล็กม้วนแบบกลุ่ม (Batch Import)",
-          timestamp: s.scanTimestamp,
-        });
         batch.set(doc(dbCoil, COIL_TRANSACTIONS_COLLECTION, tx.id), tx, { merge: true });
       }
       await batch.commit();
@@ -1068,6 +1249,10 @@ export async function batchSaveCoilInboundToCloud(
     OperationType.WRITE,
     COIL_STOCK_COLLECTION
   );
+
+  if (committed) {
+    removeLocalCoilStockOverrides(stockPayloads.map((s) => s.batch));
+  }
 
   return stockPayloads;
 }
@@ -1288,7 +1473,7 @@ export async function issueCoilToMachineInCloud(params: {
   issueWeightKg?: number;
   stagingOrder?: CoilStagingOrder | null;
   remark?: string;
-}): Promise<void> {
+}): Promise<CoilStockRecord> {
   const { stockRecord, machineId, orderNo, issueWeightKg, stagingOrder, remark } = params;
   const { timestamp } = formatNowTimestamp();
   const actualIssuedWeight =
@@ -1328,7 +1513,11 @@ export async function issueCoilToMachineInCloud(params: {
     timestamp,
   });
 
-  await runCoilFirestoreWriteWithGuard(
+  upsertLocalCoilStockOverrides([updatedStock]);
+  upsertCoilStockMemoryCache([updatedStock]);
+  prependCoilTxMemoryCache([txPayload]);
+
+  const committed = await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
       batch.set(doc(dbCoil, COIL_STOCK_COLLECTION, updatedStock.id), updatedStock, { merge: true });
@@ -1354,6 +1543,12 @@ export async function issueCoilToMachineInCloud(params: {
     OperationType.WRITE,
     `${COIL_STOCK_COLLECTION}/${updatedStock.id}`
   );
+
+  if (committed) {
+    removeLocalCoilStockOverrides([updatedStock.batch]);
+  }
+
+  return updatedStock;
 }
 
 // ============================================================================
@@ -1364,48 +1559,69 @@ export async function relocateCoilsInCloud(params: {
   coils: CoilStockRecord[];
   targetLocation: string;
   remark?: string;
-}): Promise<void> {
+}): Promise<CoilStockRecord[]> {
   const { coils, targetLocation, remark } = params;
-  if (coils.length === 0 || !targetLocation.trim()) return;
+  if (coils.length === 0 || !targetLocation.trim()) return [];
   const cleanTarget = targetLocation.trim().toUpperCase().slice(0, 64);
   const { timestamp } = formatNowTimestamp();
 
-  await runCoilFirestoreWriteWithGuard(
+  const updatedRecords: CoilStockRecord[] = [];
+  const txPayloads: CoilTransactionRecord[] = [];
+
+  for (const c of coils) {
+    const prevLoc = c.location || "CL1-A01";
+    const updatedStock = sanitizeCoilStockPayload({
+      ...c,
+      previousLocation: prevLoc,
+      location: cleanTarget,
+      scanTimestamp: timestamp,
+    });
+    updatedRecords.push(updatedStock);
+
+    txPayloads.push(
+      sanitizeCoilTransactionPayload({
+        txType: "relocate",
+        batch: c.batch,
+        coilNo: c.coilNo,
+        weightKg: c.weightKg,
+        fromLocation: prevLoc,
+        toLocation: cleanTarget,
+        grade: c.grade,
+        thickness: c.certThickness,
+        width: c.width,
+        manufacturer: c.manufacturer,
+        remark: remark || `ย้าย Layout จาก ${prevLoc} ไปยัง ${cleanTarget}`,
+        timestamp,
+      })
+    );
+  }
+
+  upsertLocalCoilStockOverrides(updatedRecords);
+  upsertCoilStockMemoryCache(updatedRecords);
+  prependCoilTxMemoryCache(txPayloads);
+
+  const committed = await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
-      for (const c of coils) {
-        const prevLoc = c.location || "CL1-A01";
-        const updatedStock = sanitizeCoilStockPayload({
-          ...c,
-          previousLocation: prevLoc,
-          location: cleanTarget,
-          scanTimestamp: timestamp,
-        });
-        batch.set(doc(dbCoil, COIL_STOCK_COLLECTION, updatedStock.id), updatedStock, {
+      for (let i = 0; i < updatedRecords.length; i++) {
+        batch.set(doc(dbCoil, COIL_STOCK_COLLECTION, updatedRecords[i].id), updatedRecords[i], {
           merge: true,
         });
-
-        const tx = sanitizeCoilTransactionPayload({
-          txType: "relocate",
-          batch: c.batch,
-          coilNo: c.coilNo,
-          weightKg: c.weightKg,
-          fromLocation: prevLoc,
-          toLocation: cleanTarget,
-          grade: c.grade,
-          thickness: c.certThickness,
-          width: c.width,
-          manufacturer: c.manufacturer,
-          remark: remark || `ย้าย Layout จาก ${prevLoc} ไปยัง ${cleanTarget}`,
-          timestamp,
+        batch.set(doc(dbCoil, COIL_TRANSACTIONS_COLLECTION, txPayloads[i].id), txPayloads[i], {
+          merge: true,
         });
-        batch.set(doc(dbCoil, COIL_TRANSACTIONS_COLLECTION, tx.id), tx, { merge: true });
       }
       await batch.commit();
     },
     OperationType.WRITE,
     COIL_STOCK_COLLECTION
   );
+
+  if (committed) {
+    removeLocalCoilStockOverrides(updatedRecords.map((r) => r.batch));
+  }
+
+  return updatedRecords;
 }
 
 export async function saveCoilLayoutZoneToCloud(zone: CoilLayoutZone): Promise<void> {
@@ -1453,7 +1669,7 @@ export async function returnCoilToStockInCloud(
   coil: CoilStockRecord,
   returnLocation?: string,
   returnWeightKg?: number
-): Promise<void> {
+): Promise<CoilStockRecord> {
   const { timestamp } = formatNowTimestamp();
   const targetLoc = (returnLocation || coil.location || "CL1-A01").trim().toUpperCase();
   const restoredWeight =
@@ -1489,7 +1705,11 @@ export async function returnCoilToStockInCloud(
     timestamp,
   });
 
-  await runCoilFirestoreWriteWithGuard(
+  upsertLocalCoilStockOverrides([updated]);
+  upsertCoilStockMemoryCache([updated]);
+  prependCoilTxMemoryCache([tx]);
+
+  const committed = await runCoilFirestoreWriteWithGuard(
     async () => {
       const batch = writeBatch(dbCoil);
       batch.set(doc(dbCoil, COIL_STOCK_COLLECTION, updated.id), updated, { merge: true });
@@ -1499,10 +1719,20 @@ export async function returnCoilToStockInCloud(
     OperationType.WRITE,
     `${COIL_STOCK_COLLECTION}/${updated.id}`
   );
+
+  if (committed) {
+    removeLocalCoilStockOverrides([updated.batch]);
+  }
+
+  return updated;
 }
 
 export async function deleteCoilStockFromCloud(id: string): Promise<void> {
   const docId = sanitizeDocId(id);
+  const batchFromId = docId.replace(/^COIL-/i, "").trim().toUpperCase();
+  if (batchFromId) {
+    removeLocalCoilStockOverrides([batchFromId]);
+  }
   await runCoilFirestoreWriteWithGuard(
     () => deleteDoc(doc(dbCoil, COIL_STOCK_COLLECTION, docId)),
     OperationType.DELETE,
@@ -1579,8 +1809,10 @@ async function deleteCoilCollectionInChunks(
 export async function clearAllCoilDataFromCloud(options?: {
   includeSapChunks?: boolean;
 }): Promise<ClearCoilDataResult> {
-  // Reset any stale cooldown so user-initiated reset always executes cleanly
+  // Reset any stale cooldown and local caches so user-initiated reset always executes cleanly
   coilQuotaExhaustedUntil = 0;
+  clearLocalCoilStockOverrides();
+  invalidateCoilMemoryCache();
 
   const stockRes = await deleteCoilCollectionInChunks(COIL_STOCK_COLLECTION);
   const txRes = await deleteCoilCollectionInChunks(COIL_TRANSACTIONS_COLLECTION);
