@@ -49,9 +49,15 @@ import {
   Gauge,
   BatteryCharging,
   FileWarning,
+  Lock,
 } from "lucide-react";
 import type { AdminWorkforceTab } from "./components/AdminWorkforcePortal";
 import { LoginGateModal } from "./components/LoginGateModal";
+import {
+  MaterialHandlingLockGate,
+  loadMaterialHandlingUnlockedState,
+  saveMaterialHandlingUnlockedState,
+} from "./components/MaterialHandlingLockGate";
 
 // Lazy-loaded feature modules (loaded on demand per menu to keep initial bundle lean)
 const VehicleManagement = lazy(() =>
@@ -181,6 +187,26 @@ interface TransactionItem {
   status: "Completed" | "Pending" | "Attention" | "Available" | string;
   recordedBy?: string;
 }
+
+const MATERIAL_HANDLING_MENU_IDS = new Set([
+  "transport",
+  "transport-stats",
+  "mh-report",
+  "vehicle-performance",
+  "manpower-planning",
+  "delivery-points",
+  "fix-flush",
+  "pm-schedule",
+  "tire-stock",
+  "pre-start",
+  "vehicles",
+  "employees",
+  "fuel",
+  "ev-charging",
+]);
+
+const isMaterialHandlingMenuId = (menuId: string): boolean =>
+  MATERIAL_HANDLING_MENU_IDS.has(menuId);
 
 const getMaterialHandlingSubmenu = (t: (key: keyof Translations) => string) => [
   { id: "transport", label: t("transportOperation"), icon: Activity },
@@ -1833,6 +1859,14 @@ function WmsApp({
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
   const [materialHandlingExpanded, setMaterialHandlingExpanded] = useState<boolean>(false);
+  const [isMhUnlocked, setIsMhUnlocked] = useState<boolean>(() =>
+    loadMaterialHandlingUnlockedState()
+  );
+  const [mhLockPromptTarget, setMhLockPromptTarget] = useState<{
+    menuId: string;
+    label?: string;
+    expandSidebarGroup?: boolean;
+  } | null>(null);
   const [warehouseInventoryExpanded, setWarehouseInventoryExpanded] = useState<boolean>(false);
   const [slitMenuExpanded, setSlitMenuExpanded] = useState<boolean>(false);
   const [coilMenuExpanded, setCoilMenuExpanded] = useState<boolean>(false);
@@ -1851,6 +1885,32 @@ function WmsApp({
   const [coilMode, setCoilMode] = useState<CoilModeTab>("inbound");
   const [rmMode, setRmMode] = useState<RmModeTab>("inbound");
   const [adminTab, setAdminTab] = useState<AdminWorkforceTab>("workforce");
+
+  const navigateToMenuSafely = (
+    targetMenuId: string,
+    options?: { label?: string; expandSidebarGroup?: boolean; closeMobileSidebar?: boolean }
+  ) => {
+    if (isMaterialHandlingMenuId(targetMenuId) && !isMhUnlocked) {
+      setMhLockPromptTarget({
+        menuId: targetMenuId,
+        label: options?.label,
+        expandSidebarGroup: options?.expandSidebarGroup,
+      });
+      return;
+    }
+    setActive(targetMenuId);
+    setSelectedRecord(null);
+    if (options?.expandSidebarGroup) {
+      setMaterialHandlingExpanded(true);
+    }
+    if (
+      options?.closeMobileSidebar &&
+      typeof window !== "undefined" &&
+      window.innerWidth <= 768
+    ) {
+      setSidebarCollapsed(true);
+    }
+  };
 
   // Guard active route against logged-in user's permitted sections
   useEffect(() => {
@@ -1872,27 +1932,10 @@ function WmsApp({
     if (active !== "rm") {
       unsubscribeAllRmFirestoreListeners();
     }
-    if (
-      ![
-        "transport",
-        "transport-stats",
-        "mh-report",
-        "vehicle-performance",
-        "manpower-planning",
-        "delivery-points",
-        "fix-flush",
-        "pm-schedule",
-        "tire-stock",
-        "pre-start",
-        "vehicles",
-        "employees",
-        "fuel",
-        "ev-charging",
-      ].includes(active)
-    ) {
+    if (!isMaterialHandlingMenuId(active) || !isMhUnlocked) {
       unsubscribeAllForkliftFirestoreListeners();
     }
-  }, [active]);
+  }, [active, isMhUnlocked]);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
@@ -2328,13 +2371,16 @@ function WmsApp({
                           type="button"
                           className={`nav-card-btn ${isActive ? "active" : ""}`}
                           onClick={() => {
-                            setActive(item.id);
-                            setSelectedRecord(null);
+                            navigateToMenuSafely(item.id, { label: item.label });
                           }}
-                          title={item.label}
+                          title={
+                            isMhUnlocked
+                              ? item.label
+                              : `${item.label} (${language === "en" ? "Locked" : "ต้องใส่รหัสผ่าน"})`
+                          }
                         >
                           <span className="nav-icon">
-                            <Icon size={15} />
+                            {isMhUnlocked ? <Icon size={15} /> : <Lock size={14} />}
                           </span>
                         </button>
                       );
@@ -2432,13 +2478,27 @@ function WmsApp({
                           isMaterialHandlingActive ? "active-parent" : ""
                         }`}
                         onClick={() => {
+                          if (!isMhUnlocked) {
+                            navigateToMenuSafely(
+                              materialHandlingSubmenu[0]?.id || "transport",
+                              {
+                                label: translations.materialHandling,
+                                expandSidebarGroup: true,
+                              }
+                            );
+                            return;
+                          }
                           setMaterialHandlingExpanded(!materialHandlingExpanded);
                           if (!isMaterialHandlingActive && !materialHandlingExpanded && materialHandlingSubmenu[0]) {
                             setActive(materialHandlingSubmenu[0].id);
                             setSelectedRecord(null);
                           }
                         }}
-                        title={translations.materialHandling}
+                        title={
+                          isMhUnlocked
+                            ? translations.materialHandling
+                            : `${translations.materialHandling} (${language === "en" ? "Locked" : "ต้องใส่รหัสผ่าน"})`
+                        }
                       >
                         <div style={{ display: "flex", alignItems: "center", gap: 8, justifyContent: "flex-start", width: "100%" }}>
                           <span className="nav-icon">
@@ -2446,20 +2506,30 @@ function WmsApp({
                           </span>
                           <span>{translations.materialHandling}</span>
                         </div>
-                        <span
-                          className="nav-arrow-icon"
-                          style={{
-                            transform: materialHandlingExpanded ? "rotate(0deg)" : "rotate(-90deg)",
-                          }}
-                        >
-                          <ChevronDown size={12} />
-                        </span>
+                        {!isMhUnlocked ? (
+                          <span
+                            className="nav-arrow-icon"
+                            style={{ color: "#f59e0b" }}
+                            aria-label="Locked"
+                          >
+                            <Lock size={12} />
+                          </span>
+                        ) : (
+                          <span
+                            className="nav-arrow-icon"
+                            style={{
+                              transform: materialHandlingExpanded ? "rotate(0deg)" : "rotate(-90deg)",
+                            }}
+                          >
+                            <ChevronDown size={12} />
+                          </span>
+                        )}
                       </button>
 
                       {/* Submenu under Material Handling */}
                       <div
-                        className={`nav-submenu-collapse ${materialHandlingExpanded ? "open" : ""}`}
-                        aria-hidden={!materialHandlingExpanded}
+                        className={`nav-submenu-collapse ${isMhUnlocked && materialHandlingExpanded ? "open" : ""}`}
+                        aria-hidden={!(isMhUnlocked && materialHandlingExpanded)}
                       >
                         <div className="nav-submenu-inner">
                           <div className="nav-submenu">
@@ -2471,14 +2541,13 @@ function WmsApp({
                                 <button
                                   key={item.id}
                                   type="button"
-                                  tabIndex={materialHandlingExpanded ? 0 : -1}
+                                  tabIndex={isMhUnlocked && materialHandlingExpanded ? 0 : -1}
                                   className={`nav-sub-btn ${isItemActive ? "active" : ""}`}
                                   onClick={() => {
-                                    setActive(item.id);
-                                    setSelectedRecord(null);
-                                    if (typeof window !== "undefined" && window.innerWidth <= 768) {
-                                      setSidebarCollapsed(true);
-                                    }
+                                    navigateToMenuSafely(item.id, {
+                                      label: item.label,
+                                      closeMobileSidebar: true,
+                                    });
                                   }}
                                   title={item.label}
                                 >
@@ -3268,7 +3337,22 @@ function WmsApp({
                 </div>
               }
             >
-            {active === "dashboard" ? (
+            {isMaterialHandlingActive && !isMhUnlocked ? (
+              <MaterialHandlingLockGate
+                mode="inline"
+                language={language}
+                targetLabel={activeInfo?.title || translations.materialHandling}
+                onUnlockSuccess={() => {
+                  setIsMhUnlocked(true);
+                  setMaterialHandlingExpanded(true);
+                  showNotification(
+                    language === "en"
+                      ? "Material Handling unlocked"
+                      : "ปลดล็อกเมนูการจัดการขนย้ายวัสดุแล้ว"
+                  );
+                }}
+              />
+            ) : active === "dashboard" ? (
               <DashboardView
                 inventory={inventory}
                 transactions={mergedTransactions}
@@ -3278,8 +3362,9 @@ function WmsApp({
                 canNavigate={canAccessMenu}
                 onNavigate={(moduleKey) => {
                   if (canAccessMenu(moduleKey)) {
-                    setActive(moduleKey);
-                    setSelectedRecord(null);
+                    navigateToMenuSafely(moduleKey, {
+                      label: moduleInfoMap[moduleKey]?.title,
+                    });
                   }
                 }}
                 onSelectRecord={setSelectedRecord}
@@ -3294,14 +3379,16 @@ function WmsApp({
                 onUpdateAssignments={handleUpdateOfficerAssignments}
                 onNavigateToAssignment={() => {
                   if (canAccessMenu("vehicles")) {
-                    setActive("vehicles");
-                    setSelectedRecord(null);
+                    navigateToMenuSafely("vehicles", {
+                      label: moduleInfoMap["vehicles"]?.title,
+                    });
                   }
                 }}
                 onNavigateToVehicles={() => {
                   if (canAccessMenu("vehicles")) {
-                    setActive("vehicles");
-                    setSelectedRecord(null);
+                    navigateToMenuSafely("vehicles", {
+                      label: moduleInfoMap["vehicles"]?.title,
+                    });
                   }
                 }}
                 onLogTransaction={(activity, reference, status) => {
@@ -3484,8 +3571,9 @@ function WmsApp({
                 onSelect={setSelectedRecord}
                 onNavigate={(mod) => {
                   if (canAccessMenu(mod)) {
-                    setActive(mod);
-                    setSelectedRecord(null);
+                    navigateToMenuSafely(mod, {
+                      label: moduleInfoMap[mod]?.title,
+                    });
                   }
                 }}
               />
@@ -3678,10 +3766,41 @@ function WmsApp({
         syncStatus={employeeSyncStatus}
         onRetrySync={onRetrySyncEmployees}
         onLoginSuccess={(landingMenu) => {
+          saveMaterialHandlingUnlockedState(false);
+          setIsMhUnlocked(false);
+          setMaterialHandlingExpanded(false);
+          setMhLockPromptTarget(null);
           setActive(landingMenu);
           setSelectedRecord(null);
         }}
       />
+
+      {mhLockPromptTarget && !isMhUnlocked && (
+        <MaterialHandlingLockGate
+          mode="modal"
+          language={language}
+          targetLabel={mhLockPromptTarget.label || translations.materialHandling}
+          onCancel={() => setMhLockPromptTarget(null)}
+          onUnlockSuccess={() => {
+            const target = mhLockPromptTarget;
+            setIsMhUnlocked(true);
+            setMhLockPromptTarget(null);
+            if (target.expandSidebarGroup) {
+              setMaterialHandlingExpanded(true);
+            }
+            setActive(target.menuId);
+            setSelectedRecord(null);
+            if (typeof window !== "undefined" && window.innerWidth <= 768) {
+              setSidebarCollapsed(true);
+            }
+            showNotification(
+              language === "en"
+                ? "Material Handling unlocked"
+                : "ปลดล็อกเมนูการจัดการขนย้ายวัสดุแล้ว"
+            );
+          }}
+        />
+      )}
 
       {toast && (
         <div className="toast">
