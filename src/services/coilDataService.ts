@@ -65,7 +65,9 @@ export interface CoilStockRecord {
   storageLocation?: string;
   conditionText?: string;
   heatNo?: string;
+  pieceWeightKg?: number;
   actualWeightKg?: number;
+  usageType?: string;
   remark?: string;
   hasSapData?: boolean;
   scanTimestamp: string;
@@ -168,12 +170,14 @@ export interface CoilSapMasterItem {
   coilNo?: string;
   conditionText?: string;
   heatNo?: string;
+  pieceWeightKg?: number;
   actualWeightKg?: number;
+  usageType?: string;
   salesDoc?: string;
   qualityClass?: string;
 }
 
-export const COIL_SAP_CHUNK_SIZE = 800;
+export const COIL_SAP_CHUNK_SIZE = 350;
 
 export const DEFAULT_COIL_LAYOUT_ZONES: CoilLayoutZone[] = [
   {
@@ -517,10 +521,15 @@ function sanitizeCoilStockPayload(r: Partial<CoilStockRecord> & { batch: string;
     storageLocation: String(r.storageLocation || "").trim().slice(0, 64),
     conditionText: String(r.conditionText || "").trim().slice(0, 256),
     heatNo: String(r.heatNo || "").trim().slice(0, 64),
+    pieceWeightKg:
+      typeof r.pieceWeightKg === "number" && !isNaN(r.pieceWeightKg)
+        ? Math.max(0, r.pieceWeightKg)
+        : 0,
     actualWeightKg:
       typeof r.actualWeightKg === "number" && !isNaN(r.actualWeightKg)
         ? Math.max(0, r.actualWeightKg)
         : 0,
+    usageType: String(r.usageType || "").trim().slice(0, 128),
     remark: String(r.remark || "").trim().slice(0, 256),
     hasSapData: Boolean(r.hasSapData),
     scanTimestamp: String(r.scanTimestamp || timestamp).trim().slice(0, 64),
@@ -663,7 +672,11 @@ export function subscribeToCoilStock(
       };
     }
 
-    getDocs(targetQuery)
+    const fetchStockSnap = options?.forceRefresh
+      ? getDocsFromServer(targetQuery).catch(() => getDocs(targetQuery))
+      : getDocs(targetQuery);
+
+    fetchStockSnap
       .then((snapshot) => {
         if (isDisposed) return;
         const list: CoilStockRecord[] = [];
@@ -1683,24 +1696,34 @@ export function subscribeToCoilSapChunks(
 }
 
 export async function saveCoilSapChunksToCloud(items: CoilSapMasterItem[]): Promise<number> {
+  // Explicit user-initiated SAP upload clears any stale transient cooldown
+  coilQuotaExhaustedUntil = 0;
+
   const totalItems = items.length;
   const totalChunks = totalItems === 0 ? 0 : Math.ceil(totalItems / COIL_SAP_CHUNK_SIZE);
 
-  await runCoilFirestoreWriteWithGuard(
-    async () => {
-      const existingSnap = await getDocs(collection(dbCoil, COIL_SAP_CHUNKS_COLLECTION));
-      const existingIds = existingSnap.docs.map((d) => d.id);
-      const keepIds = new Set<string>();
+  let existingIds: string[] = [];
+  try {
+    const existingSnap = await getDocs(collection(dbCoil, COIL_SAP_CHUNKS_COLLECTION));
+    existingIds = existingSnap.docs.map((d) => d.id);
+  } catch (err) {
+    console.warn("Could not list existing coil_sap_chunks before overwrite:", err);
+  }
 
-      for (let i = 0; i < totalChunks; i++) {
-        const chunkId = sanitizeDocId(`COIL_SAP_CHUNK_${i}`);
-        keepIds.add(chunkId);
-        const slice = items.slice(i * COIL_SAP_CHUNK_SIZE, (i + 1) * COIL_SAP_CHUNK_SIZE).map((item) =>
-          stripUndefinedDeep({
-            ...item,
-            batch: String(item.batch || "").trim().toUpperCase().slice(0, 64),
-          })
-        );
+  const keepIds = new Set<string>();
+  let failedChunks = 0;
+
+  for (let i = 0; i < totalChunks; i++) {
+    const chunkId = sanitizeDocId(`COIL_SAP_CHUNK_${i}`);
+    keepIds.add(chunkId);
+    const slice = items.slice(i * COIL_SAP_CHUNK_SIZE, (i + 1) * COIL_SAP_CHUNK_SIZE).map((item) =>
+      stripUndefinedDeep({
+        ...item,
+        batch: String(item.batch || "").trim().toUpperCase().slice(0, 64),
+      })
+    );
+    const ok = await runCoilFirestoreWriteWithGuard(
+      async () => {
         await setDoc(
           doc(dbCoil, COIL_SAP_CHUNKS_COLLECTION, chunkId),
           {
@@ -1714,19 +1737,37 @@ export async function saveCoilSapChunksToCloud(items: CoilSapMasterItem[]): Prom
           },
           { merge: false }
         );
-      }
+      },
+      OperationType.WRITE,
+      COIL_SAP_CHUNKS_COLLECTION,
+      30000
+    );
+    if (!ok) {
+      failedChunks++;
+    }
+  }
 
-      const staleIds = existingIds.filter((id) => !keepIds.has(id));
-      if (staleIds.length > 0) {
+  const staleIds = existingIds.filter((id) => !keepIds.has(id));
+  if (staleIds.length > 0 && failedChunks === 0) {
+    await runCoilFirestoreWriteWithGuard(
+      async () => {
         const batch = writeBatch(dbCoil);
         staleIds.forEach((id) => batch.delete(doc(dbCoil, COIL_SAP_CHUNKS_COLLECTION, id)));
         await batch.commit();
-      }
-    },
-    OperationType.WRITE,
-    COIL_SAP_CHUNKS_COLLECTION
-  );
+      },
+      OperationType.DELETE,
+      COIL_SAP_CHUNKS_COLLECTION,
+      30000
+    );
+  }
 
+  if (failedChunks > 0 && failedChunks === totalChunks) {
+    throw new Error(
+      "ไม่สามารถบันทึกข้อมูล SAP ลงฐานข้อมูลได้ (อาจติดโควตาการเขียนรายวันของ Firestore หรือการเชื่อมต่อขาดหาย)"
+    );
+  }
+
+  setCoilCache(COIL_SAP_CHUNKS_COLLECTION, { items, chunkCount: totalChunks });
   return totalChunks;
 }
 
@@ -1756,9 +1797,20 @@ export async function importCoilSapStockToCloud(params: {
   sapItems: CoilSapMasterItem[];
   existingStock: CoilStockRecord[];
   createMissingStock?: boolean;
-}): Promise<{ updatedCount: number; insertedCount: number }> {
+}): Promise<{
+  updatedCount: number;
+  insertedCount: number;
+  writtenRecords: CoilStockRecord[];
+  committedCount: number;
+  failedCount: number;
+}> {
   const { sapItems, existingStock, createMissingStock = true } = params;
-  if (sapItems.length === 0) return { updatedCount: 0, insertedCount: 0 };
+  if (sapItems.length === 0) {
+    return { updatedCount: 0, insertedCount: 0, writtenRecords: [], committedCount: 0, failedCount: 0 };
+  }
+
+  // Explicit user-initiated SAP import clears any stale transient cooldown
+  coilQuotaExhaustedUntil = 0;
 
   const existingByBatch = new Map<string, CoilStockRecord>();
   existingStock.forEach((rec) => {
@@ -1771,12 +1823,15 @@ export async function importCoilSapStockToCloud(params: {
   const dedupedSap = new Map<string, CoilSapMasterItem>();
   const materialNoSet = new Set<string>();
   sapItems.forEach((item) => {
-    const b = String(item.batch || "").trim().toUpperCase();
-    if (b && !b.includes("-") && b.length <= 12) {
-      dedupedSap.set(b, { ...item, batch: b });
-    }
     const mat = String(item.materialNo || "").trim().toUpperCase();
     if (mat) materialNoSet.add(mat);
+  });
+  sapItems.forEach((item) => {
+    const b = String(item.batch || "").trim().toUpperCase();
+    const looksLikeSapMaterialNo = /^[0-9][A-Z]{2}\d{4,}-/.test(b) || materialNoSet.has(b);
+    if (b && b !== "-" && !looksLikeSapMaterialNo && b.length <= 20) {
+      dedupedSap.set(b, { ...item, batch: b });
+    }
   });
 
   // Identify bogus records (e.g. Material No. saved as Batch, or corrupted unscanned records)
@@ -1784,8 +1839,8 @@ export async function importCoilSapStockToCloud(params: {
   existingStock.forEach((rec) => {
     const b = String(rec.batch || "").trim().toUpperCase();
     const isMaterialNoAsBatch =
-      b.includes("-") ||
-      b.length > 12 ||
+      /^[0-9][A-Z]{2}\d{4,}-/.test(b) ||
+      b.length > 20 ||
       materialNoSet.has(b) ||
       /[\u0E00-\u0E7F]/.test(b);
     const hasCorruptedFields =
@@ -1828,6 +1883,10 @@ export async function importCoilSapStockToCloud(params: {
       typeof sap.actualWeightKg === "number" && sap.actualWeightKg >= 0
         ? sap.actualWeightKg
         : existing?.actualWeightKg || 0;
+    const safePieceWeight =
+      typeof sap.pieceWeightKg === "number" && sap.pieceWeightKg > 0
+        ? sap.pieceWeightKg
+        : existing?.pieceWeightKg || safeWeight;
     const cleanGrade =
       sap.grade && sap.grade !== "-"
         ? sap.grade.trim().toUpperCase()
@@ -1858,13 +1917,17 @@ export async function importCoilSapStockToCloud(params: {
         ? sap.storageLocation.trim().toUpperCase()
         : existing?.storageLocation || "";
     const cleanConditionText =
-      sap.conditionText && sap.conditionText !== "-"
+      sap.conditionText !== undefined
         ? sap.conditionText.trim()
         : existing?.conditionText || "";
     const cleanHeatNo =
       sap.heatNo && sap.heatNo !== "-"
         ? sap.heatNo.trim().toUpperCase()
         : existing?.heatNo || "";
+    const cleanUsageType =
+      sap.usageType !== undefined
+        ? sap.usageType.trim()
+        : existing?.usageType || "";
 
     if (existing) {
       // Preserve ONLY genuine shop-floor scanned Location (e.g. E7/7). Never keep SAP Storage Location or corrupted text.
@@ -1881,6 +1944,7 @@ export async function importCoilSapStockToCloud(params: {
           coilNo: cleanCoilNo,
           weightKg: safeWeight,
           initialWeightKg: safeWeight > 0 ? safeWeight : existing.initialWeightKg || 0,
+          pieceWeightKg: safePieceWeight,
           actualWeightKg: safeActualWeight,
           certThickness: cleanThick,
           targetThickness: cleanTargetThick,
@@ -1896,6 +1960,7 @@ export async function importCoilSapStockToCloud(params: {
           storageLocation: cleanStorageLoc,
           conditionText: cleanConditionText,
           heatNo: cleanHeatNo,
+          usageType: cleanUsageType,
           remark: cleanConditionText || existing.remark || "",
           hasSapData: true,
         })
@@ -1911,6 +1976,7 @@ export async function importCoilSapStockToCloud(params: {
           status: "available",
           weightKg: safeWeight,
           initialWeightKg: safeWeight,
+          pieceWeightKg: safePieceWeight,
           actualWeightKg: safeActualWeight,
           certThickness: cleanThick,
           targetThickness: cleanTargetThick,
@@ -1928,6 +1994,7 @@ export async function importCoilSapStockToCloud(params: {
           storageLocation: cleanStorageLoc,
           conditionText: cleanConditionText,
           heatNo: cleanHeatNo,
+          usageType: cleanUsageType,
           remark: cleanConditionText || "นำเข้าสต็อกจากระบบ SAP",
           hasSapData: true,
           scanTimestamp: timestamp,
@@ -1936,8 +2003,8 @@ export async function importCoilSapStockToCloud(params: {
     }
   });
 
-  // 1. Delete bogus records in safe chunks of 350
-  const CHUNK_LIMIT = 350;
+  // 1. Delete bogus records in safe chunks of 150
+  const CHUNK_LIMIT = 150;
   for (let i = 0; i < bogusDocIdsToDelete.length; i += CHUNK_LIMIT) {
     const delSlice = bogusDocIdsToDelete.slice(i, i + CHUNK_LIMIT);
     await runCoilFirestoreWriteWithGuard(
@@ -1949,15 +2016,20 @@ export async function importCoilSapStockToCloud(params: {
         await batch.commit();
       },
       OperationType.DELETE,
-      COIL_STOCK_COLLECTION
+      COIL_STOCK_COLLECTION,
+      30000
     );
   }
 
-  // 2. Write updated/inserted SAP stock records in safe chunks of 350
+  // 2. Write updated/inserted SAP stock records in safe chunks of 150 with 30s timeout
+  let committedCount = 0;
+  let failedCount = 0;
+  const committedRecords: CoilStockRecord[] = [];
+
   if (payloadsToWrite.length > 0) {
     for (let i = 0; i < payloadsToWrite.length; i += CHUNK_LIMIT) {
       const slice = payloadsToWrite.slice(i, i + CHUNK_LIMIT);
-      await runCoilFirestoreWriteWithGuard(
+      const ok = await runCoilFirestoreWriteWithGuard(
         async () => {
           const batch = writeBatch(dbCoil);
           for (const rec of slice) {
@@ -1979,10 +2051,37 @@ export async function importCoilSapStockToCloud(params: {
           await batch.commit();
         },
         OperationType.WRITE,
-        COIL_STOCK_COLLECTION
+        COIL_STOCK_COLLECTION,
+        30000
       );
+      if (ok) {
+        committedCount += slice.length;
+        committedRecords.push(...slice);
+      } else {
+        failedCount += slice.length;
+      }
     }
   }
 
-  return { updatedCount, insertedCount };
+  // Update memory cache immediately with merged stock records so non-realtime reads see new data instantly
+  if (committedRecords.length > 0) {
+    const mergedCacheMap = new Map<string, CoilStockRecord>();
+    existingStock.forEach((rec) => {
+      if (!bogusDocIdsToDelete.includes(rec.id)) {
+        mergedCacheMap.set(rec.batch.trim().toUpperCase(), rec);
+      }
+    });
+    committedRecords.forEach((rec) => {
+      mergedCacheMap.set(rec.batch.trim().toUpperCase(), rec);
+    });
+    setCoilCache(COIL_STOCK_COLLECTION, Array.from(mergedCacheMap.values()));
+  }
+
+  return {
+    updatedCount,
+    insertedCount,
+    writtenRecords: payloadsToWrite,
+    committedCount,
+    failedCount,
+  };
 }

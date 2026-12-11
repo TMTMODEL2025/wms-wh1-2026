@@ -402,10 +402,12 @@ interface SapHeaderColumnMap {
   skinpass?: number;
   storageLocation?: number;
   weightKg?: number;
+  pieceWeightKg?: number;
   coilNo?: number;
   conditionText?: number;
   heatNo?: number;
   actualWeightKg?: number;
+  usageType?: number;
 }
 
 function normalizeSapHeaderCell(raw: string): string {
@@ -421,6 +423,8 @@ function detectSapHeaderColumnMap(cells: string[]): SapHeaderColumnMap | null {
   let batchIdx = -1;
   const map: Partial<SapHeaderColumnMap> = {};
   let matchedCount = 0;
+
+  let weightMatchedExplicitUnrestr = false;
 
   for (let i = 0; i < cells.length; i++) {
     const h = normalizeSapHeaderCell(cells[i] || "");
@@ -493,7 +497,7 @@ function detectSapHeaderColumnMap(cells: string[]): SapHeaderColumnMap | null {
       continue;
     }
 
-    // Check actualWeightKg BEFORE weightKg so "นน. ชั่งจริง" never maps to "น้ำหนัก (Unrestr.)"
+    // Check actualWeightKg BEFORE pieceWeightKg and weightKg so "นน. ชั่งจริง" never maps elsewhere
     if (
       map.actualWeightKg === undefined &&
       (h.includes("ชั่งจริง") ||
@@ -505,15 +509,51 @@ function detectSapHeaderColumnMap(cells: string[]): SapHeaderColumnMap | null {
       continue;
     }
 
+    // Check pieceWeightKg ("น้ำหนักต่อชิ้น") BEFORE generic weightKg so it never steals "Unrestricted"
+    if (
+      map.pieceWeightKg === undefined &&
+      (h.includes("น้ำหนักต่อชิ้น") ||
+        h.includes("น้ำหนัก/ชิ้น") ||
+        h.includes("ต่อชิ้น") ||
+        compact.includes("นนต่อชิ้น") ||
+        (h.includes("piece") && (h.includes("weight") || h.includes("wt"))) ||
+        compact === "wtpc")
+    ) {
+      map.pieceWeightKg = i;
+      matchedCount++;
+      continue;
+    }
+
+    // Explicit Unrestricted column ALWAYS wins for weightKg
+    if (h.includes("unrestr")) {
+      if (map.weightKg === undefined) matchedCount++;
+      map.weightKg = i;
+      weightMatchedExplicitUnrestr = true;
+      continue;
+    }
+
     if (
       map.weightKg === undefined &&
-      (h.includes("unrestr") ||
-        h.includes("น้ำหนัก") ||
+      !weightMatchedExplicitUnrestr &&
+      (h.includes("น้ำหนัก") ||
         h === "นน." ||
         h === "นน" ||
         h.includes("weight"))
     ) {
       map.weightKg = i;
+      matchedCount++;
+      continue;
+    }
+
+    if (
+      map.usageType === undefined &&
+      (h.includes("ประเภทการใช้งาน") ||
+        h.includes("ประเภทใช้งาน") ||
+        h.includes("การใช้งาน") ||
+        h.includes("usage type") ||
+        h === "usage")
+    ) {
+      map.usageType = i;
       matchedCount++;
       continue;
     }
@@ -599,14 +639,14 @@ function detectSapHeaderColumnMap(cells: string[]): SapHeaderColumnMap | null {
 }
 
 function normalizeSapStorageLocation(rawVal: string): string {
-  let storageLocation = rawVal.trim() || "-";
-  if (
-    storageLocation.includes("E+") ||
-    storageLocation.includes("e+") ||
-    storageLocation === "2000000000" ||
-    storageLocation === "2.00E+09"
-  ) {
-    storageLocation = "2E09";
+  const storageLocation = rawVal.trim() || "-";
+  const sciMatch = storageLocation.match(/^(\d)(?:\.0+)?[eE]\+0?(\d)$/);
+  if (sciMatch) {
+    return `${sciMatch[1]}E0${sciMatch[2]}`;
+  }
+  const zeroMatch = storageLocation.match(/^([1-9])(0{5,9})$/);
+  if (zeroMatch) {
+    return `${zeroMatch[1]}E0${zeroMatch[2].length}`;
   }
   return storageLocation;
 }
@@ -665,7 +705,7 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
     }
   }
 
-  // Mode 1: Dynamic header-mapped parsing (handles 7-col custom SAP format & full 15-col SAP headers)
+  // Mode 1: Dynamic header-mapped parsing (handles 16-col new SAP format, 7-col custom SAP format & 15-col legacy SAP headers)
   if (headerMap && headerRowIdx !== -1) {
     for (let r = headerRowIdx + 1; r < cleanRows.length; r++) {
       let cells = [...cleanRows[r]];
@@ -675,7 +715,11 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
 
       // Repair unquoted CSV thousand-separator splits on numeric weight columns when extra cells appear
       if (cells.length > headerColCount) {
-        const numericCandidates = [headerMap.weightKg, headerMap.actualWeightKg]
+        const numericCandidates = [
+          headerMap.pieceWeightKg,
+          headerMap.actualWeightKg,
+          headerMap.weightKg,
+        ]
           .filter((idx): idx is number => idx !== undefined)
           .sort((a, b) => a - b);
         for (const numIdx of numericCandidates) {
@@ -697,15 +741,22 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
       const readCell = (idx?: number): string =>
         idx !== undefined && idx >= 0 && idx < cells.length ? (cells[idx] || "").trim() : "";
 
+      const materialNo = readCell(headerMap.materialNo);
       const rawBatchCell = readCell(headerMap.batch).toUpperCase();
-      if (!rawBatchCell || rawBatchCell.includes("-") || /[\u0E00-\u0E7F]/.test(rawBatchCell)) {
+      if (!rawBatchCell || rawBatchCell === "-" || /[\u0E00-\u0E7F]/.test(rawBatchCell)) {
         continue;
       }
-      const rawBatchCode = rawBatchCell.replace(/[^A-Z0-9]/g, "");
+      if (materialNo && rawBatchCell === materialNo.toUpperCase()) {
+        continue;
+      }
+      if (/^[0-9][A-Z]{2}\d{4,}-/.test(rawBatchCell)) {
+        continue;
+      }
+      const rawBatchCode = rawBatchCell.replace(/[^A-Z0-9\-_]/g, "");
       if (
         !rawBatchCode ||
         rawBatchCode.length < 3 ||
-        rawBatchCode.length > 12 ||
+        rawBatchCode.length > 20 ||
         rawBatchCode === "BATCH" ||
         rawBatchCode === "BATCHNO" ||
         rawBatchCode === "TOTAL" ||
@@ -714,7 +765,6 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
         continue;
       }
 
-      const materialNo = readCell(headerMap.materialNo);
       const description = readCell(headerMap.description);
 
       const rawCertThick = formatSapThickness(readCell(headerMap.certThickness));
@@ -738,20 +788,36 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
           ? normalizeSapStorageLocation(readCell(headerMap.storageLocation))
           : "-";
 
+      const pieceWeightKg =
+        headerMap.pieceWeightKg !== undefined
+          ? sanitizeCoilWeightKg(readCell(headerMap.pieceWeightKg))
+          : 0;
       const actualWeightKg =
         headerMap.actualWeightKg !== undefined
           ? sanitizeCoilWeightKg(readCell(headerMap.actualWeightKg))
           : 0;
+      const rawUnrestrCell = readCell(headerMap.weightKg);
       const rawUnrestrWeight =
         headerMap.weightKg !== undefined
-          ? sanitizeCoilWeightKg(readCell(headerMap.weightKg))
+          ? sanitizeCoilWeightKg(rawUnrestrCell)
           : 0;
       const weightKg =
-        headerMap.weightKg !== undefined ? rawUnrestrWeight : actualWeightKg;
+        headerMap.weightKg !== undefined
+          ? rawUnrestrCell !== ""
+            ? rawUnrestrWeight
+            : pieceWeightKg > 0
+            ? pieceWeightKg
+            : actualWeightKg
+          : pieceWeightKg > 0
+          ? pieceWeightKg
+          : actualWeightKg;
 
       const coilNo = readCell(headerMap.coilNo).toUpperCase() || "-";
-      const conditionText = readCell(headerMap.conditionText);
+      const conditionText =
+        headerMap.conditionText !== undefined ? readCell(headerMap.conditionText) : undefined;
       const heatNo = readCell(headerMap.heatNo).toUpperCase();
+      const usageType =
+        headerMap.usageType !== undefined ? readCell(headerMap.usageType) : undefined;
 
       items.push({
         materialNo,
@@ -765,11 +831,13 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
         skinpass,
         storageLocation,
         weightKg,
+        pieceWeightKg: pieceWeightKg > 0 ? pieceWeightKg : weightKg,
         unrestricted: `${weightKg.toLocaleString()} kg`,
         coilNo,
         conditionText,
         heatNo,
         actualWeightKg,
+        usageType,
         salesDoc: "",
         qualityClass: "-",
       });
@@ -778,12 +846,108 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
     return items;
   }
 
-  // Mode 2: Legacy headerless 15-column SAP format ([0] to [14]) — also supports 16-column shifted format with scanned location in [0]
+  // Mode 2: Headerless SAP format
+  // Supports BOTH:
+  //   A) New 16-column SAP pattern:
+  //      [0] Material No. | [1] Batch | [2] หนา Certificated. | [3] กว้าง | [4] น้ำหนักต่อชิ้น |
+  //      [5] Text สภาพสินค้า | [6] Grade | [7] ผู้ผลิต | [8] HEAT NO. | [9] หมายเลขคอยล์ |
+  //      [10] Storage Location | [11] Discription | [12] ความหนาเป้าหมาย | [13] นน. ชั่งจริง |
+  //      [14] Unrestricted | [15] ประเภทการใช้งาน
+  //   B) Legacy 15-column SAP pattern ([0] Material No. | [1] Discription | [2] Batch | ... | [14] นน. ชั่งจริง)
   for (let r = 0; r < cleanRows.length; r++) {
     let cells = [...cleanRows[r]];
     if (cells.length < 3) continue;
 
-    // If Excel sheet has leading empty column(s) before Material No., shift left so [0] is Material No.
+    // Strip leading empty column(s) before Material No. if present
+    while (cells.length > 16 && cells[0] === "") {
+      cells = cells.slice(1);
+    }
+
+    // Skip any header row that fell through to Mode 2
+    const c0Lower = (cells[0] || "").toLowerCase();
+    const c1Lower = (cells[1] || "").toLowerCase();
+    const c2Lower = (cells[2] || "").toLowerCase();
+    if (
+      c0Lower.includes("material") ||
+      c1Lower === "batch" ||
+      c1Lower.includes("batch") ||
+      c2Lower === "batch" ||
+      c2Lower.includes("batch") ||
+      c1Lower.includes("discription") ||
+      c1Lower.includes("description") ||
+      c2Lower.includes("certificated")
+    ) {
+      continue;
+    }
+
+    // Detect Pattern A (New 16-column SAP format: [1] = Batch, [2] = หนา Certificated., [3] = กว้าง)
+    const rawCell1 = (cells[1] || "").trim().toUpperCase();
+    const cleanCell1Batch = rawCell1.replace(/[^A-Z0-9]/g, "");
+    const c1LooksLikeBatch =
+      rawCell1.length >= 3 &&
+      rawCell1.length <= 12 &&
+      !rawCell1.includes("-") &&
+      !rawCell1.includes(" ") &&
+      !/[\u0E00-\u0E7F]/.test(rawCell1) &&
+      cleanCell1Batch.length >= 3 &&
+      cleanCell1Batch.length <= 12 &&
+      cleanCell1Batch === rawCell1;
+    const c2AsThick = formatSapThickness(cells[2]);
+    const c3AsWidth = formatSapWidth(cells[3]);
+
+    if (cells.length >= 14 && c1LooksLikeBatch && c2AsThick !== "-" && c3AsWidth !== "-") {
+      const materialNo = (cells[0] || "").trim();
+      const certThickness = c2AsThick;
+      const width = c3AsWidth;
+      const pieceWeightKg = sanitizeCoilWeightKg(cells[4]);
+      const conditionText = (cells[5] || "").trim();
+      const grade = (cells[6] || "").trim().toUpperCase() || "-";
+      const rawMfg = (cells[7] || "").trim().toUpperCase();
+      const manufacturer =
+        rawMfg && rawMfg !== "AUTOSK" && rawMfg !== "NONSK" ? rawMfg : "-";
+      const heatNo = (cells[8] || "").trim().toUpperCase();
+      const coilNo = (cells[9] || "").trim().toUpperCase() || "-";
+      const storageLocation = normalizeSapStorageLocation(cells[10] || "");
+      const description = (cells[11] || "").trim();
+      const rawTargetThick = formatSapThickness(cells[12]);
+      const targetThickness = rawTargetThick !== "-" ? rawTargetThick : certThickness;
+      const actualWeightKg = cells[13] !== undefined ? sanitizeCoilWeightKg(cells[13]) : 0;
+      const rawUnrestrCell = (cells[14] || "").trim();
+      const rawUnrestrWeight = rawUnrestrCell ? sanitizeCoilWeightKg(rawUnrestrCell) : 0;
+      const weightKg =
+        rawUnrestrCell !== ""
+          ? rawUnrestrWeight
+          : pieceWeightKg > 0
+          ? pieceWeightKg
+          : actualWeightKg;
+      const usageType = (cells[15] || "").trim();
+
+      items.push({
+        materialNo,
+        description,
+        batch: cleanCell1Batch,
+        certThickness,
+        targetThickness,
+        width,
+        grade,
+        manufacturer,
+        skinpass: "",
+        storageLocation,
+        weightKg,
+        pieceWeightKg: pieceWeightKg > 0 ? pieceWeightKg : weightKg,
+        unrestricted: `${weightKg.toLocaleString()} kg`,
+        coilNo,
+        conditionText,
+        heatNo,
+        actualWeightKg,
+        usageType,
+        salesDoc: "",
+        qualityClass: "-",
+      });
+      continue;
+    }
+
+    // Pattern B: Legacy headerless 15-column SAP format ([0] Material No. .. [14] นน. ชั่งจริง)
     while (cells.length > 15 && cells[0] === "") {
       cells = cells.slice(1);
     }
@@ -807,23 +971,11 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
       }
     }
 
-    // Skip header rows
-    const c0 = (cells[0] || "").toLowerCase();
-    const c1 = (cells[1] || "").toLowerCase();
-    const c2 = (cells[2] || "").toLowerCase();
+    // Skip legacy header rows
     const c3 = (cells[3] || "").toLowerCase();
     const c6 = (cells[6] || "").toLowerCase();
     const c10 = (cells[10] || "").toLowerCase();
-    if (
-      c2 === "batch" ||
-      c2.includes("batch") ||
-      c0.includes("material") ||
-      c1.includes("discription") ||
-      c1.includes("description") ||
-      c3.includes("certificated") ||
-      c6 === "grade" ||
-      c10.includes("unrestr")
-    ) {
+    if (c3.includes("certificated") || c6 === "grade" || c10.includes("unrestr")) {
       continue;
     }
 
@@ -895,6 +1047,7 @@ function parseCoilSapRows(rawRows: unknown[][]): CoilSapMasterItem[] {
       skinpass,
       storageLocation,
       weightKg,
+      pieceWeightKg: weightKg,
       unrestricted: `${weightKg.toLocaleString()} kg`,
       coilNo,
       conditionText,
@@ -1092,6 +1245,11 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     });
   }, []);
 
+  const onStockSummaryChangeRef = useRef(onStockSummaryChange);
+  useEffect(() => {
+    onStockSummaryChangeRef.current = onStockSummaryChange;
+  }, [onStockSummaryChange]);
+
   const lastManualRefreshTickRef = useRef<number>(0);
 
   // Connect to coilDataService ONLY when CoilManagement is mounted, and unsubscribe immediately on unmount
@@ -1119,7 +1277,6 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
         if (!isMounted) return;
         stockLoaded = true;
         setCoilStock(records);
-        onStockSummaryChange?.(records);
         checkLoaded();
       },
       () => {
@@ -1385,10 +1542,15 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
   const [stockBayFilter, setStockBayFilter] = useState<string>("ALL");
   const [stockGradeFilter, setStockGradeFilter] = useState<string>("ALL");
   const [stockStatusFilter, setStockStatusFilter] = useState<"ACTIVE" | "available" | "staged" | "issued" | "ALL">("ACTIVE");
+  const [stockVisibleLimit, setStockVisibleLimit] = useState<number>(200);
   const [coilSapMap, setCoilSapMap] = useState<Map<string, CoilSapMasterItem>>(() => new Map());
   const [coilSapChunkCount, setCoilSapChunkCount] = useState<number>(0);
   const [isSapModalOpen, setIsSapModalOpen] = useState<boolean>(false);
   const [sapRawText, setSapRawText] = useState<string>("");
+  const [sapQueuedFiles, setSapQueuedFiles] = useState<
+    Array<{ id: string; fileName: string; items: CoilSapMasterItem[] }>
+  >([]);
+  const [sapUploadMode, setSapUploadMode] = useState<"append" | "replace">("append");
   const [isSapProcessing, setIsSapProcessing] = useState<boolean>(false);
   const [sapProgress, setSapProgress] = useState<number>(0);
   const [sapCurrentStep, setSapCurrentStep] = useState<number>(1);
@@ -1848,8 +2010,12 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       conditionText:
         sapMaster?.conditionText || (hasExistingSap ? existingRecord?.conditionText || "" : ""),
       heatNo: sapMaster?.heatNo || (hasExistingSap ? existingRecord?.heatNo || "" : ""),
+      pieceWeightKg:
+        sapMaster?.pieceWeightKg || (hasExistingSap ? existingRecord?.pieceWeightKg || 0 : 0),
       actualWeightKg:
         sapMaster?.actualWeightKg || (hasExistingSap ? existingRecord?.actualWeightKg || 0 : 0),
+      usageType:
+        sapMaster?.usageType || (hasExistingSap ? existingRecord?.usageType || "" : ""),
       hasSapData: hasExistingSap,
       scanTimestamp: timestamp,
     });
@@ -3065,9 +3231,123 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
   // ============================================================================
   // Handlers for Tab 5: สต๊อก (Stock Balance & Export)
+  // Unifies scanned/synced coil_stock with uploaded SAP Master (coilSapMap) so
+  // every uploaded HC + STL coil displays immediately with full SAP details
   // ============================================================================
+  const stockBalanceRecords = useMemo<CoilStockRecord[]>(() => {
+    const byBatch = new Map<string, CoilStockRecord>();
+
+    for (const rec of coilStock) {
+      const key = String(rec.batch || "").trim().toUpperCase();
+      if (!key) continue;
+      const sap = coilSapMap.get(key);
+      if (sap) {
+        byBatch.set(key, {
+          ...rec,
+          materialNo: rec.materialNo || sap.materialNo || "",
+          description: rec.description || sap.description || "",
+          certThickness: rec.certThickness && rec.certThickness !== "-" ? rec.certThickness : sap.certThickness || "-",
+          targetThickness:
+            rec.targetThickness && rec.targetThickness !== "-"
+              ? rec.targetThickness
+              : sap.targetThickness || sap.certThickness || "-",
+          width: rec.width && rec.width !== "-" ? rec.width : sap.width || "-",
+          grade: rec.grade && rec.grade !== "-" ? rec.grade : sap.grade || "-",
+          manufacturer: rec.manufacturer && rec.manufacturer !== "-" ? rec.manufacturer : sap.manufacturer || "-",
+          coilNo: rec.coilNo && rec.coilNo !== "-" ? rec.coilNo : sap.coilNo || "-",
+          storageLocation: rec.storageLocation || sap.storageLocation || "",
+          conditionText: rec.conditionText || sap.conditionText || "",
+          heatNo: rec.heatNo || sap.heatNo || "",
+          pieceWeightKg: rec.pieceWeightKg || sap.pieceWeightKg || rec.weightKg || sap.weightKg || 0,
+          actualWeightKg: rec.actualWeightKg || sap.actualWeightKg || 0,
+          usageType: rec.usageType || sap.usageType || "",
+          weightKg: Number(rec.weightKg) > 0 ? rec.weightKg : sap.weightKg || 0,
+          hasSapData: true,
+        });
+      } else {
+        byBatch.set(key, rec);
+      }
+    }
+
+    coilSapMap.forEach((sap, batchKey) => {
+      if (byBatch.has(batchKey)) return;
+      byBatch.set(batchKey, {
+        id: `COIL-${batchKey}`,
+        batch: batchKey,
+        coilNo: sap.coilNo || "-",
+        location: "-",
+        status: "available",
+        weightKg: Number(sap.weightKg) || 0,
+        initialWeightKg: Number(sap.weightKg) || 0,
+        pieceWeightKg: Number(sap.pieceWeightKg) || Number(sap.weightKg) || 0,
+        actualWeightKg: Number(sap.actualWeightKg) || 0,
+        certThickness: sap.certThickness || "-",
+        targetThickness: sap.targetThickness || sap.certThickness || "-",
+        width: sap.width || "-",
+        grade: sap.grade || "-",
+        manufacturer: sap.manufacturer || "-",
+        supplier: sap.manufacturer || "-",
+        machine: "EXTERNAL",
+        inboundType: "external",
+        materialNo: sap.materialNo || "",
+        description: sap.description || "",
+        skinpass: sap.skinpass || "",
+        storageLocation: sap.storageLocation || "",
+        conditionText: sap.conditionText || "",
+        heatNo: sap.heatNo || "",
+        usageType: sap.usageType || "",
+        salesDoc: sap.salesDoc || "",
+        qualityClass: sap.qualityClass || "-",
+        remark: sap.conditionText || "นำเข้าสต็อกจากระบบ SAP",
+        hasSapData: true,
+        scanTimestamp: "",
+        updatedAt: "",
+      });
+    });
+
+    return Array.from(byBatch.values());
+  }, [coilStock, coilSapMap]);
+
+  const stockBalanceActiveCoils = useMemo(
+    () => stockBalanceRecords.filter((c) => c.status !== "issued"),
+    [stockBalanceRecords]
+  );
+  const stockBalanceAvailableCoils = useMemo(
+    () => stockBalanceActiveCoils.filter((c) => c.status === "available"),
+    [stockBalanceActiveCoils]
+  );
+  const stockBalanceStagedCoils = useMemo(
+    () => stockBalanceActiveCoils.filter((c) => c.status === "staged"),
+    [stockBalanceActiveCoils]
+  );
+  const stockBalanceTotalWeightKg = useMemo(
+    () => stockBalanceActiveCoils.reduce((sum, c) => sum + (Number(c.weightKg) || 0), 0),
+    [stockBalanceActiveCoils]
+  );
+  const stockBalanceTotalTons = useMemo(
+    () => Number((stockBalanceTotalWeightKg / 1000).toFixed(2)),
+    [stockBalanceTotalWeightKg]
+  );
+
+  const stockAvailableGrades = useMemo(() => {
+    const set = new Set<string>(COMMON_GRADES);
+    stockBalanceRecords.forEach((c) => {
+      const g = String(c.grade || "").trim().toUpperCase();
+      if (g && g !== "-") set.add(g);
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [stockBalanceRecords]);
+
+  useEffect(() => {
+    onStockSummaryChangeRef.current?.(stockBalanceRecords);
+  }, [stockBalanceRecords]);
+
+  useEffect(() => {
+    setStockVisibleLimit(200);
+  }, [stockStatusFilter, stockBayFilter, stockGradeFilter, stockSearch]);
+
   const filteredStockRows = useMemo(() => {
-    return coilStock.filter((c) => {
+    return stockBalanceRecords.filter((c) => {
       if (stockStatusFilter === "ACTIVE") {
         if (c.status === "issued") return false;
       } else if (stockStatusFilter !== "ALL") {
@@ -3081,31 +3361,32 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       }
       if (stockSearch.trim()) {
         const q = stockSearch.trim().toLowerCase();
-        const hay = `${c.batch} ${c.coilNo} ${c.grade} ${c.certThickness} ${c.targetThickness || ""} ${c.width} ${c.location} ${c.manufacturer} ${c.materialNo || ""} ${c.description || ""} ${c.skinpass || ""} ${c.storageLocation || ""} ${c.conditionText || ""} ${c.heatNo || ""} ${c.orderNo || ""}`.toLowerCase();
+        const hay = `${c.batch} ${c.coilNo} ${c.grade} ${c.certThickness} ${c.targetThickness || ""} ${c.width} ${c.location} ${c.manufacturer} ${c.materialNo || ""} ${c.description || ""} ${c.skinpass || ""} ${c.storageLocation || ""} ${c.conditionText || ""} ${c.heatNo || ""} ${c.usageType || ""} ${c.orderNo || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [coilStock, stockStatusFilter, stockBayFilter, stockGradeFilter, stockSearch]);
+  }, [stockBalanceRecords, stockStatusFilter, stockBayFilter, stockGradeFilter, stockSearch]);
 
   const handleExportStockExcel = () => {
     const exportRows = filteredStockRows.map((c, i) => ({
       "ลำดับ (No.)": i + 1,
       "Material No.": c.materialNo || "-",
-      "Discription": c.description || "-",
       "Batch": c.batch,
       "หนา Certificated.": c.certThickness,
-      "ความหนาเป้าหมาย": c.targetThickness || c.certThickness,
       "กว้าง": c.width,
+      "น้ำหนักต่อชิ้น": c.pieceWeightKg || c.weightKg || 0,
+      "Text สภาพสินค้า": c.conditionText || c.remark || "-",
       "Grade": c.grade,
       "ผู้ผลิต": c.manufacturer,
-      "Skinpass": c.skinpass || "-",
-      "Storage Location (SAP)": c.storageLocation || "-",
-      "Unrestr. (น้ำหนักคงเหลือ kg)": c.weightKg,
-      "หมายเลขคอยล์ (Coil No.)": c.coilNo,
-      "Text สภาพสินค้า": c.conditionText || c.remark || "-",
       "HEAT NO.": c.heatNo || "-",
-      "นน. ชั่งจริง (kg)": c.actualWeightKg || 0,
+      "หมายเลขคอยล์": c.coilNo,
+      "Storage Location": c.storageLocation || "-",
+      "Discription": c.description || "-",
+      "ความหนาเป้าหมาย": c.targetThickness || c.certThickness,
+      "นน. ชั่งจริง": c.actualWeightKg || 0,
+      "Unrestricted": c.weightKg,
+      "ประเภทการใช้งาน": c.usageType || "",
       "สถานที่จัดเก็บ (Layout อาคาร/แถว)": c.location,
       "Layout เดิม": c.previousLocation || "-",
       "สถานะ (Status)":
@@ -3125,11 +3406,72 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
 
   // ============================================================================
   // Handlers for SAP Stock Upload & Sync (coil_sap_chunks + coil_stock)
+  // Supports multi-file queue (e.g. HC + STL) & consecutive Append/Merge uploads
   // ============================================================================
-  const parsedSapPreviewItems = useMemo(() => {
+  const parsedSapTextItems = useMemo(() => {
     if (!sapRawText.trim()) return [];
     return parseRawCoilSapText(sapRawText);
   }, [sapRawText]);
+
+  const parsedSapPreviewItems = useMemo(() => {
+    const dedup = new Map<string, CoilSapMasterItem>();
+    for (const qf of sapQueuedFiles) {
+      for (const itm of qf.items) {
+        const key = String(itm.batch || "").trim().toUpperCase();
+        if (key) dedup.set(key, itm);
+      }
+    }
+    for (const itm of parsedSapTextItems) {
+      const key = String(itm.batch || "").trim().toUpperCase();
+      if (key) dedup.set(key, itm);
+    }
+    return Array.from(dedup.values());
+  }, [sapQueuedFiles, parsedSapTextItems]);
+
+  const sapQueuedSourceLabel = useMemo(() => {
+    const names = sapQueuedFiles.map((f) => f.fileName);
+    if (parsedSapTextItems.length > 0) {
+      names.push(isThai ? "ตารางที่วาง" : "Paste/Table");
+    }
+    return names.length > 0 ? names.join(" + ") : "Paste/Table";
+  }, [sapQueuedFiles, parsedSapTextItems.length, isThai]);
+
+  const parseSingleSapFile = async (file: File): Promise<CoilSapMasterItem[]> => {
+    const lower = file.name.toLowerCase();
+    const buffer = await file.arrayBuffer();
+    const uint8 = new Uint8Array(buffer);
+    let parsed: CoilSapMasterItem[] = [];
+
+    const isExcelExt = /\.(xlsx|xls|xlsm|xlsb|ods)$/i.test(lower);
+    if (isExcelExt) {
+      try {
+        const workbook = XLSX.read(uint8, { type: "array" });
+        parsed = parseCoilSapWorkbook(workbook);
+      } catch (xlsxErr) {
+        console.warn("XLSX binary read failed, trying text/HTML fallback:", xlsxErr);
+      }
+
+      // Fallback for SAP .xls exports that are actually HTML tables or UTF-16/Windows-874/UTF-8 TSV
+      if (parsed.length === 0) {
+        const textFallback = decodeCoilSapBuffer(buffer);
+        parsed = parseRawCoilSapText(textFallback);
+      }
+    } else {
+      const text = decodeCoilSapBuffer(buffer);
+      parsed = parseRawCoilSapText(text);
+
+      // If user renamed an Excel file to .csv/.txt, try XLSX binary read as fallback
+      if (parsed.length === 0) {
+        try {
+          const workbook = XLSX.read(uint8, { type: "array" });
+          parsed = parseCoilSapWorkbook(workbook);
+        } catch {
+          // ignore binary fallback error
+        }
+      }
+    }
+    return parsed;
+  };
 
   const executeCoilSapImport = async (parsedItems: CoilSapMasterItem[], sourceLabel: string) => {
     if (!parsedItems || parsedItems.length === 0) {
@@ -3144,6 +3486,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       return;
     }
 
+    const isAppendMode = sapUploadMode === "append" && coilSapMap.size > 0;
+
     setIsSapProcessing(true);
     setSapTotalCount(parsedItems.length);
     setSapProcessedCount(0);
@@ -3156,37 +3500,62 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       setSapProgress(35);
       setSapProcessedCount(Math.round(parsedItems.length * 0.35));
 
+      // Build final SAP Master map (append merges with existing HC/STL items; replace starts fresh)
+      const nextMap = new Map<string, CoilSapMasterItem>(isAppendMode ? coilSapMap : undefined);
+      parsedItems.forEach((itm) => {
+        const key = String(itm.batch || "").trim().toUpperCase();
+        if (key) nextMap.set(key, { ...itm, batch: key });
+      });
+      const masterItemsToSave = Array.from(nextMap.values());
+
       await new Promise((r) => setTimeout(r, 150));
       setSapCurrentStep(3);
       setSapProgress(60);
-      const chunksSaved = await saveCoilSapChunksToCloud(parsedItems);
+      const chunksSaved = await saveCoilSapChunksToCloud(masterItemsToSave);
 
       setSapCurrentStep(4);
       setSapProgress(82);
       setSapProcessedCount(Math.round(parsedItems.length * 0.85));
 
-      const { updatedCount, insertedCount } = await importCoilSapStockToCloud({
-        sapItems: parsedItems,
-        existingStock: coilStock,
-        createMissingStock: createMissingStockOnSapImport,
-      });
+      // Only write the newly uploaded items to coil_stock (preserving all prior HC/STL records & saving quota)
+      const { updatedCount, insertedCount, writtenRecords, committedCount, failedCount } =
+        await importCoilSapStockToCloud({
+          sapItems: parsedItems,
+          existingStock: coilStock,
+          createMissingStock: createMissingStockOnSapImport,
+        });
 
-      const nextMap = new Map<string, CoilSapMasterItem>();
-      parsedItems.forEach((itm) => {
-        const key = String(itm.batch || "").trim().toUpperCase();
-        if (key) nextMap.set(key, itm);
-      });
       setCoilSapMap(nextMap);
       setCoilSapChunkCount(chunksSaved);
+
+      // Update coilStock React state immediately so newly imported rows appear without waiting for a reload
+      if (writtenRecords.length > 0) {
+        setCoilStock((prev) => {
+          const merged = new Map<string, CoilStockRecord>();
+          prev.forEach((rec) => {
+            const k = String(rec.batch || "").trim().toUpperCase();
+            if (k) merged.set(k, rec);
+          });
+          writtenRecords.forEach((rec) => {
+            const k = String(rec.batch || "").trim().toUpperCase();
+            if (k) merged.set(k, rec);
+          });
+          const nextList = Array.from(merged.values()).sort((a, b) =>
+            String(b.scanTimestamp || "").localeCompare(String(a.scanTimestamp || ""))
+          );
+          return nextList;
+        });
+      }
+
       setSapProcessedCount(parsedItems.length);
       setSapProgress(100);
 
-      if (!isCloudRealtime) {
+      if (!isCloudRealtime && committedCount > 0 && failedCount === 0) {
         setManualRefreshTick((t) => t + 1);
       }
 
       onLogTransaction?.(
-        `SAP Coil Stock Upload (${sourceLabel}): ${parsedItems.length} rows (New: ${insertedCount}, Updated: ${updatedCount})`,
+        `SAP Coil Stock Upload [${isAppendMode ? "Append" : "Replace"}] (${sourceLabel}): ${parsedItems.length} rows (New: ${insertedCount}, Updated: ${updatedCount}, Cloud Committed: ${committedCount}, Total SAP: ${nextMap.size})`,
         `SAP-${parsedItems.length}`,
         "Completed"
       );
@@ -3195,23 +3564,46 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       setIsSapProcessing(false);
       setIsSapModalOpen(false);
       setSapRawText("");
+      setSapQueuedFiles([]);
       playBeep("success");
 
-      Swal.fire({
-        icon: "success",
-        title: isThai ? "อัปโหลดและจับคู่สต็อก SAP สำเร็จ" : "SAP Stock Merge Completed",
+      const result = await Swal.fire({
+        icon: failedCount > 0 ? "warning" : "success",
+        title:
+          failedCount > 0
+            ? isThai
+              ? "บันทึก SAP Master สำเร็จ (บางส่วนรอซิงค์ coil_stock)"
+              : "SAP Master Saved (Partial coil_stock Sync)"
+            : isThai
+            ? "อัปโหลดและจับคู่สต็อก SAP สำเร็จ"
+            : "SAP Stock Merge Completed",
         html: isThai
-          ? `<div style="text-align:left;font-size:13px;line-height:1.7;">
-              <div>• ข้อมูลจากไฟล์ SAP ทั้งหมด: <b>${parsedItems.length.toLocaleString()}</b> รายการ</div>
-              <div>• จับคู่ Batch ตรงกับสต๊อกและเติมเต็มข้อมูลสำเร็จ: <b style="color:#0284c7;">${updatedCount.toLocaleString()}</b> ม้วน</div>
+          ? `<div style="text-align:left;font-size:13px;line-height:1.75;">
+              <div>• แหล่งข้อมูลรอบนี้: <b>${sourceLabel}</b></div>
+              <div>• โหมดการนำเข้า: <b style="color:${isAppendMode ? "#0284c7" : "#d97706"};">${
+                isAppendMode ? "เพิ่มสะสมต่อจากข้อมูลเดิม (Append / Merge)" : "แทนที่ SAP Master เดิม (Replace)"
+              }</b></div>
+              <div>• นำเข้ารอบนี้: <b>${parsedItems.length.toLocaleString()}</b> รายการ (อัปเดต <b style="color:#0284c7;">${updatedCount.toLocaleString()}</b> / เพิ่มใหม่ <b style="color:#10b981;">${insertedCount.toLocaleString()}</b>)</div>
+              <div>• ยอด SAP Master สะสมทั้งหมดในระบบ: <b style="color:#0f766e;">${nextMap.size.toLocaleString()}</b> รายการ</div>
               ${
-                insertedCount > 0
-                  ? `<div>• เพิ่มรายการใหม่เข้าสต๊อก: <b style="color:#10b981;">${insertedCount.toLocaleString()}</b> ม้วน</div>`
-                  : `<div style="color:#64748b;font-size:12px;">(คงค่า Location อาคาร/แถว และสถานะเดิมที่สแกนไว้ทั้งหมด)</div>`
+                failedCount > 0
+                  ? `<div style="color:#b45309;font-size:12px;margin-top:4px;">⚠️ ซิงค์ลงคอลเลกชัน coil_stock สำเร็จ ${committedCount.toLocaleString()} รายการ / ติดข้อจำกัดเครือข่ายหรือโควตา ${failedCount.toLocaleString()} รายการ (ข้อมูลทั้งหมดถูกเก็บใน SAP Master และแสดงบนหน้าสต๊อกครบถ้วนแล้ว)</div>`
+                  : insertedCount === 0
+                  ? `<div style="color:#64748b;font-size:12px;">(คงค่า Location อาคาร/แถว และสถานะเดิมที่สแกนไว้ทั้งหมด)</div>`
+                  : ""
               }
             </div>`
-          : `Parsed <b>${parsedItems.length.toLocaleString()}</b> SAP items.<br/>Matched & Updated: <b>${updatedCount}</b> | Inserted: <b>${insertedCount}</b>`,
+          : `Source: <b>${sourceLabel}</b><br/>Imported: <b>${parsedItems.length.toLocaleString()}</b> items (Updated: <b>${updatedCount}</b>, Inserted: <b>${insertedCount}</b>)<br/>Total SAP Master: <b>${nextMap.size.toLocaleString()}</b>`,
+        showDenyButton: true,
+        confirmButtonText: isThai ? "เสร็จสิ้น" : "Done",
+        denyButtonText: isThai ? "+ อัปโหลดไฟล์ถัดไปต่อ (เช่น STL / HC)" : "+ Upload Next File",
+        denyButtonColor: "#0284c7",
       });
+
+      if (result.isDenied) {
+        setSapUploadMode("append");
+        setIsSapModalOpen(true);
+      }
     } catch (err) {
       console.error("Coil SAP Import Error:", err);
       setIsSapProcessing(false);
@@ -3224,48 +3616,60 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
     }
   };
 
-  const handleSapFileUpload = async (file: File) => {
-    try {
-      const lower = file.name.toLowerCase();
-      const buffer = await file.arrayBuffer();
-      const uint8 = new Uint8Array(buffer);
-      let parsed: CoilSapMasterItem[] = [];
+  const handleSapFilesSelected = async (fileList: FileList | File[]) => {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
 
-      const isExcelExt = /\.(xlsx|xls|xlsm|xlsb|ods)$/i.test(lower);
-      if (isExcelExt) {
-        try {
-          const workbook = XLSX.read(uint8, { type: "array" });
-          parsed = parseCoilSapWorkbook(workbook);
-        } catch (xlsxErr) {
-          console.warn("XLSX binary read failed, trying text/HTML fallback:", xlsxErr);
+    const addedEntries: Array<{ id: string; fileName: string; items: CoilSapMasterItem[] }> = [];
+    const failedNames: string[] = [];
+
+    for (const file of files) {
+      try {
+        const parsed = await parseSingleSapFile(file);
+        if (parsed.length > 0) {
+          addedEntries.push({
+            id: `${file.name}-${file.size}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            fileName: file.name,
+            items: parsed,
+          });
+        } else {
+          failedNames.push(file.name);
         }
+      } catch (err) {
+        console.error("Failed to read SAP file:", file.name, err);
+        failedNames.push(file.name);
+      }
+    }
 
-        // Fallback for SAP .xls exports that are actually HTML tables or UTF-16/Windows-874/UTF-8 TSV
-        if (parsed.length === 0) {
-          const textFallback = decodeCoilSapBuffer(buffer);
-          parsed = parseRawCoilSapText(textFallback);
-        }
-      } else {
-        const text = decodeCoilSapBuffer(buffer);
-        parsed = parseRawCoilSapText(text);
-
-        // If user renamed an Excel file to .csv/.txt, try XLSX binary read as fallback
-        if (parsed.length === 0) {
-          try {
-            const workbook = XLSX.read(uint8, { type: "array" });
-            parsed = parseCoilSapWorkbook(workbook);
-          } catch {
-            // ignore binary fallback error
+    if (addedEntries.length > 0) {
+      setSapQueuedFiles((prev) => {
+        const next = [...prev];
+        for (const entry of addedEntries) {
+          const existingIdx = next.findIndex((f) => f.fileName === entry.fileName);
+          if (existingIdx >= 0) {
+            next[existingIdx] = entry;
+          } else {
+            next.push(entry);
           }
         }
-      }
+        return next;
+      });
+      playBeep("success");
+      const totalAddedRows = addedEntries.reduce((s, f) => s + f.items.length, 0);
+      showToast(
+        isThai
+          ? `เพิ่ม ${addedEntries.map((f) => f.fileName).join(", ")} เข้าคิวแล้ว (${totalAddedRows.toLocaleString()} รายการ) — เพิ่มไฟล์ถัดไปหรือกดยืนยันนำเข้าได้เลย`
+          : `Queued ${addedEntries.length} file(s) (${totalAddedRows.toLocaleString()} rows)`,
+        "success"
+      );
+    }
 
-      await executeCoilSapImport(parsed, file.name);
-    } catch (err) {
-      console.error("Failed to read SAP file:", err);
+    if (failedNames.length > 0) {
       playBeep("error");
       showToast(
-        isThai ? "ไม่สามารถอ่านไฟล์ SAP นี้ได้ กรุณาตรวจสอบรูปแบบไฟล์" : "Failed to parse SAP file",
+        isThai
+          ? `ไม่พบข้อมูล SAP ที่ถูกต้องในไฟล์: ${failedNames.join(", ")}`
+          : `No valid SAP rows found in: ${failedNames.join(", ")}`,
         "error"
       );
     }
@@ -3316,7 +3720,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
       labelTh: "สต๊อก",
       labelEn: "Stock",
       icon: Package,
-      badgeCount: activeStockCoils.length,
+      badgeCount: stockBalanceActiveCoils.length,
       activeColor: "bg-cyan-600 text-white border-cyan-500 shadow-sm",
     },
     {
@@ -6019,7 +6423,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
               <div className="mt-0.5 flex items-baseline gap-1.5">
                 <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#1d2d3e] dark:text-white">
-                  {activeStockCoils.length.toLocaleString()}
+                  {stockBalanceActiveCoils.length.toLocaleString()}
                 </span>
                 <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
                   {isThai ? "ม้วน" : "Coils"}
@@ -6033,10 +6437,10 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
               <div className="mt-0.5 flex items-baseline gap-1.5 flex-wrap">
                 <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#107e3e] dark:text-emerald-400">
-                  {totalActiveTons.toLocaleString()}
+                  {stockBalanceTotalTons.toLocaleString()}
                 </span>
                 <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
-                  TON ({totalActiveWeightKg.toLocaleString()} kg)
+                  TON ({stockBalanceTotalWeightKg.toLocaleString()} kg)
                 </span>
               </div>
             </div>
@@ -6047,7 +6451,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
               <div className="mt-0.5 flex items-baseline gap-1.5">
                 <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#0070f2] dark:text-sky-400">
-                  {availableCoils.length.toLocaleString()}
+                  {stockBalanceAvailableCoils.length.toLocaleString()}
                 </span>
                 <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
                   {isThai ? "ม้วน" : "Coils"}
@@ -6061,7 +6465,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
               </div>
               <div className="mt-0.5 flex items-baseline gap-1.5">
                 <span className="font-mono text-[16px] sm:text-[17px] font-bold leading-tight tabular-nums text-[#b45309] dark:text-amber-400">
-                  {stagedCoils.length.toLocaleString()}
+                  {stockBalanceStagedCoils.length.toLocaleString()}
                 </span>
                 <span className="text-[11px] font-medium text-[#556b82] dark:text-slate-400">
                   {isThai ? "ม้วน" : "Coils"}
@@ -6121,7 +6525,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 className="field !h-[30px] !min-h-[30px] !px-2.5 !py-0 !rounded-[4px] !text-[11.5px] font-medium border border-[#b9c9d2] dark:border-[#1e3a5f] bg-white dark:bg-[#0c1930] text-[#1d2d3e] dark:text-slate-100 focus:outline-none focus:border-cyan-500"
               >
                 <option value="ALL">{isThai ? "ทุกเกรดเหล็ก" : "All Grades"}</option>
-                {COMMON_GRADES.map((g) => (
+                {stockAvailableGrades.map((g) => (
                   <option key={g} value={g}>
                     {g}
                   </option>
@@ -6165,18 +6569,20 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 <thead>
                   <tr>
                     <th>Batch / Barcode</th>
-                    <th>Coil No.</th>
+                    <th>Coil No. / Heat</th>
                     <th>{isThai ? "เกรด" : "Grade"}</th>
                     <th>{isThai ? "หนา x กว้าง (mm)" : "Spec (mm)"}</th>
-                    <th>{isThai ? "ผู้ผลิต" : "Mill"}</th>
-                    <th>{isThai ? "น้ำหนักคงเหลือ (kg)" : "Weight (kg)"}</th>
+                    <th>{isThai ? "ผู้ผลิต / SLoc" : "Mill / SLoc"}</th>
+                    <th>{isThai ? "Unrestricted / ชั่งจริง" : "Weight (kg)"}</th>
+                    <th>{isThai ? "สภาพสินค้า / การใช้งาน" : "Condition / Usage"}</th>
                     <th>Layout</th>
                     <th>{isThai ? "สถานะ" : "Status"}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredStockRows.map((c) => {
+                  {filteredStockRows.slice(0, stockVisibleLimit).map((c) => {
                     const formattedThick = formatSapThickness(c.certThickness);
+                    const formattedTarget = formatSapThickness(c.targetThickness);
                     const formattedWidth = formatSapWidth(c.width);
                     const hasThick = formattedThick !== "-";
                     const hasWidth = formattedWidth !== "-";
@@ -6189,18 +6595,56 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                         ? formattedWidth
                         : "-";
                     const weightNum = Number(c.weightKg) || 0;
+                    const actualNum = Number(c.actualWeightKg) || 0;
                     const layoutDisplay = c.location && c.location.trim() && c.location !== "-" ? c.location : "-";
                     return (
                       <tr key={c.id}>
                         <td>
                           <span className="code font-mono font-bold">{c.batch}</span>
+                          {c.materialNo && (
+                            <div className="text-[10px] font-mono text-slate-400 mt-0.5">{c.materialNo}</div>
+                          )}
                         </td>
-                        <td className="font-mono">{c.coilNo || "-"}</td>
+                        <td className="font-mono">
+                          <div>{c.coilNo || "-"}</div>
+                          {c.heatNo && (
+                            <div className="text-[10px] text-slate-400">Heat: {c.heatNo}</div>
+                          )}
+                        </td>
                         <td className="font-bold">{c.grade || "-"}</td>
-                        <td className="font-mono">{specDisplay}</td>
-                        <td>{c.manufacturer || "-"}</td>
-                        <td className="font-mono font-bold">
-                          {weightNum > 0 ? `${weightNum.toLocaleString()} kg` : "0"}
+                        <td className="font-mono">
+                          <div>{specDisplay}</div>
+                          {formattedTarget !== "-" && formattedTarget !== formattedThick && (
+                            <div className="text-[10px] text-slate-400">
+                              {isThai ? `เป้าหมาย ${formattedTarget}` : `Target ${formattedTarget}`}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div className="font-semibold">{c.manufacturer || "-"}</div>
+                          {c.storageLocation && c.storageLocation !== "-" && (
+                            <div className="text-[10px] font-mono text-slate-400">{c.storageLocation}</div>
+                          )}
+                        </td>
+                        <td className="font-mono">
+                          <div className="font-bold">
+                            {weightNum > 0 ? `${weightNum.toLocaleString()} kg` : "0"}
+                          </div>
+                          {actualNum > 0 && actualNum !== weightNum && (
+                            <div className="text-[10px] text-slate-400">
+                              {isThai ? `ชั่งจริง ${actualNum.toLocaleString()}` : `Act ${actualNum.toLocaleString()}`}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div className="font-mono text-[11px] text-slate-700 dark:text-slate-200">
+                            {c.conditionText || "-"}
+                          </div>
+                          {c.usageType && (
+                            <div className="text-[10px] font-mono text-cyan-600 dark:text-cyan-400 mt-0.5">
+                              {c.usageType}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <span
@@ -6213,35 +6657,35 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                             {layoutDisplay}
                           </span>
                         </td>
-                      <td>
-                        <span
-                          className={`px-2 py-0.5 rounded text-[10.5px] font-bold ${
-                            c.status === "available"
-                              ? "bg-emerald-500/20 text-emerald-400"
+                        <td>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10.5px] font-bold ${
+                              c.status === "available"
+                                ? "bg-emerald-500/20 text-emerald-400"
+                                : c.status === "staged"
+                                ? "bg-amber-500/20 text-amber-400"
+                                : "bg-slate-500/20 text-slate-400"
+                            }`}
+                          >
+                            {c.status === "available"
+                              ? isThai
+                                ? "พร้อมใช้"
+                                : "Available"
                               : c.status === "staged"
-                              ? "bg-amber-500/20 text-amber-400"
-                              : "bg-slate-500/20 text-slate-400"
-                          }`}
-                        >
-                          {c.status === "available"
-                            ? isThai
-                              ? "พร้อมใช้"
-                              : "Available"
-                            : c.status === "staged"
-                            ? isThai
-                              ? `เตรียมเบิก (${c.stagedMachineId || ""})`
-                              : "Staged"
-                            : isThai
-                            ? "จ่ายออกแล้ว"
-                            : "Issued"}
-                        </span>
-                      </td>
-                    </tr>
+                              ? isThai
+                                ? `เตรียมเบิก (${c.stagedMachineId || ""})`
+                                : "Staged"
+                              : isThai
+                              ? "จ่ายออกแล้ว"
+                              : "Issued"}
+                          </span>
+                        </td>
+                      </tr>
                     );
                   })}
                   {filteredStockRows.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="text-center py-8 text-slate-400">
+                      <td colSpan={9} className="text-center py-8 text-slate-400">
                         {isThai ? "ไม่พบรายการสต๊อกเหล็กม้วนที่ค้นหา" : "No matching coil stock records."}
                       </td>
                     </tr>
@@ -6249,6 +6693,34 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 </tbody>
               </table>
             </div>
+
+            {filteredStockRows.length > 0 && (
+              <div className="px-3.5 py-2 border-t border-[#e5eaee] dark:border-[#1e3a5f] flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400 bg-[#f9fbfc] dark:bg-[#0d1b33]">
+                <span>
+                  {isThai
+                    ? `แสดง ${Math.min(stockVisibleLimit, filteredStockRows.length).toLocaleString()} จากทั้งหมด ${filteredStockRows.length.toLocaleString()} รายการ`
+                    : `Showing ${Math.min(stockVisibleLimit, filteredStockRows.length).toLocaleString()} of ${filteredStockRows.length.toLocaleString()} items`}
+                </span>
+                {filteredStockRows.length > stockVisibleLimit && (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setStockVisibleLimit((v) => v + 200)}
+                      className="h-[26px] px-2.5 rounded-[4px] font-semibold bg-cyan-600 hover:bg-cyan-500 text-white cursor-pointer"
+                    >
+                      {isThai ? "+ แสดงเพิ่มอีก 200 รายการ" : "+ Load 200 More"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setStockVisibleLimit(filteredStockRows.length)}
+                      className="h-[26px] px-2.5 rounded-[4px] font-semibold border border-[#b9c9d2] dark:border-[#1e3a5f] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#152646] cursor-pointer"
+                    >
+                      {isThai ? `แสดงทั้งหมด (${filteredStockRows.length.toLocaleString()})` : "Show All"}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -6262,7 +6734,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
           }}
         >
           <div
-            className="w-full max-w-3xl rounded-[8px] border bg-white dark:bg-[#111e38] border-[#d9e0e5] dark:border-[#1e3a5f] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+            className="w-full max-w-5xl rounded-[8px] border bg-white dark:bg-[#111e38] border-[#d9e0e5] dark:border-[#1e3a5f] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
             onMouseDown={(e) => e.stopPropagation()}
           >
             {/* Modal Header */}
@@ -6354,22 +6826,78 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                 <input
                   ref={sapFileInputRef}
                   type="file"
+                  multiple
                   accept=".xlsx,.xls,.xlsm,.xlsb,.ods,.csv,.tsv,.txt,.tab"
                   className="hidden"
                   onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) handleSapFileUpload(file);
+                    if (e.target.files && e.target.files.length > 0) {
+                      handleSapFilesSelected(e.target.files);
+                    }
                     e.target.value = "";
                   }}
                 />
+
+                {/* Upload Mode Selector: Append/Merge vs Replace */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSapUploadMode("append")}
+                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                      sapUploadMode === "append"
+                        ? "bg-cyan-500/10 border-cyan-500 text-slate-900 dark:text-slate-100 ring-1 ring-cyan-500/40"
+                        : "bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-400 hover:border-cyan-500/50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold">
+                        {isThai ? "เพิ่มต่อจากข้อมูลเดิม (Append / Merge)" : "Append / Merge with Existing"}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          sapUploadMode === "append"
+                            ? "bg-cyan-600 text-white"
+                            : "bg-slate-200 dark:bg-slate-800 text-slate-500"
+                        }`}
+                      >
+                        {isThai ? "แนะนำสำหรับ HC + STL" : "Recommended"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0 mt-1">
+                      {isThai
+                        ? "อัปโหลดไฟล์ HC แล้วอัปโหลดไฟล์ STL ต่อกันได้ทันทีโดยไม่ลบของเดิม (Batch ซ้ำจะอัปเดตเป็นค่าล่าสุด)"
+                        : "Upload HC then STL consecutively without wiping previous SAP records."}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSapUploadMode("replace")}
+                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                      sapUploadMode === "replace"
+                        ? "bg-amber-500/10 border-amber-500 text-slate-900 dark:text-slate-100 ring-1 ring-amber-500/40"
+                        : "bg-slate-50 dark:bg-[#0c1930] border-slate-200 dark:border-[#1e3a5f] text-slate-600 dark:text-slate-400 hover:border-amber-500/50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold">
+                        {isThai ? "เริ่มชุดใหม่แทนที่ SAP Master เดิม (Replace)" : "Replace Existing SAP Master"}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 m-0 mt-1">
+                      {isThai
+                        ? "ล้างชุด SAP Master เดิมแล้วใช้เฉพาะไฟล์ที่เลือกในรอบนี้ (เหมาะเมื่อเริ่มอัปโหลดชุดใหม่ประจำวันพร้อมกัน)"
+                        : "Replaces saved SAP Master chunks with only the files imported in this batch."}
+                    </p>
+                  </button>
+                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
                     <FileSpreadsheet size={15} className="text-cyan-500" />
                     <span>
                       {isThai
-                        ? "เลือกไฟล์จาก SAP หรือวางข้อมูลตารางด้านล่าง (Ctrl+V):"
-                        : "Select SAP file or paste SAP table below (Ctrl+V):"}
+                        ? "เลือกได้หลายไฟล์พร้อมกันหรือเพิ่มต่อกัน (เช่น HC + STL) หรือวางตารางด้านล่าง (Ctrl+V):"
+                        : "Select multiple SAP files (e.g. HC + STL) or paste tables below (Ctrl+V):"}
                     </span>
                   </label>
                   <button
@@ -6378,9 +6906,63 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     className="h-[30px] px-3 rounded-[4px] !text-[11px] font-semibold leading-none bg-cyan-600 hover:bg-cyan-500 text-white inline-flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
                   >
                     <Upload size={13} />
-                    <span>{isThai ? "อัปโหลดไฟล์ SAP (.xlsx / .xls / .csv)" : "Choose SAP File (.xlsx / .csv)"}</span>
+                    <span>
+                      {sapQueuedFiles.length > 0
+                        ? isThai
+                          ? "+ เพิ่มไฟล์ SAP อีก (HC / STL)"
+                          : "+ Add More SAP Files"
+                        : isThai
+                        ? "เลือกไฟล์ SAP (เลือกได้หลายไฟล์)"
+                        : "Choose SAP File(s) (.xlsx / .csv)"}
+                    </span>
                   </button>
                 </div>
+
+                {/* Queued Files List (HC + STL) */}
+                {sapQueuedFiles.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-emerald-500/8 border border-emerald-500/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                        {isThai
+                          ? `คิวไฟล์ที่พร้อมนำเข้ารวมกัน (${sapQueuedFiles.length} ไฟล์)`
+                          : `Queued SAP Files (${sapQueuedFiles.length})`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSapQueuedFiles([])}
+                        className="text-[11px] font-semibold text-slate-400 hover:text-rose-400 cursor-pointer"
+                      >
+                        {isThai ? "ล้างคิวไฟล์ทั้งหมด" : "Clear All Files"}
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {sapQueuedFiles.map((qf) => (
+                        <div
+                          key={qf.id}
+                          className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white dark:bg-[#0c1930] border border-emerald-500/40 text-xs"
+                        >
+                          <FileSpreadsheet size={13} className="text-emerald-500 flex-shrink-0" />
+                          <span className="font-semibold text-slate-800 dark:text-slate-100 max-w-[220px] truncate" title={qf.fileName}>
+                            {qf.fileName}
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-400">
+                            {qf.items.length.toLocaleString()} {isThai ? "รายการ" : "rows"}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSapQueuedFiles((prev) => prev.filter((item) => item.id !== qf.id))
+                            }
+                            className="text-slate-400 hover:text-rose-500 cursor-pointer"
+                            title={isThai ? "ลบไฟล์นี้ออกจากคิว" : "Remove file"}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <div
                   onDragOver={(e) => {
@@ -6390,9 +6972,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   onDrop={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
-                    const file = e.dataTransfer.files?.[0];
-                    if (file) {
-                      handleSapFileUpload(file);
+                    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                      handleSapFilesSelected(e.dataTransfer.files);
                       return;
                     }
                     let dropped = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text");
@@ -6412,13 +6993,13 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                           : docHtml.body.textContent || "";
                     }
                     if (dropped?.trim()) {
-                      setSapRawText(dropped);
+                      setSapRawText((prev) => (prev.trim() ? `${prev.trimEnd()}\n${dropped}` : dropped));
                     }
                   }}
                 >
                   <textarea
                     ref={sapTextAreaRef}
-                    rows={9}
+                    rows={7}
                     value={sapRawText}
                     onChange={(e) => setSapRawText(e.target.value)}
                     onPaste={(e) => {
@@ -6442,68 +7023,102 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       }
                       if (pasted?.trim()) {
                         e.preventDefault();
-                        setSapRawText(pasted);
+                        const target = e.currentTarget;
+                        const isAllSelected =
+                          target.selectionStart === 0 && target.selectionEnd === sapRawText.length;
+                        setSapRawText((prev) => {
+                          if (!prev.trim() || isAllSelected) return pasted;
+                          return `${prev.trimEnd()}\n${pasted}`;
+                        });
                       }
                     }}
                     placeholder={
                       isThai
-                        ? "คลิกแล้วกด Ctrl+V เพื่อวางตารางจาก SAP / Excel หรือลากไฟล์ SAP (.xlsx, .xls, .csv) มาวางในช่องนี้..."
-                        : "Click and press Ctrl+V to paste SAP table or drag & drop SAP file (.xlsx, .xls, .csv)..."
+                        ? "ลากไฟล์ HC และ STL มาวางพร้อมกันหรือทีละไฟล์ที่นี่ หรือคลิกแล้วกด Ctrl+V เพื่อวางตารางจาก SAP / Excel ต่อกันได้เลย..."
+                        : "Drag & drop HC + STL files together or consecutively here, or press Ctrl+V to paste tables..."
                     }
                     className="w-full p-3.5 font-mono text-xs rounded-xl bg-slate-50 dark:bg-[#0c1930] border-2 border-cyan-500/70 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
                     spellCheck={false}
                   />
                 </div>
 
-                {sapRawText.trim() && (
+                {(sapRawText.trim() || sapQueuedFiles.length > 0) && (
                   <div className="space-y-2">
-                    <div className="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-between text-xs">
+                    <div className="px-3 py-2 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-cyan-600 dark:text-cyan-400">
                         {isThai
-                          ? `ตรวจพบข้อมูล SAP พร้อมนำเข้า: ${parsedSapPreviewItems.length.toLocaleString()} รายการ`
+                          ? `ตรวจพบข้อมูล SAP พร้อมนำเข้าทั้งหมด: ${parsedSapPreviewItems.length.toLocaleString()} รายการ${
+                              sapQueuedFiles.length > 0 ? ` (${sapQueuedFiles.length} ไฟล์${parsedSapTextItems.length > 0 ? " + ตารางที่วาง" : ""})` : ""
+                            }`
                           : `Detected SAP items ready to import: ${parsedSapPreviewItems.length.toLocaleString()}`}
                       </span>
                       <button
                         type="button"
-                        onClick={() => setSapRawText("")}
-                        className="text-slate-400 hover:text-rose-400 text-[11px] font-bold cursor-pointer"
+                        onClick={() => {
+                          setSapRawText("");
+                          setSapQueuedFiles([]);
+                        }}
+                        className="text-slate-400 hover:text-rose-400 text-[11px] font-bold cursor-pointer whitespace-nowrap"
                       >
-                        {isThai ? "ล้างข้อความ" : "Clear"}
+                        {isThai ? "ล้างทั้งหมด" : "Clear All"}
                       </button>
                     </div>
 
                     {parsedSapPreviewItems.length > 0 && (
                       <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-[#1e3a5f]">
-                        <table className="w-full text-[11px]">
+                        <table className="w-full text-[11px] whitespace-nowrap">
                           <thead>
                             <tr>
-                              <th>Batch No.</th>
+                              <th>Material No.</th>
+                              <th>Batch</th>
+                              <th>หนา Cert.</th>
+                              <th>กว้าง</th>
+                              <th>น้ำหนักต่อชิ้น</th>
+                              <th>Text สภาพสินค้า</th>
                               <th>Grade</th>
-                              <th>ความหนา / เป้าหมาย (mm)</th>
-                              <th>กว้าง (mm)</th>
-                              <th>น้ำหนัก (Unrestr.)</th>
+                              <th>ผู้ผลิต</th>
+                              <th>HEAT NO.</th>
+                              <th>หมายเลขคอยล์</th>
+                              <th>SLoc</th>
+                              <th>Discription</th>
+                              <th>หนาเป้าหมาย</th>
                               <th>นน. ชั่งจริง</th>
+                              <th>Unrestricted</th>
+                              <th>ประเภทการใช้งาน</th>
                             </tr>
                           </thead>
                           <tbody>
                             {parsedSapPreviewItems.slice(0, 5).map((itm, idx) => (
                               <tr key={`${itm.batch}-${idx}`}>
-                                <td className="font-mono font-bold text-cyan-400">{itm.batch}</td>
-                                <td className="font-bold">{itm.grade}</td>
-                                <td className="font-mono">
-                                  {itm.certThickness}
-                                  {itm.targetThickness && itm.targetThickness !== "-" && itm.targetThickness !== itm.certThickness
-                                    ? ` / ${itm.targetThickness}`
-                                    : ""}
-                                </td>
+                                <td className="font-mono text-slate-600 dark:text-slate-300">{itm.materialNo || "-"}</td>
+                                <td className="font-mono font-bold text-cyan-500 dark:text-cyan-400">{itm.batch}</td>
+                                <td className="font-mono">{itm.certThickness}</td>
                                 <td className="font-mono">{itm.width}</td>
-                                <td className="font-mono font-bold">
-                                  {itm.weightKg > 0 ? `${itm.weightKg.toLocaleString()} kg` : "0"}
+                                <td className="font-mono">
+                                  {itm.pieceWeightKg && itm.pieceWeightKg > 0
+                                    ? itm.pieceWeightKg.toLocaleString()
+                                    : "-"}
                                 </td>
+                                <td className="font-mono">{itm.conditionText || "-"}</td>
+                                <td className="font-bold">{itm.grade}</td>
+                                <td>{itm.manufacturer}</td>
+                                <td className="font-mono">{itm.heatNo || "-"}</td>
+                                <td className="font-mono">{itm.coilNo || "-"}</td>
+                                <td className="font-mono">{itm.storageLocation || "-"}</td>
+                                <td className="max-w-[200px] truncate" title={itm.description || ""}>
+                                  {itm.description || "-"}
+                                </td>
+                                <td className="font-mono">{itm.targetThickness}</td>
                                 <td className="font-mono">
                                   {itm.actualWeightKg && itm.actualWeightKg > 0
-                                    ? `${itm.actualWeightKg.toLocaleString()} kg`
+                                    ? itm.actualWeightKg.toLocaleString()
                                     : "-"}
+                                </td>
+                                <td className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                                  {itm.weightKg > 0 ? itm.weightKg.toLocaleString() : "0"}
+                                </td>
+                                <td className="font-mono text-cyan-600 dark:text-cyan-400">
+                                  {itm.usageType || "-"}
                                 </td>
                               </tr>
                             ))}
@@ -6539,8 +7154,8 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                   <Info size={13} className="text-cyan-500 flex-shrink-0" />
                   <span>
                     {isThai
-                      ? "รองรับไฟล์ Excel (.xlsx, .xls) และ CSV ภาษาไทย (Windows-874 / TIS-620 / UTF-8) จากระบบ SAP โดยไม่กระทบฐานข้อมูลส่วนงานสลิต"
-                      : "Supports SAP Excel (.xlsx, .xls) and Thai CSV (Windows-874 / UTF-8). Completely isolated inside dbCoil."}
+                      ? "รองรับการเลือกหลายไฟล์พร้อมกัน (เช่น HC + STL) หรืออัปโหลดต่อกันทีละไฟล์ในโหมด Append/Merge โดยไม่ลบข้อมูลของไฟล์ก่อนหน้า"
+                      : "Supports multi-file queue (HC + STL) or consecutive Append/Merge uploads without overwriting previous files."}
                   </span>
                 </p>
 
@@ -6593,7 +7208,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                     <button
                       type="button"
                       disabled={parsedSapPreviewItems.length === 0}
-                      onClick={() => executeCoilSapImport(parsedSapPreviewItems, "Paste/Table")}
+                      onClick={() => executeCoilSapImport(parsedSapPreviewItems, sapQueuedSourceLabel)}
                       className={`h-[30px] px-3 rounded-[4px] !text-[11.5px] font-semibold leading-none inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
                         parsedSapPreviewItems.length > 0
                           ? "bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer shadow-xs"
@@ -6603,7 +7218,7 @@ export const CoilManagement: React.FC<CoilManagementProps> = ({
                       <CheckCircle2 size={13} />
                       <span>
                         {isThai
-                          ? `อัปโหลดและนำเข้าสต๊อก SAP (${parsedSapPreviewItems.length.toLocaleString()})`
+                          ? `ยืนยันนำเข้าสต๊อก SAP (${parsedSapPreviewItems.length.toLocaleString()})`
                           : `Upload & Import (${parsedSapPreviewItems.length.toLocaleString()})`}
                       </span>
                     </button>
